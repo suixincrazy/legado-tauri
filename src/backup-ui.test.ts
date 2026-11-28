@@ -39,18 +39,22 @@ it('opens official backup help and old folder preview, preserves data on cancel,
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host),notify=vi.fn(),refresh=vi.fn(async()=>{});
   const wait=()=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,30));});
   const click=async(text:string)=>{await act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent?.trim()===text)!.click());await wait();};
+  const openMenu=async()=>{
+    await vi.waitFor(async()=>{await act(async()=>{});expect(host.querySelector<HTMLButtonElement>('[aria-label="备份菜单"]')?.disabled).toBe(false);});
+    await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="备份菜单"]')!.click());
+  };
   try{
     vi.mocked(pickLegacyBackupFiles).mockResolvedValue({'myBookShelf.json':strToU8('[{"noteUrl":"https://old-ui.example.test/book","bookInfoBean":{"name":"Old UI fixture"}}]')});
     await act(async()=>root.render(createElement(BackupPage,{close:vi.fn(),notify,refresh})));await wait();
     await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="备份帮助"]')!.click());expect(host.textContent).toContain('坚果云配置步骤');
     await act(async()=>host.querySelector<HTMLElement>('[aria-label="备份与恢复帮助"]')!.querySelector<HTMLButtonElement>('[aria-label="关闭"]')!.click());
-    const menu=async()=>{await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="备份菜单"]')!.click());await click('导入旧版数据');await click('选择旧版目录');};
+    const menu=async()=>{await openMenu();await click('导入旧版数据');await click('选择旧版目录');};
     await menu();expect(host.textContent).toContain('阅读 2.x');expect((await storage.all<any>('books')).some(book=>book.name==='Old UI fixture')).toBe(false);
     await click('取消');expect(refresh).not.toHaveBeenCalled();
     await act(async()=>host.querySelector<HTMLElement>('[aria-label="导入旧版数据"]')!.querySelector<HTMLButtonElement>('[aria-label="关闭"]')!.click());
     await menu();await click('恢复');await act(async()=>{await vi.waitFor(()=>expect(refresh).toHaveBeenCalledOnce());});
     expect((await storage.all<any>('books')).some(book=>book.name==='Old UI fixture')).toBe(true);
-    await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="备份菜单"]')!.click());await click('日志');expect(host.textContent).toContain('读取旧版备份目录');
+    await openMenu();await click('日志');expect(host.textContent).toContain('读取旧版备份目录');
     await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="清空备份日志"]')!.click());await click('取消');expect(host.textContent).toContain('读取旧版备份目录');
   }finally{await act(async()=>root.unmount());host.remove();delete(globalThis as any).IS_REACT_ACT_ENVIRONMENT;}
 });
