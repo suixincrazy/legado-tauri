@@ -9,7 +9,9 @@ export function visibleFeeds(feeds:Feed[],group='all'){
 
 export type FeedScope='all'|'enabled'|'disabled'|'ungrouped'|`group:${string}`;
 export type FeedBatchAction={type:'enable'|'disable'}|{type:'addGroup'|'removeGroup';group:string};
-export function inFeedScope(feed:Feed,scope:FeedScope){
+export function inFeedScope(feed:Feed,scope:FeedScope,query=''){
+  const text=query.trim().toLowerCase();
+  if(text&&![feed.name,feed.url,...feed.groups||[]].some(value=>value.toLowerCase().includes(text)))return false;
   switch(scope){
     case 'all':return true;
     case 'enabled':return feed.enabled!==false;

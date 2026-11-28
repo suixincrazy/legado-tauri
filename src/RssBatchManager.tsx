@@ -11,12 +11,13 @@ const actions={enable:'批量启用',disable:'批量停用',addGroup:'添加分�
 const scopes={all:'全部',enabled:'已启用',disabled:'已停用',ungrouped:'未分组'} as const;
 type Operation=keyof typeof actions;
 
-export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids:string[])=>Promise<void>;close:()=>void}){
+export function RssBatchManager({feeds,changed,close,initialQuery=''}:{feeds:Feed[];changed:(ids:string[])=>Promise<void>;close:()=>void;initialQuery?:string}){
   const [scope,setScope]=useState<FeedScope>('all'),[selected,setSelected]=useState<Set<string>>(()=>new Set());
-  const [pending,setPending]=useState<{op:Operation;ids:string[];scope:FeedScope;groups:string[]}|null>(null);
+  const [query,setQuery]=useState(initialQuery);
+  const [pending,setPending]=useState<{op:Operation;ids:string[];scope:FeedScope;query:string;groups:string[]}|null>(null);
   const [group,setGroup]=useState(''),[result,setResult]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const saving=useRef(false);
-  const rows=useMemo(()=>sortFeeds(feeds).filter(f=>inFeedScope(f,scope)),[feeds,scope]);
+  const rows=useMemo(()=>sortFeeds(feeds).filter(f=>inFeedScope(f,scope,query)),[feeds,scope,query]);
   const groups=feedGroups(feeds),picked=rows.filter(f=>selected.has(f.id));
   if(scope.startsWith('group:')&&!groups.includes(scope.slice(6)))groups.push(scope.slice(6));
   useEffect(()=>{
@@ -31,15 +32,16 @@ export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids
   function ask(op:Operation){
     if(!picked.length)return;
     const existing=feedGroups(picked);
-    setPending({op,ids:picked.map(f=>f.id),scope,groups:existing});setGroup(op==='removeGroup'?existing[0]||'':'');setError('');
+    setPending({op,ids:picked.map(f=>f.id),scope,query,groups:existing});setGroup(op==='removeGroup'?existing[0]||'':'');setError('');
   }
+  function search(value:string){setQuery(value);setSelected(new Set());setResult('');setError('');}
   function cancel(){if(!saving.current){setPending(null);setError('');}}
   async function transfer(share:boolean){
     if(!picked.length||saving.current)return;
-    const ids=picked.map(feed=>feed.id),originalScope=scope;
+    const ids=picked.map(feed=>feed.id),originalScope=scope,originalQuery=query;
     saving.current=true;setBusy(true);setError('');setResult('');
     try{
-      const {feeds:current,skipped}=await selectedFeedSources(ids,originalScope);
+      const {feeds:current,skipped}=await selectedFeedSources(ids,originalScope,originalQuery);
       if(!current.length)throw new Error('所选订阅源已移除或移出当前范围，请重新选择');
       const file=feedExport(current),completed=share?await shareFile(file,'分享订阅源'):await saveFile(file.name,file.text);
       setResult(`${completed?(share?'已打开分享面板':'已导出'):(share?'已取消分享':'已取消导出')}：${current.length} 项，跳过 ${skipped} 项`);
@@ -48,11 +50,11 @@ export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids
   }
   async function apply(){
     if(!pending||saving.current)return;
-    const {op,ids,scope:originalScope}=pending;
+    const {op,ids,scope:originalScope,query:originalQuery}=pending;
     saving.current=true;setBusy(true);setError('');
     try{
       const ordering=op==='top'||op==='bottom';
-      const {changedIds,unchanged,skipped}=await (ordering?moveFeedSources(ids,originalScope,op):applyFeedBatch(ids,originalScope,op==='addGroup'||op==='removeGroup'?{type:op,group}:{type:op}));
+      const {changedIds,unchanged,skipped}=await (ordering?moveFeedSources(ids,originalScope,op,originalQuery):applyFeedBatch(ids,originalScope,op==='addGroup'||op==='removeGroup'?{type:op,group}:{type:op},originalQuery));
       setPending(null);setSelected(new Set());setResult(`${actions[op]}：已${ordering?'移动':'更新'} ${changedIds.length} 项，未变 ${unchanged} 项，跳过 ${skipped} 项`);
       try{await changed(changedIds);}catch{setError('操作已保存，列表刷新失败，请重新打开管理页。');}
     }catch(e){setError(e instanceof Error?e.message:String(e));}
@@ -61,6 +63,7 @@ export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids
   return <>
     <Modal title="批量管理订阅源" close={()=>{if(!saving.current)close();}} wide bodyClassName="rss-batch-manager">
       <div className="rss-batch-controls">
+        <div className="rss-source-search"><input type="search" aria-label="搜索订阅源" placeholder="搜索名称、地址或分组" value={query} disabled={busy} onChange={e=>search(e.target.value)}/><button disabled={!query||busy} onClick={()=>search('')}>清除搜索</button></div>
         <label className="rss-batch-scope">筛选范围 <select aria-label="管理筛选范围" value={scope} disabled={busy} onChange={e=>{setScope(e.target.value as FeedScope);setSelected(new Set());setResult('');setError('');}}>
           {Object.entries(scopes).map(([value,label])=><option key={value} value={value}>{label}</option>)}
           {groups.map(name=><option key={'group:'+name} value={'group:'+name}>分组：{name}</option>)}
@@ -75,13 +78,14 @@ export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids
         <div className="rss-batch-buttons"><button disabled={!picked.length||busy} onClick={()=>void transfer(false)}>导出所选</button><button disabled={!picked.length||busy} onClick={()=>void transfer(true)}>分享选中源</button></div>
       </div>
       {result&&<p role="status">{result}</p>}{error&&!pending&&<p role="alert">{error}</p>}
-      {!rows.length&&<p className="subtle">当前范围没有订阅源</p>}
+      {!rows.length&&<p className="subtle">{query.trim()?'当前范围没有匹配的订阅源':'当前范围没有订阅源'}</p>}
       {rows.map(feed=><label className="rss-batch-row" key={feed.id}><input type="checkbox" aria-label={'选择 '+feed.name+' '+feed.url} checked={selected.has(feed.id)} disabled={busy} onChange={()=>setSelected(old=>{const next=new Set(old);if(next.has(feed.id))next.delete(feed.id);else next.add(feed.id);return next;})}/>
         <span className="rss-source-description"><strong>{feed.name}</strong><small>{feed.url}</small><small>{feed.enabled===false?'已停用':'已启用'} · {feed.groups?.join(' · ')||'未分组'}</small></span>
       </label>)}
     </Modal>
     {pending&&<Modal title={actions[pending.op]} page={false} centered close={cancel} bodyClassName="rss-batch-confirm">
       <p>对选中的 {pending.ids.length} 个订阅源执行「{actions[pending.op]}」？</p>
+      {pending.query.trim()&&<p>搜索：{pending.query.trim()}。确认时跳过已不匹配的源。</p>}
       {(pending.op==='top'||pending.op==='bottom')&&<p>将所选源整体移到全部订阅源的{pending.op==='top'?'最前':'最后'}，保留所选源和其他源各自的相对顺序。筛选只限定选择范围。</p>}
       {pending.op==='addGroup'&&<label className="field">分组名称<input aria-label="要添加的分组" list="rss-batch-known-groups" value={group} disabled={busy} onChange={e=>setGroup(e.target.value)}/><datalist id="rss-batch-known-groups">{groups.map(g=><option key={g} value={g}/>)}</datalist></label>}
       {pending.op==='removeGroup'&&<label className="field">移除哪个分组<select aria-label="要移除的分组" value={group} disabled={busy} onChange={e=>setGroup(e.target.value)}>{pending.groups.map(g=><option key={g}>{g}</option>)}</select></label>}

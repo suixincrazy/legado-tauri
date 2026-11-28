@@ -21,9 +21,9 @@ const db = openDB('legado-reader', 5, { upgrade(database) {
   for (const name of ['books', 'sources', 'settings', 'records', 'feeds', 'sourceState','backups','rssFavorites']) if (!database.objectStoreNames.contains(name)) database.createObjectStore(name);
   database.createObjectStore('rssHistory').createIndex('readAt','readAt');
 } });
-export async function selectedFeedSources(ids:readonly string[],scope:FeedScope){
+export async function selectedFeedSources(ids:readonly string[],scope:FeedScope,query=''){
   const requested=new Set(ids),tx=(await db).transaction('feeds','readonly');
-  const feeds=sortFeeds(await tx.store.getAll()).filter(feed=>requested.has(feed.id)&&inFeedScope(feed,scope));
+  const feeds=sortFeeds(await tx.store.getAll()).filter(feed=>requested.has(feed.id)&&inFeedScope(feed,scope,query));
   await tx.done;return {feeds,skipped:requested.size-feeds.length};
 }
 export async function importFeedDocument(value:unknown,overwrite=false){
@@ -48,7 +48,7 @@ export async function saveFeedSettings(id:string,changes:Partial<Pick<Feed,'name
   if(!feed){await tx.done;throw new Error('订阅源已移除');}
   await tx.store.put({...feed,...patch},id);await tx.done;
 }
-export async function applyFeedBatch(ids:readonly string[],scope:FeedScope,action:FeedBatchAction){
+export async function applyFeedBatch(ids:readonly string[],scope:FeedScope,action:FeedBatchAction,query=''){
   const group='group' in action?action.group.trim():'';
   if('group' in action&&(!group||/[\r\n]/.test(group)))throw new Error('请输入一个分组名称');
   const changedIds:string[]=[];let unchanged=0,skipped=0;
@@ -56,7 +56,7 @@ export async function applyFeedBatch(ids:readonly string[],scope:FeedScope,actio
   try{
     for(const id of new Set(ids)){
       const feed:Feed|undefined=await tx.store.get(id);
-      if(!feed||!inFeedScope(feed,scope)){skipped++;continue;}
+      if(!feed||!inFeedScope(feed,scope,query)){skipped++;continue;}
       let next:Feed;
       if(action.type==='enable'||action.type==='disable'){
         const enabled=action.type==='enable';
@@ -76,10 +76,10 @@ export async function applyFeedBatch(ids:readonly string[],scope:FeedScope,actio
   }
   return {changedIds,unchanged,skipped};
 }
-export async function moveFeedSources(ids:readonly string[],scope:FeedScope,position:'top'|'bottom'){
+export async function moveFeedSources(ids:readonly string[],scope:FeedScope,position:'top'|'bottom',query=''){
   const requested=new Set(ids),tx=(await db).transaction('feeds','readwrite');
   try{
-    const current=sortFeeds(await tx.store.getAll()),selected=current.filter(feed=>requested.has(feed.id)&&inFeedScope(feed,scope));
+    const current=sortFeeds(await tx.store.getAll()),selected=current.filter(feed=>requested.has(feed.id)&&inFeedScope(feed,scope,query));
     const picked=new Set(selected.map(feed=>feed.id)),others=current.filter(feed=>!picked.has(feed.id));
     const next=position==='top'?[...selected,...others]:[...others,...selected];
     const changedIds=next.filter((feed,index)=>picked.has(feed.id)&&current[index].id!==feed.id).map(feed=>feed.id);
