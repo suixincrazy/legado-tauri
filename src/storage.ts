@@ -1,6 +1,7 @@
 import { openDB } from 'idb';
 import {validateRssHistory} from './rss-history';
 import {inFeedScope,sortFeeds,type FeedScope,type FeedBatchAction} from './rss-management';
+import {validateFeedDocument} from './rss-transfer';
 import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type FeedArticle,type RssFavorite} from './rss-favorites';
 import {sortBooks} from './bookshelf-model';
 import {originalRecordIdentity,readingRecordSnapshot} from './reading-records';
@@ -20,6 +21,26 @@ const db = openDB('legado-reader', 5, { upgrade(database) {
   for (const name of ['books', 'sources', 'settings', 'records', 'feeds', 'sourceState','backups','rssFavorites']) if (!database.objectStoreNames.contains(name)) database.createObjectStore(name);
   database.createObjectStore('rssHistory').createIndex('readAt','readAt');
 } });
+export async function selectedFeedSources(ids:readonly string[],scope:FeedScope){
+  const requested=new Set(ids),tx=(await db).transaction('feeds','readonly');
+  const feeds=sortFeeds(await tx.store.getAll()).filter(feed=>requested.has(feed.id)&&inFeedScope(feed,scope));
+  await tx.done;return {feeds,skipped:requested.size-feeds.length};
+}
+export async function importFeedDocument(value:unknown,overwrite=false){
+  const feeds=validateFeedDocument(value),tx=(await db).transaction('feeds','readwrite');
+  const changedIds:string[]=[];let added=0,replaced=0,skipped=0;
+  try{
+    for(const feed of feeds){
+      const existing:Feed|undefined=await tx.store.get(feed.id);
+      if(existing&&!overwrite){skipped++;continue;}
+      await tx.store.put(feed,feed.id);changedIds.push(feed.id);if(existing)replaced++;else added++;
+    }
+    await tx.done;return {changedIds,added,replaced,skipped};
+  }catch(error){
+    try{tx.abort();}catch{/* The database may already have aborted. */}
+    await tx.done.catch(()=>{});throw error;
+  }
+}
 export async function saveFeedSettings(id:string,changes:Partial<Pick<Feed,'name'|'enabled'|'groups'>>){
   const patch={...changes};
   if(patch.name!==undefined){patch.name=patch.name.trim();if(!patch.name)throw new Error('请输入订阅名称');}

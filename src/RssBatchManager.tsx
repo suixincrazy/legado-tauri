@@ -1,7 +1,10 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Feed} from './model';
 import {feedGroups,inFeedScope,sortFeeds,type FeedScope} from './rss-management';
-import {applyFeedBatch,moveFeedSources} from './storage';
+import {applyFeedBatch,moveFeedSources,selectedFeedSources} from './storage';
+import {feedExport} from './rss-transfer';
+import {saveFile} from './files';
+import {shareFile} from './sharing';
 import {Modal} from './ui';
 
 const actions={enable:'批量启用',disable:'批量停用',addGroup:'添加分组',removeGroup:'移除分组',top:'置顶所选',bottom:'置底所选'} as const;
@@ -31,6 +34,18 @@ export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids
     setPending({op,ids:picked.map(f=>f.id),scope,groups:existing});setGroup(op==='removeGroup'?existing[0]||'':'');setError('');
   }
   function cancel(){if(!saving.current){setPending(null);setError('');}}
+  async function transfer(share:boolean){
+    if(!picked.length||saving.current)return;
+    const ids=picked.map(feed=>feed.id),originalScope=scope;
+    saving.current=true;setBusy(true);setError('');setResult('');
+    try{
+      const {feeds:current,skipped}=await selectedFeedSources(ids,originalScope);
+      if(!current.length)throw new Error('所选订阅源已移除或移出当前范围，请重新选择');
+      const file=feedExport(current),completed=share?await shareFile(file,'分享订阅源'):await saveFile(file.name,file.text);
+      setResult(`${completed?(share?'已打开分享面板':'已导出'):(share?'已取消分享':'已取消导出')}：${current.length} 项，跳过 ${skipped} 项`);
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{saving.current=false;setBusy(false);}
+  }
   async function apply(){
     if(!pending||saving.current)return;
     const {op,ids,scope:originalScope}=pending;
@@ -57,6 +72,7 @@ export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids
           <button disabled={!picked.length||busy} onClick={()=>setSelected(new Set())}>清除选择</button>
         </div>
         <div className="rss-batch-buttons">{(Object.keys(actions) as Operation[]).map(op=><button key={op} disabled={!picked.length||busy||(op==='removeGroup'&&!picked.some(f=>f.groups?.length))} onClick={()=>ask(op)}>{actions[op]}</button>)}</div>
+        <div className="rss-batch-buttons"><button disabled={!picked.length||busy} onClick={()=>void transfer(false)}>导出所选</button><button disabled={!picked.length||busy} onClick={()=>void transfer(true)}>分享选中源</button></div>
       </div>
       {result&&<p role="status">{result}</p>}{error&&!pending&&<p role="alert">{error}</p>}
       {!rows.length&&<p className="subtle">当前范围没有订阅源</p>}
