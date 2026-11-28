@@ -880,7 +880,7 @@ md3,app/src/main/java/io/legado/app/ui/main/my/MyScreen.kt,74,MyRouteScreen,未�
 md3,app/src/main/java/io/legado/app/ui/main/my/MyScreen.kt,115,MyScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/my/MyScreen.kt,279,WebServiceSettingBlock,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/rss/RssScreen.kt,88,RssRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/main/rss/RssScreen.kt,168,RssScreen,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/main/rss/RssScreen.kt,168,RssScreen,仅管理入口及主页启用源分组筛选已通过浏览器及ARMv7验收（26112810）；其余未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/rss/RssScreen.kt,380,rssSourceMenuGroups,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/rss/RssScreen.kt,420,RssSourceGridItem,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/replace/edit/ReplaceEditScreen.kt,84,keyboardAsState,未逐页验收
@@ -916,7 +916,7 @@ md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,52
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,104,RssEditOptions,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,208,RssEditMenu,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/manage/RssSourceScreen.kt,59,RssSourceRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/rss/source/manage/RssSourceScreen.kt,78,RssSourceScreen,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/rss/source/manage/RssSourceScreen.kt,78,RssSourceScreen,仅单源编辑分组和启停及确认删除已通过浏览器及ARMv7验收（26112810）；其余未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/subscription/RuleSubScreen.kt,65,RuleSubRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/subscription/RuleSubScreen.kt,112,RuleSubScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/subscription/RuleSubScreen.kt,230,RuleSubEditDialog,未逐页验收
