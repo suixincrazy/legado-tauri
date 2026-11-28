@@ -107,6 +107,22 @@ export async function moveFeedSources(ids:readonly string[],scope:FeedScope,posi
     await tx.done.catch(()=>{});throw error;
   }
 }
+export async function removeFeedGroups(groups:readonly string[]){
+  if(groups.some(group=>!group.trim()||/[\r\n]/.test(group)))throw new Error('请输入一个分组名称');
+  const requested=new Set(groups),removed=new Set<string>(),changedIds:string[]=[];
+  const tx=(await db).transaction('feeds','readwrite');
+  try{
+    for(const feed of await tx.store.getAll() as Feed[]){
+      if(!feed.groups?.some(group=>requested.has(group)))continue;
+      for(const group of feed.groups)if(requested.has(group))removed.add(group);
+      await tx.store.put({...feed,groups:feed.groups.filter(group=>!requested.has(group))},feed.id);changedIds.push(feed.id);
+    }
+    await tx.done;return {changedIds,removedGroups:[...requested].filter(group=>removed.has(group)),missingGroups:[...requested].filter(group=>!removed.has(group))};
+  }catch(error){
+    try{tx.abort();}catch{/* The database may already have aborted. */}
+    await tx.done.catch(()=>{});throw error;
+  }
+}
 export async function changeFeedGroup(group:string,newGroup:string|null){
   const name=newGroup?.trim()??null;
   if(!group.trim()||/[\r\n]/.test(group)||(name!==null&&(!name||/[\r\n]/.test(name))))throw new Error('请输入一个分组名称');

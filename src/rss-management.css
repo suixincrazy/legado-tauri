@@ -16,6 +16,7 @@
 .rss-batch-row input{flex:none;width:20px;height:20px}
 .rss-batch-confirm{overflow-wrap:anywhere}.rss-batch-confirm .field input,.rss-batch-confirm .field select{width:100%;min-width:0}
 .rss-group-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rss-group-selection{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:44px}.rss-group-selection input{flex:none;width:20px;height:20px}
 .rss-group-confirm{overflow-wrap:anywhere}.rss-group-confirm .field input{width:100%;min-width:0;margin-top:4px}
 .rss-source-import{overflow-wrap:anywhere}.rss-import-overwrite{display:flex;align-items:center;gap:8px;min-height:44px}
 .rss-source-search{display:flex;align-items:center;gap:4px;margin:6px 0}.rss-source-search input{flex:1;min-width:0;width:100%}.rss-source-search button{flex:none;white-space:nowrap}
