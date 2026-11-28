@@ -19,7 +19,7 @@
 
 ## 界面基准
 
-26112906 本地订阅源搜索对照固定官方 RssSourceActivity.upSourceFlow/RssSourceDao.flowSearch，以及 MD3 RssSourceViewModel.filterData/RssSourceScreen。新版以自身 name、url、groups 做不区分大小写的字面匹配，并与精确组/启停范围相交。旧规则对象中的名称、分组和注释不参与搜索。搜索条件与稳定 ID 一起捕获，确认、导出和分享时重新检查；不提供远程文章搜索。547 项测试、生产构建和三尺寸浏览器通过，原生验收待完成。
+26112906 本地订阅源搜索对照固定官方 RssSourceActivity.upSourceFlow/RssSourceDao.flowSearch，以及 MD3 RssSourceViewModel.filterData/RssSourceScreen。新版以自身 name、url、groups 做不区分大小写的字面匹配，并与精确组/启停范围相交。旧规则对象中的名称、分组和注释不参与搜索。搜索条件与稳定 ID 一起捕获，确认、导出和分享时重新检查；不提供远程文章搜索。547 项测试、生产构建和三尺寸浏览器通过，ARMv7 升级、名称/地址/分组搜索、筛选与选择清理、系统 JSON 读回、分享选择器打开/取消、批量取消/确认、重启和系统 ZIP 往返通过。本版 ARM64/iOS 交互未验收。
 
 26112905 所选订阅源导出、分享与导入参考固定官方 RssSourceViewModel.saveToFile、RssSourceActivity 与 MD3 对应管理入口。新版使用自身版本化文档和稳定 ID；按当前范围重读最新字段，保留所有新版扩展，不映射成旧字段。导入默认保留已有记录，明确覆盖使用单一事务完整替换；535 项测试、生产构建和三尺寸浏览器验证通过；ARMv7 升级、系统 JSON 保存内容读回、分享选择器打开/取消、导入默认跳过及删除/改名后的明确覆盖、重启和系统 ZIP 往返通过。测试环境无分享接收应用，未发送；浏览器分享与文件选择采用替身。本版 ARM64/iOS 交互未验收。
 

@@ -34,7 +34,7 @@ legado,app/src/main/res/layout/activity_replace_rule.xml,LinearLayout,5,未逐�
 legado,app/src/main/res/layout/activity_rss_artivles.xml,LinearLayout,4,未逐页验收
 legado,app/src/main/res/layout/activity_rss_favorites.xml,LinearLayout,4,26112807三尺寸浏览器及ARMv7通过ARM64与iOS待验收
 legado,app/src/main/res/layout/activity_rss_read.xml,FrameLayout,6,未逐页验收
-legado,app/src/main/res/layout/activity_rss_source.xml,LinearLayout,5,未逐页验收
+legado,app/src/main/res/layout/activity_rss_source.xml,LinearLayout,5,本地搜索及筛选交集已通过浏览器和ARMv7验收（26112906）；其余界面未逐页验收
 legado,app/src/main/res/layout/activity_rss_source_debug.xml,androidx.constraintlayout.widget.ConstraintLayout,14,未逐页验收
 legado,app/src/main/res/layout/activity_rss_source_edit.xml,LinearLayout,24,未逐页验收
 legado,app/src/main/res/layout/activity_rule_sub.xml,LinearLayout,5,未逐页验收
