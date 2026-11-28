@@ -29,12 +29,13 @@ export function parseRuleSubscriptionImport(text:string,type:number):RuleSubscri
 }
 export function rssFeed(source:RssSource,existing?:Feed,preserve=false):Feed {
   const old=existing?.legacy;
-  const legacy=preserve&&existing?{...source,sourceName:existing.name,sourceGroup:old?.sourceGroup,enabled:old?.enabled??true,customOrder:old?.customOrder??0}:source;
-  return {id:source.sourceUrl,name:legacy.sourceName||source.sourceUrl,url:source.sourceUrl,legacy};
+  const legacy=preserve&&existing?{...source,sourceName:old?.sourceName??source.sourceName,sourceGroup:old?.sourceGroup,enabled:old?.enabled??true,customOrder:old?.customOrder??0}:source;
+  return {...existing,id:source.sourceUrl,name:preserve&&existing?existing.name:source.sourceName||source.sourceUrl,url:source.sourceUrl,legacy};
 }
 export function rssSourceSupport(feed:Feed) {
   const source=feed.legacy;
-  if(source?.enabled===false)return '订阅源已停用';
+  if(feed.enabled===false)return '订阅源已停用';
+  if(feed.enabled===undefined&&source?.enabled===false)return '导入的规则已停用';
   if(!/^https?:\/\//i.test(feed.url)||source?.singleUrl||['jsLib','header','loginUrl','loginUi','loginCheckJs','coverDecodeJs','sortUrl','ruleArticles','ruleNextPage','ruleTitle','rulePubDate','ruleDescription','ruleImage','ruleLink','ruleContent','nextContentUrl','contentWhitelist','contentBlacklist','shouldOverrideUrlLoading','injectJs','preloadJs','startHtml','startStyle','startJs'].some(key=>source?.[key]))return '规则已保存，暂不支持此订阅源的解析方式';
   return '';
 }

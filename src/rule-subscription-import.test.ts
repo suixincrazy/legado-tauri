@@ -20,7 +20,9 @@ it('rejects unsafe replacement IDs and wrong rule formats without silently round
 it('keeps plain RSS readable and marks disabled, dynamic and custom-rule feeds as unavailable for execution',()=>{
   const plain={id:'plain',url:'https://fixture.example.test/rss',name:'Plain'};
   expect(rssSourceSupport(plain)).toBe('');
+  expect(rssSourceSupport({...plain,enabled:false})).toContain('停用');
   expect(rssSourceSupport({...plain,legacy:{sourceUrl:plain.url,enabled:false}})).toContain('停用');
+  expect(rssSourceSupport({...plain,enabled:true,legacy:{sourceUrl:plain.url,enabled:false}})).toBe('');
   expect(rssSourceSupport({...plain,legacy:{sourceUrl:plain.url,ruleArticles:'@js:result'}})).toContain('暂不支持');
   expect(rssSourceSupport({...plain,url:'@js:result'})).toContain('暂不支持');
 });

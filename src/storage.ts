@@ -19,6 +19,13 @@ const db = openDB('legado-reader', 5, { upgrade(database) {
   for (const name of ['books', 'sources', 'settings', 'records', 'feeds', 'sourceState','backups','rssFavorites']) if (!database.objectStoreNames.contains(name)) database.createObjectStore(name);
   database.createObjectStore('rssHistory').createIndex('readAt','readAt');
 } });
+export async function saveFeedSettings(id:string,changes:Partial<Pick<Feed,'name'|'enabled'|'groups'>>){
+  const patch={...changes};
+  if(patch.name!==undefined){patch.name=patch.name.trim();if(!patch.name)throw new Error('请输入订阅名称');}
+  const tx=(await db).transaction('feeds','readwrite'),feed:Feed|undefined=await tx.store.get(id);
+  if(!feed){await tx.done;throw new Error('订阅源已移除');}
+  await tx.store.put({...feed,...patch},id);await tx.done;
+}
 export async function recordRssRead(article:FeedArticle){
   if(!article.url)return;
   const tx=(await db).transaction(['settings','rssHistory'],'readwrite');
@@ -208,7 +215,10 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   }
   for (const s of data.sources) if (!s || typeof s.bookSourceUrl !== 'string' || typeof s.bookSourceName !== 'string') throw new Error('备份书源损坏');
   for (const r of data.records) if (!r || typeof r.id !== 'string' || typeof r.seconds !== 'number' || !Number.isFinite(r.seconds) || r.seconds < 0) throw new Error('备份阅读记录损坏');
-  for (const f of data.feeds) if (!f || typeof f.id !== 'string' || typeof f.url !== 'string') throw new Error('备份订阅损坏');
+  for(const feed of data.feeds){
+    if(!feed||typeof feed.id!=='string'||typeof feed.url!=='string'||feed.name!==undefined&&typeof feed.name!=='string'||feed.enabled!==undefined&&typeof feed.enabled!=='boolean')throw new Error('备份订阅损坏');
+    if(feed.groups!==undefined&&(!Array.isArray(feed.groups)||feed.groups.some((g:unknown)=>typeof g!=='string'||!g.trim()||g.trim()!==g||/[\r\n]/.test(g))||new Set(feed.groups).size!==feed.groups.length))throw new Error('备份订阅分组损坏');
+  }
   if(data.rssFavorites!==undefined)validateFavorites(data.rssFavorites);
   if(data.rssHistory!==undefined)validateRssHistory(data.rssHistory);
   const prefs = { ...DEFAULT_SETTINGS, ...(typeof data.settings === 'object' && data.settings ? data.settings : {}) } as Settings;
