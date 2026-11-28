@@ -19,7 +19,7 @@
 
 ## 界面基准
 
-26112903 订阅源置顶/置底参考固定官方 RssSourceViewModel.topSource/bottomSource、RssSourceActivity 的所选菜单及 MD3 RssRepository.topSources/bottomSources。两个上游置顶时连续减小排序数值会反转所选块；新版保留当前块内顺序，将整块移到全局头尾，确认框说明筛选与全局顺序的关系。采用自身 order 字段与单一事务，实际位置未变时不写；最新分组/启停/规则及其他字段保留。513 项测试通过（含真实 JVM），1 项可选输入跳过，生产构建通过。390×844、834×1194、1194×834 浏览器验证管理页、批量页和确认框无溢出，置顶、筛选置底、取消保留选择、相对顺序、重新加载及新版 ZIP 恢复通过。原生平台验收进行中。
+26112903 订阅源置顶/置底参考固定官方 RssSourceViewModel.topSource/bottomSource、RssSourceActivity 的所选菜单及 MD3 RssRepository.topSources/bottomSources。两个上游置顶时连续减小排序数值会反转所选块；新版保留当前块内顺序，将整块移到全局头尾，确认框说明筛选与全局顺序的关系。采用自身 order 字段与单一事务，实际位置未变时不写；最新分组/启停/规则及其他字段保留。513 项测试通过（含真实 JVM），1 项可选输入跳过，生产构建通过。390×844、834×1194、1194×834 浏览器验证管理页、批量页和确认框无溢出，置顶、筛选置底、取消保留选择、相对顺序、重新加载及新版 ZIP 恢复通过。ARMv7 升级、单项/批量操作、取消、停用源、筛选全局移动、重启和系统 ZIP 往返通过；实际再次移动后恢复，再导出的新版完整载荷仅创建时间不同。原版格式不在范围内，本版 ARM64/iOS 交互未验收。
 
 订阅全局分组管理参考固定官方 GroupManageDialog、RssSourceViewModel.upGroup 和 renameGroupExact，以及 MD3 RssSourceScreen、RssSourceViewModel 和 RssRepository。新版直接操作自身 groups 数组，精确匹配并保留其他组顺序，重命名到已有组合并去重；同名操作不写数据。确认按提交时最新的所有成员执行，包含停用源，并使用单一事务。497 项测试、生产构建、三尺寸浏览器及 ARMv7 升级、空名称、同名不变、合并说明和取消/确认、筛选回退、重启与系统 ZIP 恢复通过。实际再次移组后恢复自己的 ZIP，再次导出的新版完整载荷仅创建时间不同；本版 ARM64/iOS 交互未验收。原版存储格式不在范围内。
 

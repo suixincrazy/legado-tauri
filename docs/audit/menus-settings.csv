@@ -446,15 +446,15 @@ legado,menu,app/src/main/res/menu/rss_source.xml,menu_import_default,导入默�
 legado,menu,app/src/main/res/menu/rss_source.xml,menu_help,帮助,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/rss_source_debug.xml,menu_list_src,列表源码,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/rss_source_debug.xml,menu_content_src,正文源码,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/rss_source_item.xml,menu_top,置顶,,,,未逐项验收,,
-legado,menu,app/src/main/res/menu/rss_source_item.xml,menu_bottom,置底,,,,未逐项验收,,
+legado,menu,app/src/main/res/menu/rss_source_item.xml,menu_top,置顶,,,,已实现浏览器及ARMv7验收,RssSourceManager.tsx;RssBatchManager.tsx;rss-management.ts;storage.ts,26112903;513 tests;three viewports;stable block order;filtered global move;cancel;disabled sources;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
+legado,menu,app/src/main/res/menu/rss_source_item.xml,menu_bottom,置底,,,,已实现浏览器及ARMv7验收,RssSourceManager.tsx;RssBatchManager.tsx;rss-management.ts;storage.ts,26112903;513 tests;three viewports;stable block order;filtered global move;cancel;disabled sources;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/rss_source_item.xml,menu_del,删除,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_enable_selection,启用所选,,,never,已实现浏览器及ARMv7验收,RssBatchManager.tsx;rss-management.ts;storage.ts,26112901;483 tests;three viewports;scoped selection;cancel;exact group;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_disable_selection,禁用所选,,,never,已实现浏览器及ARMv7验收,RssBatchManager.tsx;rss-management.ts;storage.ts,26112901;483 tests;three viewports;scoped selection;cancel;exact group;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_add_group,添加分组,,,never,已实现浏览器及ARMv7验收,RssBatchManager.tsx;rss-management.ts;storage.ts,26112901;483 tests;three viewports;scoped selection;cancel;exact group;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_remove_group,移除分组,,,never,已实现浏览器及ARMv7验收,RssBatchManager.tsx;rss-management.ts;storage.ts,26112901;483 tests;three viewports;scoped selection;cancel;exact group;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
-legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_top_sel,置顶所选,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_bottom_sel,置底所选,,,never,未逐项验收,,
+legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_top_sel,置顶所选,,,never,已实现浏览器及ARMv7验收,RssSourceManager.tsx;RssBatchManager.tsx;rss-management.ts;storage.ts,26112903;513 tests;three viewports;stable block order;filtered global move;cancel;disabled sources;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
+legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_bottom_sel,置底所选,,,never,已实现浏览器及ARMv7验收,RssSourceManager.tsx;RssBatchManager.tsx;rss-management.ts;storage.ts,26112903;513 tests;three viewports;stable block order;filtered global move;cancel;disabled sources;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_export_selection,导出所选,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_share_source,分享选中源,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_check_selected_interval,选中所选区间,,,never,未逐项验收,,
