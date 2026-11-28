@@ -1,5 +1,6 @@
 import { openDB } from 'idb';
 import {validateRssHistory} from './rss-history';
+import {inFeedScope,type FeedScope,type FeedBatchAction} from './rss-management';
 import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type FeedArticle,type RssFavorite} from './rss-favorites';
 import {sortBooks} from './bookshelf-model';
 import {originalRecordIdentity,readingRecordSnapshot} from './reading-records';
@@ -25,6 +26,34 @@ export async function saveFeedSettings(id:string,changes:Partial<Pick<Feed,'name
   const tx=(await db).transaction('feeds','readwrite'),feed:Feed|undefined=await tx.store.get(id);
   if(!feed){await tx.done;throw new Error('订阅源已移除');}
   await tx.store.put({...feed,...patch},id);await tx.done;
+}
+export async function applyFeedBatch(ids:readonly string[],scope:FeedScope,action:FeedBatchAction){
+  const group='group' in action?action.group.trim():'';
+  if('group' in action&&(!group||/[\r\n]/.test(group)))throw new Error('请输入一个分组名称');
+  const changedIds:string[]=[];let unchanged=0,skipped=0;
+  const tx=(await db).transaction('feeds','readwrite');
+  try{
+    for(const id of new Set(ids)){
+      const feed:Feed|undefined=await tx.store.get(id);
+      if(!feed||!inFeedScope(feed,scope)){skipped++;continue;}
+      let next:Feed;
+      if(action.type==='enable'||action.type==='disable'){
+        const enabled=action.type==='enable';
+        if((feed.enabled!==false)===enabled){unchanged++;continue;}
+        next={...feed,enabled};
+      }else{
+        const groups=feed.groups||[],add=action.type==='addGroup';
+        if(groups.includes(group)===add){unchanged++;continue;}
+        next={...feed,groups:add?[...groups,group]:groups.filter(name=>name!==group)};
+      }
+      await tx.store.put(next,id);changedIds.push(id);
+    }
+    await tx.done;
+  }catch(error){
+    try{tx.abort();}catch{/* The database may already have aborted. */}
+    await tx.done.catch(()=>{});throw error;
+  }
+  return {changedIds,unchanged,skipped};
 }
 export async function recordRssRead(article:FeedArticle){
   if(!article.url)return;

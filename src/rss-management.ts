@@ -5,3 +5,15 @@ export function feedGroups(feeds:Feed[]){return [...new Set(feeds.flatMap(feed=>
 export function visibleFeeds(feeds:Feed[],group='all'){
   return feeds.filter(feed=>feed.enabled!==false&&(group==='all'||(group==='ungrouped'?!feed.groups?.length:group.startsWith('group:')&&feed.groups?.includes(group.slice(6)))));
 }
+
+export type FeedScope='all'|'enabled'|'disabled'|'ungrouped'|`group:${string}`;
+export type FeedBatchAction={type:'enable'|'disable'}|{type:'addGroup'|'removeGroup';group:string};
+export function inFeedScope(feed:Feed,scope:FeedScope){
+  switch(scope){
+    case 'all':return true;
+    case 'enabled':return feed.enabled!==false;
+    case 'disabled':return feed.enabled===false;
+    case 'ungrouped':return !feed.groups?.length;
+    default:return feed.groups?.includes(scope.slice(6))===true;
+  }
+}

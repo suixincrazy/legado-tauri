@@ -8,3 +8,10 @@
 .rss-source-actions label{display:flex;align-items:center;gap:6px;min-height:44px;white-space:nowrap}
 .rss-source-editor .field{display:block;margin-bottom:14px}
 .rss-source-editor input,.rss-source-editor textarea{display:block;width:100%;margin-top:4px}
+.rss-batch-controls{position:sticky;top:0;z-index:1;background:var(--surface);border-bottom:1px solid var(--line);padding:6px 0}
+.rss-batch-scope,.rss-batch-buttons,.rss-batch-row{display:flex;align-items:center;gap:8px}
+.rss-batch-scope{white-space:nowrap}.rss-batch-scope select{flex:1;min-width:0}
+.rss-batch-buttons{flex-wrap:wrap;gap:4px}.rss-batch-buttons button{min-height:40px;padding:4px 8px}
+.rss-batch-row{min-height:52px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rss-batch-row input{flex:none;width:20px;height:20px}
+.rss-batch-confirm{overflow-wrap:anywhere}.rss-batch-confirm .field input,.rss-batch-confirm .field select{width:100%;min-width:0}
