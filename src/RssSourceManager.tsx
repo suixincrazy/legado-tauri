@@ -1,9 +1,9 @@
 import {useRef,useState} from 'react';
-import {Pencil,Rss,Trash2} from 'lucide-react';
+import {ChevronsUp,ChevronsDown,Pencil,Rss,Trash2} from 'lucide-react';
 import type {Feed} from './model';
 import {Modal,IconButton} from './ui';
-import {saveFeedSettings,remove} from './storage';
-import {parseFeedGroups,visibleFeeds} from './rss-management';
+import {saveFeedSettings,remove,moveFeedSources} from './storage';
+import {parseFeedGroups,visibleFeeds,sortFeeds} from './rss-management';
 import {rssSourceSupport} from './rule-subscription-import';
 import {RssBatchManager} from './RssBatchManager';
 import {RssGroupManager} from './RssGroupManager';
@@ -26,12 +26,23 @@ export function RssSourceManager({feeds,changed,close,notify}:{feeds:Feed[];chan
     try{await work();await changed([id]);done();}catch(error){setError(error instanceof Error?error.message:String(error));}
     finally{writing.current=false;setBusy(false);}
   }
+  async function move(id:string,position:'top'|'bottom'){
+    if(writing.current)return;writing.current=true;setBusy(true);setError('');
+    try{
+      const {changedIds,skipped}=await moveFeedSources([id],'all',position);
+      notify(skipped?'订阅源已移除':changedIds.length?`已${position==='top'?'置顶':'置底'}订阅源`:'顺序未变');
+      try{await changed(changedIds);}catch{setError('顺序已保存，列表刷新失败，请重新打开管理页。');}
+    }catch(error){setError(error instanceof Error?error.message:String(error));}
+    finally{writing.current=false;setBusy(false);}
+  }
   return <>
     <Modal title="订阅源管理" close={()=>{if(!writing.current)close();}} wide bodyClassName="rss-source-manager" actions={<><button disabled={busy} onClick={()=>setGroupManager(true)}>分组管理</button><button disabled={busy} onClick={()=>setBatch(true)}>批量管理</button></>}>
       {error&&!edit&&!deleting&&<p role="alert">{error}</p>}
-      {!feeds.length?<div className="legado-empty">没有订阅源</div>:feeds.map(feed=><div className="rss-managed-source" key={feed.id}>
+      {!feeds.length?<div className="legado-empty">没有订阅源</div>:sortFeeds(feeds).map(feed=><div className="rss-managed-source" key={feed.id}>
         <div className="rss-source-description"><strong>{feed.name}</strong><small>{feed.url}</small><small>{feed.groups?.join(' · ')||'未分组'}</small>{rssSourceSupport(feed)&&<small>{rssSourceSupport(feed)}</small>}</div>
         <div className="rss-source-actions"><label><input type="checkbox" aria-label={'启用订阅 '+feed.name} checked={feed.enabled!==false} disabled={busy} onChange={e=>{const enabled=e.target.checked;void change(feed.id,()=>saveFeedSettings(feed.id,{enabled}),()=>notify(enabled?'已启用订阅':'已停用订阅'));}}/>主页启用</label>
+          <IconButton label={'置顶订阅 '+feed.name+' '+feed.url} disabled={busy} onClick={()=>void move(feed.id,'top')}><ChevronsUp/></IconButton>
+          <IconButton label={'置底订阅 '+feed.name+' '+feed.url} disabled={busy} onClick={()=>void move(feed.id,'bottom')}><ChevronsDown/></IconButton>
           <IconButton label={'编辑订阅 '+feed.name} disabled={busy} onClick={()=>{setError('');setEdit({id:feed.id,name:feed.name||feed.url,groups:feed.groups?.join('\n')||''});}}><Pencil/></IconButton>
           <IconButton label={'删除订阅 '+feed.name} disabled={busy} onClick={()=>{setError('');setDeleting(feed);}}><Trash2/></IconButton>
         </div>

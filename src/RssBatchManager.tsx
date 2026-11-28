@@ -1,10 +1,10 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Feed} from './model';
-import {feedGroups,inFeedScope,type FeedBatchAction,type FeedScope} from './rss-management';
-import {applyFeedBatch} from './storage';
+import {feedGroups,inFeedScope,sortFeeds,type FeedScope} from './rss-management';
+import {applyFeedBatch,moveFeedSources} from './storage';
 import {Modal} from './ui';
 
-const actions={enable:'批量启用',disable:'批量停用',addGroup:'添加分组',removeGroup:'移除分组'} as const;
+const actions={enable:'批量启用',disable:'批量停用',addGroup:'添加分组',removeGroup:'移除分组',top:'置顶所选',bottom:'置底所选'} as const;
 const scopes={all:'全部',enabled:'已启用',disabled:'已停用',ungrouped:'未分组'} as const;
 type Operation=keyof typeof actions;
 
@@ -13,7 +13,7 @@ export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids
   const [pending,setPending]=useState<{op:Operation;ids:string[];scope:FeedScope;groups:string[]}|null>(null);
   const [group,setGroup]=useState(''),[result,setResult]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const saving=useRef(false);
-  const rows=useMemo(()=>feeds.filter(f=>inFeedScope(f,scope)),[feeds,scope]);
+  const rows=useMemo(()=>sortFeeds(feeds).filter(f=>inFeedScope(f,scope)),[feeds,scope]);
   const groups=feedGroups(feeds),picked=rows.filter(f=>selected.has(f.id));
   if(scope.startsWith('group:')&&!groups.includes(scope.slice(6)))groups.push(scope.slice(6));
   useEffect(()=>{
@@ -29,11 +29,11 @@ export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids
   async function apply(){
     if(!pending||saving.current)return;
     const {op,ids,scope:originalScope}=pending;
-    const action:FeedBatchAction=op==='addGroup'||op==='removeGroup'?{type:op,group}:{type:op};
     saving.current=true;setBusy(true);setError('');
     try{
-      const {changedIds,unchanged,skipped}=await applyFeedBatch(ids,originalScope,action);
-      setPending(null);setSelected(new Set());setResult(`${actions[op]}：已更新 ${changedIds.length} 项，未变 ${unchanged} 项，跳过 ${skipped} 项`);
+      const ordering=op==='top'||op==='bottom';
+      const {changedIds,unchanged,skipped}=await (ordering?moveFeedSources(ids,originalScope,op):applyFeedBatch(ids,originalScope,op==='addGroup'||op==='removeGroup'?{type:op,group}:{type:op}));
+      setPending(null);setSelected(new Set());setResult(`${actions[op]}：已${ordering?'移动':'更新'} ${changedIds.length} 项，未变 ${unchanged} 项，跳过 ${skipped} 项`);
       try{await changed(changedIds);}catch{setError('操作已保存，列表刷新失败，请重新打开管理页。');}
     }catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{saving.current=false;setBusy(false);}
@@ -60,6 +60,7 @@ export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids
     </Modal>
     {pending&&<Modal title={actions[pending.op]} page={false} centered close={cancel} bodyClassName="rss-batch-confirm">
       <p>对选中的 {pending.ids.length} 个订阅源执行「{actions[pending.op]}」？</p>
+      {(pending.op==='top'||pending.op==='bottom')&&<p>将所选源整体移到全部订阅源的{pending.op==='top'?'最前':'最后'}，保留所选源和其他源各自的相对顺序。筛选只限定选择范围。</p>}
       {pending.op==='addGroup'&&<label className="field">分组名称<input aria-label="要添加的分组" list="rss-batch-known-groups" value={group} disabled={busy} onChange={e=>setGroup(e.target.value)}/><datalist id="rss-batch-known-groups">{groups.map(g=><option key={g} value={g}/>)}</datalist></label>}
       {pending.op==='removeGroup'&&<label className="field">移除哪个分组<select aria-label="要移除的分组" value={group} disabled={busy} onChange={e=>setGroup(e.target.value)}>{pending.groups.map(g=><option key={g}>{g}</option>)}</select></label>}
       {error&&<p role="alert">{error}</p>}

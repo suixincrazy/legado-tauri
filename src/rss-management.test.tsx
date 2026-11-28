@@ -23,7 +23,7 @@ afterEach(async()=>{await unmount?.();unmount=undefined;vi.unstubAllGlobals();})
 async function seed(){await storage.put('feeds',a.id,a);await storage.put('feeds',b.id,b);}
 it('shows unconfigured sources without writing defaults and keeps reserved-looking groups distinct',async()=>{
   const rows=[a,b,{...a,id:'hidden',enabled:false,groups:['Only disabled']},{...b,id:'named',groups:['未分组','全部']}];
-  expect(visibleFeeds(rows).map(f=>f.id)).toEqual([a.id,b.id,'named']);expect(visibleFeeds(rows,'ungrouped')).toEqual([a]);
+  expect(visibleFeeds(rows).map(f=>f.id)).toEqual(['named',a.id,b.id]);expect(visibleFeeds(rows,'ungrouped')).toEqual([a]);
   expect(visibleFeeds(rows,'group:未分组').map(f=>f.id)).toEqual(['named']);expect(feedGroups(visibleFeeds(rows))).not.toContain('Only disabled');
   expect(parseFeedGroups(' News \nScience\r\nNews\n \n')).toEqual(['News','Science']);expect(a).not.toHaveProperty('enabled');
 });
@@ -111,6 +111,14 @@ it('opens global group management and falls back from renamed or removed home fi
   await f.choose('group:Daily');await f.manager();await f.click('分组管理');await f.click('移除分组 Daily');await f.click('确认移除分组');
   await f.wait(()=>expect(f.host.textContent).toContain('没有订阅分组'));await f.close();await f.close();
   expect((f.host.querySelector('[aria-label="订阅分组"]') as HTMLSelectElement).value).toBe('all');await f.choose('ungrouped');expect(f.list()).toEqual([a.name,b.name]);expect(fetchText).not.toHaveBeenCalled();
+});
+it('refreshes home and filtered order after individual and batch moves without fetching articles',async()=>{
+  const f=await app();await f.manager();await f.click('置顶订阅 Public B '+b.url);
+  await f.wait(()=>expect([...f.host.querySelectorAll('.rss-managed-source strong')].map(n=>n.textContent)).toEqual([b.name,a.name]));
+  await f.close();expect(f.list()).toEqual([b.name,a.name]);await f.choose('group:News');expect(f.list()).toEqual([b.name]);
+  await f.manager();await f.click('批量管理');await f.click('选择 Public B '+b.url);await f.click('置底所选');await f.click('确认置底所选');
+  await f.wait(()=>expect(f.host.textContent).toContain('已移动 1 项'));await f.close();await f.close();expect(f.list()).toEqual([b.name]);
+  await f.choose('all');expect(f.list()).toEqual([a.name,b.name]);expect(fetchText).not.toHaveBeenCalled();
 });
 it('switches groups during a pending request and ignores both its failure and its loading indicator',async()=>{
   const f=await app();let reject!:(reason:Error)=>void;

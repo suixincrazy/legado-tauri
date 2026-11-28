@@ -1,6 +1,6 @@
 import { openDB } from 'idb';
 import {validateRssHistory} from './rss-history';
-import {inFeedScope,type FeedScope,type FeedBatchAction} from './rss-management';
+import {inFeedScope,sortFeeds,type FeedScope,type FeedBatchAction} from './rss-management';
 import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type FeedArticle,type RssFavorite} from './rss-favorites';
 import {sortBooks} from './bookshelf-model';
 import {originalRecordIdentity,readingRecordSnapshot} from './reading-records';
@@ -54,6 +54,22 @@ export async function applyFeedBatch(ids:readonly string[],scope:FeedScope,actio
     await tx.done.catch(()=>{});throw error;
   }
   return {changedIds,unchanged,skipped};
+}
+export async function moveFeedSources(ids:readonly string[],scope:FeedScope,position:'top'|'bottom'){
+  const requested=new Set(ids),tx=(await db).transaction('feeds','readwrite');
+  try{
+    const current=sortFeeds(await tx.store.getAll()),selected=current.filter(feed=>requested.has(feed.id)&&inFeedScope(feed,scope));
+    const picked=new Set(selected.map(feed=>feed.id)),others=current.filter(feed=>!picked.has(feed.id));
+    const next=position==='top'?[...selected,...others]:[...others,...selected];
+    const changedIds=next.filter((feed,index)=>picked.has(feed.id)&&current[index].id!==feed.id).map(feed=>feed.id);
+    if(changedIds.length){
+      for(const [order,feed] of next.entries())if(feed.order!==order)await tx.store.put({...feed,order},feed.id);
+    }
+    await tx.done;return {changedIds,unchanged:selected.length-changedIds.length,skipped:requested.size-selected.length};
+  }catch(error){
+    try{tx.abort();}catch{/* The database may already have aborted. */}
+    await tx.done.catch(()=>{});throw error;
+  }
 }
 export async function changeFeedGroup(group:string,newGroup:string|null){
   const name=newGroup?.trim()??null;
@@ -268,6 +284,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   for(const feed of data.feeds){
     if(!feed||typeof feed.id!=='string'||typeof feed.url!=='string'||feed.name!==undefined&&typeof feed.name!=='string'||feed.enabled!==undefined&&typeof feed.enabled!=='boolean')throw new Error('备份订阅损坏');
     if(feed.groups!==undefined&&(!Array.isArray(feed.groups)||feed.groups.some((g:unknown)=>typeof g!=='string'||!g.trim()||g.trim()!==g||/[\r\n]/.test(g))||new Set(feed.groups).size!==feed.groups.length))throw new Error('备份订阅分组损坏');
+    if(feed.order!==undefined&&(!Number.isSafeInteger(feed.order)||feed.order<0))throw new Error('备份订阅顺序损坏');
   }
   if(data.rssFavorites!==undefined)validateFavorites(data.rssFavorites);
   if(data.rssHistory!==undefined)validateRssHistory(data.rssHistory);
