@@ -1,13 +1,13 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Feed} from './model';
 import {feedGroups,inFeedScope,sortFeeds,type FeedScope} from './rss-management';
-import {applyFeedBatch,moveFeedSources,selectedFeedSources} from './storage';
+import {applyFeedBatch,deleteFeedSources,moveFeedSources,selectedFeedSources} from './storage';
 import {feedExport} from './rss-transfer';
 import {saveFile} from './files';
 import {shareFile} from './sharing';
 import {Modal} from './ui';
 
-const actions={enable:'批量启用',disable:'批量停用',addGroup:'添加分组',removeGroup:'移除分组',top:'置顶所选',bottom:'置底所选'} as const;
+const actions={enable:'批量启用',disable:'批量停用',addGroup:'添加分组',removeGroup:'移除分组',top:'置顶所选',bottom:'置底所选',delete:'删除所选'} as const;
 const scopes={all:'全部',enabled:'已启用',disabled:'已停用',ungrouped:'未分组'} as const;
 type Operation=keyof typeof actions;
 
@@ -54,8 +54,9 @@ export function RssBatchManager({feeds,changed,close,initialQuery=''}:{feeds:Fee
     saving.current=true;setBusy(true);setError('');
     try{
       const ordering=op==='top'||op==='bottom';
-      const {changedIds,unchanged,skipped}=await (ordering?moveFeedSources(ids,originalScope,op,originalQuery):applyFeedBatch(ids,originalScope,op==='addGroup'||op==='removeGroup'?{type:op,group}:{type:op},originalQuery));
-      setPending(null);setSelected(new Set());setResult(`${actions[op]}：已${ordering?'移动':'更新'} ${changedIds.length} 项，未变 ${unchanged} 项，跳过 ${skipped} 项`);
+      const outcome=await (op==='delete'?deleteFeedSources(ids,originalScope,originalQuery):ordering?moveFeedSources(ids,originalScope,op,originalQuery):applyFeedBatch(ids,originalScope,op==='addGroup'||op==='removeGroup'?{type:op,group}:{type:op},originalQuery));
+      const {changedIds,skipped}=outcome;
+      setPending(null);setSelected(new Set());setResult(op==='delete'?`已删除 ${changedIds.length} 项，跳过 ${skipped} 项`:`${actions[op]}：已${ordering?'移动':'更新'} ${changedIds.length} 项，未变 ${'unchanged' in outcome?outcome.unchanged:0} 项，跳过 ${skipped} 项`);
       try{await changed(changedIds);}catch{setError('操作已保存，列表刷新失败，请重新打开管理页。');}
     }catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{saving.current=false;setBusy(false);}
@@ -74,7 +75,7 @@ export function RssBatchManager({feeds,changed,close,initialQuery=''}:{feeds:Fee
           <button disabled={!picked.length||busy} onClick={selectInterval} title="补选当前列表中首尾已选项之间的订阅源">选中所选区间</button>
           <button disabled={!picked.length||busy} onClick={()=>setSelected(new Set())}>清除选择</button>
         </div>
-        <div className="rss-batch-buttons">{(Object.keys(actions) as Operation[]).map(op=><button key={op} disabled={!picked.length||busy||(op==='removeGroup'&&!picked.some(f=>f.groups?.length))} onClick={()=>ask(op)}>{actions[op]}</button>)}</div>
+        <div className="rss-batch-buttons">{(Object.keys(actions) as Operation[]).map(op=><button key={op} className={op==='delete'?'danger-button':undefined} disabled={!picked.length||busy||(op==='removeGroup'&&!picked.some(f=>f.groups?.length))} onClick={()=>ask(op)}>{actions[op]}</button>)}</div>
         <div className="rss-batch-buttons"><button disabled={!picked.length||busy} onClick={()=>void transfer(false)}>导出所选</button><button disabled={!picked.length||busy} onClick={()=>void transfer(true)}>分享选中源</button></div>
       </div>
       {result&&<p role="status">{result}</p>}{error&&!pending&&<p role="alert">{error}</p>}
@@ -85,12 +86,13 @@ export function RssBatchManager({feeds,changed,close,initialQuery=''}:{feeds:Fee
     </Modal>
     {pending&&<Modal title={actions[pending.op]} page={false} centered close={cancel} bodyClassName="rss-batch-confirm">
       <p>对选中的 {pending.ids.length} 个订阅源执行「{actions[pending.op]}」？</p>
+      {pending.op==='delete'&&<><p>筛选范围：{pending.scope.startsWith('group:')?'分组：'+pending.scope.slice(6):scopes[pending.scope as keyof typeof scopes]}。已删除或移出原范围的源将跳过。</p><p>只删除所选订阅源，已保存的文章收藏和阅读历史会保留。删除后可从备份恢复。</p></>}
       {pending.query.trim()&&<p>搜索：{pending.query.trim()}。确认时跳过已不匹配的源。</p>}
       {(pending.op==='top'||pending.op==='bottom')&&<p>将所选源整体移到全部订阅源的{pending.op==='top'?'最前':'最后'}，保留所选源和其他源各自的相对顺序。筛选只限定选择范围。</p>}
       {pending.op==='addGroup'&&<label className="field">分组名称<input aria-label="要添加的分组" list="rss-batch-known-groups" value={group} disabled={busy} onChange={e=>setGroup(e.target.value)}/><datalist id="rss-batch-known-groups">{groups.map(g=><option key={g} value={g}/>)}</datalist></label>}
       {pending.op==='removeGroup'&&<label className="field">移除哪个分组<select aria-label="要移除的分组" value={group} disabled={busy} onChange={e=>setGroup(e.target.value)}>{pending.groups.map(g=><option key={g}>{g}</option>)}</select></label>}
       {error&&<p role="alert">{error}</p>}
-      <div className="favorite-controls"><button disabled={busy} onClick={cancel}>取消</button><button className="primary" disabled={busy||((pending.op==='addGroup'||pending.op==='removeGroup')&&!group.trim())} onClick={()=>void apply()}>确认{actions[pending.op]}</button></div>
+      <div className="favorite-controls"><button disabled={busy} onClick={cancel}>取消</button><button className={pending.op==='delete'?'danger-button':'primary'} disabled={busy||((pending.op==='addGroup'||pending.op==='removeGroup')&&!group.trim())} onClick={()=>void apply()}>确认{actions[pending.op]}</button></div>
     </Modal>}
   </>;
 }

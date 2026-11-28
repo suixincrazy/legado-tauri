@@ -26,6 +26,21 @@ export async function selectedFeedSources(ids:readonly string[],scope:FeedScope,
   const feeds=sortFeeds(await tx.store.getAll()).filter(feed=>requested.has(feed.id)&&inFeedScope(feed,scope,query));
   await tx.done;return {feeds,skipped:requested.size-feeds.length};
 }
+export async function deleteFeedSources(ids:readonly string[],scope:FeedScope,query=''){
+  const changedIds:string[]=[];let skipped=0;
+  const tx=(await db).transaction('feeds','readwrite');
+  try{
+    for(const id of new Set(ids)){
+      const feed:Feed|undefined=await tx.store.get(id);
+      if(!feed||!inFeedScope(feed,scope,query)){skipped++;continue;}
+      await tx.store.delete(id);changedIds.push(id);
+    }
+    await tx.done;return {changedIds,skipped};
+  }catch(error){
+    try{tx.abort();}catch{/* The database may already have aborted. */}
+    await tx.done.catch(()=>{});throw error;
+  }
+}
 export async function importFeedDocument(value:unknown,overwrite=false){
   const feeds=validateFeedDocument(value),tx=(await db).transaction('feeds','readwrite');
   const changedIds:string[]=[];let added=0,replaced=0,skipped=0;
