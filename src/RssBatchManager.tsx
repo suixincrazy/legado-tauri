@@ -20,6 +20,11 @@ export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids
     const visible=new Set(rows.map(f=>f.id));
     setSelected(old=>[...old].every(id=>visible.has(id))?old:new Set([...old].filter(id=>visible.has(id))));
   },[rows]);
+  function selectInterval(){
+    const positions=rows.flatMap((feed,index)=>selected.has(feed.id)?[index]:[]);
+    if(!positions.length)return;
+    setSelected(new Set(rows.slice(positions[0],positions[positions.length-1]+1).map(feed=>feed.id)));
+  }
   function ask(op:Operation){
     if(!picked.length)return;
     const existing=feedGroups(picked);
@@ -48,6 +53,7 @@ export function RssBatchManager({feeds,changed,close}:{feeds:Feed[];changed:(ids
         <div className="rss-batch-buttons"><strong>已选 {picked.length} / {rows.length}</strong>
           <button disabled={!rows.length||busy} onClick={()=>setSelected(new Set(rows.map(f=>f.id)))}>全选当前列表</button>
           <button disabled={!rows.length||busy} onClick={()=>setSelected(new Set(rows.filter(f=>!selected.has(f.id)).map(f=>f.id)))}>反选</button>
+          <button disabled={!picked.length||busy} onClick={selectInterval} title="补选当前列表中首尾已选项之间的订阅源">选中所选区间</button>
           <button disabled={!picked.length||busy} onClick={()=>setSelected(new Set())}>清除选择</button>
         </div>
         <div className="rss-batch-buttons">{(Object.keys(actions) as Operation[]).map(op=><button key={op} disabled={!picked.length||busy||(op==='removeGroup'&&!picked.some(f=>f.groups?.length))} onClick={()=>ask(op)}>{actions[op]}</button>)}</div>

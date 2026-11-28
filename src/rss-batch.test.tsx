@@ -6,7 +6,7 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import type {Feed} from './model';
 import {newBook} from './model';
 import {RssBatchManager} from './RssBatchManager';
-import {applyFeedBatch,all,put,remove,saveFeedSettings,backup,restore,saveRssFavorite,recordRssRead} from './storage';
+import {applyFeedBatch,all,put,remove,saveFeedSettings,moveFeedSources,backup,restore,saveRssFavorite,recordRssRead} from './storage';
 import {createBackupArchive,defaultContent,readBackupArchive} from './backup-archive';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
@@ -111,4 +111,58 @@ it('prunes stale selections, captures confirmation IDs and reports missing selec
 it('reports a committed change when refreshing the parent list fails without offering a repeated confirmation',async()=>{
   const f=await view(true);await f.click(f.choice(a));await f.click('批量停用');await f.click('确认批量停用');
   await f.wait(()=>expect(f.host.textContent).toContain('操作已保存，列表刷新失败'));expect((await feeds())[0].enabled).toBe(false);expect(f.element('确认批量停用')).toBeUndefined();
+});
+
+const intervalRows:Feed[]=[
+  {...a,order:5,groups:['Range']},{...b,order:1,groups:['Range']},{...c,order:3,groups:['Range']},
+  {id:'d',name:'Public D',url:'https://feeds.test/d',order:0},
+  {id:'e',name:'Public E',url:'https://feeds.test/e',order:2,groups:['Elsewhere']},
+  {id:'f',name:'Public F',url:'https://feeds.test/f',order:4,groups:['Range'],enabled:false},
+  {id:'g',name:'Public G',url:'https://feeds.test/g',order:6},
+];
+async function intervalView(){for(const row of intervalRows)await put('feeds',row.id,row);return view();}
+function pickedUrls(host:HTMLElement){return [...host.querySelectorAll<HTMLInputElement>('.rss-batch-row input:checked')].map(n=>n.closest('label')!.querySelector('small')!.textContent);}
+const urls=(...ids:string[])=>ids.map(id=>'https://feeds.test/'+id);
+it('disables interval selection with no endpoints and leaves one selected endpoint and all stored fields unchanged',async()=>{
+  const f=await intervalView(),before=await feeds();const writes=vi.spyOn(IDBObjectStore.prototype,'put');
+  expect((f.element('选中所选区间') as HTMLButtonElement).disabled).toBe(true);await f.click('选中所选区间');expect(pickedUrls(f.host)).toEqual([]);
+  await f.click(f.choice(c));await f.click('选中所选区间');expect(pickedUrls(f.host)).toEqual(urls('c'));expect(writes).not.toHaveBeenCalled();expect(await feeds()).toEqual(before);
+});
+it('fills the inclusive interval in current display order, irrespective of reversed clicks and same-title endpoints',async()=>{
+  const f=await intervalView();await f.click(f.choice(a));await f.click(f.choice(c));await f.click(f.choice(b));await f.click('选中所选区间');
+  expect(pickedUrls(f.host)).toEqual(urls('b','e','c','f','a'));expect(f.host.textContent).toContain('已选 5 / 7');
+  await f.click('选中所选区间');expect(pickedUrls(f.host)).toEqual(urls('b','e','c','f','a'));expect(f.onChanged).not.toHaveBeenCalled();
+});
+it('fills only the filtered interval and includes disabled visible members without selecting hidden sources',async()=>{
+  const f=await intervalView();await f.field('管理筛选范围','group:Range');await f.click(f.choice(a));await f.click(f.choice(b));await f.click('选中所选区间');
+  expect(pickedUrls(f.host)).toEqual(urls('b','c','f','a'));expect(f.host.textContent).toContain('已选 4 / 4');
+  await f.field('管理筛选范围','all');expect(pickedUrls(f.host)).toEqual([]);expect((f.element('选中所选区间') as HTMLButtonElement).disabled).toBe(true);
+});
+it('uses the latest visible order after a reorder while preserving stable selected identities',async()=>{
+  const f=await intervalView();await f.click(f.choice(b));await f.click(f.choice(c));
+  await moveFeedSources(['a'],'all','top');await moveFeedSources(['c'],'all','bottom');await f.refresh();await f.click('选中所选区间');
+  expect(pickedUrls(f.host)).toEqual(urls('b','e','f','g','c'));expect(pickedUrls(f.host)).not.toContain(a.url);
+});
+it('prunes deleted or hidden endpoints and considers newly visible sources only when the interval action runs',async()=>{
+  const f=await intervalView();await f.field('管理筛选范围','group:Range');await f.click(f.choice(b));await f.click(f.choice(a));
+  await remove('feeds','b');await f.refresh();await f.click('选中所选区间');expect(pickedUrls(f.host)).toEqual(urls('a'));
+  await f.click(f.choice(c));await put('feeds','e',{...intervalRows[4],groups:['Range'],order:4});await f.refresh();expect(pickedUrls(f.host)).toEqual(urls('c','a'));
+  await f.click('选中所选区间');expect(pickedUrls(f.host)).toEqual(urls('c','e','f','a'));
+  await saveFeedSettings('a',{groups:['Elsewhere']});await f.refresh();expect(pickedUrls(f.host)).toEqual(urls('c','e','f'));
+});
+it('cancels and confirms a batch using exactly the expanded filtered selection',async()=>{
+  const f=await intervalView(),before=await feeds();await f.field('管理筛选范围','group:Range');await f.click(f.choice(a));await f.click(f.choice(b));await f.click('选中所选区间');
+  await f.click('添加分组');await f.field('要添加的分组','Interval');await f.click('取消');expect(await feeds()).toEqual(before);expect(pickedUrls(f.host)).toEqual(urls('b','c','f','a'));
+  await f.click('添加分组');await f.field('要添加的分组','Interval');await f.click('确认添加分组');await f.wait(()=>expect(f.host.textContent).toContain('已更新 4 项'));
+  for(const row of await feeds())expect(row).toEqual(['a','b','c','f'].includes(row.id)?{...before.find(old=>old.id===row.id),groups:['Range','Interval']}:before.find(old=>old.id===row.id));
+  expect(pickedUrls(f.host)).toEqual([]);
+});
+it('round-trips expanded selection changes through the own ZIP without changing other payloads',async()=>{
+  const f=await intervalView();const book=newBook('Public book','txt',[{title:'Chapter',content:'Protected body'}]);await put('books',book.id,book);
+  const snap={sourceUrl:a.url,sourceName:a.name,url:'https://article.test/interval',title:'Public article',content:'Saved body'};await saveRssFavorite(snap);await recordRssRead(snap);
+  const before=await readBackupArchive(await createBackupArchive(defaultContent));await f.field('管理筛选范围','group:Range');await f.click(f.choice(b));await f.click(f.choice(intervalRows[5]));await f.click('选中所选区间');await f.click('置底所选');await f.click('确认置底所选');
+  await f.wait(()=>expect(f.host.textContent).toContain('已移动 3 项'));const saved=await readBackupArchive(await createBackupArchive(defaultContent));
+  for(const key of Object.keys(before).filter(key=>!['created','feeds'].includes(key)))expect(saved[key],key).toEqual(before[key]);
+  await moveFeedSources(['b'],'all','top');await restore(JSON.stringify(saved));const after=await readBackupArchive(await createBackupArchive(defaultContent));
+  for(const key of Object.keys(saved).filter(key=>key!=='created'))expect(after[key],key).toEqual(saved[key]);
 });
