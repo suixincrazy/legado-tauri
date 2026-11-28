@@ -916,7 +916,7 @@ md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,52
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,104,RssEditOptions,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,208,RssEditMenu,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/manage/RssSourceScreen.kt,59,RssSourceRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/rss/source/manage/RssSourceScreen.kt,78,RssSourceScreen,仅单源编辑分组和启停及确认删除已通过浏览器及ARMv7验收（26112810）；其余未逐页验收
+md3,app/src/main/java/io/legado/app/ui/rss/source/manage/RssSourceScreen.kt,78,RssSourceScreen,单源编辑分组和启停及确认删除已验收（26112810）；范围选择和批量启停及增减分组已通过浏览器及ARMv7验收（26112901）；全局组维护和其余功能未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/subscription/RuleSubScreen.kt,65,RuleSubRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/subscription/RuleSubScreen.kt,112,RuleSubScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/subscription/RuleSubScreen.kt,230,RuleSubEditDialog,未逐页验收
