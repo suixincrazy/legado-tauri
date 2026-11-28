@@ -15,3 +15,5 @@
 .rss-batch-row{min-height:52px;padding:10px 0;border-bottom:1px solid var(--line)}
 .rss-batch-row input{flex:none;width:20px;height:20px}
 .rss-batch-confirm{overflow-wrap:anywhere}.rss-batch-confirm .field input,.rss-batch-confirm .field select{width:100%;min-width:0}
+.rss-group-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rss-group-confirm{overflow-wrap:anywhere}.rss-group-confirm .field input{width:100%;min-width:0;margin-top:4px}

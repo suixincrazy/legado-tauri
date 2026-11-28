@@ -103,6 +103,15 @@ it('ignores an earlier feed response after entering management and disabling tha
   vi.mocked(fetchText).mockResolvedValueOnce({url:a.url,body:articleXml,status:200} as any);await act(async()=>(f.host.querySelector('.rss-page .source-row button') as HTMLButtonElement).click());
   expect(f.host.textContent).toContain('Public online');await f.choose('group:News');expect(f.host.textContent).not.toContain('Public online');
 });
+it('opens global group management and falls back from renamed or removed home filters',async()=>{
+  const f=await app();await f.choose('group:News');expect(f.list()).toEqual([b.name]);
+  await f.manager();await f.click('分组管理');await f.click('重命名分组 News');await f.fill('新订阅分组名称','Daily');await f.click('确认重命名');
+  await f.wait(()=>expect(f.host.textContent).toContain('重命名分组：已更新 1 项'));await f.close();await f.close();
+  expect((f.host.querySelector('[aria-label="订阅分组"]') as HTMLSelectElement).value).toBe('all');expect(f.list()).toEqual([a.name,b.name]);
+  await f.choose('group:Daily');await f.manager();await f.click('分组管理');await f.click('移除分组 Daily');await f.click('确认移除分组');
+  await f.wait(()=>expect(f.host.textContent).toContain('没有订阅分组'));await f.close();await f.close();
+  expect((f.host.querySelector('[aria-label="订阅分组"]') as HTMLSelectElement).value).toBe('all');await f.choose('ungrouped');expect(f.list()).toEqual([a.name,b.name]);expect(fetchText).not.toHaveBeenCalled();
+});
 it('switches groups during a pending request and ignores both its failure and its loading indicator',async()=>{
   const f=await app();let reject!:(reason:Error)=>void;
   vi.mocked(fetchText).mockImplementationOnce(()=>new Promise((_ok,fail)=>{reject=fail;}));

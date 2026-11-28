@@ -55,6 +55,27 @@ export async function applyFeedBatch(ids:readonly string[],scope:FeedScope,actio
   }
   return {changedIds,unchanged,skipped};
 }
+export async function changeFeedGroup(group:string,newGroup:string|null){
+  const name=newGroup?.trim()??null;
+  if(!group.trim()||/[\r\n]/.test(group)||(name!==null&&(!name||/[\r\n]/.test(name))))throw new Error('请输入一个分组名称');
+  const changedIds:string[]=[];let unchanged=0;
+  const tx=(await db).transaction('feeds','readwrite');
+  try{
+    const feeds:Feed[]=await tx.store.getAll();
+    for(const feed of feeds){
+      if(!feed.groups?.includes(group))continue;
+      if(group===name){unchanged++;continue;}
+      const groups=feed.groups.filter(value=>value!==group);
+      if(name!==null&&!groups.includes(name))groups.push(name);
+      await tx.store.put({...feed,groups},feed.id);changedIds.push(feed.id);
+    }
+    await tx.done;
+  }catch(error){
+    try{tx.abort();}catch{/* The database may already have aborted. */}
+    await tx.done.catch(()=>{});throw error;
+  }
+  return {changedIds,unchanged};
+}
 export async function recordRssRead(article:FeedArticle){
   if(!article.url)return;
   const tx=(await db).transaction(['settings','rssHistory'],'readwrite');

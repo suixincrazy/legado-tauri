@@ -6,6 +6,7 @@ import {saveFeedSettings,remove} from './storage';
 import {parseFeedGroups,visibleFeeds} from './rss-management';
 import {rssSourceSupport} from './rule-subscription-import';
 import {RssBatchManager} from './RssBatchManager';
+import {RssGroupManager} from './RssGroupManager';
 import './rss-management.css';
 
 export function RssSourceList({feeds,group,groups,choose,open,busy}:{feeds:Feed[];group:string;groups:string[];choose:(group:string)=>void;open:(url:string)=>void;busy:boolean}){
@@ -17,7 +18,7 @@ export function RssSourceList({feeds,group,groups,choose,open,busy}:{feeds:Feed[
   </>;
 }
 export function RssSourceManager({feeds,changed,close,notify}:{feeds:Feed[];changed:(ids:string[])=>Promise<void>;close:()=>void;notify:(text:string)=>void}){
-  const [batch,setBatch]=useState(false);
+  const [batch,setBatch]=useState(false),[groupManager,setGroupManager]=useState(false);
   const [edit,setEdit]=useState<{id:string;name:string;groups:string}|null>(null),[deleting,setDeleting]=useState<Feed|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const writing=useRef(false);
   async function change(id:string,work:()=>Promise<unknown>,done:()=>void){
@@ -26,7 +27,7 @@ export function RssSourceManager({feeds,changed,close,notify}:{feeds:Feed[];chan
     finally{writing.current=false;setBusy(false);}
   }
   return <>
-    <Modal title="订阅源管理" close={()=>{if(!writing.current)close();}} wide bodyClassName="rss-source-manager" actions={<button disabled={busy} onClick={()=>setBatch(true)}>批量管理</button>}>
+    <Modal title="订阅源管理" close={()=>{if(!writing.current)close();}} wide bodyClassName="rss-source-manager" actions={<><button disabled={busy} onClick={()=>setGroupManager(true)}>分组管理</button><button disabled={busy} onClick={()=>setBatch(true)}>批量管理</button></>}>
       {error&&!edit&&!deleting&&<p role="alert">{error}</p>}
       {!feeds.length?<div className="legado-empty">没有订阅源</div>:feeds.map(feed=><div className="rss-managed-source" key={feed.id}>
         <div className="rss-source-description"><strong>{feed.name}</strong><small>{feed.url}</small><small>{feed.groups?.join(' · ')||'未分组'}</small>{rssSourceSupport(feed)&&<small>{rssSourceSupport(feed)}</small>}</div>
@@ -37,6 +38,7 @@ export function RssSourceManager({feeds,changed,close,notify}:{feeds:Feed[];chan
       </div>)}
     </Modal>
     {batch&&<RssBatchManager feeds={feeds} changed={changed} close={()=>setBatch(false)}/>}
+    {groupManager&&<RssGroupManager feeds={feeds} changed={changed} close={()=>setGroupManager(false)}/>}
     {edit&&<Modal title="编辑订阅源" page={false} centered close={()=>{if(!writing.current)setEdit(null);}} bodyClassName="rss-source-editor"><form onSubmit={e=>{e.preventDefault();void change(edit.id,()=>saveFeedSettings(edit.id,{name:edit.name,groups:parseFeedGroups(edit.groups)}),()=>{setEdit(null);notify('订阅源已保存');});}}>
       <label className="field">名称<input aria-label="订阅名称" value={edit.name} disabled={busy} onChange={e=>setEdit({...edit,name:e.target.value})}/></label>
       <label className="field">分组（每行一个）<textarea aria-label="订阅源分组" rows={4} value={edit.groups} disabled={busy} onChange={e=>setEdit({...edit,groups:e.target.value})}/></label>
