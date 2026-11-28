@@ -19,11 +19,11 @@
 
 ## 界面基准
 
-订阅全局分组管理参考固定官方 GroupManageDialog、RssSourceViewModel.upGroup 和 renameGroupExact，以及 MD3 RssSourceScreen、RssSourceViewModel 和 RssRepository。新版直接操作自身 groups 数组，精确匹配并保留其他组顺序，重命名到已有组合并去重；同名操作不写数据。确认按提交时最新的所有成员执行，包含停用源，并使用单一事务。497 项测试、生产构建及三尺寸浏览器通过，原生验收进行中；原版存储格式不在范围内。
+订阅全局分组管理参考固定官方 GroupManageDialog、RssSourceViewModel.upGroup 和 renameGroupExact，以及 MD3 RssSourceScreen、RssSourceViewModel 和 RssRepository。新版直接操作自身 groups 数组，精确匹配并保留其他组顺序，重命名到已有组合并去重；同名操作不写数据。确认按提交时最新的所有成员执行，包含停用源，并使用单一事务。497 项测试、生产构建、三尺寸浏览器及 ARMv7 升级、空名称、同名不变、合并说明和取消/确认、筛选回退、重启与系统 ZIP 恢复通过。实际再次移组后恢复自己的 ZIP，再次导出的新版完整载荷仅创建时间不同；本版 ARM64/iOS 交互未验收。原版存储格式不在范围内。
 
-订阅源批量操作对照固定官方 RssSourceAdapter 的当前列表全选/反选、RssSourceActivity 的选择确认与 RssSourceViewModel 的启停和增减分组，以及 MD3 RssSourceScreen 的稳定 ID 选择。新版切换筛选范围清空选择；确认捕获 ID 和范围，单个事务内读取最新数据并只修改对应管理字段。不存在或已移出范围的源跳过；不会修改原规则字段。483 项测试、生产构建、三尺寸浏览器及 ARMv7 升级、选择范围、取消、重复分组、精确移除、单独启停和重启通过。系统恢复自己的 ZIP 后再次导出的新版完整数据仅创建时间不同，未选源和其他数据保持。官方 rss_source_sel.xml 仅标记已验收的启停及增减分组四项；MD3 管理页只标对应功能，不能视为整页完成。全局组重命名、删除组和规则源远程文章搜索尚未迁移，本版 ARM64/iOS 交互未验收。
+订阅源批量操作对照固定官方 RssSourceAdapter 的当前列表全选/反选、RssSourceActivity 的选择确认与 RssSourceViewModel 的启停和增减分组，以及 MD3 RssSourceScreen 的稳定 ID 选择。新版切换筛选范围清空选择；确认捕获 ID 和范围，单个事务内读取最新数据并只修改对应管理字段。不存在或已移出范围的源跳过；不会修改原规则字段。483 项测试、生产构建、三尺寸浏览器及 ARMv7 升级、选择范围、取消、重复分组、精确移除、单独启停和重启通过。系统恢复自己的 ZIP 后再次导出的新版完整数据仅创建时间不同，未选源和其他数据保持。官方 rss_source_sel.xml 仅标记已验收的启停及增减分组四项；MD3 管理页只标对应功能，不能视为整页完成。全局组重命名和单组移除在 26112902 另行验收，规则源远程文章搜索仍未迁移，本版 ARM64/iOS 交互未验收。
 
-26112810 的订阅源管理参考固定官方的 RssFragment、RssSourceViewModel 及 MD3 的 RssScreen、RssViewModel 和源管理页。两个上游都提供按组展示启用源和管理入口；新版在 Feed 自身保存启用状态和分组，使用管理页编辑单项。更新规则保留新版启停与分组，编辑名称或分组不改写规则对象。471 项测试和生产构建通过；三尺寸浏览器与 ARMv7 已验证单源管理和主页筛选。ARMv7 还验证了进程重启和系统 ZIP 恢复，重新导出的新版载荷仅创建时间不同。批量启停在 26112901 另行验收；全局组重命名/删除、远程规则搜索仍未实现。详见[验证记录](VALIDATION.md)。
+26112810 的订阅源管理参考固定官方的 RssFragment、RssSourceViewModel 及 MD3 的 RssScreen、RssViewModel 和源管理页。两个上游都提供按组展示启用源和管理入口；新版在 Feed 自身保存启用状态和分组，使用管理页编辑单项。更新规则保留新版启停与分组，编辑名称或分组不改写规则对象。471 项测试和生产构建通过；三尺寸浏览器与 ARMv7 已验证单源管理和主页筛选。ARMv7 还验证了进程重启和系统 ZIP 恢复，重新导出的新版载荷仅创建时间不同。批量启停在 26112901、全局组重命名/单组移除在 26112902 另行验收；远程规则搜索仍未实现。详见[验证记录](VALIDATION.md)。
 
 订阅文章分享对照官方 ReadRssActivity 的 menu_share_it 与固定 MD3 RssReadRouteScreen。两者优先分享当前 WebView 地址，再回退到文章链接。新版阅读 RSS 纯文本快照，没有内嵌网页导航，因此直接使用文章地址，复用系统文本分享。收藏和历史不需要更改数据结构。浏览器无系统分享时提供链接预览、复制与手动选择。
 
