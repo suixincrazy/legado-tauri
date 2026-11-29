@@ -19,6 +19,8 @@
 
 ## 界面基准
 
+26112915 对照固定官方 `book_read_record.xml/menu_fixed_card` 和 `AppConfig.readRecordFixedCard`，默认固定。官方 `ReadRecordActivity.initView` 仅在增强布局且取消固定时，将卡片移入列表作为首项；简洁总计仍在列表之外。新版采用同一行为，保留独立偏好，搜索与全库总计各自保持作用范围。固定 MD3 的 `SummarySection` 另有日期总览和全库统计，本版不包含这些筛选及图表。见[验收记录](VALIDATION.md#固定阅读统计卡片)。
+
 26112914 的时长显示对照固定官方 `ReadRecordActivity.formatDuring`、`menu_use_days`、`menu_show_seconds` 和 `AppConfig` 的两个默认值。固定 MD3 的 `ReadRecordTimeFormatter.formatReadDuration` 按天、时、分、秒拆分时长；该函数本身没有这两个菜单选项。新版在汇总后的秒数上格式化，独立保存选择，不改时段或排序值。详见[验证记录](VALIDATION.md#阅读时长显示)。
 
 26112913 的全局阅读记录开关对照固定官方 `book_read_record.xml/menu_enable_record`、`ReadRecordActivity` 的菜单选中态和 `ReadBook.upReadTime` 的停用判断；官方 `AppConfig.enableReadRecord` 缺省开启。固定 MD3 在 `ReadRecordActionsSheet` 显示状态，`ReadRecordRepository.saveReadSession` 先检查全局开关，再处理单书规则。新版用独立布尔偏好控制时段写入，不影响位置保存；本次只验收全局开关。浏览器与 ARMv7 的前后台计时、数据保持和新版备份结果见[验证记录](VALIDATION.md#全局阅读记录开关)。

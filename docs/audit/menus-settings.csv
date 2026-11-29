@@ -139,7 +139,7 @@ legado,menu,app/src/main/res/menu/book_read_record.xml,menu_enable_record,开启
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_simple_layout,简洁布局,,,never,已实现浏览器及ARMv7验收,ReadingRecords/reading-records,26112805;405 tests;three viewports;ARMv7 scrolled menu and own ZIP restore;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_use_days,按天统计,,,never,已实现浏览器及ARMv7验收；ARM64/iOS待验收,ReadingRecords; formatReadingDuration; settings.recordDurationUseDays,26112914;630 tests;four viewports;ARMv7 upgrade/restart/fractional records/system ZIP restore;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_show_seconds,显示秒数,,,never,已实现浏览器及ARMv7验收；ARM64/iOS待验收,ReadingRecords; formatReadingDuration; settings.recordDurationShowSeconds,26112914;630 tests;four viewports;ARMv7 upgrade/restart/fractional records/system ZIP restore;docs/VALIDATION.md
-legado,menu,app/src/main/res/menu/book_read_record.xml,menu_fixed_card,固定卡片,,,never,未逐项验收,,
+legado,menu,app/src/main/res/menu/book_read_record.xml,menu_fixed_card,固定卡片,,,never,已实现浏览器及ARMv7验收；ARM64/iOS待验收,ReadingRecords; settings.recordSummaryPinned,26112915;636 tests;five viewports;ARMv7 scroll/layout/restart/system ZIP restore;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_clear_record,清除记录,,,never,已实现浏览器及ARMv7验收,ReadingRecords/storage.clearReadingRecords,26112912;610 tests;three viewports;ARMv7 cancel/all-clear/restart/new-read/system ZIP restore;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/book_remote.xml,menu_refresh,刷新,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_remote.xml,menu_sort,排序,,,always,未逐项验收,,
