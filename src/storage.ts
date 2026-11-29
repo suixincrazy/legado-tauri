@@ -251,6 +251,19 @@ export async function saveShelfOrder(orderedIds:string[]) {
   }
   await tx.done;return changed;
 }
+export async function setBookReadingRecord(id:string,enabled:boolean):Promise<Book> {
+  const tx=(await db).transaction('books','readwrite');
+  try{
+    const current:Book|undefined=await tx.store.get(id);
+    if(!current)throw new Error('这本书已不在书架');
+    const book=current.readingRecordEnabled===enabled?current:{...current,readingRecordEnabled:enabled};
+    if(book!==current)await tx.store.put(book,id);
+    await tx.done;return book;
+  }catch(error){
+    try{tx.abort();}catch{/* The database may already have aborted. */}
+    await tx.done.catch(()=>{});throw error;
+  }
+}
 export async function saveBook(book:Book) {
   const tx=(await db).transaction(['books','settings'],'readwrite'),settings=tx.objectStore('settings');
   const pending:DetachedBookmark[]=await settings.get('detachedBookmarks')||[],result=reconcileBookmarks([book],pending);
@@ -386,6 +399,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
     if (['useReplaceRule','reSegment'].some(key=>b[key]!==undefined&&typeof b[key]!=='boolean')) throw new Error('备份正文设置损坏');
     if(b.bookmarks.some((mark:unknown)=>!validBookmark(mark)))throw new Error('备份书签损坏');
     if(b.chapters.some((chapter:Chapter)=>chapter.wordCount!=null&&typeof chapter.wordCount!=='string'))throw new Error('备份章节字数损坏');
+    if(b.readingRecordEnabled!==undefined&&typeof b.readingRecordEnabled!=='boolean')throw new Error('备份单书阅读记录开关损坏');
     if(b.tocExpanded!==undefined&&typeof b.tocExpanded!=='boolean')throw new Error('备份目录展开设置损坏');
     if(b.legacyPosition!==undefined&&(!b.legacyPosition||!Number.isInteger(b.legacyPosition.chapter)||b.legacyPosition.chapter<0||!Number.isInteger(b.legacyPosition.position)||b.legacyPosition.position<0||!Number.isInteger(b.legacyPosition.indent)||b.legacyPosition.indent<0||typeof b.legacyPosition.titleVisible!=='boolean'))throw new Error('原版阅读位置损坏');
     if (b.highlights !== undefined && (!Array.isArray(b.highlights) || b.highlights.some((mark: any) => !mark || !Number.isInteger(mark.chapterIndex) || mark.chapterIndex < 0 || !Number.isFinite(mark.chapterPos) || !Number.isFinite(mark.chapterPosEnd) || mark.chapterPos < 0 || mark.chapterPosEnd <= mark.chapterPos || typeof mark.bookText !== 'string' || typeof mark.style !== 'string' || typeof mark.note !== 'string' || !Number.isFinite(mark.time)))) throw new Error('备份高亮损坏');
@@ -440,6 +454,7 @@ export async function restore(text: string, ignore: string[] = []) {
   for (const book of data.books) {
     if(ignore.includes('localBooks')&&book.kind!=='online')continue;
     const old=await transaction.objectStore('books').get(book.id);
+    if(book.readingRecordEnabled===undefined&&typeof old?.readingRecordEnabled==='boolean')book.readingRecordEnabled=old.readingRecordEnabled;
     if(raw.backupContent?.annotations===false||ignore.includes('annotations')){book.bookmarks=old?.bookmarks||[];book.highlights=old?.highlights||[];}
     if(ignore.includes('covers')||raw.backupContent?.covers===false)book.cover=old?.cover||'';
     transaction.objectStore('books').put(book, book.id);

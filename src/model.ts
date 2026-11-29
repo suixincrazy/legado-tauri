@@ -1,4 +1,4 @@
-export const VERSION = 'legado_app_3.26112918';
+export const VERSION = 'legado_app_3.26112919';
 export function createId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -13,7 +13,7 @@ export type Book = {
   kind: 'txt' | 'epub' | 'online'; sourceUrl?: string; url?: string; tocUrl?: string; variables?: Record<string, unknown>;
   chapters: Chapter[]; chapter: number; offset: number; added: number; lastRead: number;
   finished: boolean; note: string; bookmarks: Bookmark[];
-  groups?: string[]; canUpdate?: boolean; pinned?:boolean;
+  groups?: string[]; canUpdate?: boolean; pinned?:boolean;readingRecordEnabled?:boolean;
   rawText?: string; txtTocRuleId?: number; order?:number; latestChapterTime?:number;
   highlights?:BookHighlight[];
   useReplaceRule?:boolean;reSegment?:boolean;tocExpanded?:boolean;

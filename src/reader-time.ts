@@ -2,6 +2,7 @@ import {startReadingRecord} from './reading-records';
 import type {Book,ReadingRecord} from './model';
 
 export function trackReaderTime(book:Book,chapter:string,enabled:boolean,saveRecord:(record:ReadingRecord)=>void,saveProgress:()=>void){
+  enabled=enabled&&book.readingRecordEnabled!==false;
   let session:ReadingRecord|undefined,since:number|null=null,elapsed=0,pageHidden=false,stopped=false;
   function sample(visible:boolean){
     const now=performance.now();
