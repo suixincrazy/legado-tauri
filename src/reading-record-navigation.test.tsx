@@ -61,19 +61,19 @@ async function app(){
 }
 it.each([true,false])('gives opening and deletion separate buttons and keeps cancellation inert (simple=%s)',async simple=>{
   const open=vi.fn(async()=>{}),remove=vi.fn(async()=>0),save=vi.fn();
-  const f=await page(<ReadingRecords records={records} books={books} prefs={{...DEFAULT_SETTINGS,readRecordSimpleLayout:simple}} open={open} removeBook={remove} clear={async()=>0} save={save} close={()=>{}}/>);
+  const f=await page(<ReadingRecords editBook={async()=>({matched:0,count:0})} records={records} books={books} prefs={{...DEFAULT_SETTINGS,readRecordSimpleLayout:simple}} open={open} removeBook={remove} clear={async()=>0} save={save} close={()=>{}}/>);
   await f.fill('搜索阅读记录','Harbor');const list=f.host.querySelector<HTMLElement>('.record-list-scroll')!;list.scrollTop=147;
   await f.click('删除《Twin Atlas》 · Harbor的阅读记录');expect(open).not.toHaveBeenCalled();await f.click('取消');expect(remove).not.toHaveBeenCalled();expect(save).not.toHaveBeenCalled();
   await f.click('打开《Twin Atlas》 · Harbor');expect(open).toHaveBeenCalledWith({key:'["Twin Atlas","Harbor"]',name:'Twin Atlas',author:'Harbor'},{key:'["Twin Atlas","Harbor"]',query:'Harbor',scrollTop:147});
 });
 it('restores search, list offset and keyboard focus on the originating row',async()=>{
   const key=readingRecordRows(records,books).find(r=>r.author==='Harbor')!.key;
-  const f=await page(<ReadingRecords records={records} books={books} prefs={DEFAULT_SETTINGS} returnView={{key,query:'Harbor',scrollTop:93}} open={async()=>{}} removeBook={async()=>0} clear={async()=>0} save={()=>{}} close={()=>{}}/>);
+  const f=await page(<ReadingRecords editBook={async()=>({matched:0,count:0})} records={records} books={books} prefs={DEFAULT_SETTINGS} returnView={{key,query:'Harbor',scrollTop:93}} open={async()=>{}} removeBook={async()=>0} clear={async()=>0} save={()=>{}} close={()=>{}}/>);
   expect((f.host.querySelector('input') as HTMLInputElement).value).toBe('Harbor');expect(f.host.querySelector('.record-list-scroll')!.scrollTop).toBe(93);expect(document.activeElement).toBe(f.button('打开《Twin Atlas》 · Harbor'));
 });
 it('reports lookup failure without leaving the list and guards duplicate row activation',async()=>{
   let resume!:()=>void,fail=true;const gate=new Promise<void>(r=>resume=r),open=vi.fn(async()=>{if(fail)throw Error('Public lookup failed');await gate;});
-  const f=await page(<ReadingRecords records={records} books={books} prefs={DEFAULT_SETTINGS} open={open} removeBook={async()=>0} clear={async()=>0} save={()=>{}} close={()=>{}}/>);
+  const f=await page(<ReadingRecords editBook={async()=>({matched:0,count:0})} records={records} books={books} prefs={DEFAULT_SETTINGS} open={open} removeBook={async()=>0} clear={async()=>0} save={()=>{}} close={()=>{}}/>);
   await f.click('打开《Twin Atlas》 · Harbor');await f.wait(()=>expect(f.host.textContent).toContain('打开失败：Public lookup failed'));
   fail=false;const b=f.button('打开《Twin Atlas》 · Harbor');await act(async()=>{b.click();b.click();});expect(open).toHaveBeenCalledTimes(2);expect(f.button('删除《Twin Atlas》 · Harbor的阅读记录').disabled).toBe(true);await act(async()=>resume());
 });

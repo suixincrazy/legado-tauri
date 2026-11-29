@@ -12,7 +12,7 @@ const records:ReadingRecord[]=['Atlas','Birch','Cedar'].map((bookName,i)=>({id:S
 async function view(initial:Partial<Settings>){
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host),save=vi.fn();
-  function View(){const [prefs,update]=useState<Settings>({...DEFAULT_SETTINGS,readRecordSort:'duration',...initial});return <ReadingRecords open={async()=>{}} removeBook={async()=>0} records={records} books={[]} prefs={prefs} save={p=>{save(p);update(p);}} clear={async()=>0} close={()=>{}}/>;}
+  function View(){const [prefs,update]=useState<Settings>({...DEFAULT_SETTINGS,readRecordSort:'duration',...initial});return <ReadingRecords editBook={async()=>({matched:0,count:0})} open={async()=>{}} removeBook={async()=>0} records={records} books={[]} prefs={prefs} save={p=>{save(p);update(p);}} clear={async()=>0} close={()=>{}}/>;}
   await act(async()=>root.render(<View/>));
   const menu=()=>act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="阅读记录菜单"]')!.click());
   const button=(name:string)=>[...host.querySelectorAll<HTMLButtonElement>('[role="menu"] button')].find(b=>b.textContent?.startsWith(name))!;

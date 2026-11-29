@@ -27,7 +27,7 @@ const row=(id:string,name:string,seconds:number):ReadingRecord=>({id,bookId:name
 const records=[row('a1','Atlas',86399.75),row('a2','Atlas',1.5),row('b','Birch',59.5),row('c','Cedar',58.75)];
 it('formats the unfiltered summary and both layouts after aggregation without changing raw time or order',async()=>{
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;const host=document.createElement('div');document.body.append(host);const root=createRoot(host),before=structuredClone(records);
-  function View(){const [prefs,save]=useState<Settings>({...DEFAULT_SETTINGS,readRecordSort:'duration'});return <ReadingRecords open={async()=>{}} removeBook={async()=>0} records={records} books={[]} prefs={prefs} save={save} clear={async()=>0} close={()=>{}}/>;}
+  function View(){const [prefs,save]=useState<Settings>({...DEFAULT_SETTINGS,readRecordSort:'duration'});return <ReadingRecords editBook={async()=>({matched:0,count:0})} open={async()=>{}} removeBook={async()=>0} records={records} books={[]} prefs={prefs} save={save} clear={async()=>0} close={()=>{}}/>;}
   const menu=()=>act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="阅读记录菜单"]')!.click());
   const button=(label:string)=>[...host.querySelectorAll<HTMLButtonElement>('[role=menuitemcheckbox]')].find(b=>b.textContent!.startsWith(label))!;
   const toggle=async(label:string)=>{await menu();await act(async()=>button(label).click());};

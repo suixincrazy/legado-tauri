@@ -24,7 +24,12 @@
 .record-open-content{position:relative;display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;flex:1}
 .record-open{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:transparent}
 .record-open:focus-visible{outline:2px solid var(--accent,#e53935);outline-offset:4px}
-.reading-record>.icon-button{align-self:center;flex:0 0 44px;width:44px;height:44px}
+.record-row-actions{align-self:center;flex:none;display:flex}
+@media(max-width:360px){.record-row-actions{flex-direction:column}}
+.record-row-actions>.icon-button{width:44px;height:44px}
+.record-edit-form>label{display:block;margin:14px 0}
+.record-edit-form input{display:block;width:100%;min-width:0;margin-top:6px}
+.record-edit-form p{overflow-wrap:anywhere}
 .record-delete-identity,.record-result{overflow-wrap:anywhere}
 .record-result{flex:none;margin:0;padding:6px 16px;max-height:3em;overflow:auto}
 .reading-record h3{margin:0 0 5px;font-size:16px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

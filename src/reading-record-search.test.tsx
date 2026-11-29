@@ -47,7 +47,7 @@ it('retains aggregate duration, namesake identity and all three sort modes after
 
 async function view(initial=records,prefs:Settings={...DEFAULT_SETTINGS,readRecordSort:'duration',readRecordSimpleLayout:false}){
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host),save=vi.fn();let update!:(value:ReadingRecord[])=>void;
-  function Host(){const [data,setData]=useState(initial),[settings,setSettings]=useState(prefs);update=setData;return <ReadingRecords open={async()=>{}} removeBook={async()=>0} records={data} books={[]} prefs={settings} save={value=>{save(value);setSettings(value);}} clear={async()=>0} close={()=>{}}/>;}
+  function Host(){const [data,setData]=useState(initial),[settings,setSettings]=useState(prefs);update=setData;return <ReadingRecords editBook={async()=>({matched:0,count:0})} open={async()=>{}} removeBook={async()=>0} records={data} books={[]} prefs={settings} save={value=>{save(value);setSettings(value);}} clear={async()=>0} close={()=>{}}/>;}
   await act(async()=>root.render(<Host/>));dispose=async()=>{await act(async()=>root.unmount());host.remove();};
   const input=()=>host.querySelector<HTMLInputElement>('[aria-label="搜索阅读记录"]')!;
   const search=async(value:string)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input(),value);input().dispatchEvent(new Event('input',{bubbles:true}));});

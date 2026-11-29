@@ -40,9 +40,9 @@ export function sortReadingRecordRows(rows:ReadingRecordRow[],mode:ReadingRecord
   return [...rows].sort((a,b)=>mode==='name'?name(a,b):mode==='duration'?b.seconds-a.seconds||b.started-a.started||name(a,b):b.started-a.started||name(a,b));
 }
 export function readingRecordGroup(record:ReadingRecord,books:Book[]){
-  const name=string(record.legacy?.displayBookName)?.trim()||record.bookName;
+  const name=record.display?.name??(string(record.legacy?.displayBookName)?.trim()||record.bookName);
   const originalAuthor=readingRecordAuthor(record,books);
-  const author=string(record.legacy?.displayAuthor)??(originalAuthor===''?string(record.legacy?.resolvedAuthor)??'':originalAuthor);
+  const author=record.display?record.display.author:string(record.legacy?.displayAuthor)??(originalAuthor===''?string(record.legacy?.resolvedAuthor)??'':originalAuthor);
   const key=author===undefined?JSON.stringify(['unknown',name,record.bookId||record.id]):JSON.stringify([name,author]);
   return {key,name,author};
 }

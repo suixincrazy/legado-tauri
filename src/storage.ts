@@ -6,7 +6,7 @@ import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type F
 import {sortBooks} from './bookshelf-model';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
-import { DEFAULT_SETTINGS, type Book, type Chapter, type Source, type Settings, type ReadingRecord, type Feed } from './model';
+import { DEFAULT_SETTINGS, type Book, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
 import { parseReplaceRules } from './replacement-engine';
 import { parseThemes,dayTheme,nightTheme,defaultCover } from './theme-model';
 import { parseDictRules } from './dictionary';
@@ -32,17 +32,34 @@ export async function clearReadingRecords(){
     await tx.done.catch(()=>{});throw error;
   }
 }
-export async function deleteBookReadingRecords(key:string){
+export function deleteBookReadingRecords(key:string){return changeBookReadingRecords(key);}
+export async function editBookReadingRecords(key:string,display:RecordDisplay){
+  const name=display.name.trim();
+  if(!name)throw new Error('书名不能为空');
+  return changeBookReadingRecords(key,{name,...(display.author===undefined?{}:{author:display.author.trim()})});
+}
+async function changeBookReadingRecords(key:string,display?:RecordDisplay){
   const tx=(await db).transaction(['books','records'],'readwrite');
   try{
     const books:Book[]=await tx.objectStore('books').getAll(),records:ReadingRecord[]=[];
-    let count=0,cursor=await tx.objectStore('records').openCursor();
+    let count=0,matched=0,cursor=await tx.objectStore('records').openCursor();
     while(cursor){
-      if(readingRecordGroup(cursor.value,books).key===key){await cursor.delete();count++;}
-      else records.push(cursor.value);
+      let record:ReadingRecord=cursor.value;
+      const group=readingRecordGroup(record,books);
+      if(group.key!==key)records.push(record);
+      else{
+        matched++;
+        if(!display){await cursor.delete();count++;}
+        else{
+          if(group.name!==display.name||group.author!==display.author){
+            record={...record,display};await cursor.update(record);count++;
+          }
+          records.push(record);
+        }
+      }
       cursor=await cursor.continue();
     }
-    await tx.done;return {count,books,records};
+    await tx.done;return {count,matched,books,records};
   }catch(error){
     try{tx.abort();}catch{/* The database may already have aborted. */}
     await tx.done.catch(()=>{});throw error;
@@ -375,6 +392,9 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   }
   for (const s of data.sources) if (!s || typeof s.bookSourceUrl !== 'string' || typeof s.bookSourceName !== 'string') throw new Error('备份书源损坏');
   for (const r of data.records) if (!r || typeof r.id !== 'string' || typeof r.seconds !== 'number' || !Number.isFinite(r.seconds) || r.seconds < 0) throw new Error('备份阅读记录损坏');
+  for(const {display} of data.records){
+    if(display!==undefined&&(!display||typeof display.name!=='string'||!display.name.trim()||display.name!==display.name.trim()||display.author!==undefined&&(typeof display.author!=='string'||display.author!==display.author.trim())))throw new Error('备份阅读记录显示信息损坏');
+  }
   for(const feed of data.feeds){
     if(!feed||typeof feed.id!=='string'||typeof feed.url!=='string'||feed.name!==undefined&&typeof feed.name!=='string'||feed.enabled!==undefined&&typeof feed.enabled!=='boolean')throw new Error('备份订阅损坏');
     if(feed.groups!==undefined&&(!Array.isArray(feed.groups)||feed.groups.some((g:unknown)=>typeof g!=='string'||!g.trim()||g.trim()!==g||/[\r\n]/.test(g))||new Set(feed.groups).size!==feed.groups.length))throw new Error('备份订阅分组损坏');
