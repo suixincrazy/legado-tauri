@@ -9,7 +9,9 @@
 | [LegadoTeam/legado](https://github.com/LegadoTeam/legado) | `330e606c4d57e08adc056ff8ab7a4132c784da9a` |
 | [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) | `222978c5d00aec0f285610e6f3ed0d0936596743` |
 
-全库阅读时长分布对照固定 MD3 `ReadRecordCharts.kt/ReadingTimeBarChartCard`、`ReadRecordOverviewScreen` 和 `GetReadRecordOverviewUseCase`：限定周期按日或月补齐全部分桶，总模式无柱图。新版直接共用周期摘要的原始时段汇总，以可靠开始时间的本地日期归桶，不跨日拆分；未知日期只保留在总计。采用分钟/小时向上取整的轴、零值基线和最小正柱，补充可换行的原生逐项选择控件以支持键盘与读屏。733 项测试（12 项新增）；浏览器五视口和 ARMv7 升级、重启、三份新版系统 ZIP 恢复已验。排名、热图、读完/在读数另列缺项。见[阅读时长分布验收](VALIDATION.md#阅读时长分布)。
+阅读时长前十对照固定 MD3 的 `GetReadRecordOverviewUseCase` 和 `ReadRecordOverviewScreen.TopReadingListCard`：只显示当前周期有记录的分组，按总时长取十项。新版沿用阅读记录的显示书名、作者、封面和副本打开规则；同分再用最近开始时间和稳定组顺序区分。离架书只预填搜索，返回保留排行位置和下层列表选择。浏览器五种视口与 ARMv7 已验证周期边界、正文打开、删除和恢复。MD3 私密条目的授权、遮罩和读屏隐藏未迁移。见[阅读时长排行验收](VALIDATION.md#阅读时长排行)。
+
+构建 26113001 的全库阅读时长分布对照固定 MD3 `ReadRecordCharts.kt/ReadingTimeBarChartCard`、`ReadRecordOverviewScreen` 和 `GetReadRecordOverviewUseCase`：限定周期按日或月补齐全部分桶，总模式无柱图。新版直接共用周期摘要的原始时段汇总，以可靠开始时间的本地日期归桶，不跨日拆分；未知日期只保留在总计。采用分钟/小时向上取整的轴、零值基线和最小正柱，补充可换行的原生逐项选择控件以支持键盘与读屏。733 项测试（12 项新增）；浏览器五视口和 ARMv7 升级、重启、三份新版系统 ZIP 恢复已验。该版本不含排名、热图和读完/在读数。见[阅读时长分布验收](VALIDATION.md#阅读时长分布)。
 
 构建 26112922 的全库周期概览对照固定 MD3 的 `ReadRecordOverviewScreen.PeriodSelector`、`DateNavigator`、`ReadRecordOverviewViewModel` 与 `GetReadRecordOverviewUseCase.getPeriodRange`。采用日、周、月、年、总和上一/下一周期，按本地自然日历、周一至周日划分范围，导航保留参考日并在目标月份截齐。新版直接按原始时段的可靠开始日期和 seconds 统计；总计包含日期未知的时长，阅读天数不包含未知日期，搜索和显示名分组不缩小全库统计。浏览器五视口和 ARMv7 升级验证跨年周、闰日、只读返回与三份系统 ZIP；自动测试另覆盖夏令时。只验收总时长与阅读天数，未包含上游图表、排名、读完/在读数。见[阅读统计周期概览验收](VALIDATION.md#阅读统计周期概览)。
 
