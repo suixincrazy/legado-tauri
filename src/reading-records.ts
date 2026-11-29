@@ -60,12 +60,15 @@ export function readingRecordRows(records:ReadingRecord[],books:Book[]):ReadingR
   const rows=new Map<string,ReadingRecordRow>();
   for(const record of [...records].sort((a,b)=>b.started-a.started)){
     const {key,name,author}=readingRecordGroup(record,books);
-    const cover=record.cover??string(record.legacy?.coverUrl),old=rows.get(key);
+    const cover=readingRecordSavedCover(record),old=rows.get(key);
     if(old){old.seconds+=record.seconds;continue;}
     const book=author===undefined?undefined:byIdentity.get(JSON.stringify([name,author]));
     rows.set(key,{key,name,author,seconds:record.seconds,started:record.started,chapter:book?.chapters[book.chapter]?.title||record.chapter,cover,book});
   }
   return [...rows.values()];
+}
+export function readingRecordSavedCover(record:ReadingRecord) {
+  return record.cover??string(record.legacy?.coverUrl);
 }
 export function originalReadingRecords(records:ReadingRecord[],books:Book[]){
   const rows=new Map<string,Record<string,unknown>&{readTime:number}>();

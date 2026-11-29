@@ -6,6 +6,7 @@ import {movePeriod,periodLabel,readingPeriodRanking,readingPeriodStats,type Read
 import {Modal} from './ui';
 import {ReadingPeriodChart} from './ReadingPeriodChart';
 import {ReadingTimeHeatmap} from './ReadingTimeHeatmap';
+import {ReadingMonthCalendar} from './ReadingMonthCalendar';
 import {RecordCover} from './RecordCover';
 
 const periods=[['day','日'],['week','周'],['month','月'],['year','年'],['all','总']] as const;
@@ -14,6 +15,7 @@ export function ReadingPeriodOverview({records,books,prefs,open,returnView,close
   const [chartIndex,setChartIndex]=useState(returnView?.chartIndex??0),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const content=useRef<HTMLDivElement>(null),submitting=useRef(false);
   const heatmap=useRef(returnView?.heatmap);
+  const [calendarDay,setCalendarDay]=useState(returnView?.calendarDay);
   const stats=useMemo(()=>readingPeriodStats(records,period,reference),[records,period,reference]);
   const ranking=useMemo(()=>readingPeriodRanking(stats.records,books),[stats,books]);
   useEffect(()=>{
@@ -24,7 +26,7 @@ export function ReadingPeriodOverview({records,books,prefs,open,returnView,close
   async function activate(row:ReadingRecordRow) {
     if(submitting.current)return;
     submitting.current=true;setBusy(true);setError('');
-    try{await open({key:row.key,name:row.name,author:row.author},{period,reference:reference.getTime(),chartIndex,scrollTop:content.current?.parentElement?.scrollTop??0,key:row.key,...(heatmap.current?{heatmap:heatmap.current}:{})});}
+    try{await open({key:row.key,name:row.name,author:row.author},{period,reference:reference.getTime(),chartIndex,scrollTop:content.current?.parentElement?.scrollTop??0,key:row.key,...(heatmap.current?{heatmap:heatmap.current}:{}),...(calendarDay!==undefined?{calendarDay}:{})});}
     catch(e){setError('打开失败：'+(e instanceof Error?e.message:String(e)));}
     finally{submitting.current=false;setBusy(false);}
   }
@@ -32,9 +34,9 @@ export function ReadingPeriodOverview({records,books,prefs,open,returnView,close
     <div ref={content} className="reading-period-content">
       <div className="reading-period-picker" role="group" aria-label="统计周期">{periods.map(([value,label])=><button key={value} disabled={busy} aria-pressed={period===value} onClick={()=>{if(value!==period){setPeriod(value);setChartIndex(0);setError('');}}}>{label}</button>)}</div>
       <div className="reading-period-nav">
-        {period!=='all'&&<button disabled={busy} aria-label="上一周期" onClick={()=>{setReference(date=>movePeriod(date,period,-1));setChartIndex(0);setError('');}}><ChevronLeft aria-hidden="true"/></button>}
+        {period!=='all'&&<button disabled={busy} aria-label="上一周期" onClick={()=>{setReference(date=>movePeriod(date,period,-1));setCalendarDay(undefined);setChartIndex(0);setError('');}}><ChevronLeft aria-hidden="true"/></button>}
         <h3>{periodLabel(reference,period)}</h3>
-        {period!=='all'&&<button disabled={busy} aria-label="下一周期" onClick={()=>{setReference(date=>movePeriod(date,period,1));setChartIndex(0);setError('');}}><ChevronRight aria-hidden="true"/></button>}
+        {period!=='all'&&<button disabled={busy} aria-label="下一周期" onClick={()=>{setReference(date=>movePeriod(date,period,1));setCalendarDay(undefined);setChartIndex(0);setError('');}}><ChevronRight aria-hidden="true"/></button>}
       </div>
       <div aria-live="polite" aria-atomic="true"><dl className="reading-period-totals"><div><dt>累计阅读时长</dt><dd>{formatReadingDuration(stats.seconds,prefs)}</dd></div><div><dt>阅读天数</dt><dd>{stats.days} 天</dd></div></dl>
         {!stats.sessions&&<p className="reading-period-empty">此周期暂无阅读记录</p>}
@@ -50,6 +52,7 @@ export function ReadingPeriodOverview({records,books,prefs,open,returnView,close
           </button>
         </li>)}</ol>
       </section>}
+      <ReadingMonthCalendar records={records} books={books} reference={reference} prefs={prefs} selected={calendarDay} select={setCalendarDay}/>
       {error&&<p role="alert">{error}</p>}
     </div>
   </Modal>;

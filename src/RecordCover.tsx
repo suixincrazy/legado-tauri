@@ -10,7 +10,7 @@ function CoverCandidate({urls}:{urls:string[]}){
   if(pending||!rest.length)return null;
   return <CoverCandidate key={rest[0]} urls={rest}/>;
 }
-export function RecordCover({row,prefs}:{row:ReadingRecordRow;prefs:Settings}){
+export function RecordCover({row,prefs}:{row:Pick<ReadingRecordRow,'name'|'cover'|'book'>;prefs:Settings}){
   const fallback=prefs.dark?prefs.readRecordCoverDark:prefs.readRecordCover;
   const urls=[...new Set([row.book?.cover,row.cover,fallback].filter((value):value is string=>!!value))];
   return <span className="record-cover" role="img" aria-label={row.name+'封面'}>{urls.length>0&&<CoverCandidate key={urls[0]} urls={urls}/>}</span>;
