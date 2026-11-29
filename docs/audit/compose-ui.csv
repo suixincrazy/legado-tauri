@@ -168,7 +168,7 @@ md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,687,BookInfoL
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,761,BookInfoTransparentTopAppBar,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,838,rememberBookInfoColorTheme,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,912,BookInfoTopBarActions,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,937,BookInfoOverflowAction,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,937,BookInfoOverflowAction,26112919 仅单书记录开关已验证：入架与预览区分见浏览器；同名副本及全局优先见浏览器与ARMv7。其余菜单功能未逐项验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,1102,BookInfoBackdrop,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,1212,bookInfoTitleMenuGroups,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,1230,BookInfoHeader,未逐页验收

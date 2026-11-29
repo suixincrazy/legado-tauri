@@ -9,6 +9,8 @@
 | [LegadoTeam/legado](https://github.com/LegadoTeam/legado) | `330e606c4d57e08adc056ff8ab7a4132c784da9a` |
 | [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) | `222978c5d00aec0f285610e6f3ed0d0936596743` |
 
+单书阅读记录开关对照固定 MD3 的 `BookInfoScreen.BookInfoOverflowAction`、`BookInfoViewModel.toggleReadRecordDisabled` 和 `ReadRecordRepository.saveReadSession`：仅对入架书提供选项，按当前副本保存，全局关闭优先。固定官方 `ReadRecordActivity` 在此项用作全局开关对照。新版用书库中的副本标识区分同书名、同作者的书；采用正向标签“记录本书阅读时长”，未设置时默认开启。单书关闭不影响进度、书签和历史。浏览器与 ARMv7 均验证同名副本独立、全局覆盖、重新开启只计新时间和新版 ZIP 恢复。未入架搜索预览在浏览器验证；音频、视频及本版 ARM64/iOS 交互不在已验范围。见[单书阅读记录开关验收](VALIDATION.md#单书阅读记录开关)。
+
 分组更新以官方 `BookGroup.onlyUpdateRead`、`GroupEditDialog`、`BaseBookshelfFragment`、`BooksFragment`、`MainViewModel.addToWaitUp` 和 `filterBooksForTocUpdate` 为准。菜单和下拉更新处理当前分组的书；`enableRefresh` 单独控制下拉。原版以 `max(simulatedTotalChapterNum() - durChapterIndex - 1, 0)` 判断未读数。模拟追更采用 Java `Period.between` 的日分量，跨整月不能直接按总天数计算。原版全库后台入口 `upAllBookToc` 使用单独的全局设置；本版书架菜单不启动后台任务。固定 MD3 的分组实体含 `isPrivate`，没有官方的 `onlyUpdateRead`；导入缺字段时默认为关闭。浏览器采用触摸阈值识别下拉，不等同于 Android 原生刷新动画。
 
 分组排序对照官方 `BookGroup.getRealBookSort`、`GroupEditDialog.sp_sort`、`BooksFragment` 和 MD3 `BookshelfManageScreenConfig`。原值 `-1` 继承全局，`0～5` 对应最近阅读、更新时间、书名、手动、综合和作者。过滤后的手动移动参照 `mergeFilteredOrder` 与 `BookshelfManageViewModel.updateBookOrder`，只替换可见书在全局顺序中的位置，使用最新记录并在单一事务中保存。界面采用手柄而非移植原版 Android 拖动组件，边缘自动滚动和完整文件夹布局仍未等价；中文排序继续使用浏览器 localeCompare，不能视为 Android 中文比较器的完全等价实现。分组的未知字段和 64 位掩码随备份保留，原版兼容文件限 64 个自定义分组；本版平台验收见 [验证记录](VALIDATION.md)。
