@@ -19,6 +19,8 @@
 
 ## 界面基准
 
+26112916 对照固定官方 ReadRecordActivity 的两种行删除入口和 sureDelAlert：确认展示书名、作者，ReadRecordDao.deleteByBook 在确认时删除对应分组。新版复用自身的列表身份解析，并在同一事务中读取书籍和时段，删除确认时仍匹配的记录。固定 MD3 另有记录、明细和时段删除，本版只验收新版单书汇总删除，不表示这些细分操作已完成。见[验收记录](VALIDATION.md#删除单本阅读记录)。
+
 26112915 对照固定官方 `book_read_record.xml/menu_fixed_card` 和 `AppConfig.readRecordFixedCard`，默认固定。官方 `ReadRecordActivity.initView` 仅在增强布局且取消固定时，将卡片移入列表作为首项；简洁总计仍在列表之外。新版采用同一行为，保留独立偏好，搜索与全库总计各自保持作用范围。固定 MD3 的 `SummarySection` 另有日期总览和全库统计，本版不包含这些筛选及图表。见[验收记录](VALIDATION.md#固定阅读统计卡片)。
 
 26112914 的时长显示对照固定官方 `ReadRecordActivity.formatDuring`、`menu_use_days`、`menu_show_seconds` 和 `AppConfig` 的两个默认值。固定 MD3 的 `ReadRecordTimeFormatter.formatReadDuration` 按天、时、分、秒拆分时长；该函数本身没有这两个菜单选项。新版在汇总后的秒数上格式化，独立保存选择，不改时段或排序值。详见[验证记录](VALIDATION.md#阅读时长显示)。
