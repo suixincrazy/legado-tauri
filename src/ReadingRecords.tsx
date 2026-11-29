@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
-import {MoreVertical,Pencil,Trash2} from 'lucide-react';
+import {ChartColumn,MoreVertical,Pencil,Trash2} from 'lucide-react';
 import {IconButton,Modal} from './ui';
+import {ReadingPeriodOverview} from './ReadingPeriodOverview';
 import {useCoverImageResult} from './cover-network';
 import {filterReadingRecordRows,formatReadingDuration,readingRecordRows,sortReadingRecordRows,type ReadingRecordRow} from './reading-records';
 import type {Book,ReadingRecord,RecordDisplay,Settings} from './model';
@@ -34,7 +35,7 @@ const durationOptions=[['recordDurationShowSeconds','显示秒',true],['recordDu
 const sortOptions=[['name','按书名排序'],['duration','按阅读时长排序'],['recent','按最近阅读排序']] as const;
 export type ReadingRecordView={query:string;scrollTop:number;key:string};
 export function ReadingRecords({records,books,prefs,save,clear,removeBook,removeSelected,editBook,open,returnView,close}:{records:ReadingRecord[];books:Book[];prefs:Settings;save:(prefs:Settings)=>void;clear:()=>Promise<number>;removeBook:(key:string)=>Promise<number>;removeSelected:(keys:readonly string[])=>Promise<number>;editBook:(key:string,display:RecordDisplay)=>Promise<{count:number;matched:number}>;open:(row:Pick<ReadingRecordRow,'key'|'name'|'author'>,view:ReadingRecordView)=>Promise<void>;returnView?:ReadingRecordView;close:()=>void}){
-  const [menu,setMenu]=useState(false),rows=readingRecordRows(records,books),simple=prefs.readRecordSimpleLayout!==false;
+  const [menu,setMenu]=useState(false),[overview,setOverview]=useState(false),rows=readingRecordRows(records,books),simple=prefs.readRecordSimpleLayout!==false;
   const [query,setQuery]=useState(returnView?.query??''),search=useRef<HTMLInputElement>(null),list=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(!returnView||!list.current)return;
@@ -133,7 +134,7 @@ export function ReadingRecords({records,books,prefs,save,clear,removeBook,remove
     finally{submitting.current=false;setBusy(false);}
   }
   const summary=<div className={'record-overview'+(simple?' simple':'')}><div><strong>{rows.length}</strong> 本书<p>总阅读时长 {formatReadingDuration(total,prefs)}</p></div>{!simple&&<div className="record-cover-stack">{top.map(row=><RecordCover key={row.key} row={row} prefs={prefs}/>)}</div>}</div>;
-  return <><Modal title={selecting?`已选 ${chosen.length} 本`:"阅读记录"} close={exit} wide bodyClassName="reading-record-body" actions={<div className="record-layout-actions"><IconButton label="阅读记录菜单" disabled={busy} onClick={()=>setMenu(!menu)}><MoreVertical/></IconButton>
+  return <><Modal title={selecting?`已选 ${chosen.length} 本`:"阅读记录"} close={exit} wide bodyClassName="reading-record-body" actions={<div className="record-layout-actions"><button type="button" className="icon-button" aria-label="阅读统计概览" title="阅读统计概览" aria-haspopup="dialog" disabled={busy} onClick={event=>{event.currentTarget.focus({preventScroll:true});setMenu(false);setOverview(true);}}><ChartColumn aria-hidden="true"/></button><IconButton label="阅读记录菜单" disabled={busy} onClick={()=>setMenu(!menu)}><MoreVertical/></IconButton>
     {menu&&<div className="record-layout-menu" role="menu"><button role="menuitem" disabled={!rows.length||busy} onClick={()=>selecting?endSelection():beginSelection()}>{selecting?'退出多选':'多选记录'}</button>{sortOptions.map(([value,label])=><button key={value} role="menuitemradio" aria-checked={sort===value} onClick={()=>{save({...prefs,readRecordSort:value});setMenu(false);}}><span>{label}</span><span aria-hidden="true">{sort===value?'✓':''}</span></button>)}<button role="menuitemcheckbox" aria-checked={simple} onClick={()=>{save({...prefs,readRecordSimpleLayout:!simple});setMenu(false);}}><span>简洁布局</span><span aria-hidden="true">{simple?'✓':''}</span></button><button role="menuitemcheckbox" aria-checked={recording} onClick={()=>{save({...prefs,readingRecordEnabled:!recording});setMenu(false);}}><span>开启阅读记录</span><span aria-hidden="true">{recording?'✓':''}</span></button>
       {durationOptions.map(([key,label,fallback])=>{const checked=prefs[key]??fallback;return <button key={key} role="menuitemcheckbox" aria-checked={checked} onClick={()=>{save({...prefs,[key]:!checked});setMenu(false);}}><span>{label}</span><span aria-hidden="true">{checked?'✓':''}</span></button>;})}
       <button role="menuitemcheckbox" aria-checked={summaryPinned} onClick={()=>{save({...prefs,recordSummaryPinned:!summaryPinned});setMenu(false);}}><span>固定统计卡片</span><span aria-hidden="true">{summaryPinned?'✓':''}</span></button>
@@ -160,6 +161,7 @@ export function ReadingRecords({records,books,prefs,save,clear,removeBook,remove
     </div>
     {result&&<p className="record-result" role="status">{result}</p>}
   </Modal>
+  {overview&&<ReadingPeriodOverview records={records} prefs={prefs} close={()=>setOverview(false)}/>}
   {editing&&<Modal title="编辑阅读记录" page={false} centered close={cancelEdit}>
     <form className="record-edit-form" onSubmit={event=>{event.preventDefault();void confirmEdit();}}>
       <p>修改已有阅读记录的显示信息，保留书架和原始阅读时段。</p>

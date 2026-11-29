@@ -1,4 +1,4 @@
-.record-layout-actions{position:relative}
+.record-layout-actions{position:relative;display:flex;align-items:center}
 .activity-page>.modal-body.reading-record-body{display:flex;flex-direction:column;overflow:hidden;z-index:0}
 .reading-record-body>.record-overview,.record-search{flex:none}
 .record-list-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
@@ -55,3 +55,16 @@
 .reading-record.selecting .record-open-content{padding-right:36px}
 .record-selected{background:#8882}
 .record-delete-selection{max-height:30dvh;overflow:auto;padding-left:24px;overflow-wrap:anywhere}
+
+.reading-period-content{max-width:720px;margin:0 auto;overflow-wrap:anywhere}
+.reading-period-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.reading-period-picker button{min-height:44px;border-bottom:3px solid transparent}
+.reading-period-picker button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);font-weight:600}
+.reading-period-nav{display:flex;align-items:center;gap:8px;margin:16px 0}
+.reading-period-nav button{display:grid;place-items:center;width:48px;min-height:48px;flex:none}
+.reading-period-nav h3{flex:1;margin:0;text-align:center;font-size:16px}
+.reading-period-totals{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin:0}
+.reading-period-totals>div{padding:14px;border-radius:8px;background:var(--soft)}
+.reading-period-totals dt{font-size:13px;color:var(--muted)}
+.reading-period-totals dd{margin:8px 0 0;font-size:22px;font-weight:600}
+.reading-period-empty{text-align:center;color:var(--muted);margin:24px 0}

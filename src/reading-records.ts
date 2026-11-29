@@ -9,6 +9,10 @@ export function originalRecordIdentity(record:ReadingRecord){
 export function readingRecordAuthor(record:ReadingRecord,books:Book[]):string|undefined {
   return record.author??string(record.legacy?.author)??books.find(book=>book.id===record.bookId&&book.name===record.bookName)?.author;
 }
+export function readingRecordStart(record:ReadingRecord):Date|undefined {
+  const date=new Date(record.started);
+  return Number.isFinite(record.started)&&record.started>0&&Number.isFinite(date.getTime())?date:undefined;
+}
 export function readingRecordSnapshot(record:ReadingRecord,book:Book):ReadingRecord {
   const author=readingRecordAuthor(record,[]);
   if(record.bookId!==book.id||record.bookName!==book.name||author!==undefined&&author!==book.author)return record;

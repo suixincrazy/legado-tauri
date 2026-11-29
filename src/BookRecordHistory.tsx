@@ -1,6 +1,6 @@
 import type {Book,ReadingRecord,Settings} from './model';
-import {bookRecordHistory,bookRecordStart} from './book-record-history';
-import {formatReadingDuration} from './reading-records';
+import {bookRecordHistory} from './book-record-history';
+import {formatReadingDuration,readingRecordStart} from './reading-records';
 import {Modal} from './ui';
 import './book-record-history.css';
 
@@ -11,7 +11,7 @@ export function BookRecordHistory({book,records,prefs,close}:{book:Book;records:
     <div className="book-record-summary"><p>{book.name}</p><span>累计阅读</span><strong>{formatReadingDuration(history.seconds,prefs)}</strong></div>
     {!history.days.length?<p className="book-record-empty">本书暂无阅读记录</p>:history.days.map(day=><section key={day.date} aria-label={day.date||'日期未知'}>
       <h3>{day.date||'日期未知'}</h3><ol>{day.sessions.map(record=>{
-        const start=bookRecordStart(record);
+        const start=readingRecordStart(record);
         return <li key={record.id}><div className="book-record-time"><span>{start?<>开始 <time dateTime={start.toISOString()}>{clock.format(start)}</time></>:'开始时间未知'}</span><strong>{formatReadingDuration(record.seconds,prefs)}</strong></div><p>{typeof record.chapter==='string'&&record.chapter.trim()||'章节未知'}</p></li>;
       })}</ol>
     </section>)}
