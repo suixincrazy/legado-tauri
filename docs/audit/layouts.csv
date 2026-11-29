@@ -28,7 +28,7 @@ legado,app/src/main/res/layout/activity_js_source_edit.xml,FrameLayout,2,未逐�
 legado,app/src/main/res/layout/activity_main.xml,LinearLayout,3,未逐页验收
 legado,app/src/main/res/layout/activity_manga.xml,FrameLayout,12,未逐页验收
 legado,app/src/main/res/layout/activity_qrcode_capture.xml,LinearLayout,3,未逐页验收
-legado,app/src/main/res/layout/activity_read_record.xml,LinearLayout,9,未逐页验收
+legado,app/src/main/res/layout/activity_read_record.xml,LinearLayout,9,26112911仅title_bar/view_search书名作者搜索已实现；598tests/三尺寸浏览器/ARMv7搜索清除排序布局重启及系统ZIP；其余页面控件未整体验收；ARM64/iOS待验收
 legado,app/src/main/res/layout/activity_replace_edit.xml,LinearLayout,30,未逐页验收
 legado,app/src/main/res/layout/activity_replace_rule.xml,LinearLayout,5,未逐页验收
 legado,app/src/main/res/layout/activity_rss_artivles.xml,LinearLayout,4,未逐页验收
