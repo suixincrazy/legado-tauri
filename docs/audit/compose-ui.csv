@@ -582,10 +582,10 @@ md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordChart
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordStats.kt,34,StatsGridCard,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordStats.kt,78,StatCell,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,82,ReadRecordOverviewRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,99,ReadRecordOverviewScreen,26113002 新增周期时长前十及离开返回；26113001 时长分布已验；26112922 周期导航/累计时长/阅读天数已验；热图/日历/读完和在读数未实现；私密排行授权未迁移
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,99,ReadRecordOverviewScreen,26113003 全库只读时长热图已验；26113002 新增周期时长前十及离开返回；26113001 时长分布已验；26112922 周期导航/累计时长/阅读天数已验；次数热图/月度日历/读完和在读数未实现；私密排行授权未迁移
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,204,PeriodSelector,26112922 日/周/月/年/总及选中态已验浏览器五视口和ARMv7；总模式无日期导航
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,227,DateNavigator,26112922 前后周期及自然日历已验：跨年周/月底/闰日在浏览器与ARMv7通过；自动测试覆盖夏令时
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,289,HeatmapCard,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,289,HeatmapCard,26113003 全周期显示同一全库时长热图；未知日期排除、无可靠日期空态已验
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,319,TopReadingListCard,26113002 按周期聚合时长取前十、稳定同分、打开副本或预填搜索及返回已验：浏览器五视口和ARMv7升级/重启/系统ZIP；私密条目授权遮罩及读屏隐藏未迁移
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,431,ReadingCalendarCard,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,499,CalendarDayCell,未逐页验收
@@ -594,7 +594,7 @@ md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,165,R
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,707,ReadRecordActionsSheet,26112912 全部清除确认及 26112913 全局记录开关子范围已验收；三尺寸浏览器和 ARMv7 重启/计时/系统 ZIP 恢复；其余操作及 ARM64/iOS 未验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,808,SelectionCheckmark,26112920 仅聚合列表多选及确认删除子范围已验；五种浏览器视口和ARMv7取消/重启/新版ZIP；时间线等其余模式及ARM64/iOS未验
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,833,SummarySection,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,880,HeatmapCalendarSection,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,880,HeatmapCalendarSection,26113003 概览只读时长模式：每页最多26周、横向滚动、按月补边及逐日读取已验；次数/交互模式未验
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1163,LatestReadItem,26112920 仅聚合列表多选及确认删除子范围已验；五种浏览器视口和ARMv7取消/重启/新版ZIP；时间线等其余模式及ARM64/iOS未验
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1274,TimelineSessionItem,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1428,ReadRecordItem,未逐页验收
@@ -1102,9 +1102,9 @@ md3,app/src/main/java/io/legado/app/ui/widget/components/GroupManageBottomSheet.
 md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,47,heatmapCalendarTitle,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,53,WeekdayLabelsColumn,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,93,NoEarlierDataIndicator,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,162,HeatmapCalendarCell,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,219,HeatmapWeekColumn,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,273,HeatmapLegend,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,162,HeatmapCalendarCell,26113003 零及四级正时长、日期与偏好时长标签已验；仅概览时长模式
+md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,219,HeatmapWeekColumn,26113003 周一对齐、首末空位与跨月标签已验；仅概览时长模式
+md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,273,HeatmapLegend,26113003 零至四级与少/多图例已验；仅概览时长模式
 md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/RememberDateUtil.kt,23,rememberDateRange,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/RememberDateUtil.kt,49,rememberDaysInRange,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/RememberDateUtil.kt,65,rememberWeeks,未逐页验收
