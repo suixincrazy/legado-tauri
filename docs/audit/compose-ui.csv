@@ -916,7 +916,7 @@ md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,52
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,104,RssEditOptions,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,208,RssEditMenu,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/manage/RssSourceScreen.kt,59,RssSourceRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/rss/source/manage/RssSourceScreen.kt,78,RssSourceScreen,单源编辑分组和启停及确认删除已验收（26112810）；范围选择和批量启停及增减分组已通过浏览器及ARMv7验收（26112901）；全局重命名及单组移除已通过浏览器及ARMv7验收（26112902）；单项及所选块置顶/置底已通过浏览器及ARMv7验收（26112903）；可见列表所选区间已通过浏览器及ARMv7验收（26112904）；所选导出/分享及新版本地导入已通过浏览器及ARMv7验收（26112905）；本地搜索及筛选交集已通过浏览器和ARMv7验收（26112906）；所选确认删除及数据保留已通过浏览器和ARMv7验收（26112907）；其余功能未逐页验收
+md3,app/src/main/java/io/legado/app/ui/rss/source/manage/RssSourceScreen.kt,78,RssSourceScreen,单源编辑分组和启停及确认删除已验收（26112810）；范围选择和批量启停及增减分组已通过浏览器及ARMv7验收（26112901）；全局重命名及单组移除已通过浏览器及ARMv7验收（26112902）；单项及所选块置顶/置底已通过浏览器及ARMv7验收（26112903）；可见列表所选区间已通过浏览器及ARMv7验收（26112904）；所选导出/分享及新版本地导入已通过浏览器及ARMv7验收（26112905）；本地搜索及筛选交集已通过浏览器和ARMv7验收（26112906）；所选确认删除及数据保留已通过浏览器和ARMv7验收（26112907）；分组多选移除及数据保留已通过浏览器和ARMv7验收（26112908）；其余功能未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/subscription/RuleSubScreen.kt,65,RuleSubRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/subscription/RuleSubScreen.kt,112,RuleSubScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/subscription/RuleSubScreen.kt,230,RuleSubEditDialog,未逐页验收
@@ -1097,8 +1097,8 @@ md3,app/src/main/java/io/legado/app/ui/widget/components/FontSelectGrid.kt,299,r
 md3,app/src/main/java/io/legado/app/ui/widget/components/FontSelectSheet.kt,47,FontSelectSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/GlassDefaults.kt,19,glassColor,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/GlassDefaults.kt,36,secondaryColorOr,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/widget/components/GroupManageBottomSheet.kt,52,GroupManageBottomSheet,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/widget/components/GroupManageBottomSheet.kt,247,GroupItem,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/widget/components/GroupManageBottomSheet.kt,52,GroupManageBottomSheet,订阅分组多选及确认移除已通过浏览器和ARMv7验收（26112908）；其他调用与功能未逐页验收
+md3,app/src/main/java/io/legado/app/ui/widget/components/GroupManageBottomSheet.kt,247,GroupItem,订阅分组多选及确认移除已通过浏览器和ARMv7验收（26112908）；其他调用与功能未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,47,heatmapCalendarTitle,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,53,WeekdayLabelsColumn,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/heatmap/HeatmapCalendarComponents.kt,93,NoEarlierDataIndicator,未逐页验收
