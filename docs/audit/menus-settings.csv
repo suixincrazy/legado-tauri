@@ -130,11 +130,11 @@ legado,menu,app/src/main/res/menu/book_read.xml,menu_log,日志,,,never,未逐�
 legado,menu,app/src/main/res/menu/book_read.xml,menu_help,帮助,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_read.xml,menu_reader_more,更多,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_read.xml,menu_reader_all_features,全部功能,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_read_record.xml,menu_sort,排序,,,always,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_read_record.xml,menu_group_sort,,,,,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_read_record.xml,menu_sort_name,名称排序,,,,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_read_record.xml,menu_sort_read_long,阅读时长排序,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_read_record.xml,menu_sort_read_time,阅读时间排序,,,never,未逐项验收,,
+legado,menu,app/src/main/res/menu/book_read_record.xml,menu_sort,排序,,,always,已实现浏览器及ARMv7验收；ARM64/iOS待验收,ReadingRecords; sortReadingRecordRows; settings.readRecordSort,26112910;589 tests;three viewports;ARMv7 upgrade/sorts/scrolled menu/restart/system ZIP restore; docs/VALIDATION.md
+legado,menu,app/src/main/res/menu/book_read_record.xml,menu_group_sort,,,,,已实现浏览器及ARMv7验收；ARM64/iOS待验收,ReadingRecords; sortReadingRecordRows; settings.readRecordSort,26112910;589 tests;three viewports;ARMv7 upgrade/sorts/scrolled menu/restart/system ZIP restore; docs/VALIDATION.md
+legado,menu,app/src/main/res/menu/book_read_record.xml,menu_sort_name,名称排序,,,,已实现浏览器及ARMv7验收；ARM64/iOS待验收,ReadingRecords; sortReadingRecordRows; settings.readRecordSort,26112910;589 tests;three viewports;ARMv7 upgrade/sorts/scrolled menu/restart/system ZIP restore; docs/VALIDATION.md
+legado,menu,app/src/main/res/menu/book_read_record.xml,menu_sort_read_long,阅读时长排序,,,never,已实现浏览器及ARMv7验收；ARM64/iOS待验收,ReadingRecords; sortReadingRecordRows; settings.readRecordSort,26112910;589 tests;three viewports;ARMv7 upgrade/sorts/scrolled menu/restart/system ZIP restore; docs/VALIDATION.md
+legado,menu,app/src/main/res/menu/book_read_record.xml,menu_sort_read_time,阅读时间排序,,,never,已实现浏览器及ARMv7验收；ARM64/iOS待验收,ReadingRecords; sortReadingRecordRows; settings.readRecordSort,26112910;589 tests;three viewports;ARMv7 upgrade/sorts/scrolled menu/restart/system ZIP restore; docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_enable_record,开启记录,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_simple_layout,简洁布局,,,never,已实现浏览器及ARMv7验收,ReadingRecords/reading-records,26112805;405 tests;three viewports;ARMv7 scrolled menu and own ZIP restore;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_use_days,按天统计,,,never,未逐项验收,,
