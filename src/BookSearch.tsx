@@ -8,14 +8,15 @@ import { defaultSearchOptions, groupSearchResults, mergeSearchResults, searchSou
 import { Cover } from './ui';
 import * as storage from './storage';
 
-export function BookSearch({ sources, books, target, exploreUrl, initialQuery, toolbarId='search-toolbar', manage, choose, open, notify }: {
+export function BookSearch({ sources, books, target, exploreUrl, initialQuery, prefill='', toolbarId='search-toolbar', manage, choose, open, notify }: {
   sources: Source[]; books: Book[]; target?: Source | null; exploreUrl?: string;
   initialQuery?:string;
+  prefill?:string;
   toolbarId?:string;
   manage: () => void; choose: (result: SearchResult) => void; open: (book: Book) => void; notify: (text: string) => void;
 }) {
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
-  const [query, setQuery] = useState(''), [searched, setSearched] = useState('');
+  const [query, setQuery] = useState(prefill), [searched, setSearched] = useState('');
   const [history, setHistory] = useState<string[]>([]), [options, setOptions] = useState<SearchOptions>(defaultSearchOptions);
   const [results, setResults] = useState<SearchResult[]>([]), [errors, setErrors] = useState<string[]>([]);
   const [running, setRunning] = useState(false), [finished, setFinished] = useState(0), [total, setTotal] = useState(0);

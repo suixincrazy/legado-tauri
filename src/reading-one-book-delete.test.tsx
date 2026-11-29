@@ -49,7 +49,7 @@ it('rolls back earlier cursor deletes if a later delete aborts the transaction',
 
 async function view(simple:boolean,operation=storage.deleteBookReadingRecords){
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host),remove=vi.fn(operation),save=vi.fn(),clear=vi.fn(async()=>0);
-  function Host(){const [records,setRecords]=useState(rows);return <ReadingRecords books={[book]} records={records} prefs={{...DEFAULT_SETTINGS,readRecordSort:'duration',readRecordSimpleLayout:simple}} clear={clear} save={save} close={()=>{}} removeBook={async k=>{const r=await remove(k);setRecords(r.records);return r.count;}}/>;}
+  function Host(){const [records,setRecords]=useState(rows);return <ReadingRecords open={async()=>{}} books={[book]} records={records} prefs={{...DEFAULT_SETTINGS,readRecordSort:'duration',readRecordSimpleLayout:simple}} clear={clear} save={save} close={()=>{}} removeBook={async k=>{const r=await remove(k);setRecords(r.records);return r.count;}}/>;}
   await act(async()=>root.render(<Host/>));dispose=async()=>{await act(async()=>root.unmount());host.remove();};
   const button=(label:string)=>Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.getAttribute('aria-label')===label||b.textContent===label)!;
   const click=(label:string)=>act(async()=>button(label).click());

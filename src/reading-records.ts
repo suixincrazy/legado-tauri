@@ -18,6 +18,12 @@ export function startReadingRecord(book:Book,chapter:string,started=Date.now()):
   return {id:createId(),bookId:book.id,bookName:book.name,author:book.author,cover:book.cover||'',chapter,started,seconds:0};
 }
 export type ReadingRecordRow={key:string;name:string;author?:string;seconds:number;started:number;chapter:string;cover?:string;book?:Book};
+export function readingRecordBook(row:Pick<ReadingRecordRow,'name'|'author'>,books:Book[]):Book|undefined {
+  if(!row.author?.trim())return undefined;
+  const matches=books.filter(book=>book.name===row.name&&book.author===row.author).sort((a,b)=>b.lastRead-a.lastRead);
+  if(matches.length>1&&matches[0].lastRead===matches[1].lastRead)return undefined;
+  return matches[0];
+}
 export function formatReadingDuration(seconds:number,{recordDurationShowSeconds=true,recordDurationUseDays=false}:Pick<Settings,'recordDurationShowSeconds'|'recordDurationUseDays'>={}):string {
   const whole=Math.floor(seconds),totalHours=Math.floor(whole/3600);
   const days=recordDurationUseDays?Math.floor(totalHours/24):0,hours=recordDurationUseDays?totalHours%24:totalHours;

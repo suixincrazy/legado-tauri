@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {MoreVertical,Trash2} from 'lucide-react';
 import {IconButton,Modal} from './ui';
 import {useCoverImageResult} from './cover-network';
@@ -19,15 +19,28 @@ function RecordCover({row,prefs}:{row:ReadingRecordRow;prefs:Settings}){
 }
 const durationOptions=[['recordDurationShowSeconds','显示秒',true],['recordDurationUseDays','使用天数',false]] as const;
 const sortOptions=[['name','按书名排序'],['duration','按阅读时长排序'],['recent','按最近阅读排序']] as const;
-export function ReadingRecords({records,books,prefs,save,clear,removeBook,close}:{records:ReadingRecord[];books:Book[];prefs:Settings;save:(prefs:Settings)=>void;clear:()=>Promise<number>;removeBook:(key:string)=>Promise<number>;close:()=>void}){
+export type ReadingRecordView={query:string;scrollTop:number;key:string};
+export function ReadingRecords({records,books,prefs,save,clear,removeBook,open,returnView,close}:{records:ReadingRecord[];books:Book[];prefs:Settings;save:(prefs:Settings)=>void;clear:()=>Promise<number>;removeBook:(key:string)=>Promise<number>;open:(row:Pick<ReadingRecordRow,'key'|'name'|'author'>,view:ReadingRecordView)=>Promise<void>;returnView?:ReadingRecordView;close:()=>void}){
   const [menu,setMenu]=useState(false),rows=readingRecordRows(records,books),simple=prefs.readRecordSimpleLayout!==false;
-  const [query,setQuery]=useState(''),search=useRef<HTMLInputElement>(null);
+  const [query,setQuery]=useState(returnView?.query??''),search=useRef<HTMLInputElement>(null),list=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(!returnView||!list.current)return;
+    list.current.scrollTop=returnView.scrollTop;
+    [...list.current.querySelectorAll<HTMLButtonElement>('[data-record-key]')].find(button=>button.dataset.recordKey===returnView.key)?.focus({preventScroll:true});
+  },[]);
   const recording=prefs.readingRecordEnabled!==false,summaryPinned=prefs.recordSummaryPinned!==false;
   const fixedSummary=simple||summaryPinned;
   const sort=prefs.readRecordSort??'recent',ordered=sortReadingRecordRows(filterReadingRecordRows(rows,query),sort);
   const total=rows.reduce((n,row)=>n+row.seconds,0),top=[...rows].sort((a,b)=>b.seconds-a.seconds).slice(0,3);
   const [pending,setPending]=useState<'all'|Pick<ReadingRecordRow,'key'|'name'|'author'>|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState('');
   const submitting=useRef(false);
+  async function activate(row:ReadingRecordRow){
+    if(submitting.current)return;
+    submitting.current=true;setBusy(true);setResult('');
+    try{await open({key:row.key,name:row.name,author:row.author},{key:row.key,query,scrollTop:list.current?.scrollTop??0});}
+    catch(error){setResult('打开失败：'+(error instanceof Error?error.message:String(error)));}
+    finally{submitting.current=false;setBusy(false);}
+  }
   function ask(scope:NonNullable<typeof pending>){setMenu(false);setPending(scope);setError('');setResult('');}
   function cancel(){if(!submitting.current){setPending(null);setError('');}}
   async function confirm(){
@@ -51,10 +64,13 @@ export function ReadingRecords({records,books,prefs,save,clear,removeBook,close}
       <button role="menuitem" disabled={!records.length||busy} onClick={()=>ask('all')}>清除全部阅读记录</button></div>}</div>}>
     <form className="record-search" role="search" aria-label="阅读记录搜索" onSubmit={event=>{event.preventDefault();search.current?.blur();}}><div><input ref={search} type="search" aria-label="搜索阅读记录" placeholder="搜索书名或作者" value={query} onChange={event=>setQuery(event.target.value)}/><button type="button" disabled={!query} onClick={()=>{setQuery('');search.current?.focus();}}>清除搜索</button></div><small role="status">当前 {ordered.length} / {rows.length} 本</small></form>
     {fixedSummary&&summary}
-    <div className="record-list-scroll" role="region" aria-label="阅读记录列表" tabIndex={0}>
+    <div ref={list} className="record-list-scroll" role="region" aria-label="阅读记录列表" tabIndex={0}>
     {!fixedSummary&&summary}
     {ordered.map(row=><article className={'reading-record'+(simple?' simple':'')} key={row.key}>
-      {!simple&&<RecordCover row={row} prefs={prefs}/>}<div className="reading-record-text"><h3>{row.name}</h3><p>{row.author||'未知作者'}</p>{!simple&&<p>{row.chapter||'暂无章节信息'}</p>}<small>阅读时长 {formatReadingDuration(row.seconds,prefs)}{row.started>0?' · '+new Date(row.started).toLocaleDateString('zh-CN'):''}</small></div>
+      <div className="record-open-content">
+        {!simple&&<RecordCover row={row} prefs={prefs}/>}<div className="reading-record-text"><h3>{row.name}</h3><p>{row.author||'未知作者'}</p>{!simple&&<p>{row.chapter||'暂无章节信息'}</p>}<small>阅读时长 {formatReadingDuration(row.seconds,prefs)}{row.started>0?' · '+new Date(row.started).toLocaleDateString('zh-CN'):''}</small></div>
+        <button type="button" className="record-open" data-record-key={row.key} aria-label={`打开《${row.name}》 · ${row.author||'未知作者'}`} disabled={busy} onClick={()=>void activate(row)}/>
+      </div>
       <IconButton label={`删除《${row.name}》 · ${row.author||'未知作者'}的阅读记录`} disabled={busy} onClick={()=>ask({key:row.key,name:row.name,author:row.author})}><Trash2 aria-hidden="true"/></IconButton>
     </article>)}
     {!ordered.length&&<p className="empty">{rows.length?'没有匹配的阅读记录':'还没有阅读记录'}</p>}
