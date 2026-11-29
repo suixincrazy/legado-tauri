@@ -56,6 +56,7 @@ it('exposes each dated duration in a labeled native control, resets on navigatio
   const v=await view();expect(v.select().labels?.[0].textContent).toContain('逐项查看');expect(v.select().options[0].text).toBe('2024年2月29日：不足 1 秒');
   await v.click('月');expect(v.select().options).toHaveLength(29);expect(v.select().options[0].text).toBe('2024年2月1日：0 秒');
   await act(async()=>{v.select().value='28';v.select().dispatchEvent(new Event('change',{bubbles:true}));});expect(v.select().selectedOptions[0].text).toContain('2月29日：不足 1 秒');
+  expect(v.host.querySelector('.plot-choice>span')?.textContent).toBe(v.select().selectedOptions[0].text);
   await v.click('下一周期');expect(v.select().options).toHaveLength(31);expect(v.select().selectedOptions[0].text).toBe('2024年3月1日：1 分钟 6 秒');
   await v.click('总');expect(v.host.querySelector('figure')).toBeNull();expect(v.host.querySelector('dd')?.textContent).toBe('1 分钟 19 秒');
 });

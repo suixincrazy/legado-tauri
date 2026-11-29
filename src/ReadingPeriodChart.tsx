@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ChartColumn} from 'lucide-react';
+import {ChartColumn,ChevronDown} from 'lucide-react';
 import type {Settings} from './model';
 import {formatReadingDuration} from './reading-records';
 import {periodLabel,type ReadingBucket,type ReadingPeriod} from './reading-period';
@@ -23,13 +23,16 @@ export function ReadingPeriodChart({period,buckets,prefs}:{period:Exclude<Readin
       <div className="plot-buckets">{buckets.map(({date,seconds},i)=>{
         const tick=period==='year'?(i+1)+'月':period==='week'?'一二三四五六日'[i]:period==='month'&&i!==0&&i!==14&&i!==buckets.length-1?'':String(date.getDate());
         return <div className="plot-column" key={date.getTime()} title={labels[i]}>
-          <span className={'plot-bar'+(seconds===0?' empty':'')} style={{height:(seconds/limit*100)+'%'}}/>
+          <span className={'plot-bar'+(seconds===0?' plot-zero':'')} style={{height:(seconds/limit*100)+'%'}}/>
           <span className="plot-tick">{tick}</span>
         </div>;
       })}</div>
     </div>
-    <label className="plot-values">逐项查看<select value={selected} onChange={e=>setSelected(Number(e.target.value))}>
-      {labels.map((label,i)=><option key={i} value={i}>{label}</option>)}
-    </select></label>
+    <label className="plot-values">逐项查看<span className="plot-choice">
+      <span aria-hidden="true">{labels[selected]}</span><ChevronDown size={16} aria-hidden="true"/>
+      <select value={selected} onChange={e=>setSelected(Number(e.target.value))}>
+        {labels.map((label,i)=><option key={i} value={i}>{label}</option>)}
+      </select>
+    </span></label>
   </figure>;
 }
