@@ -582,13 +582,13 @@ md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordChart
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordStats.kt,34,StatsGridCard,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordStats.kt,78,StatCell,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,82,ReadRecordOverviewRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,99,ReadRecordOverviewScreen,26113003 全库只读时长热图已验；26113002 新增周期时长前十及离开返回；26113001 时长分布已验；26112922 周期导航/累计时长/阅读天数已验；次数热图/月度日历/读完和在读数未实现；私密排行授权未迁移
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,99,ReadRecordOverviewScreen,26113004 参考月只读阅读日历已验；26113003 全库只读时长热图已验；26113002 周期时长前十及离开返回已验；26113001 时长分布已验；26112922 周期导航/累计时长/阅读天数已验；次数热图/读完和在读数未实现；私密排行授权未迁移
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,204,PeriodSelector,26112922 日/周/月/年/总及选中态已验浏览器五视口和ARMv7；总模式无日期导航
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,227,DateNavigator,26112922 前后周期及自然日历已验：跨年周/月底/闰日在浏览器与ARMv7通过；自动测试覆盖夏令时
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,289,HeatmapCard,26113003 全周期显示同一全库时长热图；未知日期排除、无可靠日期空态已验
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,319,TopReadingListCard,26113002 按周期聚合时长取前十、稳定同分、打开副本或预填搜索及返回已验：浏览器五视口和ARMv7升级/重启/系统ZIP；私密条目授权遮罩及读屏隐藏未迁移
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,431,ReadingCalendarCard,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,499,CalendarDayCell,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,431,ReadingCalendarCard,26113004 各周期均显示参考自然月；周日开头/完整首尾空位/空月/闰月/跨年及排行返回已验浏览器五视口与ARMv7升级/重启/四份新版系统ZIP
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,499,CalendarDayCell,26113004 每天最长单条原始时段；同分按开始时间和ID稳定选择；显示名/确切副本或保存及默认封面/联网限制/完整详情/键盘读屏已验；私密授权未迁移
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,138,ReadRecordRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,165,ReadRecordScreen,26112911仅SearchBar书名作者搜索与独立全量摘要行为已实现；598tests/三尺寸浏览器/ARMv7搜索重启及系统ZIP；日期时间轴图表等其余范围未验收；ARM64/iOS待验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,707,ReadRecordActionsSheet,26112912 全部清除确认及 26112913 全局记录开关子范围已验收；三尺寸浏览器和 ARMv7 重启/计时/系统 ZIP 恢复；其余操作及 ARM64/iOS 未验收
