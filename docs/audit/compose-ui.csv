@@ -591,7 +591,7 @@ md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,499,CalendarDayCell,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,138,ReadRecordRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,165,ReadRecordScreen,26112911仅SearchBar书名作者搜索与独立全量摘要行为已实现；598tests/三尺寸浏览器/ARMv7搜索重启及系统ZIP；日期时间轴图表等其余范围未验收；ARM64/iOS待验收
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,707,ReadRecordActionsSheet,26112912仅全部清除确认子范围已实现；610tests/三尺寸浏览器/ARMv7取消清除重启重新记录及系统ZIP恢复；其余操作未验收；ARM64/iOS待验收
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,707,ReadRecordActionsSheet,26112912 全部清除确认及 26112913 全局记录开关子范围已验收；三尺寸浏览器和 ARMv7 重启/计时/系统 ZIP 恢复；其余操作及 ARM64/iOS 未验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,808,SelectionCheckmark,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,833,SummarySection,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,880,HeatmapCalendarSection,未逐页验收
