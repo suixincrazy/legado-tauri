@@ -140,7 +140,7 @@ legado,menu,app/src/main/res/menu/book_read_record.xml,menu_simple_layout,简洁
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_use_days,按天统计,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_show_seconds,显示秒数,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_fixed_card,固定卡片,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_read_record.xml,menu_clear_record,清除记录,,,never,未逐项验收,,
+legado,menu,app/src/main/res/menu/book_read_record.xml,menu_clear_record,清除记录,,,never,已实现浏览器及ARMv7验收,ReadingRecords/storage.clearReadingRecords,26112912;610 tests;three viewports;ARMv7 cancel/all-clear/restart/new-read/system ZIP restore;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/book_remote.xml,menu_refresh,刷新,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_remote.xml,menu_sort,排序,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_remote.xml,menu_group_sort,,,,,未逐项验收,,
