@@ -1,8 +1,10 @@
 .record-layout-actions{position:relative}
-.modal-body.reading-record-body{z-index:0}
+.activity-page>.modal-body.reading-record-body{display:flex;flex-direction:column;overflow:hidden;z-index:0}
+.reading-record-body>.record-overview,.record-search{flex:none}
+.record-list-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .record-layout-menu{position:absolute;right:12px;top:100%;z-index:5;min-width:220px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 76px);overflow-y:auto;box-sizing:border-box;padding:6px 0;color:var(--text,#212121);background:var(--surface,#fff);box-shadow:0 3px 12px #0004;border-radius:4px}
 .record-layout-menu button{display:flex;justify-content:space-between;gap:24px;width:100%;padding:14px 18px;color:inherit;background:transparent;border:0;text-align:left}
-.record-search{position:sticky;top:0;z-index:1;padding:8px 16px;background:var(--surface,#fff);border-bottom:1px solid #8883}
+.record-search{padding:8px 16px;background:var(--surface,#fff);border-bottom:1px solid #8883}
 .record-search>div{display:flex;align-items:center;gap:8px}
 .record-search input{flex:1;min-width:0;width:100%}
 .record-search button{flex:none;white-space:nowrap}
@@ -22,3 +24,13 @@
 .reading-record h3{margin:0 0 5px;font-size:16px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .reading-record p{margin:4px 0;font-size:14px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .reading-record small{font-size:12px;opacity:.75;overflow-wrap:anywhere}
+@media(max-height:480px){
+  .reading-record-body>.record-overview{padding:6px 16px}
+  .reading-record-body>.record-overview>div:first-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px}
+  .reading-record-body>.record-overview strong{font-size:20px}
+  .reading-record-body>.record-overview p{margin:0 0 0 4px}
+  .reading-record-body>.record-overview .record-cover-stack{width:54px;height:32px}
+  .reading-record-body>.record-overview .record-cover{top:0;width:24px;height:32px}
+  .reading-record-body>.record-overview .record-cover:nth-child(2){left:15px}
+  .reading-record-body>.record-overview .record-cover:nth-child(3){left:30px}
+}
