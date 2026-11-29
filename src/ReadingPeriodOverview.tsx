@@ -5,6 +5,7 @@ import {formatReadingDuration,type ReadingRecordRow} from './reading-records';
 import {movePeriod,periodLabel,readingPeriodRanking,readingPeriodStats,type ReadingPeriod,type ReadingPeriodView} from './reading-period';
 import {Modal} from './ui';
 import {ReadingPeriodChart} from './ReadingPeriodChart';
+import {ReadingTimeHeatmap} from './ReadingTimeHeatmap';
 import {RecordCover} from './RecordCover';
 
 const periods=[['day','日'],['week','周'],['month','月'],['year','年'],['all','总']] as const;
@@ -12,6 +13,7 @@ export function ReadingPeriodOverview({records,books,prefs,open,returnView,close
   const [period,setPeriod]=useState<ReadingPeriod>(returnView?.period??'day'),[reference,setReference]=useState(()=>new Date(returnView?.reference??Date.now()));
   const [chartIndex,setChartIndex]=useState(returnView?.chartIndex??0),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const content=useRef<HTMLDivElement>(null),submitting=useRef(false);
+  const heatmap=useRef(returnView?.heatmap);
   const stats=useMemo(()=>readingPeriodStats(records,period,reference),[records,period,reference]);
   const ranking=useMemo(()=>readingPeriodRanking(stats.records,books),[stats,books]);
   useEffect(()=>{
@@ -22,7 +24,7 @@ export function ReadingPeriodOverview({records,books,prefs,open,returnView,close
   async function activate(row:ReadingRecordRow) {
     if(submitting.current)return;
     submitting.current=true;setBusy(true);setError('');
-    try{await open({key:row.key,name:row.name,author:row.author},{period,reference:reference.getTime(),chartIndex,scrollTop:content.current?.parentElement?.scrollTop??0,key:row.key});}
+    try{await open({key:row.key,name:row.name,author:row.author},{period,reference:reference.getTime(),chartIndex,scrollTop:content.current?.parentElement?.scrollTop??0,key:row.key,...(heatmap.current?{heatmap:heatmap.current}:{})});}
     catch(e){setError('打开失败：'+(e instanceof Error?e.message:String(e)));}
     finally{submitting.current=false;setBusy(false);}
   }
@@ -38,6 +40,7 @@ export function ReadingPeriodOverview({records,books,prefs,open,returnView,close
         {!stats.sessions&&<p className="reading-period-empty">此周期暂无阅读记录</p>}
       </div>
       {period!=='all'&&<ReadingPeriodChart period={period} buckets={stats.buckets} prefs={prefs} selected={chartIndex} select={setChartIndex}/>}
+      <ReadingTimeHeatmap records={records} prefs={prefs} view={heatmap}/>
       {!!ranking.length&&<section className="reading-period-ranking" aria-label="阅读时长排行">
         <h3><ChartNoAxesColumnIncreasing size={20} aria-hidden="true"/>阅读时长排行</h3>
         <ol>{ranking.map((row,index)=><li key={row.key}>

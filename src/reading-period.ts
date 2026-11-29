@@ -1,8 +1,9 @@
 import type {Book,ReadingRecord} from './model';
+import type {ReadingHeatmapView} from './reading-heatmap';
 import {readingRecordRows,readingRecordStart,sortReadingRecordRows} from './reading-records';
 
 export type ReadingPeriod='day'|'week'|'month'|'year'|'all';
-export type ReadingPeriodView={period:ReadingPeriod;reference:number;scrollTop:number;key:string;chartIndex:number};
+export type ReadingPeriodView={period:ReadingPeriod;reference:number;scrollTop:number;key:string;chartIndex:number;heatmap?:ReadingHeatmapView};
 function localDate(year:number,month:number,day:number) {
   const date=new Date(0);
   date.setHours(12,0,0,0);date.setFullYear(year,month,day);

@@ -34,6 +34,10 @@ export function formatReadingDuration(seconds:number,{recordDurationShowSeconds=
   const minutes=Math.floor(whole/60)%60,secs=whole%60;
   return [days&&`${days} 天`,hours&&`${hours} 小时`,minutes&&`${minutes} 分钟`,recordDurationShowSeconds&&secs&&`${secs} 秒`].filter(Boolean).join(' ')||(recordDurationShowSeconds?'0 秒':'0 分钟');
 }
+export function formatReadingBucketDuration(seconds:number,prefs:Settings) {
+  if(seconds>0&&seconds<(prefs.recordDurationShowSeconds?1:60))return prefs.recordDurationShowSeconds?'不足 1 秒':'不足 1 分钟';
+  return formatReadingDuration(seconds,prefs);
+}
 export function filterReadingRecordRows(rows:ReadingRecordRow[],query:string):ReadingRecordRow[] {
   const text=query.trim().toLowerCase();
   return text?rows.filter(row=>row.name.toLowerCase().includes(text)||(row.author||'未知作者').toLowerCase().includes(text)):rows;

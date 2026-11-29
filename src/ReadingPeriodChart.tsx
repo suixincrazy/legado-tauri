@@ -1,19 +1,15 @@
 import {ChartColumn,ChevronDown} from 'lucide-react';
 import type {Settings} from './model';
-import {formatReadingDuration} from './reading-records';
+import {formatReadingBucketDuration,formatReadingDuration} from './reading-records';
 import {periodLabel,type ReadingBucket,type ReadingPeriod} from './reading-period';
 
 export function readingChartLimit(max:number) {
   const unit=max<600?60:max<3600?300:max<43200?3600:14400;
   return Math.max(60,Math.ceil(max/unit)*unit);
 }
-function bucketDuration(seconds:number,prefs:Settings) {
-  if(seconds>0&&seconds<(prefs.recordDurationShowSeconds?1:60))return prefs.recordDurationShowSeconds?'不足 1 秒':'不足 1 分钟';
-  return formatReadingDuration(seconds,prefs);
-}
 export function ReadingPeriodChart({period,buckets,prefs,selected,select}:{period:Exclude<ReadingPeriod,'all'>;buckets:ReadingBucket[];prefs:Settings;selected:number;select:(index:number)=>void}) {
   const limit=readingChartLimit(Math.max(...buckets.map(b=>b.seconds)));
-  const labels=buckets.map(({date,seconds})=>periodLabel(date,period==='year'?'month':'day')+'：'+bucketDuration(seconds,prefs));
+  const labels=buckets.map(({date,seconds})=>periodLabel(date,period==='year'?'month':'day')+'：'+formatReadingBucketDuration(seconds,prefs));
   return <figure className="reading-period-chart">
     <figcaption><ChartColumn size={20} aria-hidden="true"/>阅读时长分布</figcaption>
     <div className={'period-plot plot-'+period} aria-hidden="true">

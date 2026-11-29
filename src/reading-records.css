@@ -98,3 +98,32 @@
 .reading-rank-text>strong{font-size:16px;font-weight:500}
 .reading-rank-text>span{font-size:14px;color:var(--muted)}
 .reading-rank-text>small{color:var(--accent)}
+
+.reading-heatmap{margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0}
+.reading-heatmap h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:16px}
+.reading-heatmap h3 svg{color:var(--accent)}
+.reading-heatmap>p{color:var(--muted)}
+.heat-page-nav,.heat-inspect>div{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;text-align:center;font-size:14px}
+.heat-page-nav button,.heat-inspect button{height:44px;display:grid;place-items:center}
+.heat-page-nav button:disabled,.heat-inspect button:disabled{opacity:.35}
+.heat-calendar{display:flex;gap:8px;margin-top:8px}
+.heat-weekdays,.heat-week{display:grid;grid-template-rows:20px repeat(7,16px);row-gap:4px;align-items:center}
+.heat-weekdays{font-size:12px;color:var(--muted);flex:none}
+.heat-weekdays:before{content:""}
+.heat-scroller{position:relative;min-width:0;overflow-x:auto;flex:1;overscroll-behavior-x:contain}
+.heat-weeks{display:flex;gap:4px;width:max-content;padding:2px}
+.heat-weekdays{padding:2px 0}
+.heat-week{width:16px;flex:none}
+.heat-month{white-space:nowrap;width:0;font-size:11px;color:var(--muted)}
+.heat-week:last-child .heat-month{justify-self:end;width:auto;text-align:right}
+.heat-cell{display:block;width:16px;height:16px;border-radius:3px;background:var(--accent)}
+.heat-cell[data-level="0"]{background:var(--line)}
+.heat-cell[data-level="1"]{opacity:.35}
+.heat-cell[data-level="2"]{opacity:.55}
+.heat-cell[data-level="3"]{opacity:.75}
+.heat-cell.heat-current{outline:1px solid currentColor;outline-offset:1px}
+.heat-legend{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:10px 0;color:var(--muted);font-size:12px}
+.heat-legend .heat-cell{width:12px;height:12px}
+.heat-inspect label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;flex-wrap:wrap}
+.heat-inspect input{width:auto;min-width:0;max-width:100%;min-height:44px;box-sizing:border-box}
+.heat-inspect output{overflow-wrap:anywhere}
