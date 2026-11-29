@@ -9,6 +9,8 @@
 | [LegadoTeam/legado](https://github.com/LegadoTeam/legado) | `330e606c4d57e08adc056ff8ab7a4132c784da9a` |
 | [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) | `222978c5d00aec0f285610e6f3ed0d0936596743` |
 
+本书阅读记录对照固定 MD3 的 `BookInfoScreen` 详情菜单、`BookInfoViewModel.observeReadRecordIfNeeded`、`ReadRecordRepository.getBookCopySessions`、`getBookCopyReadTime`、`getBookCopyTimelineDays` 和 `BookReadRecordSheet`。新版以书架副本标识归属时段，不按书名或旧地址推断未归属记录；展示本地开始日期、可靠开始时间、累计秒数及章节快照。上游时段行使用结束时间，新版没有对应可靠字段，不从前台时长推算。浏览器五种视口和 ARMv7 升级验证同名副本、未知日期、空记录、滚动返回及新版 ZIP 恢复；与全库聚合列表及全库统计概览分别验收。见[本书阅读记录验收](VALIDATION.md#本书阅读记录)。
+
 阅读记录多选对照固定 MD3 的 `ReadRecordScreen`、`LatestReadItem`、`deleteSelectedReadRecords` 和 `ReadRecordRepository.deleteReadRecord`：长按进入、点击切换、选中数量、返回退出及确认删除。固定官方 `ReadRecordActivity.sureDelAlert` 用作单组删除对照。新版在现有简洁和增强聚合列表提供多选入口，当前结果全选与反选保留隐藏选中项并提示数量。按新版显示组身份在一个事务中删除，包含提交时仍属所选组的新增时段，保留移出组的时段；原书库及其他集合保持。浏览器五种视口与 ARMv7 的触摸选择、取消、实际删除、重启和新版 ZIP 恢复通过。此项不包含 MD3 的日期明细、时间线或完整图表。见[阅读记录多选删除验收](VALIDATION.md#阅读记录多选删除)。
 
 单书阅读记录开关对照固定 MD3 的 `BookInfoScreen.BookInfoOverflowAction`、`BookInfoViewModel.toggleReadRecordDisabled` 和 `ReadRecordRepository.saveReadSession`：仅对入架书提供选项，按当前副本保存，全局关闭优先。固定官方 `ReadRecordActivity` 在此项用作全局开关对照。新版用书库中的副本标识区分同书名、同作者的书；采用正向标签“记录本书阅读时长”，未设置时默认开启。单书关闭不影响进度、书签和历史。浏览器与 ARMv7 均验证同名副本独立、全局覆盖、重新开启只计新时间和新版 ZIP 恢复。未入架搜索预览在浏览器验证；音频、视频及本版 ARM64/iOS 交互不在已验范围。见[单书阅读记录开关验收](VALIDATION.md#单书阅读记录开关)。

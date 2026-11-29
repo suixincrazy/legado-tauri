@@ -158,8 +158,8 @@ md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,42
 md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,480,ServerConfigSheetContent,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,568,PathNavigationBar,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,638,RemoteBookItem,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoReadRecordSheet.kt,40,BookReadRecordSheet,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoReadRecordSheet.kt,117,TimelineSessionRow,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoReadRecordSheet.kt,40,BookReadRecordSheet,26112921 本书阅读记录面板：总时长/本地日期倒序/空状态/长列表/关闭返回已验浏览器五视口及ARMv7；仅新版副本标识归属
+md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoReadRecordSheet.kt,117,TimelineSessionRow,26112921 单书详情行：可靠开始时间/时长/章节快照与未知状态已验浏览器及ARMv7；不合成结束时间或上游字数
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoRouteScreen.kt,50,BookInfoRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,191,BookInfoScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,295,BookInfoScreenContent,未逐页验收
@@ -168,7 +168,7 @@ md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,687,BookInfoL
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,761,BookInfoTransparentTopAppBar,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,838,rememberBookInfoColorTheme,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,912,BookInfoTopBarActions,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,937,BookInfoOverflowAction,26112919 仅单书记录开关已验证：入架与预览区分见浏览器；同名副本及全局优先见浏览器与ARMv7。其余菜单功能未逐项验收
+md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,937,BookInfoOverflowAction,26112921 本书历史入口：入架书浏览器与ARMv7已验；同名未入架预览在浏览器验证。26112919 单书记录开关已验证：入架与预览区分见浏览器；同名副本及全局优先见浏览器与ARMv7。其余菜单功能未逐项验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,1102,BookInfoBackdrop,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,1212,bookInfoTitleMenuGroups,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoScreen.kt,1230,BookInfoHeader,未逐页验收
