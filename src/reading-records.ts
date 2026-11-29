@@ -1,4 +1,4 @@
-import {createId,type Book,type ReadingRecord,type ReadingRecordSort} from './model';
+import {createId,type Book,type ReadingRecord,type ReadingRecordSort,type Settings} from './model';
 
 const string=(value:unknown)=>typeof value==='string'?value:undefined;
 export function originalRecordIdentity(record:ReadingRecord){
@@ -18,6 +18,12 @@ export function startReadingRecord(book:Book,chapter:string,started=Date.now()):
   return {id:createId(),bookId:book.id,bookName:book.name,author:book.author,cover:book.cover||'',chapter,started,seconds:0};
 }
 export type ReadingRecordRow={key:string;name:string;author?:string;seconds:number;started:number;chapter:string;cover?:string;book?:Book};
+export function formatReadingDuration(seconds:number,{recordDurationShowSeconds=true,recordDurationUseDays=false}:Pick<Settings,'recordDurationShowSeconds'|'recordDurationUseDays'>={}):string {
+  const whole=Math.floor(seconds),totalHours=Math.floor(whole/3600);
+  const days=recordDurationUseDays?Math.floor(totalHours/24):0,hours=recordDurationUseDays?totalHours%24:totalHours;
+  const minutes=Math.floor(whole/60)%60,secs=whole%60;
+  return [days&&`${days} 天`,hours&&`${hours} 小时`,minutes&&`${minutes} 分钟`,recordDurationShowSeconds&&secs&&`${secs} 秒`].filter(Boolean).join(' ')||(recordDurationShowSeconds?'0 秒':'0 分钟');
+}
 export function filterReadingRecordRows(rows:ReadingRecordRow[],query:string):ReadingRecordRow[] {
   const text=query.trim().toLowerCase();
   return text?rows.filter(row=>row.name.toLowerCase().includes(text)||(row.author||'未知作者').toLowerCase().includes(text)):rows;
