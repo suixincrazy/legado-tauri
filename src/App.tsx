@@ -3,7 +3,7 @@ import { Modal, IconButton, CoverSettingsContext } from './ui';
 import {CoverNetworkContext,useCoverConnection} from './cover-network';
 import {ReadingRecords} from './ReadingRecords';
 import {MainNavigationSettings,useMainNavigation} from './MainNavigation';
-import {startReadingRecord} from './reading-records';
+import {trackReaderTime} from './reader-time';
 import './reading-records.css';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, MoreVertical, Star, WifiOff } from 'lucide-react';
@@ -325,7 +325,7 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
   const [pageInfo, setPageInfo] = useState({ current: 1, total: 1 });
   const viewport = useRef<HTMLDivElement>(null); const bookRef = useRef(book); bookRef.current = book;
   const offset = useRef(book.offset); const prefsRef = useRef(prefs); prefsRef.current = prefs;
-  const restorePending = useRef(true); const record = useRef<ReadingRecord | null>(null); const lastTick = useRef(0);
+  const restorePending = useRef(true); const stopReadingTime=useRef<(()=>void)|null>(null);
   const pendingPosition=useRef<{chapter:number;position:number}|null>(null);
   const [retry, setRetry] = useState(0); const chapter = book.chapters[book.chapter];
   const swiped = useRef(false);
@@ -397,13 +397,12 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [content, displayTitle, prefs.fontSize, prefs.lineHeight, prefs.paragraphSpace, prefs.font, prefs.pageMode, prefs.twoPage,prefs.letterSpacing,prefs.titleSize,prefs.titleAlign,prefs.readerPaddingTop,prefs.readerPaddingBottom,prefs.readerPaddingLeft,prefs.readerPaddingRight,prefs.fontData,prefs.readBold,prefs.readThin]);
   useEffect(() => {
-    record.current = startReadingRecord(bookRef.current,chapter?.title||''); lastTick.current = Date.now();
-    const flush = () => { const current = record.current; if (current && current.seconds > 0) storage.put('records', current.id, { ...current }).catch(e => notify(String(e))); };
-    const tick = setInterval(() => { const now = Date.now(); const elapsed = Math.min(5, Math.floor((now - lastTick.current) / 1000)); lastTick.current = now; if (!document.hidden && record.current) record.current.seconds += elapsed; flush(); persist().catch(e => notify(String(e))); }, 5000);
-    const visibility = () => { lastTick.current = Date.now(); flush(); persist().catch(e => notify(String(e))); };
-    document.addEventListener('visibilitychange', visibility); window.addEventListener('pagehide', visibility);
-    return () => { clearInterval(tick); flush(); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('pagehide', visibility); };
-  }, [book.id, book.chapter, book.name, chapter?.title, persist, notify]);
+    const stop=trackReaderTime(bookRef.current,chapter?.title||'',prefs.readingRecordEnabled!==false,
+      record=>{void storage.put('records',record.id,record).catch(e=>notify(String(e)));},
+      ()=>{void persist().catch(e=>notify(String(e)));});
+    stopReadingTime.current=stop;
+    return ()=>{stop();stopReadingTime.current=null;};
+  }, [book.id, book.chapter, book.name, chapter?.title, prefs.readingRecordEnabled, persist, notify]);
   const navigate = useCallback(async (index: number, position = 0,hit?:ReaderSearchResult) => {
     const current = bookRef.current;
     if (index < 0 || index >= current.chapters.length) { notify(index < 0 ? '已经是第一章' : '已经是最后一章'); return; }
@@ -448,7 +447,7 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
     }
   }, [navigate]);
   useEffect(() => {
-    const key = (event: KeyboardEvent) => { if (drawer || document.querySelector('.reader [role=dialog]') || (event.target instanceof Element && event.target.matches('input,textarea,select'))) return; if (['ArrowRight', 'PageDown', 'ArrowDown', ' '].includes(event.key)) { event.preventDefault(); turn(1); } if (['ArrowLeft', 'PageUp', 'ArrowUp'].includes(event.key)) { event.preventDefault(); turn(-1); } if (event.key === 'Escape') { void persist().then(current=>{close();void uploadBookProgress(current).catch(error=>notify(`上传阅读进度失败：${error}`));}).catch(error=>notify(String(error))); } };
+    const key = (event: KeyboardEvent) => { if (drawer || document.querySelector('.reader [role=dialog]') || (event.target instanceof Element && event.target.matches('input,textarea,select'))) return; if (['ArrowRight', 'PageDown', 'ArrowDown', ' '].includes(event.key)) { event.preventDefault(); turn(1); } if (['ArrowLeft', 'PageUp', 'ArrowUp'].includes(event.key)) { event.preventDefault(); turn(-1); } if (event.key === 'Escape') { void persist().then(current=>{stopReadingTime.current?.();close();void uploadBookProgress(current).catch(error=>notify(`上传阅读进度失败：${error}`));}).catch(error=>notify(String(error))); } };
     document.addEventListener('keydown', key); let last = 0;
     const gamepad = setInterval(() => { if (document.hidden || drawer || document.querySelector('.reader [role=dialog]') || !navigator.getGamepads) return; const pad = Array.from(navigator.getGamepads()).find(Boolean); if (!pad || Date.now() - last < 350) return; if (pad.buttons[13]?.pressed || pad.buttons[15]?.pressed || pad.axes[1] > 0.6) { turn(1); last = Date.now(); } else if (pad.buttons[12]?.pressed || pad.buttons[14]?.pressed || pad.axes[1] < -0.6) { turn(-1); last = Date.now(); } }, 80);
     return () => { document.removeEventListener('keydown', key); clearInterval(gamepad); };
@@ -519,7 +518,7 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
   const changeSource=(result:SearchResult)=>readerAction('正在换源',async()=>{const nextSource=sources.find(item=>item.bookSourceUrl===result.sourceUrl);if(!nextSource)throw new Error('对应书源不存在');const fresh=await loadOnlineBook(result,nextSource);await save(updatedBook(bookRef.current,fresh));setReaderDialog(null);setRetry(value=>value+1);});
   const cacheChapters=()=>readerAction('正在缓存',async()=>{if(!source)throw new Error('对应书源不存在');const from=Number(cacheFrom||1),to=Number(cacheTo||book.chapters.length);if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<from||to>book.chapters.length)throw new Error('请输入有效的起止章节');setReaderDialog(null);cacheCancelled.current=false;let count=0;for(let index=from-1;index<to&&!cacheCancelled.current;index++){const current=bookRef.current,item=current.chapters[index];if(item.isVolume||item.content!==undefined)continue;const text=await loadChapter(item,source,current);const latest=bookRef.current;if(latest.sourceUrl!==source.bookSourceUrl||latest.chapters[index]?.url!==item.url)break;await save({...latest,chapters:latest.chapters.map((chapter,i)=>i===index?withChapterContent(chapter,text,prefsRef.current.tocCountWords):chapter)});setReaderBusy(`已缓存 ${++count} 章`);}notify(cacheCancelled.current?'已停止缓存':'缓存完成');});
   useEffect(()=>()=>{cacheCancelled.current=true;},[]);
-  const exit = async () => { const current=await persist(); close();void uploadBookProgress(current).catch(error=>notify(`上传阅读进度失败：${error}`)); };
+  const exit = async () => { const current=await persist(); stopReadingTime.current?.();close();void uploadBookProgress(current).catch(error=>notify(`上传阅读进度失败：${error}`)); };
   const colors=readerColors(prefs),night=readerMode(prefs)==='night';
   const style = { '--read-font-size': `${prefs.fontSize}px`, '--read-line-height': prefs.lineHeight, '--paragraph-gap': `${prefs.paragraphSpace}em`, '--read-weight': prefs.readBold ? 700 : prefs.readThin ? 300 : 400, '--read-indent':`${prefs.textIndent}em`, '--read-letter-spacing':`${prefs.letterSpacing}em`, '--read-pad-top':`${prefs.readerPaddingTop}px`, '--read-pad-bottom':`${prefs.readerPaddingBottom}px`, '--read-pad-left':`${prefs.readerPaddingLeft}px`, '--read-pad-right':`${prefs.readerPaddingRight}px`, '--read-title-align':prefs.titleAlign, '--read-title-size':`${prefs.titleSize}px`, '--read-font':prefs.fontData?'LegadoReadFont':prefs.font==='serif'?'serif':'sans-serif', backgroundImage:colors.readerBackground?`url(${JSON.stringify(colors.readerBackground)})`:undefined,backgroundColor:colors.readerBackgroundColor||undefined,color:colors.readerTextColor||undefined } as CSSProperties;
   const saveTocExpanded=async(tocExpanded:boolean)=>{const next={...bookRef.current,tocExpanded};await save(next);bookRef.current=next;};
