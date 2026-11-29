@@ -578,11 +578,11 @@ md3,app/src/main/java/io/legado/app/ui/book/readaloud/ReadAloudVoiceSheet.kt,52,
 md3,app/src/main/java/io/legado/app/ui/book/readaloud/ReadAloudVoiceSheet.kt,146,EmptyVoicesHint,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readaloud/ReadAloudVoiceSheet.kt,162,EngineList,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readaloud/ReadAloudVoiceSheet.kt,197,VoiceList,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordCharts.kt,39,ReadingTimeBarChartCard,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordCharts.kt,39,ReadingTimeBarChartCard,26113001 日周月年完整分桶及零值/正值、刻度和逐项读取已验：浏览器五视口和ARMv7升级/重启/系统ZIP；总模式无图
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordStats.kt,34,StatsGridCard,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordStats.kt,78,StatCell,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,82,ReadRecordOverviewRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,99,ReadRecordOverviewScreen,26112922 仅周期导航/累计时长/阅读天数已验：浏览器五视口及ARMv7；图表/排名/读完和在读数未实现
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,99,ReadRecordOverviewScreen,26113001 新增时长分布：日周月年含零值、逐项读取及总模式隐藏已验；26112922 周期导航/累计时长/阅读天数已验；热图/日历/排名/读完和在读数未实现
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,204,PeriodSelector,26112922 日/周/月/年/总及选中态已验浏览器五视口和ARMv7；总模式无日期导航
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,227,DateNavigator,26112922 前后周期及自然日历已验：跨年周/月底/闰日在浏览器与ARMv7通过；自动测试覆盖夏令时
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,289,HeatmapCard,未逐页验收

@@ -1,6 +1,6 @@
 # 上游审查与实现取舍
 
-审查更新：2026-11-29。项目为 Tauri 2 重写，未将 Android/Kotlin 工程包装为网页。
+审查更新：2026-11-30。项目为 Tauri 2 重写，未将 Android/Kotlin 工程包装为网页。
 
 上游用于功能和外观参考。新版数据模型独立设计，旧书库需要继承时再做专门的数据转换；原版格式导出、双向恢复和字段等价不再作为迁移目标。以下已有格式处理和测试属于实现记录，不要求据此继续增加兼容层。
 
@@ -9,7 +9,9 @@
 | [LegadoTeam/legado](https://github.com/LegadoTeam/legado) | `330e606c4d57e08adc056ff8ab7a4132c784da9a` |
 | [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) | `222978c5d00aec0f285610e6f3ed0d0936596743` |
 
-全库周期概览对照固定 MD3 的 `ReadRecordOverviewScreen.PeriodSelector`、`DateNavigator`、`ReadRecordOverviewViewModel` 与 `GetReadRecordOverviewUseCase.getPeriodRange`。采用日、周、月、年、总和上一/下一周期，按本地自然日历、周一至周日划分范围，导航保留参考日并在目标月份截齐。新版直接按原始时段的可靠开始日期和 seconds 统计；总计包含日期未知的时长，阅读天数不包含未知日期，搜索和显示名分组不缩小全库统计。浏览器五视口和 ARMv7 升级验证跨年周、闰日、只读返回与三份系统 ZIP；自动测试另覆盖夏令时。只验收总时长与阅读天数，未包含上游图表、排名、读完/在读数。见[阅读统计周期概览验收](VALIDATION.md#阅读统计周期概览)。
+全库阅读时长分布对照固定 MD3 `ReadRecordCharts.kt/ReadingTimeBarChartCard`、`ReadRecordOverviewScreen` 和 `GetReadRecordOverviewUseCase`：限定周期按日或月补齐全部分桶，总模式无柱图。新版直接共用周期摘要的原始时段汇总，以可靠开始时间的本地日期归桶，不跨日拆分；未知日期只保留在总计。采用分钟/小时向上取整的轴、零值基线和最小正柱，补充可换行的原生逐项选择控件以支持键盘与读屏。733 项测试（12 项新增）；浏览器五视口和 ARMv7 升级、重启、三份新版系统 ZIP 恢复已验。排名、热图、读完/在读数另列缺项。见[阅读时长分布验收](VALIDATION.md#阅读时长分布)。
+
+构建 26112922 的全库周期概览对照固定 MD3 的 `ReadRecordOverviewScreen.PeriodSelector`、`DateNavigator`、`ReadRecordOverviewViewModel` 与 `GetReadRecordOverviewUseCase.getPeriodRange`。采用日、周、月、年、总和上一/下一周期，按本地自然日历、周一至周日划分范围，导航保留参考日并在目标月份截齐。新版直接按原始时段的可靠开始日期和 seconds 统计；总计包含日期未知的时长，阅读天数不包含未知日期，搜索和显示名分组不缩小全库统计。浏览器五视口和 ARMv7 升级验证跨年周、闰日、只读返回与三份系统 ZIP；自动测试另覆盖夏令时。只验收总时长与阅读天数，未包含上游图表、排名、读完/在读数。见[阅读统计周期概览验收](VALIDATION.md#阅读统计周期概览)。
 
 本书阅读记录对照固定 MD3 的 `BookInfoScreen` 详情菜单、`BookInfoViewModel.observeReadRecordIfNeeded`、`ReadRecordRepository.getBookCopySessions`、`getBookCopyReadTime`、`getBookCopyTimelineDays` 和 `BookReadRecordSheet`。新版以书架副本标识归属时段，不按书名或旧地址推断未归属记录；展示本地开始日期、可靠开始时间、累计秒数及章节快照。上游时段行使用结束时间，新版没有对应可靠字段，不从前台时长推算。浏览器五种视口和 ARMv7 升级验证同名副本、未知日期、空记录、滚动返回及新版 ZIP 恢复；与全库聚合列表及全库统计概览分别验收。见[本书阅读记录验收](VALIDATION.md#本书阅读记录)。
 
