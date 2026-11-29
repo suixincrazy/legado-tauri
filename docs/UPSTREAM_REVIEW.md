@@ -19,6 +19,8 @@
 
 ## 界面基准
 
+26112917 对照固定官方 `ReadRecordActivity` 的行点击处理：按书名查找、过滤作者，以 `durChapterTime` 选择最近副本；无匹配则把书名交给 `SearchActivity`，有匹配则调用 `Context.startActivityForBook` 按书籍类型选阅读器。固定 MD3 的总览和非多选列表也向 `onBookClick` 传书名与作者。新版按自身书库的最近阅读时间选择；作者未知或最晚时间并列时不猜测，只预填搜索。本次核实 TXT、文字 EPUB 和已缓存在线正文，不包含专用音频、视频或漫画阅读器。见[验收记录](VALIDATION.md#阅读记录打开书籍)。
+
 26112916 对照固定官方 ReadRecordActivity 的两种行删除入口和 sureDelAlert：确认展示书名、作者，ReadRecordDao.deleteByBook 在确认时删除对应分组。新版复用自身的列表身份解析，并在同一事务中读取书籍和时段，删除确认时仍匹配的记录。固定 MD3 另有记录、明细和时段删除，本版只验收新版单书汇总删除，不表示这些细分操作已完成。见[验收记录](VALIDATION.md#删除单本阅读记录)。
 
 26112915 对照固定官方 `book_read_record.xml/menu_fixed_card` 和 `AppConfig.readRecordFixedCard`，默认固定。官方 `ReadRecordActivity.initView` 仅在增强布局且取消固定时，将卡片移入列表作为首项；简洁总计仍在列表之外。新版采用同一行为，保留独立偏好，搜索与全库总计各自保持作用范围。固定 MD3 的 `SummarySection` 另有日期总览和全库统计，本版不包含这些筛选及图表。见[验收记录](VALIDATION.md#固定阅读统计卡片)。
