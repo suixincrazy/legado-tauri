@@ -107,6 +107,21 @@ export async function moveFeedSources(ids:readonly string[],scope:FeedScope,posi
     await tx.done.catch(()=>{});throw error;
   }
 }
+export async function addUngroupedFeedGroup(value:string){
+  const group=value.trim();
+  if(!group||/[\r\n]/.test(value))throw new Error('请输入一个分组名称');
+  const changedIds:string[]=[],tx=(await db).transaction('feeds','readwrite');
+  try{
+    for(const feed of await tx.store.getAll() as Feed[]){
+      if(!inFeedScope(feed,'ungrouped'))continue;
+      await tx.store.put({...feed,groups:[group]},feed.id);changedIds.push(feed.id);
+    }
+    await tx.done;return {changedIds};
+  }catch(error){
+    try{tx.abort();}catch{/* The database may already have aborted. */}
+    await tx.done.catch(()=>{});throw error;
+  }
+}
 export async function removeFeedGroups(groups:readonly string[]){
   if(groups.some(group=>!group.trim()||/[\r\n]/.test(group)))throw new Error('请输入一个分组名称');
   const requested=new Set(groups),removed=new Set<string>(),changedIds:string[]=[];
