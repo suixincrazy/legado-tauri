@@ -21,6 +21,17 @@ const db = openDB('legado-reader', 5, { upgrade(database) {
   for (const name of ['books', 'sources', 'settings', 'records', 'feeds', 'sourceState','backups','rssFavorites']) if (!database.objectStoreNames.contains(name)) database.createObjectStore(name);
   database.createObjectStore('rssHistory').createIndex('readAt','readAt');
 } });
+export async function clearReadingRecords(){
+  const tx=(await db).transaction('records','readwrite');
+  try{
+    const count=await tx.store.count();
+    if(count)await tx.store.clear();
+    await tx.done;return count;
+  }catch(error){
+    try{tx.abort();}catch{/* The database may already have aborted. */}
+    await tx.done.catch(()=>{});throw error;
+  }
+}
 export async function selectedFeedSources(ids:readonly string[],scope:FeedScope,query=''){
   const requested=new Set(ids),tx=(await db).transaction('feeds','readonly');
   const feeds=sortFeeds(await tx.store.getAll()).filter(feed=>requested.has(feed.id)&&inFeedScope(feed,scope,query));
