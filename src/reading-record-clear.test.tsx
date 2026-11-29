@@ -48,7 +48,7 @@ it('accepts a fresh reading session after clearing without resurrecting old reco
 
 async function view(initial=records,operation=storage.clearReadingRecords){
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host),clear=vi.fn(operation),close=vi.fn(),save=vi.fn();
-  function Host(){const [rows,setRows]=useState(initial);return <ReadingRecords editBook={async()=>({matched:0,count:0})} open={async()=>{}} removeBook={async()=>0} records={rows} books={[]} prefs={prefs} save={save} clear={async()=>{const count=await clear();setRows([]);return count;}} close={close}/>;}
+  function Host(){const [rows,setRows]=useState(initial);return <ReadingRecords removeSelected={async()=>0} editBook={async()=>({matched:0,count:0})} open={async()=>{}} removeBook={async()=>0} records={rows} books={[]} prefs={prefs} save={save} clear={async()=>{const count=await clear();setRows([]);return count;}} close={close}/>;}
   await act(async()=>root.render(<Host/>));dispose=async()=>{await act(async()=>root.unmount());host.remove();};
   const element=(label:string)=>[...host.querySelectorAll<HTMLButtonElement>('button')].find(n=>n.textContent===label||n.getAttribute('aria-label')===label)!;
   const click=async(label:string)=>act(async()=>element(label).click());

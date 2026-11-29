@@ -35,7 +35,7 @@ it('orders latest session descending and deterministically separates equal unkno
 });
 it('persists only the chosen sort and retains layout and all raw records through repeated menu choices',async()=>{
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host);const save=vi.fn();
-  function Host(){const [prefs,setPrefs]=useState<Settings>({...DEFAULT_SETTINGS});return <ReadingRecords editBook={async()=>({matched:0,count:0})} open={async()=>{}} removeBook={async()=>0} records={records} books={[]} prefs={prefs} save={value=>{save(value);setPrefs(value);}} clear={async()=>0} close={()=>{}}/>;}
+  function Host(){const [prefs,setPrefs]=useState<Settings>({...DEFAULT_SETTINGS});return <ReadingRecords removeSelected={async()=>0} editBook={async()=>({matched:0,count:0})} open={async()=>{}} removeBook={async()=>0} records={records} books={[]} prefs={prefs} save={value=>{save(value);setPrefs(value);}} clear={async()=>0} close={()=>{}}/>;}
   const click=async(label:string)=>act(async()=>{const el=[...host.querySelectorAll<HTMLButtonElement>('button')].find(b=>b.getAttribute('aria-label')===label||b.textContent?.replace('✓','')===label);expect(el).toBeDefined();el!.click();});
   const rendered=()=>[...host.querySelectorAll('article')].map(r=>r.querySelector('h3')!.textContent+'/'+r.querySelector('p')!.textContent);
   const before=structuredClone(records);

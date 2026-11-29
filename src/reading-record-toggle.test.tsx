@@ -70,7 +70,7 @@ it('honors excluded or ignored reader settings and rejects invalid flags before 
 it('toggles from the records menu in an empty library without enabling the separate clear action',async()=>{
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;const host=document.createElement('div');document.body.append(host);
   const root=createRoot(host),save=vi.fn(),clear=vi.fn(async()=>0);
-  const render=(enabled?:boolean)=>act(async()=>root.render(<ReadingRecords editBook={async()=>({matched:0,count:0})} open={async()=>{}} removeBook={async()=>0} records={[]} books={[book]} prefs={{...DEFAULT_SETTINGS,readingRecordEnabled:enabled}} save={save} clear={clear} close={()=>{}}/>));
+  const render=(enabled?:boolean)=>act(async()=>root.render(<ReadingRecords removeSelected={async()=>0} editBook={async()=>({matched:0,count:0})} open={async()=>{}} removeBook={async()=>0} records={[]} books={[book]} prefs={{...DEFAULT_SETTINGS,readingRecordEnabled:enabled}} save={save} clear={clear} close={()=>{}}/>));
   const menu=()=>act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="阅读记录菜单"]')!.click());
   const toggle=()=>[...host.querySelectorAll<HTMLButtonElement>('[role=menuitemcheckbox]')].find(b=>b.textContent?.startsWith('开启阅读记录'))!;
   try{await render();await menu();expect(toggle().getAttribute('aria-checked')).toBe('true');await act(async()=>toggle().click());

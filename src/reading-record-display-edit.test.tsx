@@ -73,7 +73,7 @@ it('rejects invalid display metadata before restore writes any records',async()=
 
 async function view(simple=false,edit=storage.editBookReadingRecords){
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host),open=vi.fn(async()=>{}),remove=vi.fn(async()=>0),onEdit=vi.fn(edit);
-  function Host(){const [records,setRecords]=useState(initial);return <ReadingRecords records={records} books={[book,target]} prefs={{...DEFAULT_SETTINGS,readRecordSimpleLayout:simple,readRecordSort:'name'}} save={()=>{}} open={open} removeBook={remove} clear={async()=>0} close={()=>{}} editBook={async(k:string,d:RecordDisplay)=>{const result=await onEdit(k,d);setRecords(result.records);return result;}}/>;}
+  function Host(){const [records,setRecords]=useState(initial);return <ReadingRecords removeSelected={async()=>0} records={records} books={[book,target]} prefs={{...DEFAULT_SETTINGS,readRecordSimpleLayout:simple,readRecordSort:'name'}} save={()=>{}} open={open} removeBook={remove} clear={async()=>0} close={()=>{}} editBook={async(k:string,d:RecordDisplay)=>{const result=await onEdit(k,d);setRecords(result.records);return result;}}/>;}
   await act(async()=>root.render(<Host/>));cleanup=async()=>{await act(async()=>root.unmount());host.remove();};
   const btn=(label:string)=>[...host.querySelectorAll<HTMLButtonElement>('button')].find(b=>b.getAttribute('aria-label')===label||b.textContent===label)!;
   const input=(label:string)=>host.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;

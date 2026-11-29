@@ -33,12 +33,14 @@ export async function clearReadingRecords(){
   }
 }
 export function deleteBookReadingRecords(key:string){return changeBookReadingRecords(key);}
+export function deleteSelectedReadingRecords(keys:readonly string[]){return changeBookReadingRecords(keys);}
 export async function editBookReadingRecords(key:string,display:RecordDisplay){
   const name=display.name.trim();
   if(!name)throw new Error('书名不能为空');
   return changeBookReadingRecords(key,{name,...(display.author===undefined?{}:{author:display.author.trim()})});
 }
-async function changeBookReadingRecords(key:string,display?:RecordDisplay){
+async function changeBookReadingRecords(key:string|readonly string[],display?:RecordDisplay){
+  const selected=new Set(typeof key==='string'?[key]:key);
   const tx=(await db).transaction(['books','records'],'readwrite');
   try{
     const books:Book[]=await tx.objectStore('books').getAll(),records:ReadingRecord[]=[];
@@ -46,7 +48,7 @@ async function changeBookReadingRecords(key:string,display?:RecordDisplay){
     while(cursor){
       let record:ReadingRecord=cursor.value;
       const group=readingRecordGroup(record,books);
-      if(group.key!==key)records.push(record);
+      if(!selected.has(group.key))records.push(record);
       else{
         matched++;
         if(!display){await cursor.delete();count++;}

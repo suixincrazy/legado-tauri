@@ -45,3 +45,13 @@
   .reading-record-body>.record-overview .record-cover:nth-child(2){left:15px}
   .reading-record-body>.record-overview .record-cover:nth-child(3){left:30px}
 }
+
+.record-open{touch-action:pan-y;user-select:none;-webkit-touch-callout:none}
+.record-selection-tools{flex:none;padding:6px 16px;background:var(--surface,#fff);border-bottom:1px solid #8883}
+.record-selection-tools small{display:block;margin-bottom:4px}
+.record-selection-tools>div{display:flex;gap:6px;flex-wrap:wrap}
+.record-selection-tools button{min-height:44px;padding:8px 10px}
+.record-selection-mark{position:absolute;right:0;top:50%;transform:translateY(-50%);width:22px;height:22px;border:1px solid currentColor;border-radius:3px;color:var(--accent,#e53935);display:grid;place-items:center}
+.reading-record.selecting .record-open-content{padding-right:36px}
+.record-selected{background:#8882}
+.record-delete-selection{max-height:30dvh;overflow:auto;padding-left:24px;overflow-wrap:anywhere}
