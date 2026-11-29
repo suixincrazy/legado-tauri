@@ -1,6 +1,12 @@
 .record-layout-actions{position:relative}
+.modal-body.reading-record-body{z-index:0}
 .record-layout-menu{position:absolute;right:12px;top:100%;z-index:5;min-width:220px;max-width:calc(100vw - 24px);padding:6px 0;color:var(--text,#212121);background:var(--surface,#fff);box-shadow:0 3px 12px #0004;border-radius:4px}
 .record-layout-menu button{display:flex;justify-content:space-between;gap:24px;width:100%;padding:14px 18px;color:inherit;background:transparent;border:0;text-align:left}
+.record-search{position:sticky;top:0;z-index:1;padding:8px 16px;background:var(--surface,#fff);border-bottom:1px solid #8883}
+.record-search>div{display:flex;align-items:center;gap:8px}
+.record-search input{flex:1;min-width:0;width:100%}
+.record-search button{flex:none;white-space:nowrap}
+.record-search small{display:block;margin-top:6px;opacity:.75}
 .record-overview{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 16px;border-bottom:1px solid #8883}
 .record-overview strong{font-size:28px;color:var(--accent,#e53935)}
 .record-overview p{margin:8px 0 0}
