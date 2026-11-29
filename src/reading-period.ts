@@ -1,6 +1,6 @@
-import type {Book,ReadingRecord} from './model';
+import {smartGroup,type Book,type ReadingRecord} from './model';
 import type {ReadingHeatmapView} from './reading-heatmap';
-import {readingRecordRows,readingRecordStart,sortReadingRecordRows} from './reading-records';
+import {readingRecordBook,readingRecordRows,readingRecordStart,sortReadingRecordRows} from './reading-records';
 
 export type ReadingPeriod='day'|'week'|'month'|'year'|'all';
 export type ReadingPeriodView={period:ReadingPeriod;reference:number;scrollTop:number;key:string;chartIndex:number;heatmap?:ReadingHeatmapView;calendarDay?:number};
@@ -61,6 +61,19 @@ export function readingPeriodStats(records:ReadingRecord[],period:ReadingPeriod,
   return {seconds:range?buckets.reduce((sum,b)=>sum+b.seconds,0):allSeconds,days:days.size,sessions:included.length,buckets,records:included};
 }
 export type ReadingBucket={date:Date;seconds:number};
-export function readingPeriodRanking(records:ReadingRecord[],books:Book[]) {
-  return sortReadingRecordRows(readingRecordRows(records,books),'duration').slice(0,10);
+export function readingPeriodBookSummary(records:ReadingRecord[],books:Book[]) {
+  const rows=readingRecordRows(records,books),copies=new Map<string,Book[]>();
+  for(const book of books){
+    const key=JSON.stringify([book.name,book.author]),matches=copies.get(key);
+    if(matches)matches.push(book);else copies.set(key,[book]);
+  }
+  let finishedBooks=0,readingBooks=0;
+  for(const row of rows){
+    const matches=copies.get(row.key);
+    const book=matches&&readingRecordBook(row,matches);if(!book)continue;
+    const status=smartGroup(book);
+    if(status==='已读')finishedBooks++;
+    else if(status==='在读')readingBooks++;
+  }
+  return {counts:{totalBooks:rows.length,finishedBooks,readingBooks},ranking:sortReadingRecordRows(rows,'duration').slice(0,10)};
 }

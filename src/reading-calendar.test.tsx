@@ -4,7 +4,7 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {DEFAULT_SETTINGS,newBook,type ReadingRecord,type Settings,type Book} from './model';
 import {ReadingPeriodOverview} from './ReadingPeriodOverview';
 import {readingMonthCalendar} from './reading-calendar';
-import {readingPeriodRanking} from './reading-period';
+import {readingPeriodBookSummary} from './reading-period';
 import {CoverNetworkContext} from './cover-network';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
@@ -13,7 +13,7 @@ const rec=(id:string,seconds:number,day=30,name=id,started=+new Date(2026,10,day
 const row=(records:ReadingRecord[],day=30,books:Book[]=[])=>readingMonthCalendar(records,books,reference).days[day-1].row;
 it('chooses the longest single raw session even when another book has a larger daily total',()=>{
   const records=[rec('one',100.25,30,'Repeated'),rec('two',100.5,30,'Repeated'),rec('longest',150.75,30,'Single')],copy=structuredClone(records);
-  expect(row(records)).toMatchObject({name:'Single',seconds:150.75});expect(readingPeriodRanking(records,[])[0]).toMatchObject({name:'Repeated',seconds:200.75});expect(records).toEqual(copy);
+  expect(row(records)).toMatchObject({name:'Single',seconds:150.75});expect(readingPeriodBookSummary(records,[]).ranking[0]).toMatchObject({name:'Repeated',seconds:200.75});expect(records).toEqual(copy);
 });
 it('breaks equal raw durations by latest start then stable record ID regardless of input order',()=>{
   const a=rec('a',60),b=rec('b',60),old=rec('0',60,30,'Early',+reference-1000);

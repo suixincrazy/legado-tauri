@@ -63,10 +63,11 @@
 .reading-period-nav{display:flex;align-items:center;gap:8px;margin:16px 0}
 .reading-period-nav button{display:grid;place-items:center;width:48px;min-height:48px;flex:none}
 .reading-period-nav h3{flex:1;margin:0;text-align:center;font-size:16px}
-.reading-period-totals{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin:0}
+.reading-period-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
 .reading-period-totals>div{padding:14px;border-radius:8px;background:var(--soft)}
 .reading-period-totals dt{font-size:13px;color:var(--muted)}
-.reading-period-totals dd{margin:8px 0 0;font-size:22px;font-weight:600}
+.reading-period-totals dd{margin:8px 0 0;font-size:22px;font-weight:600;overflow-wrap:anywhere}
+.reading-period-count-help{margin:8px 0 0;line-height:1.5}
 .reading-period-empty{text-align:center;color:var(--muted);margin:24px 0}
 .reading-period-chart{margin:16px 0;padding:16px;background:var(--soft);border-radius:8px}
 .reading-period-chart figcaption{display:flex;align-items:center;gap:8px;font-weight:600}

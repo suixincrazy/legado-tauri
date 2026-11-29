@@ -74,10 +74,10 @@ async function view(initial=records,prefs:Settings={...DEFAULT_SETTINGS,readingR
 }
 it('defaults to today, switches period on the same reference, hides arrows in all, and resets on reopening',async()=>{
   vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(ref);
-  const v=await view();await v.click(v.entry());expect(v.label()).toBe('2024年2月29日');expect(v.stats()).toEqual(['1 秒','1 天']);
-  await v.choose('月');expect(v.label()).toBe('2024年2月');expect(v.stats()).toEqual(['9 秒','2 天']);
+  const v=await view();await v.click(v.entry());expect(v.label()).toBe('2024年2月29日');expect(v.stats()).toEqual(['1 秒','1 天','1 本','0 本','0 本']);
+  await v.choose('月');expect(v.label()).toBe('2024年2月');expect(v.stats()).toEqual(['9 秒','2 天','2 本','0 本','0 本']);
   await v.choose('下一周期');await v.choose('日');expect(v.label()).toBe('2024年3月29日');expect(v.panel().textContent).toContain('此周期暂无阅读记录');
-  await v.choose('总');expect(v.stats()).toEqual(['51 秒','4 天']);expect(v.button(v.panel(),'上一周期')).toBeUndefined();expect(v.button(v.panel(),'下一周期')).toBeUndefined();
+  await v.choose('总');expect(v.stats()).toEqual(['51 秒','4 天','5 本','0 本','0 本']);expect(v.button(v.panel(),'上一周期')).toBeUndefined();expect(v.button(v.panel(),'下一周期')).toBeUndefined();
   await v.choose('月');expect(v.label()).toBe('2024年3月');await v.choose('上一周期');expect(v.label()).toBe('2024年2月');
   await v.choose('关闭');await v.click(v.entry());expect(v.label()).toBe('2024年2月29日');
 });
@@ -85,7 +85,7 @@ it('keeps query, sort, list position and focus; the overview ignores the list fi
   const v=await view(),input=v.host.querySelector<HTMLInputElement>('input[type=search]')!,list=v.host.querySelector<HTMLElement>('.record-list-scroll')!;
   await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,'Edited');input.dispatchEvent(new Event('input',{bubbles:true}));});
   expect(list.querySelectorAll('article')).toHaveLength(1);list.scrollTop=190;
-  await v.click(v.entry());await v.choose('总');expect(v.stats()).toEqual(['51 秒','4 天']);
+  await v.click(v.entry());await v.choose('总');expect(v.stats()).toEqual(['51 秒','4 天','5 本','0 本','0 本']);
   await act(async()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
   expect(v.panel()).toBeNull();expect(v.close).not.toHaveBeenCalled();expect(input.value).toBe('Edited');expect(list.scrollTop).toBe(190);expect(document.activeElement).toBe(v.entry());
   await v.click(v.button(v.host,'阅读记录菜单'));expect(v.host.querySelector('[role=menuitemradio][aria-checked=true]')?.textContent).toContain('按书名排序');
@@ -99,7 +99,7 @@ it('preserves active multi-selection while opening and closing the overview',asy
 it('responds to live records and formats the unrounded sum using the existing duration settings',async()=>{
   const v=await view([],{...DEFAULT_SETTINGS,recordDurationUseDays:true,recordDurationShowSeconds:false});await v.click(v.entry());await v.choose('总');
   expect(v.panel().textContent).toContain('此周期暂无阅读记录');await v.render([rec('long',ref,90059.75),rec('more',ref,.5)]);
-  expect(v.stats()).toEqual(['1 天 1 小时 1 分钟','1 天']);expect(v.panel().textContent).not.toContain('此周期暂无阅读记录');
+  expect(v.stats()).toEqual(['1 天 1 小时 1 分钟','1 天','1 本','0 本','0 本']);expect(v.panel().textContent).not.toContain('此周期暂无阅读记录');
 });
 it('leaves the full app ZIP unchanged when viewed and rebuilds all totals after restore',async()=>{
   await storage.all('records');const db=await openDB('legado-reader');for(const n of db.objectStoreNames)await db.clear(n);db.close();
@@ -109,5 +109,5 @@ it('leaves the full app ZIP unchanged when viewed and rebuilds all totals after 
   const seen=await readBackupArchive(await zip());for(const k of Object.keys(original).filter(k=>k!=='created'))expect(seen[k],k).toEqual(original[k]);
   await storage.remove('records','missing');await storage.restore(JSON.stringify(await readBackupArchive(before)));
   const restored=await readBackupArchive(await zip());for(const k of Object.keys(original).filter(k=>k!=='created'))expect(restored[k],k).toEqual(original[k]);
-  await v.render(restored.records);await v.click(v.entry());await v.choose('总');expect(v.stats()).toEqual(['51 秒','4 天']);
+  await v.render(restored.records);await v.click(v.entry());await v.choose('总');expect(v.stats()).toEqual(['51 秒','4 天','5 本','0 本','0 本']);
 });

@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,ChartNoAxesColumnIncreasing} from 'lucide-react';
 import type {Book,ReadingRecord,Settings} from './model';
 import {formatReadingDuration,type ReadingRecordRow} from './reading-records';
-import {movePeriod,periodLabel,readingPeriodRanking,readingPeriodStats,type ReadingPeriod,type ReadingPeriodView} from './reading-period';
+import {movePeriod,periodLabel,readingPeriodBookSummary,readingPeriodStats,type ReadingPeriod,type ReadingPeriodView} from './reading-period';
 import {Modal} from './ui';
 import {ReadingPeriodChart} from './ReadingPeriodChart';
 import {ReadingTimeHeatmap} from './ReadingTimeHeatmap';
@@ -17,7 +17,7 @@ export function ReadingPeriodOverview({records,books,prefs,open,returnView,close
   const heatmap=useRef(returnView?.heatmap);
   const [calendarDay,setCalendarDay]=useState(returnView?.calendarDay);
   const stats=useMemo(()=>readingPeriodStats(records,period,reference),[records,period,reference]);
-  const ranking=useMemo(()=>readingPeriodRanking(stats.records,books),[stats,books]);
+  const {counts,ranking}=useMemo(()=>readingPeriodBookSummary(stats.records,books),[stats,books]);
   useEffect(()=>{
     const body=content.current?.parentElement;if(!body||!returnView)return;
     body.scrollTop=returnView.scrollTop;
@@ -38,9 +38,10 @@ export function ReadingPeriodOverview({records,books,prefs,open,returnView,close
         <h3>{periodLabel(reference,period)}</h3>
         {period!=='all'&&<button disabled={busy} aria-label="下一周期" onClick={()=>{setReference(date=>movePeriod(date,period,1));setCalendarDay(undefined);setChartIndex(0);setError('');}}><ChevronRight aria-hidden="true"/></button>}
       </div>
-      <div aria-live="polite" aria-atomic="true"><dl className="reading-period-totals"><div><dt>累计阅读时长</dt><dd>{formatReadingDuration(stats.seconds,prefs)}</dd></div><div><dt>阅读天数</dt><dd>{stats.days} 天</dd></div></dl>
+      <div aria-live="polite" aria-atomic="true"><dl className="reading-period-totals"><div><dt>累计阅读时长</dt><dd>{formatReadingDuration(stats.seconds,prefs)}</dd></div><div><dt>阅读天数</dt><dd>{stats.days} 天</dd></div><div><dt>阅读本数</dt><dd>{counts.totalBooks} 本</dd></div><div><dt>已读本数</dt><dd>{counts.finishedBooks} 本</dd></div><div><dt>在读本数</dt><dd>{counts.readingBooks} 本</dd></div></dl>
         {!stats.sessions&&<p className="reading-period-empty">此周期暂无阅读记录</p>}
       </div>
+      <p className="subtle reading-period-count-help">阅读本数按本周期内记录的显示书名和作者分组。已读和在读按可确认的书架副本当前状态统计，互不重复；未读、离架或无法确认的书只计入阅读本数。</p>
       {period!=='all'&&<ReadingPeriodChart period={period} buckets={stats.buckets} prefs={prefs} selected={chartIndex} select={setChartIndex}/>}
       <ReadingTimeHeatmap records={records} prefs={prefs} view={heatmap}/>
       {!!ranking.length&&<section className="reading-period-ranking" aria-label="阅读时长排行">

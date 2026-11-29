@@ -2,7 +2,7 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,expect,it,vi} from 'vitest';
 import {DEFAULT_SETTINGS,newBook,type ReadingRecord,type Settings} from './model';
-import {readingPeriodRanking,readingPeriodStats,type ReadingPeriod} from './reading-period';
+import {readingPeriodBookSummary,readingPeriodStats,type ReadingPeriod} from './reading-period';
 import {ReadingPeriodOverview} from './ReadingPeriodOverview';
 import {readingRecordBook} from './reading-records';
 
@@ -12,7 +12,7 @@ const ref=date(2024,2,29),next=date(2024,3,1);
 const rec=(id:string,name:string,seconds:number,author?:string,start=Number(ref),bookId=id):ReadingRecord=>({id,bookName:name,author,bookId,chapter:id,started:start,seconds});
 const records=[rec('a','Twin',.75,'Harbor'),rec('b','Twin',.75,'Harbor'),rec('c','Twin',12,'Meadow'),rec('u','Mystery',9),
   rec('v','Mystery',8),rec('off','Off Shelf',7,'Away'),rec('unknownDate','No date',100,'Away',0),rec('next','Next',50,'Public',Number(next))];
-const rank=(rs:ReadingRecord[],period:ReadingPeriod='day',reference=ref)=>readingPeriodRanking(readingPeriodStats(rs,period,reference).records,[]);
+const rank=(rs:ReadingRecord[],period:ReadingPeriod='day',reference=ref)=>readingPeriodBookSummary(readingPeriodStats(rs,period,reference).records,[]).ranking;
 it('ranks the entire period using the current displayed identity and raw fractional sums',()=>{
   const rs=[...records,{...rec('renamed','Original',5,'Old'),display:{name:'Twin',author:'Meadow'}}];
   const before=structuredClone(rs);
@@ -40,13 +40,13 @@ it('limits dated periods and keeps unknown time only in all',()=>{
 });
 it('uses one local calendar membership for ranking, chart and summary across a year boundary',()=>{
   const rs=[rec('outside','Outside',99,'Public',Number(date(2024,12,29))),rec('mon','First',2,'Public',Number(date(2024,12,30))),rec('sun','Last',3,'Public',Number(date(2025,1,5)))];
-  const s=readingPeriodStats(rs,'week',date(2025,1,1)),ranked=readingPeriodRanking(s.records,[]);
+  const s=readingPeriodStats(rs,'week',date(2025,1,1)),ranked=readingPeriodBookSummary(s.records,[]).ranking;
   expect(ranked.map(r=>[r.name,r.seconds])).toEqual([['Last',3],['First',2]]);
   expect(ranked.reduce((a,b)=>a+b.seconds,0)).toBe(s.seconds);expect(s.buckets.reduce((a,b)=>a+b.seconds,0)).toBe(5);
 });
 it('reuses the displayed title and author when resolving current shelf copies',()=>{
   const book={...newBook('Twin','txt',[{title:'T',content:'Public'}],'Harbor'),lastRead:8};
-  const older={...book,id:'older',lastRead:1},ranked=readingPeriodRanking(records,[book,older]);
+  const older={...book,id:'older',lastRead:1},ranked=readingPeriodBookSummary(records,[book,older]).ranking;
   const row=ranked.find(r=>r.author==='Harbor')!;expect(row.book?.id).toBe(book.id);expect(readingRecordBook(row,[older,book])).toBe(book);
   expect(readingRecordBook(row,[book,{...book,id:'tied'}])).toBeUndefined();expect(readingRecordBook({...row,author:undefined},[book])).toBeUndefined();
 });
