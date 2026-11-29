@@ -19,6 +19,8 @@
 
 ## 界面基准
 
+26112914 的时长显示对照固定官方 `ReadRecordActivity.formatDuring`、`menu_use_days`、`menu_show_seconds` 和 `AppConfig` 的两个默认值。固定 MD3 的 `ReadRecordTimeFormatter.formatReadDuration` 按天、时、分、秒拆分时长；该函数本身没有这两个菜单选项。新版在汇总后的秒数上格式化，独立保存选择，不改时段或排序值。详见[验证记录](VALIDATION.md#阅读时长显示)。
+
 26112913 的全局阅读记录开关对照固定官方 `book_read_record.xml/menu_enable_record`、`ReadRecordActivity` 的菜单选中态和 `ReadBook.upReadTime` 的停用判断；官方 `AppConfig.enableReadRecord` 缺省开启。固定 MD3 在 `ReadRecordActionsSheet` 显示状态，`ReadRecordRepository.saveReadSession` 先检查全局开关，再处理单书规则。新版用独立布尔偏好控制时段写入，不影响位置保存；本次只验收全局开关。浏览器与 ARMv7 的前后台计时、数据保持和新版备份结果见[验证记录](VALIDATION.md#全局阅读记录开关)。
 
 26112912 新增全部阅读记录清除：确认提示覆盖搜索未显示及确认前新增的记录，取消保持搜索和数据，单事务清除、防重复提交，失败可重试。610 项测试通过（含真实 JVM），1 项可选输入跳过，12 项新增回归、32 项相关测试及生产构建通过。三尺寸浏览器验证取消、无匹配时清除、确认期间新增记录、空库、重载、重新阅读和新版 ZIP 恢复。ARMv7 从 26112911 升级，搜索后取消不改变数据，无匹配时确认清除全部 17 段，重启后零记录且排序/布局保持；系统导出仅创建时间和 records 变化。实际阅读产生 1 段 43 秒的新记录，再次清除后通过系统 ZIP 恢复，再导出的完整新版载荷与清除前相比仅创建时间不同，恢复 17 段共 450 秒。本版 ARM64/iOS 实际交互未验收。 对照固定官方 ReadRecordActivity.clearRecords/ReadRecordDao.clear 及 MD3 ReadRecordRepository.clearReadRecords；采用新版 records 单事务，不引入旧表或旧格式映射。
