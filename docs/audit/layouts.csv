@@ -88,7 +88,7 @@ legado,app/src/main/res/layout/dialog_login.xml,FrameLayout,6,未逐页验收
 legado,app/src/main/res/layout/dialog_manga_color_filter.xml,androidx.core.widget.NestedScrollView,8,未逐页验收
 legado,app/src/main/res/layout/dialog_manga_epaper.xml,androidx.core.widget.NestedScrollView,4,未逐页验收
 legado,app/src/main/res/layout/dialog_manga_footer_setting.xml,androidx.core.widget.NestedScrollView,23,未逐页验收
-legado,app/src/main/res/layout/dialog_multiple_edit_text.xml,androidx.core.widget.NestedScrollView,6,未逐页验收
+legado,app/src/main/res/layout/dialog_multiple_edit_text.xml,androidx.core.widget.NestedScrollView,6,未逐页验收；26112918仅阅读记录的书名和作者双字段编辑经浏览器及ARMv7验收，其他调用场景未核对
 legado,app/src/main/res/layout/dialog_number_picker.xml,FrameLayout,2,未逐页验收
 legado,app/src/main/res/layout/dialog_open_url_confirm.xml,LinearLayout,6,未逐页验收
 legado,app/src/main/res/layout/dialog_page_key.xml,LinearLayout,11,未逐页验收
@@ -180,9 +180,9 @@ legado,app/src/main/res/layout/item_login_toggle.xml,io.legado.app.lib.theme.vie
 legado,app/src/main/res/layout/item_path_picker.xml,LinearLayout,3,未逐页验收
 legado,app/src/main/res/layout/item_popup_action.xml,LinearLayout,4,未逐页验收
 legado,app/src/main/res/layout/item_radio_button.xml,FrameLayout,2,未逐页验收
-legado,app/src/main/res/layout/item_read_record.xml,androidx.constraintlayout.widget.ConstraintLayout,9,简洁行已实现浏览器与ARMv7验收通过；26112916单书确认删除浏览器及ARMv7验收通过；26112917打开对应书籍、预填搜索及返回列表经浏览器和ARMv7验收
+legado,app/src/main/res/layout/item_read_record.xml,androidx.constraintlayout.widget.ConstraintLayout,9,简洁行已实现浏览器与ARMv7验收通过；26112916单书确认删除浏览器及ARMv7验收通过；26112917打开对应书籍、预填搜索及返回列表经浏览器和ARMv7验收；26112918单书显示信息编辑及相邻操作经浏览器与ARMv7验收
 legado,app/src/main/res/layout/item_read_record_display.xml,FrameLayout,3,简洁增强切换已实现浏览器与ARMv7验收通过
-legado,app/src/main/res/layout/item_read_record_enhanced.xml,androidx.constraintlayout.widget.ConstraintLayout,9,封面章节布局已实现浏览器与ARMv7验收通过；26112916单书确认删除浏览器及ARMv7验收通过；26112917打开对应书籍、预填搜索及返回列表经浏览器和ARMv7验收
+legado,app/src/main/res/layout/item_read_record_enhanced.xml,androidx.constraintlayout.widget.ConstraintLayout,9,封面章节布局已实现浏览器与ARMv7验收通过；26112916单书确认删除浏览器及ARMv7验收通过；26112917打开对应书籍、预填搜索及返回列表经浏览器和ARMv7验收；26112918单书显示信息编辑及相邻操作经浏览器与ARMv7验收
 legado,app/src/main/res/layout/item_read_style.xml,io.legado.app.ui.widget.image.CircleImageView,1,未逐页验收
 legado,app/src/main/res/layout/item_reader_menu_config.xml,LinearLayout,5,未逐页验收
 legado,app/src/main/res/layout/item_replace_rule.xml,androidx.constraintlayout.widget.ConstraintLayout,5,未逐页验收

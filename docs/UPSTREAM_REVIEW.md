@@ -19,6 +19,8 @@
 
 ## 界面基准
 
+26112918 对照固定官方 `ReadRecordActivity` 的长按入口、`ReadRecordEditDialog` 的预填与非空书名校验，以及 `ReadRecordDao.renameBook` 按当前显示书名和作者更新分组的行为。固定 MD3 的长按进入多选。新版在两种布局提供独立编辑按钮，保存时重新读取时段分组，仅写入新版显示信息；保留真实书名、作者和时长。同名同作者合并展示，未改动的未知作者仍保留各自身份。见[验收记录](VALIDATION.md#编辑阅读记录显示信息)。
+
 26112917 对照固定官方 `ReadRecordActivity` 的行点击处理：按书名查找、过滤作者，以 `durChapterTime` 选择最近副本；无匹配则把书名交给 `SearchActivity`，有匹配则调用 `Context.startActivityForBook` 按书籍类型选阅读器。固定 MD3 的总览和非多选列表也向 `onBookClick` 传书名与作者。新版按自身书库的最近阅读时间选择；作者未知或最晚时间并列时不猜测，只预填搜索。本次核实 TXT、文字 EPUB 和已缓存在线正文，不包含专用音频、视频或漫画阅读器。见[验收记录](VALIDATION.md#阅读记录打开书籍)。
 
 26112916 对照固定官方 ReadRecordActivity 的两种行删除入口和 sureDelAlert：确认展示书名、作者，ReadRecordDao.deleteByBook 在确认时删除对应分组。新版复用自身的列表身份解析，并在同一事务中读取书籍和时段，删除确认时仍匹配的记录。固定 MD3 另有记录、明细和时段删除，本版只验收新版单书汇总删除，不表示这些细分操作已完成。见[验收记录](VALIDATION.md#删除单本阅读记录)。
