@@ -46,7 +46,7 @@ afterEach(async()=>{await dispose?.();dispose=undefined;vi.useRealTimers();});
 async function view(){
   vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(leap);
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
-  const render=(rs=records,days=false,seconds=true)=>act(async()=>root.render(<ReadingPeriodOverview records={rs} prefs={{...DEFAULT_SETTINGS,recordDurationUseDays:days,recordDurationShowSeconds:seconds}} close={()=>{}}/>));
+  const render=(rs=records,days=false,seconds=true)=>act(async()=>root.render(<ReadingPeriodOverview records={rs} books={[]} open={async()=>{}} prefs={{...DEFAULT_SETTINGS,recordDurationUseDays:days,recordDurationShowSeconds:seconds}} close={()=>{}}/>));
   await render();dispose=async()=>{await act(async()=>root.unmount());host.remove();};
   const click=async(text:string)=>act(async()=>Array.from(host.querySelectorAll('button')).find(b=>(b.getAttribute('aria-label')||b.textContent)===text)!.click());
   const select=()=>host.querySelector('select')!;

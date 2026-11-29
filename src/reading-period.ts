@@ -1,7 +1,8 @@
-import type {ReadingRecord} from './model';
-import {readingRecordStart} from './reading-records';
+import type {Book,ReadingRecord} from './model';
+import {readingRecordRows,readingRecordStart,sortReadingRecordRows} from './reading-records';
 
 export type ReadingPeriod='day'|'week'|'month'|'year'|'all';
+export type ReadingPeriodView={period:ReadingPeriod;reference:number;scrollTop:number;key:string;chartIndex:number};
 function localDate(year:number,month:number,day:number) {
   const date=new Date(0);
   date.setHours(12,0,0,0);date.setFullYear(year,month,day);
@@ -44,7 +45,7 @@ export function readingPeriodStats(records:ReadingRecord[],period:ReadingPeriod,
       byDate.set(key(dayKey(date)),{date,seconds:0});
     }
   }
-  const days=new Set<number>();let allSeconds=0,sessions=0;
+  const days=new Set<number>(),included:ReadingRecord[]=[];let allSeconds=0;
   for(const record of records){
     const start=readingRecordStart(record),day=start&&dayKey(start);
     if(range){
@@ -53,9 +54,12 @@ export function readingPeriodStats(records:ReadingRecord[],period:ReadingPeriod,
       bucket.seconds+=record.seconds;
     }else allSeconds+=record.seconds;
     if(day!==undefined)days.add(day);
-    sessions++;
+    included.push(record);
   }
   const buckets=[...byDate.values()];
-  return {seconds:range?buckets.reduce((sum,b)=>sum+b.seconds,0):allSeconds,days:days.size,sessions,buckets};
+  return {seconds:range?buckets.reduce((sum,b)=>sum+b.seconds,0):allSeconds,days:days.size,sessions:included.length,buckets,records:included};
 }
 export type ReadingBucket={date:Date;seconds:number};
+export function readingPeriodRanking(records:ReadingRecord[],books:Book[]) {
+  return sortReadingRecordRows(readingRecordRows(records,books),'duration').slice(0,10);
+}

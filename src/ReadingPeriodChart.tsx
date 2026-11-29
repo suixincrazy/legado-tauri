@@ -1,4 +1,3 @@
-import {useState} from 'react';
 import {ChartColumn,ChevronDown} from 'lucide-react';
 import type {Settings} from './model';
 import {formatReadingDuration} from './reading-records';
@@ -12,8 +11,7 @@ function bucketDuration(seconds:number,prefs:Settings) {
   if(seconds>0&&seconds<(prefs.recordDurationShowSeconds?1:60))return prefs.recordDurationShowSeconds?'不足 1 秒':'不足 1 分钟';
   return formatReadingDuration(seconds,prefs);
 }
-export function ReadingPeriodChart({period,buckets,prefs}:{period:Exclude<ReadingPeriod,'all'>;buckets:ReadingBucket[];prefs:Settings}) {
-  const [selected,setSelected]=useState(0);
+export function ReadingPeriodChart({period,buckets,prefs,selected,select}:{period:Exclude<ReadingPeriod,'all'>;buckets:ReadingBucket[];prefs:Settings;selected:number;select:(index:number)=>void}) {
   const limit=readingChartLimit(Math.max(...buckets.map(b=>b.seconds)));
   const labels=buckets.map(({date,seconds})=>periodLabel(date,period==='year'?'month':'day')+'：'+bucketDuration(seconds,prefs));
   return <figure className="reading-period-chart">
@@ -30,7 +28,7 @@ export function ReadingPeriodChart({period,buckets,prefs}:{period:Exclude<Readin
     </div>
     <label className="plot-values">逐项查看<span className="plot-choice">
       <span aria-hidden="true">{labels[selected]}</span><ChevronDown size={16} aria-hidden="true"/>
-      <select value={selected} onChange={e=>setSelected(Number(e.target.value))}>
+      <select value={selected} onChange={e=>select(Number(e.target.value))}>
         {labels.map((label,i)=><option key={i} value={i}>{label}</option>)}
       </select>
     </span></label>

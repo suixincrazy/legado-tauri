@@ -85,3 +85,16 @@
 .plot-choice select{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .plot-choice:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:480px){.plot-year .plot-column:not(:nth-child(3n+1)):not(:last-child) .plot-tick{visibility:hidden}}
+.reading-period-ranking{margin:16px 0;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.reading-period-ranking>h3{display:flex;align-items:center;gap:8px;font-size:16px;margin:0;padding:16px}
+.reading-period-ranking>h3 svg{color:var(--accent)}
+.reading-period-ranking ol{list-style:none;padding:0;margin:0}
+.reading-period-ranking li+li{border-top:1px solid var(--line)}
+.reading-period-ranking li>button{width:100%;display:flex;align-items:center;gap:12px;padding:12px;text-align:left;min-height:72px}
+.reading-period-ranking li>button:focus-visible{outline-offset:-3px}
+.reading-rank-number{flex:none;width:24px;text-align:center;font-weight:600}
+.reading-period-ranking li:nth-child(-n+3) .reading-rank-number{color:var(--accent)}
+.reading-rank-text{min-width:0;display:flex;flex:1;flex-direction:column;gap:5px;overflow-wrap:anywhere}
+.reading-rank-text>strong{font-size:16px;font-weight:500}
+.reading-rank-text>span{font-size:14px;color:var(--muted)}
+.reading-rank-text>small{color:var(--accent)}

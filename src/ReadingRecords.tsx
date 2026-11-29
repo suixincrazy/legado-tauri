@@ -2,22 +2,11 @@ import {useEffect,useRef,useState} from 'react';
 import {ChartColumn,MoreVertical,Pencil,Trash2} from 'lucide-react';
 import {IconButton,Modal} from './ui';
 import {ReadingPeriodOverview} from './ReadingPeriodOverview';
-import {useCoverImageResult} from './cover-network';
+import {RecordCover} from './RecordCover';
+import type {ReadingPeriodView} from './reading-period';
 import {filterReadingRecordRows,formatReadingDuration,readingRecordRows,sortReadingRecordRows,type ReadingRecordRow} from './reading-records';
 import type {Book,ReadingRecord,RecordDisplay,Settings} from './model';
 
-function CoverCandidate({urls}:{urls:string[]}){
-  const [url,...rest]=urls,{value,pending}=useCoverImageResult(url,true);
-  const [failed,setFailed]=useState<string>();
-  if(value&&failed!==value)return <img src={value} alt="" onError={()=>setFailed(value)}/>;
-  if(pending||!rest.length)return null;
-  return <CoverCandidate key={rest[0]} urls={rest}/>;
-}
-function RecordCover({row,prefs}:{row:ReadingRecordRow;prefs:Settings}){
-  const fallback=prefs.dark?prefs.readRecordCoverDark:prefs.readRecordCover;
-  const urls=[...new Set([row.book?.cover,row.cover,fallback].filter((value):value is string=>!!value))];
-  return <span className="record-cover" role="img" aria-label={row.name+'封面'}>{urls.length>0&&<CoverCandidate key={urls[0]} urls={urls}/>}</span>;
-}
 function RecordOpenButton({row,selecting,checked,disabled,activate,select}:{row:ReadingRecordRow;selecting:boolean;checked:boolean;disabled:boolean;activate:()=>void;select:()=>void}){
   const timer=useRef<ReturnType<typeof setTimeout>>(undefined),origin=useRef([0,0]),held=useRef(false);
   const stop=()=>{clearTimeout(timer.current);timer.current=undefined;};
@@ -33,14 +22,16 @@ function RecordOpenButton({row,selecting,checked,disabled,activate,select}:{row:
 }
 const durationOptions=[['recordDurationShowSeconds','显示秒',true],['recordDurationUseDays','使用天数',false]] as const;
 const sortOptions=[['name','按书名排序'],['duration','按阅读时长排序'],['recent','按最近阅读排序']] as const;
-export type ReadingRecordView={query:string;scrollTop:number;key:string};
+export type ReadingRecordView={query:string;scrollTop:number;key:string;overview?:ReadingPeriodView;selection?:{keys:string[];focusKey?:string}};
 export function ReadingRecords({records,books,prefs,save,clear,removeBook,removeSelected,editBook,open,returnView,close}:{records:ReadingRecord[];books:Book[];prefs:Settings;save:(prefs:Settings)=>void;clear:()=>Promise<number>;removeBook:(key:string)=>Promise<number>;removeSelected:(keys:readonly string[])=>Promise<number>;editBook:(key:string,display:RecordDisplay)=>Promise<{count:number;matched:number}>;open:(row:Pick<ReadingRecordRow,'key'|'name'|'author'>,view:ReadingRecordView)=>Promise<void>;returnView?:ReadingRecordView;close:()=>void}){
-  const [menu,setMenu]=useState(false),[overview,setOverview]=useState(false),rows=readingRecordRows(records,books),simple=prefs.readRecordSimpleLayout!==false;
+  const [menu,setMenu]=useState(false),[overview,setOverview]=useState(!!returnView?.overview),rows=readingRecordRows(records,books),simple=prefs.readRecordSimpleLayout!==false;
+  const overviewReturn=useRef(returnView?.overview),overviewEntry=useRef<HTMLButtonElement>(null),wasOverview=useRef(overview);
+  useEffect(()=>{if(!overview&&wasOverview.current)overviewEntry.current?.focus({preventScroll:true});wasOverview.current=overview;},[overview]);
   const [query,setQuery]=useState(returnView?.query??''),search=useRef<HTMLInputElement>(null),list=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(!returnView||!list.current)return;
     list.current.scrollTop=returnView.scrollTop;
-    [...list.current.querySelectorAll<HTMLButtonElement>('[data-record-key]')].find(button=>button.dataset.recordKey===returnView.key)?.focus({preventScroll:true});
+    if(!returnView.overview)[...list.current.querySelectorAll<HTMLButtonElement>('[data-record-key]')].find(button=>button.dataset.recordKey===returnView.key)?.focus({preventScroll:true});
   },[]);
   const recording=prefs.readingRecordEnabled!==false,summaryPinned=prefs.recordSummaryPinned!==false;
   const fixedSummary=simple||summaryPinned;
@@ -48,7 +39,7 @@ export function ReadingRecords({records,books,prefs,save,clear,removeBook,remove
   const total=rows.reduce((n,row)=>n+row.seconds,0),top=[...rows].sort((a,b)=>b.seconds-a.seconds).slice(0,3);
   const [pending,setPending]=useState<'all'|Pick<ReadingRecordRow,'key'|'name'|'author'>|Pick<ReadingRecordRow,'key'|'name'|'author'>[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState('');
   const submitting=useRef(false);
-  const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState<Set<string>>(()=>new Set());
+  const [selecting,setSelecting]=useState(!!returnView?.selection),[selected,setSelected]=useState<Set<string>>(()=>new Set(returnView?.selection?.keys));
   const chosen=rows.filter(row=>selected.has(row.key)),hiddenSelected=chosen.length-ordered.filter(row=>selected.has(row.key)).length;
   const selectionFocus=useRef<{key?:string;scroll:number}>(undefined);
   useEffect(()=>{
@@ -63,7 +54,7 @@ export function ReadingRecords({records,books,prefs,save,clear,removeBook,remove
   }
   function endSelection(){
     if(submitting.current)return;
-    selectionFocus.current={key:selectionFocus.current?.key,scroll:list.current?.scrollTop??0};
+    selectionFocus.current={key:selectionFocus.current?.key??returnView?.selection?.focusKey,scroll:list.current?.scrollTop??0};
     setSelecting(false);setSelected(new Set());setMenu(false);
   }
   function toggleSelection(key:string){
@@ -114,6 +105,10 @@ export function ReadingRecords({records,books,prefs,save,clear,removeBook,remove
     catch(error){setResult('打开失败：'+(error instanceof Error?error.message:String(error)));}
     finally{submitting.current=false;setBusy(false);}
   }
+  function openRank(row:Pick<ReadingRecordRow,'key'|'name'|'author'>,view:ReadingPeriodView) {
+    return open(row,{key:row.key,query,scrollTop:list.current?.scrollTop??0,overview:view,
+      ...(selecting?{selection:{keys:[...selected],focusKey:selectionFocus.current?.key??returnView?.selection?.focusKey}}:{})});
+  }
   function ask(scope:NonNullable<typeof pending>){setMenu(false);setPending(scope);setError('');setResult('');}
   function cancel(){if(!submitting.current){setPending(null);setError('');}}
   async function confirm(){
@@ -134,7 +129,7 @@ export function ReadingRecords({records,books,prefs,save,clear,removeBook,remove
     finally{submitting.current=false;setBusy(false);}
   }
   const summary=<div className={'record-overview'+(simple?' simple':'')}><div><strong>{rows.length}</strong> 本书<p>总阅读时长 {formatReadingDuration(total,prefs)}</p></div>{!simple&&<div className="record-cover-stack">{top.map(row=><RecordCover key={row.key} row={row} prefs={prefs}/>)}</div>}</div>;
-  return <><Modal title={selecting?`已选 ${chosen.length} 本`:"阅读记录"} close={exit} wide bodyClassName="reading-record-body" actions={<div className="record-layout-actions"><button type="button" className="icon-button" aria-label="阅读统计概览" title="阅读统计概览" aria-haspopup="dialog" disabled={busy} onClick={event=>{event.currentTarget.focus({preventScroll:true});setMenu(false);setOverview(true);}}><ChartColumn aria-hidden="true"/></button><IconButton label="阅读记录菜单" disabled={busy} onClick={()=>setMenu(!menu)}><MoreVertical/></IconButton>
+  return <><Modal title={selecting?`已选 ${chosen.length} 本`:"阅读记录"} close={exit} wide bodyClassName="reading-record-body" actions={<div className="record-layout-actions"><button ref={overviewEntry} type="button" className="icon-button" aria-label="阅读统计概览" title="阅读统计概览" aria-haspopup="dialog" disabled={busy} onClick={event=>{event.currentTarget.focus({preventScroll:true});setMenu(false);setOverview(true);}}><ChartColumn aria-hidden="true"/></button><IconButton label="阅读记录菜单" disabled={busy} onClick={()=>setMenu(!menu)}><MoreVertical/></IconButton>
     {menu&&<div className="record-layout-menu" role="menu"><button role="menuitem" disabled={!rows.length||busy} onClick={()=>selecting?endSelection():beginSelection()}>{selecting?'退出多选':'多选记录'}</button>{sortOptions.map(([value,label])=><button key={value} role="menuitemradio" aria-checked={sort===value} onClick={()=>{save({...prefs,readRecordSort:value});setMenu(false);}}><span>{label}</span><span aria-hidden="true">{sort===value?'✓':''}</span></button>)}<button role="menuitemcheckbox" aria-checked={simple} onClick={()=>{save({...prefs,readRecordSimpleLayout:!simple});setMenu(false);}}><span>简洁布局</span><span aria-hidden="true">{simple?'✓':''}</span></button><button role="menuitemcheckbox" aria-checked={recording} onClick={()=>{save({...prefs,readingRecordEnabled:!recording});setMenu(false);}}><span>开启阅读记录</span><span aria-hidden="true">{recording?'✓':''}</span></button>
       {durationOptions.map(([key,label,fallback])=>{const checked=prefs[key]??fallback;return <button key={key} role="menuitemcheckbox" aria-checked={checked} onClick={()=>{save({...prefs,[key]:!checked});setMenu(false);}}><span>{label}</span><span aria-hidden="true">{checked?'✓':''}</span></button>;})}
       <button role="menuitemcheckbox" aria-checked={summaryPinned} onClick={()=>{save({...prefs,recordSummaryPinned:!summaryPinned});setMenu(false);}}><span>固定统计卡片</span><span aria-hidden="true">{summaryPinned?'✓':''}</span></button>
@@ -161,7 +156,7 @@ export function ReadingRecords({records,books,prefs,save,clear,removeBook,remove
     </div>
     {result&&<p className="record-result" role="status">{result}</p>}
   </Modal>
-  {overview&&<ReadingPeriodOverview records={records} prefs={prefs} close={()=>setOverview(false)}/>}
+  {overview&&<ReadingPeriodOverview records={records} books={books} prefs={prefs} open={openRank} returnView={overviewReturn.current} close={()=>{overviewReturn.current=undefined;setOverview(false);}}/>}
   {editing&&<Modal title="编辑阅读记录" page={false} centered close={cancelEdit}>
     <form className="record-edit-form" onSubmit={event=>{event.preventDefault();void confirmEdit();}}>
       <p>修改已有阅读记录的显示信息，保留书架和原始阅读时段。</p>

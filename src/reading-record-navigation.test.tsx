@@ -99,3 +99,26 @@ it('opens the current matching text reader and returns via native back without w
   await act(async()=>window.dispatchEvent(new Event('legado-back',{cancelable:true})));await f.wait(()=>expect(f.host.querySelector('[aria-label="阅读记录"]')).not.toBeNull());
   expect(f.host.querySelector<HTMLInputElement>('[aria-label="搜索阅读记录"]')?.value).toBe('Harbor');expect(await stored()).toEqual(before);
 });
+it('returns from a ranking search to its overview, then preserves the underlying query and multi-selection',async()=>{
+  const f=await app();await f.fill('搜索阅读记录','Harbor');await f.click('阅读记录菜单');await f.click('多选记录');
+  await f.click('选择《Twin Atlas》 · Harbor');const list=f.host.querySelector<HTMLElement>('.record-list-scroll')!;list.scrollTop=123;
+  await f.click('阅读统计概览');await f.click('总');
+  const rank=[...f.host.querySelectorAll<HTMLButtonElement>('[data-ranking-key]')].find(b=>b.textContent?.includes('Off Shelf'))!;
+  const overview=f.host.querySelector<HTMLElement>('.reading-period-body')!;overview.scrollTop=321;const label=rank.getAttribute('aria-label')!;
+  const before=JSON.parse(await storage.backup());await f.click(label);await f.wait(()=>expect(f.host.querySelector<HTMLInputElement>('[aria-label="书名或作者"]')?.value).toBe('Off Shelf'));
+  expect(fetchText).not.toHaveBeenCalled();await f.close();await f.wait(()=>expect(f.host.querySelector('.reading-period-nav h3')?.textContent).toBe('全部时间'));
+  expect(f.host.querySelector('.reading-period-body')!.scrollTop).toBe(321);expect(document.activeElement?.getAttribute('aria-label')).toBe(label);
+  await f.close();expect(f.host.querySelector<HTMLInputElement>('[aria-label="搜索阅读记录"]')?.value).toBe('Harbor');
+  expect(f.host.querySelector('.record-list-scroll')!.scrollTop).toBe(123);expect(f.host.querySelector('[data-record-key][aria-checked=true]')).not.toBeNull();
+  expect(document.activeElement).toBe(f.button('阅读统计概览'));
+  const after=JSON.parse(await storage.backup());for(const k of Object.keys(before).filter(k=>k!=='created'))expect(after[k],k).toEqual(before[k]);
+});
+it('opens the newest matching text copy from the ranking and restores the active overview through native Back',async()=>{
+  const f=await app();await f.click('阅读统计概览');await f.click('总');
+  const row=[...f.host.querySelectorAll<HTMLButtonElement>('[data-ranking-key]')].find(b=>b.getAttribute('aria-label')?.includes('Twin Atlas，Harbor'))!;
+  const before=await stored();await f.click(row.getAttribute('aria-label')!);
+  await f.wait(()=>expect(f.host.querySelector('.reader')?.textContent).toContain('Public body recent'));
+  await act(async()=>window.dispatchEvent(new Event('legado-back',{cancelable:true})));
+  await f.wait(()=>expect(f.host.querySelector('.reading-period-nav h3')?.textContent).toBe('全部时间'));
+  expect(document.activeElement?.getAttribute('aria-label')).toContain('Twin Atlas，Harbor');expect(await stored()).toEqual(before);
+});
