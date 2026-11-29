@@ -4,6 +4,7 @@ import type {ReadingRecord,Settings} from './model';
 import {formatReadingDuration} from './reading-records';
 import {movePeriod,periodLabel,readingPeriodStats,type ReadingPeriod} from './reading-period';
 import {Modal} from './ui';
+import {ReadingPeriodChart} from './ReadingPeriodChart';
 
 const periods=[['day','日'],['week','周'],['month','月'],['year','年'],['all','总']] as const;
 export function ReadingPeriodOverview({records,prefs,close}:{records:ReadingRecord[];prefs:Settings;close:()=>void}) {
@@ -20,6 +21,7 @@ export function ReadingPeriodOverview({records,prefs,close}:{records:ReadingReco
       <div aria-live="polite" aria-atomic="true"><dl className="reading-period-totals"><div><dt>累计阅读时长</dt><dd>{formatReadingDuration(stats.seconds,prefs)}</dd></div><div><dt>阅读天数</dt><dd>{stats.days} 天</dd></div></dl>
         {!stats.sessions&&<p className="reading-period-empty">此周期暂无阅读记录</p>}
       </div>
+      {period!=='all'&&<ReadingPeriodChart key={period+':'+stats.buckets[0].date.getTime()} period={period} buckets={stats.buckets} prefs={prefs}/>}
     </div>
   </Modal>;
 }

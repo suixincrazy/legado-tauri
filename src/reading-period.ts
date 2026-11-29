@@ -36,13 +36,26 @@ export function periodLabel(reference:Date,period:ReadingPeriod) {
   return full(start)+' 至 '+full(end);
 }
 export function readingPeriodStats(records:ReadingRecord[],period:ReadingPeriod,reference:Date) {
-  const range=periodRange(reference,period),first=range&&dayKey(range[0]),last=range&&dayKey(range[1]);
-  const days=new Set<number>();let seconds=0,sessions=0;
+  const range=periodRange(reference,period),byDate=new Map<number,ReadingBucket>();
+  const key=(day:number)=>period==='year'?Math.floor(day/100):day;
+  if(range){
+    const last=dayKey(range[1]);
+    for(let date=range[0];dayKey(date)<=last;date=movePeriod(date,period==='year'?'month':'day',1)){
+      byDate.set(key(dayKey(date)),{date,seconds:0});
+    }
+  }
+  const days=new Set<number>();let allSeconds=0,sessions=0;
   for(const record of records){
     const start=readingRecordStart(record),day=start&&dayKey(start);
-    if(first!==undefined&&last!==undefined&&(day===undefined||day<first||day>last))continue;
+    if(range){
+      const bucket=day===undefined?undefined:byDate.get(key(day));
+      if(!bucket)continue;
+      bucket.seconds+=record.seconds;
+    }else allSeconds+=record.seconds;
     if(day!==undefined)days.add(day);
-    seconds+=record.seconds;sessions++;
+    sessions++;
   }
-  return {seconds,days:days.size,sessions};
+  const buckets=[...byDate.values()];
+  return {seconds:range?buckets.reduce((sum,b)=>sum+b.seconds,0):allSeconds,days:days.size,sessions,buckets};
 }
+export type ReadingBucket={date:Date;seconds:number};

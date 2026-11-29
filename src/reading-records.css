@@ -68,3 +68,18 @@
 .reading-period-totals dt{font-size:13px;color:var(--muted)}
 .reading-period-totals dd{margin:8px 0 0;font-size:22px;font-weight:600}
 .reading-period-empty{text-align:center;color:var(--muted);margin:24px 0}
+.reading-period-chart{margin:16px 0;padding:16px;background:var(--soft);border-radius:8px}
+.reading-period-chart figcaption{display:flex;align-items:center;gap:8px;font-weight:600}
+.reading-period-chart figcaption svg{color:var(--accent)}
+.period-plot{display:grid;grid-template-columns:fit-content(5em) minmax(0,1fr);gap:8px;margin:16px 0 26px;color:var(--muted);font-size:12px}
+.plot-scale{display:flex;flex-direction:column;justify-content:space-between;text-align:right}
+.plot-buckets{display:flex;height:112px;border-bottom:1px solid var(--line);background:linear-gradient(var(--line),var(--line)) top/100% 1px no-repeat}
+.plot-column{position:relative;display:flex;align-items:flex-end;justify-content:center;flex:1;min-width:0}
+.plot-bar{width:70%;max-width:16px;min-height:3px;background:var(--accent);border-radius:3px 3px 0 0}
+.plot-bar.empty{min-height:1px;background:var(--muted)}
+.plot-tick{position:absolute;top:100%;margin-top:3px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px}
+.plot-month .plot-column:first-child .plot-tick{left:0;transform:none}
+.plot-month .plot-column:last-child .plot-tick{left:auto;right:0;transform:none}
+.plot-values{display:flex;align-items:center;gap:10px;font-size:14px}
+.plot-values select{flex:1;min-width:0;max-width:100%;min-height:44px;color:inherit}
+@media(max-width:480px){.plot-year .plot-column:not(:nth-child(3n+1)):not(:last-child) .plot-tick{visibility:hidden}}

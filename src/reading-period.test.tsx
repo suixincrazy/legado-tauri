@@ -22,23 +22,23 @@ const records=[
 ];
 it('counts raw seconds once across renamed, off-shelf, unowned and same-day sessions',()=>{
   const original=structuredClone(records);
-  expect(readingPeriodStats(records,'day',ref)).toEqual({seconds:1.5,days:1,sessions:2});
-  expect(readingPeriodStats(records,'month',ref)).toEqual({seconds:9,days:2,sessions:3});
-  expect(readingPeriodStats(records,'week',ref)).toEqual({seconds:20.75,days:3,sessions:4});
-  expect(readingPeriodStats(records,'year',ref)).toEqual({seconds:20.75,days:3,sessions:4});
-  expect(readingPeriodStats(records,'all',ref)).toEqual({seconds:51,days:4,sessions:6});expect(records).toEqual(original);
+  expect(readingPeriodStats(records,'day',ref)).toMatchObject({seconds:1.5,days:1,sessions:2});
+  expect(readingPeriodStats(records,'month',ref)).toMatchObject({seconds:9,days:2,sessions:3});
+  expect(readingPeriodStats(records,'week',ref)).toMatchObject({seconds:20.75,days:3,sessions:4});
+  expect(readingPeriodStats(records,'year',ref)).toMatchObject({seconds:20.75,days:3,sessions:4});
+  expect(readingPeriodStats(records,'all',ref)).toMatchObject({seconds:51,days:4,sessions:6});expect(records).toEqual(original);
 });
 it('excludes invalid starts from periods and day count but retains their time in all',()=>{
   const rs=[rec('bad',9e15,4),rec('negative',-123,5),rec('zero',0,0),rec('nan',NaN,6),rec('valid zero',ref,0)];
-  expect(readingPeriodStats(rs,'day',ref)).toEqual({seconds:0,days:1,sessions:1});
-  expect(readingPeriodStats(rs,'all',ref)).toEqual({seconds:15,days:1,sessions:5});
-  expect(readingPeriodStats(rs,'week',date(2050,1,1))).toEqual({seconds:0,days:0,sessions:0});
+  expect(readingPeriodStats(rs,'day',ref)).toMatchObject({seconds:0,days:1,sessions:1});
+  expect(readingPeriodStats(rs,'all',ref)).toMatchObject({seconds:15,days:1,sessions:5});
+  expect(readingPeriodStats(rs,'week',date(2050,1,1))).toMatchObject({seconds:0,days:0,sessions:0});
 });
 it('includes Monday through Sunday across years without counting adjacent midnight sessions',()=>{
   const ref=date(2025,1,1);
   const rs=[rec('outside-left',date(2024,12,29,23,59,59),20),rec('mon',date(2024,12,30,0,0),1),rec('sun',date(2025,1,5,23,59,59),2),rec('outside-right',date(2025,1,6,0,0),30)];
   expect(periodRange(ref,'week')?.map(ymd)).toEqual([[2024,12,30],[2025,1,5]]);
-  expect(readingPeriodStats(rs,'week',ref)).toEqual({seconds:3,days:2,sessions:2});
+  expect(readingPeriodStats(rs,'week',ref)).toMatchObject({seconds:3,days:2,sessions:2});
   expect(periodLabel(ref,'week')).toBe('2024年12月30日 至 2025年1月5日');
 });
 it.each([[2024,1,31,1,2024,2,29],[2023,3,31,-1,2023,2,28],[2024,12,31,1,2025,1,31]])('clamps calendar month from %i-%i-%i step %i', (y,m,d,step,ny,nm,nd)=>{
@@ -53,7 +53,7 @@ it('clamps leap day on a year move, retains reference when switching, and crosse
 it('uses local calendar dates around both daylight-saving transitions instead of fixed 24-hour intervals',()=>{
   for(const [m,d] of [[3,10],[11,3]]){
     const ref=date(2024,m,d),rs=[rec('a',date(2024,m,d,0),1),rec('b',date(2024,m,d,23,59),2),rec('c',date(2024,m,d+1,0),3)];
-    expect(readingPeriodStats(rs,'day',ref)).toEqual({seconds:3,days:1,sessions:2});expect(ymd(movePeriod(ref,'day',1))).toEqual([2024,m,d+1]);
+    expect(readingPeriodStats(rs,'day',ref)).toMatchObject({seconds:3,days:1,sessions:2});expect(ymd(movePeriod(ref,'day',1))).toEqual([2024,m,d+1]);
     expect(ymd(movePeriod(ref,'week',1))).toEqual([2024,m,d+7]);
   }
 });
