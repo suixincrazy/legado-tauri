@@ -322,7 +322,7 @@ legado,menu,app/src/main/res/menu/file_chooser.xml,menu_create,创建文件夹,,
 legado,menu,app/src/main/res/menu/font_select.xml,menu_default,默认字体,,,ifRoom,未逐项验收,,
 legado,menu,app/src/main/res/menu/font_select.xml,menu_other,其它目录,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/font_select.xml,menu_import,导入,,,ifRoom,未逐项验收,,
-legado,menu,app/src/main/res/menu/group_manage.xml,menu_add,添加分组,,,always,未逐项验收,,
+legado,menu,app/src/main/res/menu/group_manage.xml,menu_add,添加分组,,,always,订阅未分组源添加已通过浏览器及ARMv7验收;其他调用未验收,RssGroupManager.tsx;storage.ts,26112909;582 tests;three viewports;cancel;latest ungrouped members;disabled sources;no-member no-op;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/highlight_rule.xml,menu_add_highlight_rule,新建高亮规则,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/highlight_rule.xml,menu_import_local,本地导入,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/highlight_rule.xml,menu_export_all,导出所有,,,never,未逐项验收,,
@@ -432,7 +432,7 @@ legado,menu,app/src/main/res/menu/rss_read_record.xml,menu_clear,清除,,,always
 legado,menu,app/src/main/res/menu/rss_read_record.xml,menu_more,更多菜单,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/rss_read_record.xml,menu_enable_record,开启记录,,,never,已实现浏览器及ARMv7验收,RssHistory,26112808;449 tests;three viewports;ARMv7 upgrade;scope clear;record toggle;reread;offline restart;system ZIP;ARM64/iOS pending
 legado,menu,app/src/main/res/menu/rss_source.xml,menu_group,分组,,,always,未逐项验收,,
-legado,menu,app/src/main/res/menu/rss_source.xml,menu_group_manage,分组管理,,,,全局重命名及单组移除已验收;多选移除已通过浏览器及ARMv7验收;其余未验收,RssGroupManager.tsx;storage.ts,26112902;26112908;569 tests;three viewports;select all/clear/cancel;exact groups;latest members;overlap deduplication;disabled members;scope fallback;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
+legado,menu,app/src/main/res/menu/rss_source.xml,menu_group_manage,分组管理,,,,全局重命名及单组移除已验收;多选移除已通过浏览器及ARMv7验收;未分组源添加分组已通过浏览器及ARMv7验收;其余未验收,RssGroupManager.tsx;storage.ts,26112902;26112908;26112909;582 tests;ungrouped add;existing destination browser-confirmed;no empty group;three viewports;select all/clear/cancel;exact groups;latest members;overlap deduplication;disabled members;scope fallback;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/rss_source.xml,menu_enabled_group,已启用,,,,已实现浏览器及ARMv7验收,RssBatchManager.tsx;rss-management.ts;storage.ts,26112901;483 tests;three viewports;scoped selection;cancel;exact group;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/rss_source.xml,menu_disabled_group,已禁用,,,,已实现浏览器及ARMv7验收,RssBatchManager.tsx;rss-management.ts;storage.ts,26112901;483 tests;three viewports;scoped selection;cancel;exact group;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/rss_source.xml,menu_group_login,需要登录,,,,未逐项验收,,
