@@ -3,7 +3,7 @@ import {act,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {openDB} from 'idb';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
-import {newBook,type Book,type ReadingRecord} from './model';
+import {newBook,DEFAULT_SETTINGS,type Book,type ReadingRecord} from './model';
 import {BookDetails} from './BookDetails';
 import {trackReaderTime} from './reader-time';
 import {updatedBook} from './book-update';
@@ -68,7 +68,7 @@ it('preserves the choice across a catalog refresh or source change',()=>{
 
 async function view(inShelf=true,initial=book,write=storage.setBookReadingRecord){
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host),notify=vi.fn(),save=vi.fn(),set=vi.fn(write);
-  function Host(){const [value,setValue]=useState(initial);return <BookDetails book={value} inShelf={inShelf} sources={[]} groups={[]} close={()=>{}} save={save} setRecording={async on=>setValue(await set(value.id,on))} open={()=>{}} add={()=>{}} remove={()=>{}} cache={()=>{}} login={()=>{}} notify={notify}/>;}
+  function Host(){const [value,setValue]=useState(initial);return <BookDetails records={[]} prefs={DEFAULT_SETTINGS} book={value} inShelf={inShelf} sources={[]} groups={[]} close={()=>{}} save={save} setRecording={async on=>setValue(await set(value.id,on))} open={()=>{}} add={()=>{}} remove={()=>{}} cache={()=>{}} login={()=>{}} notify={notify}/>;}
   await act(async()=>root.render(<Host/>));cleanup=async()=>{await act(async()=>root.unmount());host.remove();};
   const menu=()=>host.querySelector<HTMLButtonElement>('[aria-label="书籍详情菜单"]')!;
   await act(async()=>menu().click());const toggle=()=>host.querySelector<HTMLInputElement>('[aria-label="记录本书阅读时长"]')!;

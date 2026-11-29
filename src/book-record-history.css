@@ -1,0 +1,11 @@
+.book-record-history{overflow-wrap:anywhere}
+.book-record-summary{padding:14px 16px;border-radius:8px;background:var(--soft)}
+.book-record-summary>p{margin:0 0 12px;font-size:14px}
+.book-record-summary>span{display:block;color:var(--accent);font-size:12px}
+.book-record-summary>strong{display:block;margin-top:4px;font-size:22px}
+.book-record-history h3{color:var(--accent);font-size:14px;margin:20px 0 8px}
+.book-record-history ol{padding:0;margin:0;list-style:none}
+.book-record-history li{padding:12px 0;border-bottom:1px solid var(--line)}
+.book-record-time{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
+.book-record-history li p{margin:8px 0 0;color:var(--muted);font-size:13px;white-space:pre-wrap}
+.book-record-empty{text-align:center;color:var(--muted);padding:24px 0}
