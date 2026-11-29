@@ -4,7 +4,7 @@ import {inFeedScope,sortFeeds,type FeedScope,type FeedBatchAction} from './rss-m
 import {validateFeedDocument} from './rss-transfer';
 import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type FeedArticle,type RssFavorite} from './rss-favorites';
 import {sortBooks} from './bookshelf-model';
-import {originalRecordIdentity,readingRecordSnapshot} from './reading-records';
+import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
 import { DEFAULT_SETTINGS, type Book, type Chapter, type Source, type Settings, type ReadingRecord, type Feed } from './model';
 import { parseReplaceRules } from './replacement-engine';
@@ -27,6 +27,22 @@ export async function clearReadingRecords(){
     const count=await tx.store.count();
     if(count)await tx.store.clear();
     await tx.done;return count;
+  }catch(error){
+    try{tx.abort();}catch{/* The database may already have aborted. */}
+    await tx.done.catch(()=>{});throw error;
+  }
+}
+export async function deleteBookReadingRecords(key:string){
+  const tx=(await db).transaction(['books','records'],'readwrite');
+  try{
+    const books:Book[]=await tx.objectStore('books').getAll(),records:ReadingRecord[]=[];
+    let count=0,cursor=await tx.objectStore('records').openCursor();
+    while(cursor){
+      if(readingRecordGroup(cursor.value,books).key===key){await cursor.delete();count++;}
+      else records.push(cursor.value);
+      cursor=await cursor.continue();
+    }
+    await tx.done;return {count,books,records};
   }catch(error){
     try{tx.abort();}catch{/* The database may already have aborted. */}
     await tx.done.catch(()=>{});throw error;

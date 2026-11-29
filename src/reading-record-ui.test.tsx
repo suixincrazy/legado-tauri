@@ -17,7 +17,7 @@ afterEach(()=>{vi.resetAllMocks();vi.unstubAllGlobals();});
 async function fixture(){
   vi.stubGlobal('navigator',{userAgent:'Android'});
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host),save=vi.fn();
-  const show=(prefs:Partial<Settings>,rows=[record],connection:typeof wifi|null=other)=>act(async()=>root.render(<CoverNetworkContext.Provider value={{onlyWifi:true,connection}}><ReadingRecords records={rows} books={books} prefs={{...DEFAULT_SETTINGS,...prefs}} save={save} clear={async()=>0} close={()=>{}}/></CoverNetworkContext.Provider>));
+  const show=(prefs:Partial<Settings>,rows=[record],connection:typeof wifi|null=other)=>act(async()=>root.render(<CoverNetworkContext.Provider value={{onlyWifi:true,connection}}><ReadingRecords removeBook={async()=>0} records={rows} books={books} prefs={{...DEFAULT_SETTINGS,...prefs}} save={save} clear={async()=>0} close={()=>{}}/></CoverNetworkContext.Provider>));
   const done=async()=>{await act(async()=>root.unmount());host.remove();};
   const image=()=>host.querySelector<HTMLImageElement>('article img');
   const settled=()=>act(async()=>{await new Promise(r=>setTimeout(r,20));});

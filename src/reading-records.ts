@@ -33,15 +33,19 @@ export function sortReadingRecordRows(rows:ReadingRecordRow[],mode:ReadingRecord
   const name=(a:ReadingRecordRow,b:ReadingRecordRow)=>compare(a.name,b.name)||compare(a.author??'',b.author??'')||(a.key<b.key?-1:a.key>b.key?1:0);
   return [...rows].sort((a,b)=>mode==='name'?name(a,b):mode==='duration'?b.seconds-a.seconds||b.started-a.started||name(a,b):b.started-a.started||name(a,b));
 }
+export function readingRecordGroup(record:ReadingRecord,books:Book[]){
+  const name=string(record.legacy?.displayBookName)?.trim()||record.bookName;
+  const originalAuthor=readingRecordAuthor(record,books);
+  const author=string(record.legacy?.displayAuthor)??(originalAuthor===''?string(record.legacy?.resolvedAuthor)??'':originalAuthor);
+  const key=author===undefined?JSON.stringify(['unknown',name,record.bookId||record.id]):JSON.stringify([name,author]);
+  return {key,name,author};
+}
 export function readingRecordRows(records:ReadingRecord[],books:Book[]):ReadingRecordRow[] {
   const byIdentity=new Map<string,Book>();
   for(const book of [...books].sort((a,b)=>a.lastRead-b.lastRead))byIdentity.set(JSON.stringify([book.name,book.author]),book);
   const rows=new Map<string,ReadingRecordRow>();
   for(const record of [...records].sort((a,b)=>b.started-a.started)){
-    const name=string(record.legacy?.displayBookName)?.trim()||record.bookName;
-    const originalAuthor=readingRecordAuthor(record,books);
-    const author=string(record.legacy?.displayAuthor)??(originalAuthor===''?string(record.legacy?.resolvedAuthor)??'':originalAuthor);
-    const key=author===undefined?JSON.stringify(['unknown',name,record.bookId||record.id]):JSON.stringify([name,author]);
+    const {key,name,author}=readingRecordGroup(record,books);
     const cover=record.cover??string(record.legacy?.coverUrl),old=rows.get(key);
     if(old){old.seconds+=record.seconds;continue;}
     const book=author===undefined?undefined:byIdentity.get(JSON.stringify([name,author]));
