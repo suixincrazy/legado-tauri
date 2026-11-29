@@ -1,4 +1,4 @@
-export const VERSION = 'legado_app_3.26112901';
+export const VERSION = 'legado_app_3.26112910';
 export function createId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -39,13 +39,14 @@ export type SearchResult = { name: string; author: string; url: string; cover?: 
 export type ThemeConfig = {themeName:string;isNightTheme:boolean;primaryColor:string;accentColor:string;backgroundColor:string;bottomBackground:string;transparentNavBar?:boolean;backgroundImgPath?:string;backgroundImgBlur?:number};
 export type CoverConfig = {onlyWifi?:boolean;useDefault:boolean;horizontal:boolean;adaptive:boolean;keepPunctuation:boolean;showName:boolean;showAuthor:boolean;showNameDark:boolean;showAuthorDark:boolean;image:string;imageDark:string;fontData:string;fontName:string;customSize:boolean;titleLarge:number;titleSmall:number;authorLarge:number;authorSmall:number};
 export type ReaderColors = {readerBackground?:string;readerBackgroundColor?:string;readerTextColor?:string};
+export type ReadingRecordSort = 'name'|'duration'|'recent';
 export type Settings = {
   rssHistoryEnabled?:boolean;showDiscovery?:boolean;showRss?:boolean;startPage?:'books'|'discover'|'subscriptions'|'profile';
   fontSize: number; lineHeight: number; paragraphSpace: number; font: 'serif' | 'sans';
   readerTheme: 'paper' | 'white' | 'green' | 'night'; dark: boolean;
   layout: 'grid' | 'list' | 'compact'; twoPage: boolean; pageMode: 'scroll' | 'pages';
   shelfColumns: number; showShelfStatus: boolean;
-  readRecordSimpleLayout?:boolean;readRecordCover?:string;readRecordCoverDark?:string;
+  readRecordSimpleLayout?:boolean;readRecordCover?:string;readRecordCoverDark?:string;readRecordSort?:ReadingRecordSort;
   shelfSort:'recent'|'updated'|'name'|'manual'|'combined'|'author'; shelfProgress:0|2|4; shelfUnread:boolean; shelfUpdateTime:boolean;
   shelfName:'show'|'hide'|'overlay'; shelfMargin:number; shelfSmartGroups:boolean; shelfGroupStyle:'tabs'|'folder';
   readBold: boolean; textIndent: number; autoPageSeconds: number;

@@ -1,4 +1,4 @@
-import {createId,type Book,type ReadingRecord} from './model';
+import {createId,type Book,type ReadingRecord,type ReadingRecordSort} from './model';
 
 const string=(value:unknown)=>typeof value==='string'?value:undefined;
 export function originalRecordIdentity(record:ReadingRecord){
@@ -18,6 +18,11 @@ export function startReadingRecord(book:Book,chapter:string,started=Date.now()):
   return {id:createId(),bookId:book.id,bookName:book.name,author:book.author,cover:book.cover||'',chapter,started,seconds:0};
 }
 export type ReadingRecordRow={key:string;name:string;author?:string;seconds:number;started:number;chapter:string;cover?:string;book?:Book};
+export function sortReadingRecordRows(rows:ReadingRecordRow[],mode:ReadingRecordSort):ReadingRecordRow[] {
+  const compare=new Intl.Collator('zh-CN').compare;
+  const name=(a:ReadingRecordRow,b:ReadingRecordRow)=>compare(a.name,b.name)||compare(a.author??'',b.author??'')||(a.key<b.key?-1:a.key>b.key?1:0);
+  return [...rows].sort((a,b)=>mode==='name'?name(a,b):mode==='duration'?b.seconds-a.seconds||b.started-a.started||name(a,b):b.started-a.started||name(a,b));
+}
 export function readingRecordRows(records:ReadingRecord[],books:Book[]):ReadingRecordRow[] {
   const byIdentity=new Map<string,Book>();
   for(const book of [...books].sort((a,b)=>a.lastRead-b.lastRead))byIdentity.set(JSON.stringify([book.name,book.author]),book);

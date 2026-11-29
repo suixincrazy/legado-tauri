@@ -359,6 +359,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if([prefs.showDiscovery,prefs.showRss].some(value=>value!==undefined&&typeof value!=='boolean')||prefs.startPage!==undefined&&!['books','discover','subscriptions','profile'].includes(prefs.startPage))throw new Error('备份主界面设置损坏');
   if(prefs.rssHistoryEnabled!==undefined&&typeof prefs.rssHistoryEnabled!=='boolean')throw new Error('备份订阅历史设置损坏');
   if(typeof prefs.readRecordSimpleLayout!=='boolean')throw new Error('备份阅读记录布局损坏');
+  if(prefs.readRecordSort!==undefined&&!['name','duration','recent'].includes(prefs.readRecordSort))throw new Error('备份阅读记录排序损坏');
   if([prefs.readRecordCover,prefs.readRecordCoverDark].some(value=>value!==undefined&&typeof value!=='string')||data.records.some(r=>[r.author,r.cover].some(value=>value!==undefined&&typeof value!=='string')))throw new Error('备份阅读记录元数据损坏');
   if(typeof prefs.tocCountWords!=='boolean')throw new Error('备份目录字数设置损坏');
   if(prefs.coverConfig?.onlyWifi!==undefined&&typeof prefs.coverConfig.onlyWifi!=='boolean')throw new Error('备份封面设置损坏');

@@ -1,5 +1,5 @@
 .record-layout-actions{position:relative}
-.record-layout-menu{position:absolute;right:12px;top:100%;z-index:5;min-width:170px;padding:6px 0;color:var(--text,#212121);background:var(--surface,#fff);box-shadow:0 3px 12px #0004;border-radius:4px}
+.record-layout-menu{position:absolute;right:12px;top:100%;z-index:5;min-width:220px;max-width:calc(100vw - 24px);padding:6px 0;color:var(--text,#212121);background:var(--surface,#fff);box-shadow:0 3px 12px #0004;border-radius:4px}
 .record-layout-menu button{display:flex;justify-content:space-between;gap:24px;width:100%;padding:14px 18px;color:inherit;background:transparent;border:0;text-align:left}
 .record-overview{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 16px;border-bottom:1px solid #8883}
 .record-overview strong{font-size:28px;color:var(--accent,#e53935)}
