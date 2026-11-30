@@ -26,7 +26,7 @@ const sortOptions=[['name','按书名排序'],['duration','按阅读时长排序
 export type ReadingRecordView={query:string;day?:string;scrollTop:number;key:string;overview?:ReadingPeriodView;selection?:{keys:string[];focusKey?:string}};
 export function ReadingRecords({records,books,prefs,save,clear,removeBook,removeSelected,editBook,open,returnView,close}:{records:ReadingRecord[];books:Book[];prefs:Settings;save:(prefs:Settings)=>void;clear:()=>Promise<number>;removeBook:(key:string)=>Promise<number>;removeSelected:(keys:readonly string[])=>Promise<number>;editBook:(key:string,display:RecordDisplay)=>Promise<{count:number;matched:number}>;open:(row:Pick<ReadingRecordRow,'key'|'name'|'author'>,view:ReadingRecordView)=>Promise<void>;returnView?:ReadingRecordView;close:()=>void}){
   const [menu,setMenu]=useState(false),[overview,setOverview]=useState(!!returnView?.overview),simple=prefs.readRecordSimpleLayout!==false;
-  const [day,setDay]=useState(returnView?.day??''),[draftDay,setDraftDay]=useState<string|null>(null);
+  const [day,setDay]=useState(returnView?.day??''),[dateDialog,setDateDialog]=useState(false);
   const rows=useMemo(()=>readingRecordRows(records,books),[records,books]);
   const dayRows=useMemo(()=>day?readingRecordRows(readingRecordsOnDate(records,day),books):rows,[records,books,rows,day]);
   const overviewReturn=useRef(returnView?.overview),overviewEntry=useRef<HTMLButtonElement>(null),wasOverview=useRef(overview);
@@ -88,7 +88,7 @@ export function ReadingRecords({records,books,prefs,save,clear,removeBook,remove
     }
   },[editing]);
   function changeDay(value:string){
-    setDay(value);setDraftDay(null);setHeatmap(false);setResult('');if(list.current)list.current.scrollTop=0;
+    setDay(value);setDateDialog(false);setHeatmap(false);setResult('');if(list.current)list.current.scrollTop=0;
   }
   function edit(row:ReadingRecordRow){
     if(day)return;
@@ -143,7 +143,7 @@ export function ReadingRecords({records,books,prefs,save,clear,removeBook,remove
       {durationOptions.map(([key,label,fallback])=>{const checked=prefs[key]??fallback;return <button key={key} role="menuitemcheckbox" aria-checked={checked} onClick={()=>{save({...prefs,[key]:!checked});setMenu(false);}}><span>{label}</span><span aria-hidden="true">{checked?'✓':''}</span></button>;})}
       <button role="menuitemcheckbox" aria-checked={summaryPinned} onClick={()=>{save({...prefs,recordSummaryPinned:!summaryPinned});setMenu(false);}}><span>固定统计卡片</span><span aria-hidden="true">{summaryPinned?'✓':''}</span></button>
       <button role="menuitem" aria-haspopup="dialog" onClick={()=>{menuEntry.current?.focus({preventScroll:true});setMenu(false);setHeatmap(true);}}>阅读热图</button>
-      <button role="menuitem" aria-haspopup="dialog" onClick={()=>{menuEntry.current?.focus({preventScroll:true});setMenu(false);setDraftDay(day||localReadingDate(new Date()));}}>按日期筛选</button>
+      <button role="menuitem" aria-haspopup="dialog" onClick={()=>{menuEntry.current?.focus({preventScroll:true});setMenu(false);setDateDialog(true);}}>按日期筛选</button>
       <button role="menuitem" disabled={!!day||!records.length||busy||selecting} onClick={()=>ask('all')}>清除全部阅读记录</button></div>}</div>}>
     <form className="record-search" role="search" aria-label="阅读记录搜索" onSubmit={event=>{event.preventDefault();search.current?.blur();}}><div><input ref={search} type="search" aria-label="搜索阅读记录" placeholder="搜索书名或作者" value={query} onChange={event=>setQuery(event.target.value)}/><button type="button" disabled={!query} onClick={()=>{setQuery('');search.current?.focus();}}>清除搜索</button></div><small role="status">当前 {ordered.length} / {dayRows.length} 本{day?'（当日）':''}</small>
       {day&&<div className="record-day-active"><span>筛选日期：{day} · 只读</span><button type="button" onClick={()=>{changeDay('');search.current?.focus({preventScroll:true});}}>清除日期筛选</button></div>}</form>
@@ -168,11 +168,11 @@ export function ReadingRecords({records,books,prefs,save,clear,removeBook,remove
     </div>
     {result&&<p className="record-result" role="status">{result}</p>}
   </Modal>
-  {draftDay!==null&&<Modal title="按日期筛选" page={false} centered close={()=>setDraftDay(null)}>
-    <form className="record-day-form" onSubmit={event=>{event.preventDefault();if(draftDay)changeDay(draftDay);}}>
-      <label>筛选日期<input type="date" required value={draftDay} onChange={e=>setDraftDay(e.currentTarget.value)}/></label>
+  {dateDialog&&<Modal title="按日期筛选" page={false} centered close={()=>setDateDialog(false)}>
+    <form className="record-day-form" onSubmit={event=>{event.preventDefault();const date=new FormData(event.currentTarget).get('day');if(typeof date==='string'&&date)changeDay(date);}}>
+      <label>筛选日期<input type="date" required name="day" defaultValue={day||localReadingDate(new Date())}/></label>
       <p>按阅读开始的本地日期筛选。搜索同时缩小列表和当日统计；清除日期筛选后可编辑或删除。</p>
-      <div className="favorite-controls"><button type="button" onClick={()=>setDraftDay(null)}>取消</button><button type="submit" disabled={!draftDay}>应用日期筛选</button></div>
+      <div className="favorite-controls"><button type="button" onClick={()=>setDateDialog(false)}>取消</button><button type="submit">应用日期筛选</button></div>
     </form>
   </Modal>}
   {heatmap&&<Modal title="阅读热图" page={false} wide close={()=>setHeatmap(false)}><ReadingHeatmap records={records} prefs={prefs} switchable applyDay={changeDay}/></Modal>}

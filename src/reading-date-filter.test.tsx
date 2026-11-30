@@ -69,6 +69,13 @@ it('does not apply an edited date until submitted and cancel restores the menu f
   expect(v.host.querySelector('.record-day-active')).toBeNull();expect(document.activeElement?.ariaLabel).toBe('阅读记录菜单');
   await v.apply('2026-12-01');await v.editDate('2026-11-30');await v.esc();expect(v.summary()).toContain('40 秒');expect(v.host.querySelector('.record-day-active')?.textContent).toContain('2026-12-01');
 });
+it('submits the date displayed by the native picker even when no React change was delivered',async()=>{
+  const v=await view();await v.apply('2026-11-30');await v.click('阅读记录菜单');await v.click('按日期筛选');
+  const input=v.host.querySelector<HTMLInputElement>('.record-day-form input')!;input.value='2026-12-01';
+  await v.click('应用日期筛选');expect(v.host.querySelector('.record-day-active')?.textContent).toContain('2026-12-01');expect(v.summary()).toContain('40 秒');
+  await v.click('阅读记录菜单');await v.click('按日期筛选');v.host.querySelector<HTMLInputElement>('.record-day-form input')!.value='';
+  await v.click('应用日期筛选');expect(v.host.querySelector('.record-day-form')).not.toBeNull();expect(v.summary()).toContain('40 秒');
+});
 it('reports empty dates and search misses separately without hiding date controls',async()=>{
   const v=await view();await v.apply('2026-11-29');expect(v.names()).toEqual([]);expect(v.host.textContent).toContain('当日没有阅读记录');expect(v.summary()).toContain('0 本书当日阅读时长 0 秒');
   await v.apply('2026-11-30');await v.search('Absent');expect(v.host.textContent).toContain('当日没有匹配的阅读记录');expect(v.summary()).toContain('0 本书');expect(v.btn('清除日期筛选').disabled).toBe(false);
@@ -126,7 +133,8 @@ it('preserves the entire backup through filter actions and never stores a date p
   for(const r of records)await storage.put('records',r.id,r);await storage.put('settings','reader',{...DEFAULT_SETTINGS,readingRecordEnabled:false});
   const zip=await createBackupArchive(),before=await readBackupArchive(zip),v=await view();
   await v.apply('2026-11-30');await v.search('Public');await v.click('清除日期筛选');await v.apply('2024-02-29');await v.click('阅读记录菜单');await v.click('阅读热图');await v.esc();
-  for(const [key,value] of Object.entries(before))if(key!=='created')expect((await readBackupArchive(await createBackupArchive()))[key],key).toEqual(value);
+  const viewed=await readBackupArchive(await createBackupArchive());
+  for(const key of Object.keys(before).filter(k=>k!=='created'))expect(viewed[key],key).toEqual(before[key]);
   for(const fn of [v.save,v.clear,v.removeBook,v.removeSelected,v.editBook])expect(fn).not.toHaveBeenCalled();
   await storage.remove('records','a1');await storage.restoreFile(zip);const restored=await readBackupArchive(await createBackupArchive());
   for(const key of Object.keys(before).filter(k=>k!=='created'))expect(restored[key],key).toEqual(before[key]);
