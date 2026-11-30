@@ -9,11 +9,13 @@
 | [LegadoTeam/legado](https://github.com/LegadoTeam/legado) | `330e606c4d57e08adc056ff8ab7a4132c784da9a` |
 | [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) | `222978c5d00aec0f285610e6f3ed0d0936596743` |
 
+构建 26113006 对照固定 MD3 的 `ReadRecordScreen` 日历面板、`ReadRecordViewModel` 和 `HeatmapScale`。上游次数是搜索结果中按日分组的 `ReadRecordDetail` 行数，详情表以设备、书名、作者和日期为主键；新版次数采用全库有可靠开始日期的原始时段数。同书同日多段在新版可大于一次，两种口径不能互换。新版按本地开始日累加小数秒，不拆分跨午夜时段；次数与时长使用各自峰值。主菜单默认次数，概览仍固定时长。上游选择/清除日期可影响列表，本版的日期控件只读。见[阅读次数与时长热图验收](VALIDATION.md#阅读次数与时长热图)。
+
 构建 26113005 对照固定 MD3 的 `GetReadRecordOverviewUseCase`、`ReadRecordOverviewScreen` 和两列 `StatsGridCard / StatCell`。上游阅读本数按周期内书名和作者分组；在读数取匹配阅读汇总的组，读完数另按章节位置判断，两者可能重叠。新版沿用已有显示身份分组、唯一最近书架副本与书架状态，已读优先，已读和在读互斥；不从旧章节或位置推断状态。离架、未读和无法确认的组只计阅读本数，日期未知只进总模式。浏览器五视口和 ARMv7 升级、状态变更、重启及四份新版系统 ZIP 已验。见[阅读本数与书架状态验收](VALIDATION.md#阅读本数与书架状态)。
 
 构建 26113004 对照固定 MD3 的 `ReadRecordOverviewScreen.ReadingCalendarCard`、`CalendarDayCell` 与 `GetReadRecordOverviewUseCase.dailyTopBookMap`。日历在所有周期显示参考月份，按周日开头保留完整周，每天取最长单条原始时段，而非同书当天累计值。新版补充秒数、开始时间、ID 的稳定并列顺序；沿用显示名和作者，仅取确切书架副本或保存/默认封面。日期选择、完整文字、键盘、读屏、联网限制和排行返回已验证。778 项测试、浏览器五视口及 ARMv7 升级、重启、四份新版系统 ZIP 通过；私密条目授权尚未迁移。见[月度阅读日历验收](VALIDATION.md#月度阅读日历)。
 
-全库热图对照固定 MD3 的 `HeatmapCard`、`HeatmapCalendarSection`、`rememberDateRange` 和 `HeatmapScale`。概览使用全库逐日时长，不随当前周期改变，无修改记录的格子操作。依固定实现，起点为最早记录日减一自然月，终点为最后有数据日；按周一对齐，用零值和四个正值等级。新版按可靠本地开始日期汇总原始小数秒，以最多 26 周的页面支持长跨度，增加逐日日期输入和可读数值。浏览器五视口和 ARMv7 实测；次数模式另行核对。见[全库阅读时长热图验收](VALIDATION.md#全库阅读时长热图)。
+全库热图对照固定 MD3 的 `HeatmapCard`、`HeatmapCalendarSection`、`rememberDateRange` 和 `HeatmapScale`。概览使用全库逐日时长，不随当前周期改变，无修改记录的格子操作。依固定实现，起点为最早记录日减一自然月，终点为最后有数据日；按周一对齐，用零值和四个正值等级。新版按可靠本地开始日期汇总原始小数秒，以最多 26 周的页面支持长跨度，增加逐日日期输入和可读数值。浏览器五视口和 ARMv7 实测；独立菜单的次数模式见上项。概览详见[全库阅读时长热图验收](VALIDATION.md#全库阅读时长热图)。
 
 阅读时长前十对照固定 MD3 的 `GetReadRecordOverviewUseCase` 和 `ReadRecordOverviewScreen.TopReadingListCard`：只显示当前周期有记录的分组，按总时长取十项。新版沿用阅读记录的显示书名、作者、封面和副本打开规则；同分再用最近开始时间和稳定组顺序区分。离架书只预填搜索，返回保留排行位置和下层列表选择。浏览器五种视口与 ARMv7 已验证周期边界、正文打开、删除和恢复。MD3 私密条目的授权、遮罩和读屏隐藏未迁移。见[阅读时长排行验收](VALIDATION.md#阅读时长排行)。
 
