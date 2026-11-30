@@ -1,11 +1,13 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {ArrowUp,Folder,FileText,Plus,Pencil,Trash2,RefreshCw} from 'lucide-react';
+import {ArrowUp,Folder,FileText,Plus,Pencil,Trash2,RefreshCw,ListChecks,CheckSquare,Square} from 'lucide-react';
 import {Modal,IconButton} from './ui';
 import {createId,type Book} from './model';
 import * as storage from './storage';
 import {defaultTxtRules,type TxtTocRule} from './txt-rules';
 import {emptyRemoteBooksConfig,remoteBookRoot,validateRemoteBooksConfig,type RemoteBooksConfig,type RemoteBookServer} from './remote-books-model';
 import {RemoteBookClient,remoteBookSupported,visibleRemoteBooks,type RemoteBookEntry,type RemoteBookSort} from './remote-books';
+import {RemoteBookBatch} from './remote-book-batch';
+import {RemoteBookBatchDialog} from './RemoteBookBatch';
 import './remote-books.css';
 
 const message=(error:unknown)=>error instanceof Error?error.message:String(error);
@@ -15,12 +17,14 @@ export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=
   const [reload,setReload]=useState(0),[listing,setListing]=useState(false),[listError,setListError]=useState(''),[notice,setNotice]=useState('');
   const [editor,setEditor]=useState<RemoteBookServer|null>(null),[deleting,setDeleting]=useState(false),[configBusy,setConfigBusy]=useState(false),[configError,setConfigError]=useState('');
   const [selected,setSelected]=useState<RemoteBookEntry|null>(null),[importing,setImporting]=useState(false),[importError,setImportError]=useState('');
+  const [multiple,setMultiple]=useState(false),[chosen,setChosen]=useState<Set<string>>(new Set()),[batch,setBatch]=useState<{session:RemoteBookBatch;directory:string}|null>(null);
+  const batchRef=useRef<RemoteBookBatch|null>(null);
   const listingRef=useRef<AbortController|null>(null),importRef=useRef<AbortController|null>(null),savingConfig=useRef(false),alive=useRef(true);
   const server=config.servers.find(item=>item.id===config.selectedId),root=server?remoteBookRoot(server.url):'',current=directory||root;
   useEffect(()=>{
     alive.current=true;
     storage.preference('remoteBooks',emptyRemoteBooksConfig).then(value=>{validateRemoteBooksConfig(value);if(alive.current){setConfig(value);setLoaded(true);}}).catch(error=>{if(alive.current){setListError(message(error));setLoaded(true);}});
-    return()=>{alive.current=false;listingRef.current?.abort();importRef.current?.abort();};
+    return()=>{alive.current=false;listingRef.current?.abort();importRef.current?.abort();batchRef.current?.cancel();};
   },[]);
   useEffect(()=>{
     if(!server||!current)return;
@@ -30,12 +34,13 @@ export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=
   },[server,current,reload]);
   const cancelImport=()=>{importRef.current?.abort();importRef.current=null;setImporting(false);setImportError('');setSelected(null);};
   const cancelList=()=>{listingRef.current?.abort();listingRef.current=null;setListing(false);};
-  const leave=()=>{cancelList();cancelImport();close();};
-  const navigate=(url:string)=>{cancelList();cancelImport();setDirectory(url);setQuery('');setNotice('');};
+  const cancelBatch=()=>{batchRef.current?.cancel();batchRef.current=null;setBatch(null);setChosen(new Set());};
+  const leave=()=>{cancelList();cancelImport();cancelBatch();close();};
+  const navigate=(url:string)=>{cancelList();cancelImport();cancelBatch();setDirectory(url);setQuery('');setNotice('');};
   const persist=async(next:RemoteBooksConfig)=>{
     if(savingConfig.current)return false;savingConfig.current=true;setConfigBusy(true);setConfigError('');
     try{
-      validateRemoteBooksConfig(next);cancelList();cancelImport();await storage.put('settings','remoteBooks',next);
+      validateRemoteBooksConfig(next);cancelList();cancelImport();cancelBatch();await storage.put('settings','remoteBooks',next);
       if(alive.current){setEntries([]);setDirectory('');setQuery('');setNotice('');setListError('');setConfig(next);}return true;
     }catch(error){if(alive.current)setConfigError(message(error));return false;}
     finally{savingConfig.current=false;if(alive.current)setConfigBusy(false);}
@@ -67,9 +72,16 @@ export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=
     finally{if(importRef.current===controller){importRef.current=null;if(alive.current)setImporting(false);}}
   };
   const visible=visibleRemoteBooks(entries,query,sort),relative=root&&current.startsWith(root)?decodeURIComponent(current.slice(root.length)):'';
+  const selectable=visible.filter(entry=>!entry.directory&&remoteBookSupported(entry.name));
+  const chosenEntries=selectable.filter(entry=>chosen.has(entry.url));
+  const choose=(url:string)=>setChosen(old=>{const next=new Set(old);if(next.has(url))next.delete(url);else next.add(url);return next;});
+  const openBatch=()=>{
+    if(!server||!chosenEntries.length||listing||batchRef.current)return;
+    const session=new RemoteBookBatch({...server},chosenEntries);batchRef.current=session;setBatch({session,directory:current});setChosen(new Set());
+  };
   const parent=current===root?root:current.slice(0,-1).slice(0,current.slice(0,-1).lastIndexOf('/')+1);
   const copies=selected?books.filter(book=>book.localFileName===selected.name||book.name===selected.name.replace(/\.(txt|epub)$/i,'')).length:0;
-  return <Modal title="远程书籍" close={leave} bodyClassName="remote-books-body">
+  return <Modal title="远程书籍" close={leave} bodyClassName="remote-books-body" actions={<IconButton label={multiple?'结束多选':'多选文件'} active={multiple} disabled={!server||configBusy} onClick={()=>{setMultiple(!multiple);setChosen(new Set());}}><ListChecks/></IconButton>}>
     {!loaded?<p role="status">正在读取服务器配置</p>:<>
       <div className="remote-server">
         <label><span>服务器</span><select aria-label="远程书籍服务器" value={config.selectedId} disabled={configBusy||!config.servers.length} onChange={event=>void persist({...config,selectedId:event.target.value})}>{!config.servers.length&&<option value="">尚未添加</option>}{config.servers.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -79,12 +91,13 @@ export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=
       </div>
       {!editor&&!deleting&&configError&&<p role="alert">{configError}</p>}
       {server?<>
-        <nav className="remote-path" aria-label="远程目录导航"><IconButton label="返回上级目录" disabled={current===root} onClick={()=>navigate(parent)}><ArrowUp/></IconButton><button className="remote-root" onClick={()=>navigate(root)} aria-label="返回根目录" title={relative||'根目录'}>根目录{relative&&` / ${relative}`}</button><IconButton label="刷新目录" onClick={()=>{cancelList();setReload(value=>value+1);}}><RefreshCw/></IconButton></nav>
-        <div className="remote-filter"><input aria-label="筛选远程文件" placeholder="筛选名称" value={query} onChange={event=>setQuery(event.target.value)}/><select aria-label="远程文件排序" value={sort} onChange={event=>setSort(event.target.value as RemoteBookSort)}><option value="name">名称</option><option value="newest">修改时间：新到旧</option><option value="oldest">修改时间：旧到新</option></select></div>
-        <div className="remote-status" role="status" aria-live="polite">{listing?<><span>正在读取目录</span><button onClick={()=>{cancelList();setNotice('目录读取已取消，可刷新重试');}}>取消读取</button></>:notice||`${visible.length} 项 · 支持 TXT、文字 EPUB`}</div>
+        <nav className="remote-path" aria-label="远程目录导航"><IconButton label="返回上级目录" disabled={current===root} onClick={()=>navigate(parent)}><ArrowUp/></IconButton><button className="remote-root" onClick={()=>navigate(root)} aria-label="返回根目录" title={relative||'根目录'}>根目录{relative&&` / ${relative}`}</button><IconButton label="刷新目录" onClick={()=>{cancelList();setChosen(new Set());setReload(value=>value+1);}}><RefreshCw/></IconButton></nav>
+        <div className="remote-filter"><input aria-label="筛选远程文件" placeholder="筛选名称" value={query} onChange={event=>{setQuery(event.target.value);setChosen(new Set());}}/><select aria-label="远程文件排序" value={sort} onChange={event=>setSort(event.target.value as RemoteBookSort)}><option value="name">名称</option><option value="newest">修改时间：新到旧</option><option value="oldest">修改时间：旧到新</option></select></div>
+        <div className="remote-status" role="status" aria-live="polite">{listing?<><span>正在读取目录</span><button onClick={()=>{cancelList();setNotice('目录读取已取消，可刷新重试');}}>取消读取</button></>:multiple?`已选 ${chosenEntries.length} / ${selectable.length} 本 · 筛选、刷新或切换目录会清空选择`:notice||`${visible.length} 项 · 支持 TXT、文字 EPUB`}</div>
+        {multiple&&<div className="remote-selection"><button disabled={listing||!selectable.length} onClick={()=>setChosen(new Set(selectable.map(entry=>entry.url)))}>全选可见</button><button disabled={listing||!selectable.length} onClick={()=>setChosen(new Set(selectable.filter(entry=>!chosen.has(entry.url)).map(entry=>entry.url)))}>反选可见</button><button className="primary" disabled={listing||!chosenEntries.length} onClick={openBatch}>导入所选（{chosenEntries.length}）</button></div>}
         <div className="remote-list" aria-label="远程文件列表" aria-busy={listing}>
           {listError?<div role="alert"><p>{listError}</p><button className="text-button" onClick={()=>setReload(value=>value+1)}>重试目录</button></div>:!listing&&!visible.length?<p>{notice.startsWith('目录读取已取消')?'刷新以重新读取目录':query.trim()?'没有匹配的文件':'此目录为空'}</p>:<ul>{visible.map(entry=><li key={entry.url}>
-            {entry.directory?<button className="remote-entry" onClick={()=>navigate(entry.url)}><Folder aria-hidden="true"/><span><strong>{entry.name}</strong><small>文件夹</small></span></button>:<button className="remote-entry" disabled={!remoteBookSupported(entry.name)} onClick={()=>{setImportError('');setSelected(entry);}}><FileText aria-hidden="true"/><span><strong>{entry.name}</strong><small>{remoteBookSupported(entry.name)?`${entry.size===null?'大小未知':entry.size<1024?`${entry.size} B`:`${(entry.size/1024).toFixed(1)} KB`}${entry.modified?` · ${new Date(entry.modified).toLocaleDateString()}`:''} · 下载并导入`:'暂不支持此格式'}</small></span></button>}
+            {entry.directory?<button className="remote-entry" onClick={()=>navigate(entry.url)}><Folder aria-hidden="true"/><span><strong>{entry.name}</strong><small>文件夹</small></span></button>:<button className="remote-entry" role={multiple&&remoteBookSupported(entry.name)?'checkbox':undefined} aria-checked={multiple&&remoteBookSupported(entry.name)?chosen.has(entry.url):undefined} disabled={!remoteBookSupported(entry.name)} onClick={()=>{if(multiple)choose(entry.url);else{setImportError('');setSelected(entry);}}}>{multiple?(chosen.has(entry.url)?<CheckSquare aria-hidden="true"/>:<Square aria-hidden="true"/>):<FileText aria-hidden="true"/>}<span><strong>{entry.name}</strong><small>{remoteBookSupported(entry.name)?`${entry.size===null?'大小未知':entry.size<1024?`${entry.size} B`:`${(entry.size/1024).toFixed(1)} KB`}${entry.modified?` · ${new Date(entry.modified).toLocaleDateString()}`:''}${multiple?'':' · 下载并导入'}`:'暂不支持此格式'}</small></span></button>}
           </li>)}</ul>}
         </div>
       </>:<div className="remote-list"><p>添加 WebDAV 服务器后，可浏览目录并将 TXT、文字 EPUB 导入书架。</p>{listError&&<p role="alert">{listError}</p>}</div>}
@@ -101,5 +114,6 @@ export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=
     </Modal>}
     {deleting&&server&&<Modal title="删除服务器" close={()=>{if(!configBusy)setDeleting(false);}} page={false} centered bodyClassName="remote-confirm"><p>删除“{server.name}”的连接配置？已导入的书架副本和远程文件会保留。</p>{configError&&<p role="alert">{configError}</p>}<div className="remote-actions"><button disabled={configBusy} onClick={()=>setDeleting(false)}>取消</button><button disabled={configBusy} onClick={()=>void removeServer()}>删除配置</button></div></Modal>}
     {selected&&<Modal title="导入远程书籍" close={cancelImport} page={false} centered bodyClassName="remote-confirm"><p>{selected.name}</p><p>{copies?`书架已有 ${copies} 本同名或同文件名书籍。`:''}本次将创建新的书架副本，已有书籍、阅读进度和书签会保留。</p>{importError&&<p role="alert">{importError}</p>}{importing&&<p role="status">正在下载并解析，完成前可取消</p>}<div className="remote-actions"><button onClick={cancelImport}>{importing?'取消导入':'取消'}</button><button className="primary" disabled={importing} onClick={()=>void importBook()}>{importError?'重试导入副本':'下载并导入副本'}</button></div></Modal>}
+    {batch&&<RemoteBookBatchDialog batch={batch.session} directory={batch.directory} close={cancelBatch} refresh={refresh} notify={notify}/>}
   </Modal>;
 }

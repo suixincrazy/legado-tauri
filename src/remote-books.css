@@ -15,5 +15,10 @@
 .remote-entry>svg{flex:none;width:24px;height:24px;color:var(--primary)}.remote-entry>span{min-width:0}.remote-entry strong{display:block;font-weight:500;font-size:16px;overflow-wrap:anywhere}.remote-entry small{display:block;color:var(--muted);margin-top:5px}
 .remote-editor label{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}.remote-editor input{width:100%}
 .remote-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.remote-actions button{padding:8px 12px}.remote-confirm p{overflow-wrap:anywhere}
+.remote-selection{display:flex;gap:4px;flex-shrink:0;padding:4px 0}.remote-selection button{flex:1;padding:8px 4px;font-size:13px;white-space:nowrap}.remote-entry[aria-checked=true]{background:var(--soft)}
+.activity-page>.modal-body.remote-batch-body{display:flex;flex-direction:column;overflow:hidden;min-height:0;padding:8px 12px env(safe-area-inset-bottom)}
+.remote-batch-location,.remote-batch-description,.remote-batch-summary{flex-shrink:0;margin:0 0 8px;overflow-wrap:anywhere;font-size:13px}.remote-batch-location{color:var(--muted)}.remote-batch-summary{font-weight:500}
+.remote-batch-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:0;padding:0;list-style:none}.remote-batch-list li{border-bottom:1px solid var(--line);padding:12px 4px;overflow-wrap:anywhere}.remote-batch-list strong{display:block;font-weight:500}.remote-batch-list span{display:block;color:var(--muted);margin-top:4px;font-size:13px}.remote-batch-list p{margin:6px 0 0;font-size:13px}.remote-batch-list [data-status=failed]{border-left:3px solid var(--primary);padding-left:8px}
+.remote-batch-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex-shrink:0;padding:8px 0}.remote-batch-actions button{min-height:44px;min-width:44px;padding:8px 12px}
 @media(min-width:700px){.remote-books-body{width:100%;max-width:960px;margin:auto}.remote-server label{gap:12px}.remote-filter select{width:190px}}
 @media(max-height:450px){.remote-editor label{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;margin-bottom:4px}.remote-editor .remote-actions{margin-top:8px}}

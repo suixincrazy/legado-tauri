@@ -80,3 +80,56 @@ it('exposes the remote books entry from the actual shelf menu and returns with k
   await storage.put('settings','reader',{...DEFAULT_SETTINGS,welcomeShowTime:0});await act(async()=>root.render(<App/>));await flush();await click('更多选项');await click('远程书籍');expect(host.querySelector('[role="dialog"][aria-label="远程书籍"]')).not.toBeNull();
   await act(async()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));expect(host.querySelector('[aria-label="远程书籍"]')).toBeNull();
 });
+
+async function batchList(){vi.mocked(davRequest).mockResolvedValue(listing(['Folder/','A.txt','B.txt','C.epub','archive.zip']));await render();await click('多选文件');}
+async function pick(name:string){await act(async()=>Array.from(host.querySelectorAll<HTMLButtonElement>('.remote-entry')).find(node=>node.querySelector('strong')?.textContent===name)!.click());await flush();}
+const states=()=>Array.from(host.querySelectorAll<HTMLElement>('.remote-batch-list li')).map(el=>({name:el.querySelector('strong')!.textContent,status:el.dataset.status}));
+it('selects only supported visible files, clears selection on query and navigation, and does not download before confirmation',async()=>{
+  await batchList();expect(host.querySelectorAll('[role="checkbox"]')).toHaveLength(3);await click('全选可见');expect(host.querySelectorAll('[aria-checked="true"]')).toHaveLength(3);expect(button('导入所选（3）').disabled).toBe(false);
+  await click('反选可见');expect(host.querySelectorAll('[aria-checked="true"]')).toHaveLength(0);await pick('A.txt');await change('[aria-label="远程文件排序"]','newest');expect(host.querySelectorAll('[aria-checked="true"]')).toHaveLength(1);
+  await change('[aria-label="筛选远程文件"]','B.txt');expect(host.querySelectorAll('[aria-checked="true"]')).toHaveLength(0);await click('全选可见');await click('导入所选（1）');expect(states()).toEqual([{name:'B.txt',status:'pending'}]);expect(vi.mocked(davRequest).mock.calls.every(([request])=>request.method==='PROPFIND')).toBe(true);
+  await click('返回选择');await change('[aria-label="筛选远程文件"]','');await click('全选可见');await click('刷新目录');expect(host.querySelectorAll('[aria-checked="true"]')).toHaveLength(0);
+  await click('全选可见');await pick('Folder');expect(host.querySelectorAll('[aria-checked="true"]')).toHaveLength(0);expect(await storage.all('books')).toEqual([]);
+});
+it('resets current selection when changing servers and when leaving multiple-selection mode',async()=>{
+  await batchList();await click('全选可见');await change('[aria-label="远程书籍服务器"]','b');expect(host.querySelectorAll('[aria-checked="true"]')).toHaveLength(0);await click('全选可见');await click('结束多选');expect(host.querySelector('[role="checkbox"]')).toBeNull();await click('多选文件');expect(button('导入所选（0）').disabled).toBe(true);
+});
+it('lists per-item failures and retries only failed downloads without duplicating successful books',async()=>{
+  await batchList();await pick('A.txt');await pick('B.txt');await click('导入所选（2）');let fail=true;
+  vi.mocked(davRequest).mockImplementation(async request=>request.method==='GET'&&fail&&request.url.endsWith('B.txt')?{status:404,text:''}:{status:200,text:'',bytes:new TextEncoder().encode('Public batch body')});
+  await click('开始批量导入');expect(states()).toEqual([{name:'A.txt',status:'success'},{name:'B.txt',status:'failed'}]);expect(await storage.all('books')).toHaveLength(1);const first=(await storage.all<any>('books'))[0];
+  fail=false;await click('重试失败项（1）');expect(states().map(s=>s.status)).toEqual(['success','success']);expect(await storage.all('books')).toHaveLength(2);expect((await storage.all<any>('books')).find(b=>b.id===first.id)).toEqual(first);
+  expect(vi.mocked(davRequest).mock.calls.filter(([r])=>r.method==='GET').map(([r])=>r.url)).toEqual(['A.txt','B.txt','B.txt'].map(name=>a.url+name));expect(uploadLocalBook).not.toHaveBeenCalled();
+});
+it('cancels remaining downloads, retains success results, then continues only the cancelled entries',async()=>{
+  await batchList();await pick('A.txt');await pick('B.txt');await click('导入所选（2）');let finish!:(response:DavResponse)=>void,slow!:DavRequest;let delay=true;
+  vi.mocked(davRequest).mockImplementation(async request=>{if(delay&&request.url.endsWith('B.txt')){slow=request;return new Promise(resolve=>{finish=resolve;});}return{status:200,text:'',bytes:new TextEncoder().encode('Public body')};});
+  await click('开始批量导入');expect(states().map(s=>s.status)).toEqual(['success','downloading']);await click('取消剩余导入');expect(slow.signal?.aborted).toBe(true);await act(async()=>finish({status:200,text:'',bytes:new TextEncoder().encode('Late body')}));await flush();expect(states().map(s=>s.status)).toEqual(['success','cancelled']);expect(await storage.all('books')).toHaveLength(1);
+  delay=false;await click('继续已取消项（1）');expect(states().map(s=>s.status)).toEqual(['success','success']);expect(await storage.all('books')).toHaveLength(2);expect(refresh).toHaveBeenCalledTimes(2);
+});
+it('asks to stop on Escape during a batch, supports staying, and keeps cancelled results visible before returning',async()=>{
+  await batchList();await pick('A.txt');await click('导入所选（1）');let finish!:(response:DavResponse)=>void,request!:DavRequest;
+  vi.mocked(davRequest).mockImplementation(r=>{request=r;return new Promise(resolve=>{finish=resolve;});});await click('开始批量导入');
+  const escape=()=>act(async()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+  await escape();expect(host.querySelector('[aria-label="停止批量导入？"]')).not.toBeNull();await click('继续导入');expect(request.signal?.aborted).toBe(false);
+  await escape();await click('停止并查看结果');expect(request.signal?.aborted).toBe(true);await act(async()=>finish({status:200,text:'',bytes:new TextEncoder().encode('Late body')}));await flush();expect(states()[0].status).toBe('cancelled');expect(closed).not.toHaveBeenCalled();await click('完成');expect(host.querySelector('.remote-batch-list')).toBeNull();expect(host.querySelector('[aria-label="远程书籍"]')).not.toBeNull();expect(await storage.all('books')).toEqual([]);
+});
+it('unmount cancels an active batch and late replies do not add books',async()=>{
+  await batchList();await pick('A.txt');await click('导入所选（1）');let finish!:(response:DavResponse)=>void,request!:DavRequest;
+  vi.mocked(davRequest).mockImplementation(r=>{request=r;return new Promise(resolve=>{finish=resolve;});});await click('开始批量导入');await act(async()=>root.render(<div>Closed</div>));expect(request.signal?.aborted).toBe(true);
+  await act(async()=>finish({status:200,text:'',bytes:new TextEncoder().encode('Late body')}));await flush();expect(await storage.all('books')).toEqual([]);expect(host.textContent).toBe('Closed');
+});
+it('does not turn a committed success into a retry after bookshelf refresh fails',async()=>{
+  await batchList();await pick('A.txt');await click('导入所选（1）');refresh.mockRejectedValueOnce(new Error('Public refresh fixture'));vi.mocked(davRequest).mockResolvedValue({status:200,text:'',bytes:new TextEncoder().encode('Saved body')});
+  await click('开始批量导入');expect(states()[0].status).toBe('success');expect(await storage.all('books')).toHaveLength(1);expect(host.textContent).not.toContain('重试失败项');
+});
+
+it('keeps retry disabled while a previous batch is refreshing the bookshelf, then makes it available',async()=>{
+  await batchList();await pick('A.txt');await pick('B.txt');await click('导入所选（2）');let finish!:()=>void;
+  refresh.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  vi.mocked(davRequest).mockImplementation(async request=>request.url.endsWith('B.txt')?{status:404,text:''}:{status:200,text:'',bytes:new TextEncoder().encode('Saved body')});
+  await click('开始批量导入');expect(states().map(s=>s.status)).toEqual(['success','failed']);expect(button('重试失败项（1）').disabled).toBe(true);expect(host.textContent).toContain('正在更新书架');
+  await act(async()=>finish());await flush();expect(button('重试失败项（1）').disabled).toBe(false);
+  vi.mocked(davRequest).mockResolvedValue({status:200,text:'',bytes:new TextEncoder().encode('Recovered body')});await click('重试失败项（1）');
+  expect(states().map(s=>s.status)).toEqual(['success','success']);expect(await storage.all('books')).toHaveLength(2);
+});

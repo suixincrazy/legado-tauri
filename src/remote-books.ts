@@ -59,7 +59,7 @@ export class RemoteBookClient {
     checkBackupCancelled(signal);if(response.status<200||response.status>=300)responseError(response.status);return response;
   }
   async list(directory=this.root,signal?:AbortSignal){return parseRemoteBookList((await this.request('PROPFIND',directory,signal)).text,this.root,directory);}
-  async book(entry:RemoteBookEntry,rules:TxtTocRule[],signal?:AbortSignal){
+  async book(entry:RemoteBookEntry,rules:TxtTocRule[],signal?:AbortSignal,parsing?:()=>void){
     const url=remoteBookUrl(this.root,entry.url),name=decodeURIComponent(new URL(url).pathname.split('/').pop()||'');
     if(entry.directory||!remoteBookSupported(name))throw new Error('目前仅支持 TXT 和文字 EPUB');
     if(entry.size!==null&&entry.size>LIMIT)throw new Error('单本文件请小于 50 MB');
@@ -67,6 +67,7 @@ export class RemoteBookClient {
     if(!bytes?.length)throw new Error('远程书籍文件为空');
     if(bytes.length>LIMIT)throw new Error('单本文件请小于 50 MB');
     if(/\.txt$/i.test(name)&&bytes[0]===0x50&&bytes[1]===0x4b)throw new Error('TXT 文件实际为压缩包，无法作为文字导入');
+    parsing?.();checkBackupCancelled(signal);
     try{const book=await importLocalBook(bytes,name,rules);checkBackupCancelled(signal);return book;}
     catch(error){checkBackupCancelled(signal);throw new Error(`无法解析书籍文件：${error instanceof Error?error.message:String(error)}`);}
   }
