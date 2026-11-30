@@ -1,4 +1,5 @@
 import { openDB } from 'idb';
+import {validateRemoteBooksConfig} from './remote-books-model';
 import {validateRssHistory} from './rss-history';
 import {inFeedScope,sortFeeds,type FeedScope,type FeedBatchAction} from './rss-management';
 import {validateFeedDocument} from './rss-transfer';
@@ -273,6 +274,16 @@ export async function saveBook(book:Book) {
   if(pending.length!==result.detached.length)settings.put(result.detached,'detachedBookmarks');await tx.done;
   return {book:result.books[0],detached:result.detached};
 }
+export async function addBookCopy(book:Book,signal:AbortSignal) {
+  const cancelled=()=>{if(signal.aborted)throw new DOMException('操作已取消','AbortError');};
+  cancelled();const database=await db;cancelled();
+  const tx=database.transaction('books','readwrite');
+  const abort=()=>{try{tx.abort();}catch{/* A committed copy is already complete. */}};
+  signal.addEventListener('abort',abort,{once:true});
+  try{await tx.store.add(book,book.id);await tx.done;}
+  catch(error){await tx.done.catch(()=>{});cancelled();throw error;}
+  finally{signal.removeEventListener('abort',abort);}
+}
 export async function saveShelfCatalog(request:Book,fresh:Book):Promise<boolean> {
   const tx=(await db).transaction('books','readwrite'),store=tx.store;
   const current:Book|undefined=await store.get(request.id);
@@ -435,6 +446,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if (data.sourceState !== undefined && (!data.sourceState || typeof data.sourceState !== 'object' || Array.isArray(data.sourceState))) throw new Error('备份书源变量损坏');
   for(const state of Object.values(data.sourceState||{}))if(!state||typeof state!=='object'||Array.isArray(state))throw new Error('备份书源变量损坏');
   const raw=data as any;
+  if(raw.managerPreferences?.remoteBooks!==undefined)validateRemoteBooksConfig(raw.managerPreferences.remoteBooks);
   const detached=raw.managerPreferences?.detachedBookmarks;
   if(detached!==undefined){if(!Array.isArray(detached))throw new Error('备份书签损坏');for(const item of detached){if(!item||typeof item!=='object')throw new Error('备份书签损坏');detachedMark(item);}}
   if(raw.managerPreferences&&typeof raw.managerPreferences==='object'&&!Array.isArray(raw.managerPreferences))migrateSourceSubscriptions(raw.managerPreferences);

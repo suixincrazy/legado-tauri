@@ -1,0 +1,19 @@
+.activity-page>.modal-body.remote-books-body{display:flex;flex-direction:column;overflow:hidden;padding:0 12px env(safe-area-inset-bottom);min-height:0}
+.remote-books-body button,.remote-editor button,.remote-confirm button,.remote-books-body input,.remote-books-body select,.remote-editor input{min-height:44px;min-width:44px}
+.remote-server{display:flex;align-items:center;gap:2px;flex-shrink:0;padding:4px 0}
+.remote-server label{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:13px}
+.remote-server select{min-width:0;flex:1;padding:8px 4px;text-overflow:ellipsis}
+.remote-path{display:flex;align-items:center;flex-shrink:0;border-top:1px solid var(--line)}
+.remote-root{flex:1;min-width:0!important;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;padding:8px}
+.remote-filter{display:flex;gap:8px;flex-shrink:0;padding:4px 0}
+.remote-filter input{flex:1;min-width:0}.remote-filter select{width:116px;padding:8px 4px;font-size:13px}
+.remote-status{display:flex;align-items:center;gap:8px;min-height:28px;flex-shrink:0;color:var(--muted);font-size:12px}
+.remote-status button{margin-left:auto;color:var(--primary);padding:0 8px}
+.remote-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 0 12px;overflow-wrap:anywhere}
+.remote-list ul{padding:0;margin:0;list-style:none}.remote-list li{border-bottom:1px solid var(--line)}
+.remote-entry{display:flex;align-items:center;gap:12px;padding:12px 4px;width:100%;text-align:left;min-height:64px!important}
+.remote-entry>svg{flex:none;width:24px;height:24px;color:var(--primary)}.remote-entry>span{min-width:0}.remote-entry strong{display:block;font-weight:500;font-size:16px;overflow-wrap:anywhere}.remote-entry small{display:block;color:var(--muted);margin-top:5px}
+.remote-editor label{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}.remote-editor input{width:100%}
+.remote-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.remote-actions button{padding:8px 12px}.remote-confirm p{overflow-wrap:anywhere}
+@media(min-width:700px){.remote-books-body{width:100%;max-width:960px;margin:auto}.remote-server label{gap:12px}.remote-filter select{width:190px}}
+@media(max-height:450px){.remote-editor label{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;margin-bottom:4px}.remote-editor .remote-actions{margin-top:8px}}
