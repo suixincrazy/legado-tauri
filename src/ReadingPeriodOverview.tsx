@@ -5,7 +5,7 @@ import {formatReadingDuration,type ReadingRecordRow} from './reading-records';
 import {movePeriod,periodLabel,readingPeriodBookSummary,readingPeriodStats,type ReadingPeriod,type ReadingPeriodView} from './reading-period';
 import {Modal} from './ui';
 import {ReadingPeriodChart} from './ReadingPeriodChart';
-import {ReadingTimeHeatmap} from './ReadingTimeHeatmap';
+import {ReadingHeatmap} from './ReadingHeatmap';
 import {ReadingMonthCalendar} from './ReadingMonthCalendar';
 import {RecordCover} from './RecordCover';
 
@@ -43,7 +43,7 @@ export function ReadingPeriodOverview({records,books,prefs,open,returnView,close
       </div>
       <p className="subtle reading-period-count-help">阅读本数按本周期内记录的显示书名和作者分组。已读和在读按可确认的书架副本当前状态统计，互不重复；未读、离架或无法确认的书只计入阅读本数。</p>
       {period!=='all'&&<ReadingPeriodChart period={period} buckets={stats.buckets} prefs={prefs} selected={chartIndex} select={setChartIndex}/>}
-      <ReadingTimeHeatmap records={records} prefs={prefs} view={heatmap}/>
+      <ReadingHeatmap records={records} prefs={prefs} view={heatmap}/>
       {!!ranking.length&&<section className="reading-period-ranking" aria-label="阅读时长排行">
         <h3><ChartNoAxesColumnIncreasing size={20} aria-hidden="true"/>阅读时长排行</h3>
         <ol>{ranking.map((row,index)=><li key={row.key}>

@@ -104,6 +104,7 @@
 .reading-heatmap h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:16px}
 .reading-heatmap h3 svg{color:var(--accent)}
 .reading-heatmap>p{color:var(--muted)}
+.heat-mode-picker{grid-template-columns:repeat(2,minmax(0,1fr))}
 .heat-page-nav,.heat-inspect>div{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;text-align:center;font-size:14px}
 .heat-page-nav button,.heat-inspect button{height:44px;display:grid;place-items:center}
 .heat-page-nav button:disabled,.heat-inspect button:disabled{opacity:.35}
