@@ -66,7 +66,7 @@ it('requires explicit download confirmation, protects same-name books and never 
   const same=Array.from(host.querySelectorAll<HTMLButtonElement>('.remote-entry')).find(node=>node.textContent?.startsWith('Same.txt'))!;
   await act(async()=>same.click());expect(host.textContent).toContain('已有 1 本');expect(vi.mocked(davRequest).mock.calls.every(([request])=>request.method==='PROPFIND')).toBe(true);
   vi.mocked(davRequest).mockResolvedValueOnce({status:200,text:'',bytes:new TextEncoder().encode('正文公开样本')});await click('下载并导入副本');
-  const books=await storage.all<any>('books');expect(books).toHaveLength(2);expect(books.find(item=>item.id===existing.id)).toEqual(existing);expect(refresh).toHaveBeenCalledOnce();expect(uploadLocalBook).not.toHaveBeenCalled();expect(host.textContent).toContain('已导入《Same》的新副本');
+  const books=await storage.all<any>('books');expect(books).toHaveLength(2);expect(books.find(item=>item.id===existing.id)).toEqual(existing);expect(refresh).toHaveBeenCalledOnce();expect(uploadLocalBook).not.toHaveBeenCalled();await vi.waitFor(async()=>{await flush();expect(host.textContent).toContain('已导入《Same》的新副本');});
 });
 it('cancels pending downloads and leaves failed downloads retryable without partial books',async()=>{
   await render();const pick=async()=>{await act(async()=>Array.from(host.querySelectorAll<HTMLButtonElement>('.remote-entry')).find(node=>node.textContent?.startsWith('Same.txt'))!.click());};
