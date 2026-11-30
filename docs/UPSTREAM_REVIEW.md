@@ -9,6 +9,8 @@
 | [LegadoTeam/legado](https://github.com/LegadoTeam/legado) | `330e606c4d57e08adc056ff8ab7a4132c784da9a` |
 | [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) | `222978c5d00aec0f285610e6f3ed0d0936596743` |
 
+构建 26113005 对照固定 MD3 的 `GetReadRecordOverviewUseCase`、`ReadRecordOverviewScreen` 和两列 `StatsGridCard / StatCell`。上游阅读本数按周期内书名和作者分组；在读数取匹配阅读汇总的组，读完数另按章节位置判断，两者可能重叠。新版沿用已有显示身份分组、唯一最近书架副本与书架状态，已读优先，已读和在读互斥；不从旧章节或位置推断状态。离架、未读和无法确认的组只计阅读本数，日期未知只进总模式。浏览器五视口和 ARMv7 升级、状态变更、重启及四份新版系统 ZIP 已验。见[阅读本数与书架状态验收](VALIDATION.md#阅读本数与书架状态)。
+
 构建 26113004 对照固定 MD3 的 `ReadRecordOverviewScreen.ReadingCalendarCard`、`CalendarDayCell` 与 `GetReadRecordOverviewUseCase.dailyTopBookMap`。日历在所有周期显示参考月份，按周日开头保留完整周，每天取最长单条原始时段，而非同书当天累计值。新版补充秒数、开始时间、ID 的稳定并列顺序；沿用显示名和作者，仅取确切书架副本或保存/默认封面。日期选择、完整文字、键盘、读屏、联网限制和排行返回已验证。778 项测试、浏览器五视口及 ARMv7 升级、重启、四份新版系统 ZIP 通过；私密条目授权尚未迁移。见[月度阅读日历验收](VALIDATION.md#月度阅读日历)。
 
 全库热图对照固定 MD3 的 `HeatmapCard`、`HeatmapCalendarSection`、`rememberDateRange` 和 `HeatmapScale`。概览使用全库逐日时长，不随当前周期改变，无修改记录的格子操作。依固定实现，起点为最早记录日减一自然月，终点为最后有数据日；按周一对齐，用零值和四个正值等级。新版按可靠本地开始日期汇总原始小数秒，以最多 26 周的页面支持长跨度，增加逐日日期输入和可读数值。浏览器五视口和 ARMv7 实测；次数模式另行核对。见[全库阅读时长热图验收](VALIDATION.md#全库阅读时长热图)。

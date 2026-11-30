@@ -579,10 +579,10 @@ md3,app/src/main/java/io/legado/app/ui/book/readaloud/ReadAloudVoiceSheet.kt,146
 md3,app/src/main/java/io/legado/app/ui/book/readaloud/ReadAloudVoiceSheet.kt,162,EngineList,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readaloud/ReadAloudVoiceSheet.kt,197,VoiceList,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordCharts.kt,39,ReadingTimeBarChartCard,26113001 日周月年完整分桶及零值/正值、刻度和逐项读取已验：浏览器五视口和ARMv7升级/重启/系统ZIP；总模式无图
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordStats.kt,34,StatsGridCard,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordStats.kt,78,StatCell,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordStats.kt,34,StatsGridCard,26113005 概览两列五项：时长/天数/阅读本数/已读本数/在读本数；浏览器五视口与ARMv7的五周期/空期/状态变化/重启及新版系统ZIP已验
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/component/ReadRecordStats.kt,78,StatCell,26113005 概览标签和值按阅读顺序显示，窄屏可换行、读屏统计区和状态口径说明已验；不将上游动画作为本项验收内容
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,82,ReadRecordOverviewRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,99,ReadRecordOverviewScreen,26113004 参考月只读阅读日历已验；26113003 全库只读时长热图已验；26113002 周期时长前十及离开返回已验；26113001 时长分布已验；26112922 周期导航/累计时长/阅读天数已验；次数热图/读完和在读数未实现；私密排行授权未迁移
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,99,ReadRecordOverviewScreen,26113005 周期阅读/已读/在读本数按新版身份与书架状态已验；26113004 参考月只读日历；26113003 全库时长热图；26113002 周期前十及返回；26113001 时长分布；26112922 周期导航/累计时长/天数已验；次数热图及私密授权未迁移
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,204,PeriodSelector,26112922 日/周/月/年/总及选中态已验浏览器五视口和ARMv7；总模式无日期导航
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,227,DateNavigator,26112922 前后周期及自然日历已验：跨年周/月底/闰日在浏览器与ARMv7通过；自动测试覆盖夏令时
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,289,HeatmapCard,26113003 全周期显示同一全库时长热图；未知日期排除、无可靠日期空态已验
