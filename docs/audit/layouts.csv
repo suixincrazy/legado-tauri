@@ -118,7 +118,7 @@ legado,app/src/main/res/layout/dialog_verification_code_view.xml,LinearLayout,5,
 legado,app/src/main/res/layout/dialog_video_settings.xml,androidx.core.widget.NestedScrollView,16,未逐页验收
 legado,app/src/main/res/layout/dialog_wait.xml,LinearLayout,3,未逐页验收
 legado,app/src/main/res/layout/dialog_web_view.xml,FrameLayout,3,未逐页验收
-legado,app/src/main/res/layout/dialog_webdav_server.xml,FrameLayout,10,未逐页验收
+legado,app/src/main/res/layout/dialog_webdav_server.xml,FrameLayout,10,26113008 服务器配置/选择子范围已验；新版独立表单；浏览器/ARMv7；非整页等价
 legado,app/src/main/res/layout/floating_video_player.xml,FrameLayout,2,未逐页验收
 legado,app/src/main/res/layout/fragment_bookmark.xml,androidx.constraintlayout.widget.ConstraintLayout,2,26112703 对应书签页面已在手机和平板尺寸浏览器及ARMv7原生验证;ARM64/iOS待验收
 legado,app/src/main/res/layout/fragment_books.xml,FrameLayout,4,未逐页验收
@@ -199,7 +199,7 @@ legado,app/src/main/res/layout/item_rule_sub.xml,androidx.constraintlayout.widge
 legado,app/src/main/res/layout/item_search.xml,androidx.constraintlayout.widget.ConstraintLayout,10,未逐页验收
 legado,app/src/main/res/layout/item_search_list.xml,androidx.cardview.widget.CardView,3,未逐页验收
 legado,app/src/main/res/layout/item_selector_single.xml,LinearLayout,3,未逐页验收
-legado,app/src/main/res/layout/item_server_select.xml,LinearLayout,4,未逐页验收
+legado,app/src/main/res/layout/item_server_select.xml,LinearLayout,4,26113008 服务器配置/选择子范围已验；新版独立表单；浏览器/ARMv7；非整页等价
 legado,app/src/main/res/layout/item_source_edit.xml,io.legado.app.ui.widget.text.TextInputLayout,2,未逐页验收
 legado,app/src/main/res/layout/item_source_edit_check_box.xml,LinearLayout,3,未逐页验收
 legado,app/src/main/res/layout/item_source_import.xml,androidx.constraintlayout.widget.ConstraintLayout,5,未逐页验收

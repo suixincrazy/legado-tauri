@@ -141,12 +141,12 @@ legado,menu,app/src/main/res/menu/book_read_record.xml,menu_use_days,按天统�
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_show_seconds,显示秒数,,,never,已实现浏览器及ARMv7验收；ARM64/iOS待验收,ReadingRecords; formatReadingDuration; settings.recordDurationShowSeconds,26112914;630 tests;four viewports;ARMv7 upgrade/restart/fractional records/system ZIP restore;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_fixed_card,固定卡片,,,never,已实现浏览器及ARMv7验收；ARM64/iOS待验收,ReadingRecords; settings.recordSummaryPinned,26112915;636 tests;five viewports;ARMv7 scroll/layout/restart/system ZIP restore;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/book_read_record.xml,menu_clear_record,清除记录,,,never,已实现浏览器及ARMv7验收,ReadingRecords/storage.clearReadingRecords,26112912;610 tests;three viewports;ARMv7 cancel/all-clear/restart/new-read/system ZIP restore;docs/VALIDATION.md
-legado,menu,app/src/main/res/menu/book_remote.xml,menu_refresh,刷新,,,always,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_remote.xml,menu_sort,排序,,,always,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_remote.xml,menu_group_sort,,,,,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_remote.xml,menu_sort_name,名称排序,,,,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_remote.xml,menu_sort_time,更新时间排序,,,,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_remote.xml,menu_server_config,服务器配置,,,never,未逐项验收,,
+legado,menu,app/src/main/res/menu/book_remote.xml,menu_refresh,刷新,,,always,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
+legado,menu,app/src/main/res/menu/book_remote.xml,menu_sort,排序,,,always,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
+legado,menu,app/src/main/res/menu/book_remote.xml,menu_group_sort,,,,,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
+legado,menu,app/src/main/res/menu/book_remote.xml,menu_sort_name,名称排序,,,,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
+legado,menu,app/src/main/res/menu/book_remote.xml,menu_sort_time,更新时间排序,,,,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
+legado,menu,app/src/main/res/menu/book_remote.xml,menu_server_config,服务器配置,,,never,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
 legado,menu,app/src/main/res/menu/book_remote.xml,menu_help,帮助,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_remote.xml,menu_log,日志,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_search.xml,menu_precision_search,精准搜索,,,never,未逐项验收,,
@@ -358,7 +358,7 @@ legado,menu,app/src/main/res/menu/main_bnv.xml,menu_my_config,我的,,,,未逐�
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_search,搜索,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_update_toc,更新目录,,,never,已实现/浏览器及ARMv7通过,App.tsx;bookshelf-model.ts;storage.ts,26112802 当前分组和只更新已读；ARMv7公开请求/重启/系统ZIP恢复通过；ARM64/iOS待验收
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_add_local,添加本地,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_remote,远程书籍,,,never,未逐项验收,,
+legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_remote,远程书籍,,,never,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_add_url,添加网址,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_bookshelf_manage,书架管理,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_download,缓存/导出,,,never,未逐项验收,,
@@ -460,8 +460,8 @@ legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_share_source,分享选
 legado,menu,app/src/main/res/menu/rss_source_sel.xml,menu_check_selected_interval,选中所选区间,,,never,已实现浏览器及ARMv7验收,RssBatchManager.tsx,26112904;520 tests;three viewports;visible ordered interval;empty/single/reversed endpoints;scope reset;disabled/same-title sources;batch cancel/confirm;restart;own system ZIP;ARM64/iOS pending;docs/VALIDATION.md
 legado,menu,app/src/main/res/menu/save.xml,menu_save,保存,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/search_view.xml,menu_search,搜索,,,always,未逐项验收,,
-legado,menu,app/src/main/res/menu/server_config.xml,menu_save,保存,,,always,未逐项验收,,
-legado,menu,app/src/main/res/menu/servers.xml,menu_add,新建,,,always,未逐项验收,,
+legado,menu,app/src/main/res/menu/server_config.xml,menu_save,保存,,,always,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
+legado,menu,app/src/main/res/menu/servers.xml,menu_add,新建,,,always,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
 legado,menu,app/src/main/res/menu/source_edit.xml,menu_fullscreen_edit,编辑内容,,,always,Android APK已验收；iPad待验收,src/SourceEditor.tsx,VALIDATION.md 书源编辑入口补齐
 legado,menu,app/src/main/res/menu/source_edit.xml,menu_save,保存,,,always,Android APK已验收；iPad待验收,src/SourceEditor.tsx,VALIDATION.md 书源编辑入口补齐
 legado,menu,app/src/main/res/menu/source_edit.xml,menu_debug_source,调试源,,,always,Android APK已验收；iPad待验收,src/SourceDebugger.tsx,VALIDATION.md 书源调试入口
