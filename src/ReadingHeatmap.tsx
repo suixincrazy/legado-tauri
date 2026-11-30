@@ -4,7 +4,7 @@ import type {ReadingRecord,Settings} from './model';
 import {formatReadingBucketDuration} from './reading-records';
 import {heatmapDate,heatmapLevel,heatmapPage,readingHeatmap,type ReadingHeatmapView} from './reading-heatmap';
 
-export function ReadingHeatmap({records,prefs,view:savedView,switchable=false}:{records:ReadingRecord[];prefs:Settings;view?:RefObject<ReadingHeatmapView|undefined>;switchable?:boolean}) {
+export function ReadingHeatmap({records,prefs,view:savedView,switchable=false,applyDay}:{records:ReadingRecord[];prefs:Settings;view?:RefObject<ReadingHeatmapView|undefined>;switchable?:boolean;applyDay?:(day:string)=>void}) {
   const ownView=useRef<ReadingHeatmapView>(undefined),view=savedView??ownView;
   const [mode,setMode]=useState<'count'|'time'>(switchable?'count':'time');
   const counting=mode==='count',unit=counting?'次数':'时长',title='全库阅读'+unit+'热图';
@@ -71,6 +71,7 @@ export function ReadingHeatmap({records,prefs,view:savedView,switchable=false}:{
           <output aria-live="polite">{value(day)}</output>
           <button type="button" aria-label={'查看后一天的热图'+unit} disabled={day===data.end} onClick={()=>setSelected(day+1)}><ChevronRight aria-hidden="true"/></button></div>
       </div>
+      {applyDay&&<button className="heat-apply-day" onClick={()=>applyDay(heatmapDate(day).value)}>筛选此日记录</button>}
     </>}
   </section>;
 }

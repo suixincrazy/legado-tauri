@@ -9,6 +9,12 @@
 .record-search input{flex:1;min-width:0;width:100%}
 .record-search button{flex:none;white-space:nowrap}
 .record-search small{display:block;margin-top:6px;opacity:.75}
+.record-day-active{justify-content:space-between;font-size:14px;flex-wrap:wrap}
+.record-day-active button,.heat-apply-day,.record-day-form button{min-height:44px}
+.record-day-form label{display:grid;gap:6px}
+.record-day-form input{min-width:0;width:100%;min-height:44px}
+.record-overview small{display:block;color:var(--muted)}
+.heat-apply-day{display:block;margin:8px auto 0}
 .record-overview{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 16px;border-bottom:1px solid #8883}
 .record-overview strong{font-size:28px;color:var(--accent,#e53935)}
 .record-overview p{margin:8px 0 0}

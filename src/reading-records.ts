@@ -13,6 +13,15 @@ export function readingRecordStart(record:ReadingRecord):Date|undefined {
   const date=new Date(record.started);
   return Number.isFinite(record.started)&&record.started>0&&Number.isFinite(date.getTime())?date:undefined;
 }
+export function localReadingDate(date:Date):string {
+  return [String(date.getFullYear()).padStart(4,'0'),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+}
+export function readingRecordsOnDate(records:ReadingRecord[],day:string) {
+  return records.filter(record=>{
+    const date=readingRecordStart(record);
+    return date&&Number.isFinite(record.seconds)&&record.seconds>=0&&localReadingDate(date)===day;
+  });
+}
 export function readingRecordSnapshot(record:ReadingRecord,book:Book):ReadingRecord {
   const author=readingRecordAuthor(record,[]);
   if(record.bookId!==book.id||record.bookName!==book.name||author!==undefined&&author!==book.author)return record;
