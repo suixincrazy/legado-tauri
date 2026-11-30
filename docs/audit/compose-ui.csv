@@ -590,11 +590,11 @@ md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,431,ReadingCalendarCard,26113004 各周期均显示参考自然月；周日开头/完整首尾空位/空月/闰月/跨年及排行返回已验浏览器五视口与ARMv7升级/重启/四份新版系统ZIP
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordOverviewScreen.kt,499,CalendarDayCell,26113004 每天最长单条原始时段；同分按开始时间和ID稳定选择；显示名/确切副本或保存及默认封面/联网限制/完整详情/键盘读屏已验；私密授权未迁移
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,138,ReadRecordRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,165,ReadRecordScreen,26113006 全库只读次数/时长菜单已验：五种浏览器视口及ARMv7升级/重启/系统ZIP；26112911书名作者搜索及独立全量摘要保持；按日筛选/可编辑时间线/私密授权和ARM64/iOS未验
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,707,ReadRecordActionsSheet,26112912 全部清除确认及 26112913 全局记录开关子范围已验收；三尺寸浏览器和 ARMv7 重启/计时/系统 ZIP 恢复；26113006 主菜单阅读热图入口与关闭返回已验；其余操作及 ARM64/iOS 未验收
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,165,ReadRecordScreen,26113006 全库只读次数/时长菜单已验：五种浏览器视口及ARMv7升级/重启/系统ZIP；26112911书名作者搜索及独立全量摘要保持；26113007 显式日期与搜索交集、只读写保护、菜单兼容及返回已验；可编辑时间线/私密授权和ARM64/iOS未验
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,707,ReadRecordActionsSheet,26112912 全部清除确认及 26112913 全局记录开关子范围已验收；三尺寸浏览器和 ARMv7 重启/计时/系统 ZIP 恢复；26113006 主菜单阅读热图入口与关闭返回已验；其余操作及 ARM64/iOS 未验收；26113007 日期筛选/取消/清除及长菜单已验，日期下禁用整组编辑与删除
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,808,SelectionCheckmark,26112920 仅聚合列表多选及确认删除子范围已验；五种浏览器视口和ARMv7取消/重启/新版ZIP；时间线等其余模式及ARM64/iOS未验
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,833,SummarySection,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,880,HeatmapCalendarSection,26113006 主菜单全库原始时段次数/时长只读切换；同书多段/零秒/五级阈值/空态/闰日/26周有界分页/删除恢复已验；26113003概览固定时长保持；按日列表筛选及编辑未验
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,833,SummarySection,26113007 无日期时保留全库汇总；选日后以原始开始日和文字搜索交集汇总书组/小数时长；空日/同名作者/跨日/闰日/备份完整性在五种浏览器视口和ARMv7已验
+md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,880,HeatmapCalendarSection,26113006 主菜单全库原始时段次数/时长只读切换；同书多段/零秒/五级阈值/空态/闰日/26周有界分页/删除恢复已验；26113003概览固定时长保持；26113007 明确点击筛选此日才作用于主列表，浏览仍只读；可编辑时间线未验
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1163,LatestReadItem,26112920 仅聚合列表多选及确认删除子范围已验；五种浏览器视口和ARMv7取消/重启/新版ZIP；时间线等其余模式及ARM64/iOS未验
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1274,TimelineSessionItem,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1428,ReadRecordItem,未逐页验收

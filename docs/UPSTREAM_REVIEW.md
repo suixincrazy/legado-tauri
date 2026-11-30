@@ -9,6 +9,8 @@
 | [LegadoTeam/legado](https://github.com/LegadoTeam/legado) | `330e606c4d57e08adc056ff8ab7a4132c784da9a` |
 | [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) | `222978c5d00aec0f285610e6f3ed0d0936596743` |
 
+构建 26113007 对照固定官方 `ReadRecordActivity.initData` 的全库摘要与查询结果分离，以及 MD3 `ReadRecordScreen` 的日期选择/清除和 `SummarySection`、`ReadRecordViewModel` 的日期条件。MD3 当日摘要依赖已按查询和日期过滤的详情；新版从原始时段按可靠本地开始日过滤，再用既有显示身份分组，当日摘要跟随文字搜索。全库概览和热图保持独立。新版不拆跨午夜时段，也不把上游每日详情、最新记录和时间线混为同一数据集。日期下禁用整组编辑和删除，清除筛选后沿用既有确认语义；没有新增按日删除或可编辑时间线。见[阅读记录按日筛选验收](VALIDATION.md#阅读记录按日筛选)。
+
 构建 26113006 对照固定 MD3 的 `ReadRecordScreen` 日历面板、`ReadRecordViewModel` 和 `HeatmapScale`。上游次数是搜索结果中按日分组的 `ReadRecordDetail` 行数，详情表以设备、书名、作者和日期为主键；新版次数采用全库有可靠开始日期的原始时段数。同书同日多段在新版可大于一次，两种口径不能互换。新版按本地开始日累加小数秒，不拆分跨午夜时段；次数与时长使用各自峰值。主菜单默认次数，概览仍固定时长。上游选择/清除日期可影响列表，本版的日期控件只读。见[阅读次数与时长热图验收](VALIDATION.md#阅读次数与时长热图)。
 
 构建 26113005 对照固定 MD3 的 `GetReadRecordOverviewUseCase`、`ReadRecordOverviewScreen` 和两列 `StatsGridCard / StatCell`。上游阅读本数按周期内书名和作者分组；在读数取匹配阅读汇总的组，读完数另按章节位置判断，两者可能重叠。新版沿用已有显示身份分组、唯一最近书架副本与书架状态，已读优先，已读和在读互斥；不从旧章节或位置推断状态。离架、未读和无法确认的组只计阅读本数，日期未知只进总模式。浏览器五视口和 ARMv7 升级、状态变更、重启及四份新版系统 ZIP 已验。见[阅读本数与书架状态验收](VALIDATION.md#阅读本数与书架状态)。
