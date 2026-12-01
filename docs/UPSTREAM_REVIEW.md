@@ -2,11 +2,13 @@
 
 ## 最新迁移与全域复核
 
-构建 26120101 补齐远程书籍多选与批量前台导入。[2026-11-30 全域复核](audit/REVIEW-20261130.md)作为历史快照，继续追踪 23 个功能域及早期验收边界。后台持久队列、全库可编辑时间线、私密授权、媒体阅读器和复杂订阅规则等缺项继续保留。
+构建 26120102 补齐远程书籍显式上传、冲突处理和文件删除。[2026-11-30 全域复核](audit/REVIEW-20261130.md)仍是历史快照，23 个功能域的其他缺项继续保留。
 
-本版对照固定官方 `RemoteBookActivity.selectAll/revertSelection/onClickSelectBarMainAction`、切目录清空选择和 `RemoteBookViewModel.addToBookshelf(HashSet<RemoteBook>)`，以及 MD3 `RemoteBookViewModel.addToBookshelf(Set<RemoteBook>)`、导航时清空 selectedIds 和 RemoteBookScreen 多选入口。新版以当前筛选的受支持文件为选择范围，确认时捕获服务器与 URL，逐项独立保存新副本。失败继续、仅失败重试、实际取消、保留已提交副本和显式继续取消项构成完整前台流程；不复刻上游旧来源字段或按文件名覆盖现有副本。
+本版对照固定官方 RemoteBookWebDav.upload/hasRemoteBook/delete、BookInfoActivity 的目标检查与覆盖确认，以及 MD3 BookInfoViewModel.uploadBook 和 RemoteBookWebDav。新版独立服务器与本地副本模型保存可校验原始 TXT/EPUB；详情选择目录/文件名，检查后确认创建或覆盖。创建与覆盖分别使用 If-None-Match 和强 ETag/If-Match，避免确认后发生竞争仍静默覆盖。无可靠版本的服务器拒绝覆盖和删除，不将编辑正文转换成伪原始 EPUB。
 
-目录浏览、配置和单书导入仍沿用 26113008 的独立 WebDAV 流程。批量新增自动回归、五视口/键盘/辅助功能树及 ARMv7 升级、实际混合结果、取消/重试、重启与自身系统 ZIP 恢复已验。精确库存只补 RemoteBookScreen 和 RemoteBookItem 对应多选子范围，整页仍未等价。远程写入、帮助/日志、后台任务及其他格式独立保留。见[批量导入验收](VALIDATION.md#远程书籍多选与批量导入)和[目录浏览验收](VALIDATION.md#远程书籍浏览与导入)。
+远程删除在目录内独立确认，逐项结果、未完成项重新检查、真实取消与读取复核保持本地副本/原文/进度/书签/记录。取消不表示回滚远端写入，未知结果明确展示。25 项新增回归、五视口/键盘/辅助树及 ARMv7 升级、实际读写、冲突/取消/重试、重启和自身系统 ZIP 已验。精确库存只补官方上传菜单与 MD3 远程页面的删除子范围，整页仍未等价。后台持久队列、帮助/日志和其他格式保留。见[上传与删除验收](VALIDATION.md#远程书籍上传与删除)。
+
+26113008 的目录/配置/单书导入和 26120101 的多选/批量前台导入继续保留已有验收。没有新增上游旧来源字段、旧 Server 表映射或旧备份格式要求。
 
 审查更新：2026-12-01。项目为 Tauri 2 重写，未将 Android/Kotlin 工程包装为网页。
 
