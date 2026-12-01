@@ -22,3 +22,12 @@
 .remote-batch-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex-shrink:0;padding:8px 0}.remote-batch-actions button{min-height:44px;min-width:44px;padding:8px 12px}
 @media(min-width:700px){.remote-books-body{width:100%;max-width:960px;margin:auto}.remote-server label{gap:12px}.remote-filter select{width:190px}}
 @media(max-height:450px){.remote-editor label{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;margin-bottom:4px}.remote-editor .remote-actions{margin-top:8px}}
+
+.remote-file-row{display:flex;align-items:center;gap:4px}.remote-file-row>.remote-entry{min-width:0;flex:1}.remote-file-row>.icon-button{flex:none}
+.remote-selection{flex-wrap:wrap}.remote-selection button{flex:1 1 calc(50% - 4px)}
+.activity-page>.modal-body.remote-upload-body{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:8px 12px env(safe-area-inset-bottom);overflow-wrap:anywhere}
+.remote-upload-body button,.remote-upload-body input,.remote-upload-body select{min-height:44px;min-width:44px}
+.remote-upload-field{display:flex;align-items:center;gap:8px;flex-shrink:0;margin:4px 0;font-size:13px}.remote-upload-field input,.remote-upload-field select{flex:1;min-width:0}
+.remote-upload-folders,.remote-write-result{flex:1;min-height:70px;overflow:auto;overscroll-behavior:contain}.remote-upload-folders p{font-size:13px;color:var(--muted)}
+@media(min-width:700px){.remote-upload-body{width:100%;max-width:960px;margin:auto}.remote-selection button{flex:1}}
+@media(max-height:450px){.remote-upload-body>.remote-batch-description{font-size:12px;margin-bottom:4px}.remote-upload-body .remote-batch-actions{padding:4px 0}.remote-upload-folders{min-height:44px}.remote-selection{padding:0}.remote-selection button{flex:1}}
