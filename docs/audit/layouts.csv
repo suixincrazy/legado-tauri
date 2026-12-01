@@ -23,7 +23,7 @@ legado,app/src/main/res/layout/activity_donate.xml,LinearLayout,3,未逐页验�
 legado,app/src/main/res/layout/activity_explore_show.xml,androidx.constraintlayout.widget.ConstraintLayout,5,未逐页验收
 legado,app/src/main/res/layout/activity_file_manage.xml,androidx.constraintlayout.widget.ConstraintLayout,6,未逐页验收
 legado,app/src/main/res/layout/activity_highlight_rule.xml,LinearLayout,6,未逐页验收
-legado,app/src/main/res/layout/activity_import_book.xml,androidx.constraintlayout.widget.ConstraintLayout,10,未逐页验收
+legado,app/src/main/res/layout/activity_import_book.xml,androidx.constraintlayout.widget.ConstraintLayout,10,26120201 主操作的可选目录分组子范围已验；确认/名称校验/成功副本原子归组/失败重试/取消继续/自身ZIP；1011测试及五视口和ARMv7实际系统目录/重启/六份ZIP；整页与其他平台未等价
 legado,app/src/main/res/layout/activity_js_source_edit.xml,FrameLayout,2,未逐页验收
 legado,app/src/main/res/layout/activity_main.xml,LinearLayout,3,未逐页验收
 legado,app/src/main/res/layout/activity_manga.xml,FrameLayout,12,未逐页验收
