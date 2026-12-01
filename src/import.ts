@@ -37,9 +37,9 @@ export function htmlText(html: string): string {
   doc.querySelectorAll('p,div,section,h1,h2,h3,h4,li,blockquote,tr').forEach(el => el.append('\n'));
   return (doc.body.textContent || '').replace(/[\t ]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-export function parseEpub(bytes: Uint8Array, filename: string, fallback?:{name:string;author:string}): Book {
+export function parseEpub(bytes: Uint8Array, filename: string, fallback?:{name:string;author:string},checkedFiles?:Record<string,Uint8Array>): Book {
   let total = 0;
-  const files = unzipSync(bytes, { filter(entry) {
+  const files = checkedFiles ?? unzipSync(bytes, { filter(entry) {
     total += entry.originalSize;
     if (entry.originalSize > 30 * 1024 * 1024 || total > 150 * 1024 * 1024) throw new Error('EPUB 解压后过大');
     return true;

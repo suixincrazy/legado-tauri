@@ -65,7 +65,7 @@ export function LocalFolderImport({books,close,refresh,notify}:{books:Book[];clo
   </Modal>;
 }
 
-function LocalFolderBatchDialog({batch,close,refresh,notify}:{batch:LocalFolderBatch;close:()=>void;refresh:()=>Promise<void>;notify:(text:string)=>void}) {
+export function LocalFolderBatchDialog({batch,close,refresh,notify}:{batch:LocalFolderBatch;close:()=>void;refresh:()=>Promise<void>;notify:(text:string)=>void}) {
   const [items,setItems]=useState(()=>batch.snapshot()),[started,setStarted]=useState(false),[stopping,setStopping]=useState(false),[confirmStop,setConfirmStop]=useState(false),[refreshing,setRefreshing]=useState(false);
   const [grouped,setGrouped]=useState(false),[groupName,setGroupName]=useState(batch.suggestedGroupName||''),[preparing,setPreparing]=useState(false),[error,setError]=useState('');
   const alive=useRef(true),working=useRef(false);
@@ -81,16 +81,17 @@ function LocalFolderBatchDialog({batch,close,refresh,notify}:{batch:LocalFolderB
   };
   const stop=()=>{batch.cancel();setStopping(true);setConfirmStop(false);};
   const leave=()=>batch.running?setConfirmStop(true):close();
-  return <Modal title={started?'目录导入结果':'确认目录导入'} close={leave} bodyClassName="local-batch-body">
-    <p>{batch.name} · {started?'取消会停止后续处理，已成功的副本保留。文件提供者响应可能需要时间。':'为每个文件创建新的书架副本，保留已有书、进度和书签。'}</p>
+  const kind=batch.archive?'ZIP':'目录';
+  return <Modal title={started?`${kind}导入结果`:`确认${kind}导入`} close={leave} bodyClassName="local-batch-body">
+    <p>{batch.name} · {started?'取消会停止后续处理，已成功的副本保留。':`为每个${batch.archive?'成员':'文件'}创建新的书架副本，保留已有书、进度和书签。`}</p>
     <p role="status" aria-live="polite">{batch.running?stopping?'正在取消':'正在导入':preparing?'正在检查分组':refreshing?'正在更新书架':started?'本次已结束':'等待确认'} · 共 {items.length} 本 · 成功 {success} · 失败 {failed} · 取消 {cancelled}</p>
     <div className="local-batch-content">
       {!started&&batch.suggestedGroupName&&<div className="local-directory-group"><label><input type="checkbox" aria-label="创建目录分组" checked={grouped} disabled={preparing} onChange={event=>{setGrouped(event.target.checked);setError('');}}/>创建目录分组</label>{grouped&&<><input aria-label="新分组名称" placeholder="新分组名称" value={groupName} disabled={preparing} onChange={event=>{setGroupName(event.target.value);setError('');}}/><p>默认使用当前目录名，可修改。仅本次成功的新副本入组；同名组不会合并，全部失败或取消时不创建空组。</p></>}</div>}
       {started&&batch.group&&<p className="local-directory-group-summary" role="status">{batch.group.created?'成功副本已加入新分组':'首本成功导入后创建分组'}：{batch.group.name}。重试和继续使用本批次分组。</p>}
       {error&&<p role="alert">{error}</p>}
-      <ol className="local-batch-list" aria-label="目录导入清单与结果">{items.map(item=><li key={localEntryKey(item.entry)} data-status={item.status}><strong>{item.entry.name}</strong><small>{item.entry.path.join('/')} · {size(item.entry.size)}</small><span>{localImportLabels[item.status]}{item.bookName?` · 《${item.bookName}》的新副本`:''}</span>{item.warning&&<p>{item.warning}</p>}{item.error&&<p>{item.error}</p>}</li>)}</ol>
+      <ol className="local-batch-list" aria-label={`${kind}导入清单与结果`}>{items.map(item=><li key={localEntryKey(item.entry)} data-status={item.status}><strong>{item.entry.name}</strong><small>{item.entry.path.join('/')} · {size(item.entry.size)}</small><span>{batch.archive&&item.status==='reading'?'正在解压':localImportLabels[item.status]}{item.bookName?` · 《${item.bookName}》的新副本`:''}</span>{item.warning&&<p>{item.warning}</p>}{item.error&&<p>{item.error}</p>}</li>)}</ol>
     </div>
     <div className="local-batch-actions">{batch.running?<button disabled={stopping} onClick={stop}>{stopping?'正在取消':'取消剩余导入'}</button>:<><button onClick={leave}>{started?'完成':'返回选择'}</button>{!started&&<button className="primary" disabled={preparing} onClick={()=>void run('pending')}>开始批量导入</button>}{!!failed&&<button disabled={refreshing} onClick={()=>void run('failed')}>重试失败项（{failed}）</button>}{!!cancelled&&<button disabled={refreshing} onClick={()=>void run('cancelled')}>继续已取消项（{cancelled}）</button>}</>}</div>
-    {confirmStop&&<Modal title="停止目录导入？" close={()=>setConfirmStop(false)} page={false} centered><p>已成功的 {success} 本会保留，停止后显示逐项结果。</p><div className="local-batch-actions"><button onClick={()=>setConfirmStop(false)}>继续导入</button><button onClick={stop}>停止并查看结果</button></div></Modal>}
+    {confirmStop&&<Modal title={`停止${kind}导入？`} close={()=>setConfirmStop(false)} page={false} centered><p>已成功的 {success} 本会保留，停止后显示逐项结果。</p><div className="local-batch-actions"><button onClick={()=>setConfirmStop(false)}>继续导入</button><button onClick={stop}>停止并查看结果</button></div></Modal>}
   </Modal>;
 }

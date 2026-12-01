@@ -74,6 +74,20 @@ class JavaBridgePlugin(private val hostActivity: Activity) : Plugin(hostActivity
   fun execute(invoke: Invoke) {
     val args = invoke.parseArgs(JavaBridgeArgs::class.java)
     val request = JSONObject(args.payload)
+    if (request.optString("operation") == "zipFileName") {
+      folderExecutor.execute {
+        try {
+          val uri = android.net.Uri.parse(request.getString("uri"))
+          require(uri.scheme == "content") { "请选择系统文件" }
+          val name = hostActivity.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null
+          } ?: error("文件提供者未返回文件名")
+          require(name.isNotEmpty() && name.length <= 1024 && name.none { it == '/' || it == '\\' || it.code < 32 || it.code == 127 }) { "ZIP 文件名无效" }
+          invoke.resolve(JSObject().put("json", JSONObject().put("name", name).toString()))
+        } catch (error: Throwable) { invoke.reject(error.message ?: "无法读取 ZIP 文件名") }
+      }
+      return
+    }
     if (request.optString("operation") == "localFolder") {
       when (request.optString("action")) {
         "pick" -> hostActivity.runOnUiThread {

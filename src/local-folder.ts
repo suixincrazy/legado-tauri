@@ -4,7 +4,7 @@ import {createId} from './model';
 
 export const LOCAL_BOOK_LIMIT=50*1024*1024;
 export type LocalFolderEntry={path:string[];name:string;directory:boolean;size:number;modified:number};
-export type LocalFolder={name:string;note:string;list:(path:string[],signal?:AbortSignal)=>Promise<LocalFolderEntry[]>;read:(entry:LocalFolderEntry,signal?:AbortSignal)=>Promise<Uint8Array>;close:()=>Promise<void>};
+export type LocalFolder={name:string;note:string;list:(path:string[],signal?:AbortSignal)=>Promise<LocalFolderEntry[]>;read:(entry:LocalFolderEntry,signal?:AbortSignal)=>Promise<Uint8Array>;close:()=>Promise<void>;archive?:{origin:Omit<import('./local-zip-model').ArchiveOrigin,'path'>;read:(entry:LocalFolderEntry,signal?:AbortSignal)=>Promise<{bytes:Uint8Array;epubFiles?:Record<string,Uint8Array>}>}};
 export const localEntryKey=(entry:Pick<LocalFolderEntry,'path'>)=>JSON.stringify(entry.path);
 export const localBookSupported=(name:string)=>/\.(txt|epub)$/i.test(name);
 export function localPath(path:unknown):asserts path is string[] {

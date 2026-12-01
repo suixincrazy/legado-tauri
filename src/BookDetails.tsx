@@ -56,6 +56,7 @@ export function BookDetails({book,records,prefs,sources,groups,inShelf,close,sav
     <h2 className="detail-name">{book.name}</h2><div className="detail-metadata">
       <p><LegadoIcon name="ic_author" size={18}/><span>{book.author}</span></p>
       <p><LegadoIcon name="ic_web_outline" size={18}/><span>{source?.bookSourceName||book.kind.toUpperCase()}</span>{book.kind==='online'&&<button className="accent-label" onClick={()=>setPanel('change')}>换源</button>}</p>
+      {book.archiveOrigin&&<p><LegadoIcon name="ic_folder_outline" size={18}/><span style={{overflowWrap:'anywhere'}}>ZIP：{book.archiveOrigin.name} / {book.archiveOrigin.path.join('/')}</span></p>}
       <p><LegadoIcon name="ic_book_last" size={18}/><span>{book.chapters[book.chapter]?.title} · {progress(book)}%</span></p>
       <p><LegadoIcon name="ic_groups" size={18}/><span>{groups.filter(group=>book.groups?.includes(group.id)).map(group=>group.name).join('、')||'未分组'}</span><button className="accent-label" onClick={()=>{setDraft({...book});setPanel('groups');}}>修改分组</button></p>
       <p><LegadoIcon name="ic_toc" size={18}/><span>{book.chapters.length} 章 · {book.chapters[book.chapters.length-1]?.title}</span><button className="accent-label" onClick={()=>setPanel('toc')}>查看目录</button></p>

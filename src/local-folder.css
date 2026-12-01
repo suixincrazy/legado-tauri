@@ -15,5 +15,6 @@
 .local-batch-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}.local-batch-content>.local-batch-list{overflow:visible}
 .local-directory-group{border-bottom:1px solid var(--line);padding:4px 0}.local-directory-group label{display:flex;align-items:center;gap:6px;min-height:44px}.local-directory-group input[type=checkbox]{width:44px;height:44px;flex:none}.local-directory-group input:not([type=checkbox]){width:100%;min-height:44px}.local-directory-group p,.local-directory-group-summary,.local-batch-content>[role=alert]{font-size:13px;margin:6px 0}
 .local-folder-message{flex-shrink:0;max-height:96px;overflow:auto;font-size:13px;margin:4px 0;overflow-wrap:anywhere}.local-folder-empty{overflow:auto}.local-folder-empty p{font-size:14px}
+.local-zip-name{flex-shrink:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px;margin:6px 0}
 @media(min-width:700px){.local-folder-body,.local-batch-body{width:100%;max-width:960px;margin:auto}.local-folder-filter select{width:190px}}
 @media(max-height:450px){.local-folder-filter,.local-folder-scope{gap:4px}.local-folder-actions,.local-batch-actions{padding:2px 0}.local-batch-body>p{margin:4px 0;font-size:12px}}
