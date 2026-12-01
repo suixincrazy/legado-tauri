@@ -328,12 +328,12 @@ legado,menu,app/src/main/res/menu/highlight_rule.xml,menu_import_local,本地导
 legado,menu,app/src/main/res/menu/highlight_rule.xml,menu_export_all,导出所有,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/highlight_rule.xml,menu_highlight_group_manage,管理高亮分组,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/highlight_rule.xml,menu_highlight_group_filter,按高亮分组筛选,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/import_book.xml,menu_select_folder,选择文件夹,,,always,未逐项验收,,
-legado,menu,app/src/main/res/menu/import_book.xml,menu_sort,排序,,,always,未逐项验收,,
-legado,menu,app/src/main/res/menu/import_book.xml,menu_sort_name,名称排序,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/import_book.xml,menu_sort_size,大小排序,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/import_book.xml,menu_sort_time,时间排序,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/import_book.xml,menu_scan_folder,智能扫描,,,never,未逐项验收,,
+legado,menu,app/src/main/res/menu/import_book.xml,menu_select_folder,选择文件夹,,,always,26120103 已实现对应子范围；ARMv7 实际目录已验；浏览器页面样本已验，真实选择器未验,src/LocalFolderImport.tsx; src/local-folder.ts; mobile/android/LocalFolder.kt,docs/VALIDATION.md#本地目录扫描与批量导入; 952 tests; five viewports; actual Android tree grant/scan/import/cancel/restart/own ZIP; ARM64/iOS interaction pending
+legado,menu,app/src/main/res/menu/import_book.xml,menu_sort,排序,,,always,26120103 已实现对应子范围；ARMv7 实际目录已验；浏览器页面样本已验，真实选择器未验,src/LocalFolderImport.tsx; src/local-folder.ts; mobile/android/LocalFolder.kt,docs/VALIDATION.md#本地目录扫描与批量导入; 952 tests; five viewports; actual Android tree grant/scan/import/cancel/restart/own ZIP; ARM64/iOS interaction pending
+legado,menu,app/src/main/res/menu/import_book.xml,menu_sort_name,名称排序,,,never,26120103 已实现对应子范围；ARMv7 实际目录已验；浏览器页面样本已验，真实选择器未验,src/LocalFolderImport.tsx; src/local-folder.ts; mobile/android/LocalFolder.kt,docs/VALIDATION.md#本地目录扫描与批量导入; 952 tests; five viewports; actual Android tree grant/scan/import/cancel/restart/own ZIP; ARM64/iOS interaction pending
+legado,menu,app/src/main/res/menu/import_book.xml,menu_sort_size,大小排序,,,never,26120103 已实现对应子范围；ARMv7 实际目录已验；浏览器页面样本已验，真实选择器未验,src/LocalFolderImport.tsx; src/local-folder.ts; mobile/android/LocalFolder.kt,docs/VALIDATION.md#本地目录扫描与批量导入; 952 tests; five viewports; actual Android tree grant/scan/import/cancel/restart/own ZIP; ARM64/iOS interaction pending
+legado,menu,app/src/main/res/menu/import_book.xml,menu_sort_time,时间排序,,,never,26120103 已实现对应子范围；ARMv7 实际目录已验；浏览器页面样本已验，真实选择器未验,src/LocalFolderImport.tsx; src/local-folder.ts; mobile/android/LocalFolder.kt,docs/VALIDATION.md#本地目录扫描与批量导入; 952 tests; five viewports; actual Android tree grant/scan/import/cancel/restart/own ZIP; ARM64/iOS interaction pending
+legado,menu,app/src/main/res/menu/import_book.xml,menu_scan_folder,智能扫描,,,never,26120103 已实现对应子范围；ARMv7 实际目录已验；浏览器页面样本已验，真实选择器未验,src/LocalFolderImport.tsx; src/local-folder.ts; mobile/android/LocalFolder.kt,docs/VALIDATION.md#本地目录扫描与批量导入; 952 tests; five viewports; actual Android tree grant/scan/import/cancel/restart/own ZIP; ARM64/iOS interaction pending
 legado,menu,app/src/main/res/menu/import_book.xml,menu_import_file_name,导入文件名,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/import_book.xml,menu_local_book_save_path,本地导入保存路径,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/import_book_sel.xml,menu_del_selection,删除,,,,未逐项验收,,

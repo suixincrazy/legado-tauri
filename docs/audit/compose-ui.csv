@@ -148,9 +148,9 @@ md3,app/src/main/java/io/legado/app/ui/book/group/GroupEditSheet.kt,343,GroupDel
 md3,app/src/main/java/io/legado/app/ui/book/group/GroupEditSheet.kt,375,groupResetCoverAction,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,83,ImportBookContent,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,227,ImportBookRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,326,ImportBookScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,418,ImportPathNavigationBar,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,481,ImportBookItem,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,326,ImportBookScreen,26120103 目录扫描/筛选排序/多选确认/逐项结果重试取消；ARMv7 实际目录及浏览器页面样本已验，浏览器真实选择器未验；仅对应子范围，整页未等价
+md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,418,ImportPathNavigationBar,26120103 根目录与上级导航，任意中间层面包屑未等价；ARMv7 实际目录及浏览器页面样本已验，浏览器真实选择器未验；仅对应子范围，整页未等价
+md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,481,ImportBookItem,26120103 相对路径/元数据/同名提示/选择与独立副本导入；ARMv7 实际目录及浏览器页面样本已验，浏览器真实选择器未验；仅对应子范围，整页未等价
 md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,111,RemoteBookRouteScreen,26113008 书架入口与返回已验浏览器五视口/ARMv7；仅对应子范围；整页未等价
 md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,264,RemoteBookScreen,26113008 目录列表/筛选排序/单书确认导入已验浏览器五视口/ARMv7；仅对应子范围；整页未等价；26120101 多选/可见全选反选/逐项批量结果/取消重试已验浏览器五视口/ARMv7；后台及整页缺项保留；26120102 远端文件单项/批量删除确认、版本冲突、逐项结果与取消复核已验浏览器五视口/ARMv7；本地副本保留；整页及后台仍未等价
 md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,386,ServersSheetContent,26113008 服务器增删改与选择已验浏览器五视口/ARMv7；仅对应子范围；整页未等价

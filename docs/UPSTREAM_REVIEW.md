@@ -2,9 +2,13 @@
 
 ## 最新迁移与全域复核
 
-构建 26120102 补齐远程书籍显式上传、冲突处理和文件删除。[2026-11-30 全域复核](audit/REVIEW-20261130.md)仍是历史快照，23 个功能域的其他缺项继续保留。
+构建 26120103 补齐本地目录选择、递归扫描和确认批量导入。[2026-11-30 全域复核](audit/REVIEW-20261130.md)仍是历史快照，23 个功能域的其他缺项继续保留。
 
-本版对照固定官方 RemoteBookWebDav.upload/hasRemoteBook/delete、BookInfoActivity 的目标检查与覆盖确认，以及 MD3 BookInfoViewModel.uploadBook 和 RemoteBookWebDav。新版独立服务器与本地副本模型保存可校验原始 TXT/EPUB；详情选择目录/文件名，检查后确认创建或覆盖。创建与覆盖分别使用 If-None-Match 和强 ETag/If-Match，避免确认后发生竞争仍静默覆盖。无可靠版本的服务器拒绝覆盖和删除，不将编辑正文转换成伪原始 EPUB。
+本版对照固定官方 ImportBookActivity/ImportBookViewModel 和 MD3 ImportBookScreen/ImportBookViewModel 的目录导航、扫描、名称筛选、三种排序、选择和入架。新版以临时只读目录会话、稳定相对路径和独立书架副本实现；确认清单、逐项结果、失败重试和取消保持原文与已有数据。原版按目录建组、文件名脚本、保存位置、删除及压缩包等仍保留缺项，不将局部流程标成整页等价。
+
+952 项本地测试、生产构建、五视口浏览器页面及 ARMv7 真实系统目录授权/递归/混合批次/取消/重启/自身 ZIP 已验。浏览器采用页面内生成的公开文件样本，真实目录选择器未验；iOS/ARM64 仅编译和产物核验。详见[目录导入验收](VALIDATION.md#本地目录扫描与批量导入)。下一完整流程为文件名解析规则的配置、预览和实际导入，仍按新版偏好设计。
+
+26120102 对照固定官方 RemoteBookWebDav.upload/hasRemoteBook/delete、BookInfoActivity 的目标检查与覆盖确认，以及 MD3 BookInfoViewModel.uploadBook 和 RemoteBookWebDav。新版独立服务器与本地副本模型保存可校验原始 TXT/EPUB；详情选择目录/文件名，检查后确认创建或覆盖。创建与覆盖分别使用 If-None-Match 和强 ETag/If-Match，避免确认后发生竞争仍静默覆盖。无可靠版本的服务器拒绝覆盖和删除，不将编辑正文转换成伪原始 EPUB。
 
 远程删除在目录内独立确认，逐项结果、未完成项重新检查、真实取消与读取复核保持本地副本/原文/进度/书签/记录。取消不表示回滚远端写入，未知结果明确展示。25 项新增回归、五视口/键盘/辅助树及 ARMv7 升级、实际读写、冲突/取消/重试、重启和自身系统 ZIP 已验。精确库存只补官方上传菜单与 MD3 远程页面的删除子范围，整页仍未等价。后台持久队列、帮助/日志和其他格式保留。见[上传与删除验收](VALIDATION.md#远程书籍上传与删除)。
 
