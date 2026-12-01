@@ -1,6 +1,6 @@
 import {davRequest,checkBackupCancelled,type DavRequest,type DavResponse} from './backup-transport';
 import {remoteBookRoot,remoteBookUrl,type RemoteBookServer} from './remote-books-model';
-import {importLocalBook} from './local-books';
+import {importLocalBook,type LocalImportOptions} from './local-books';
 import type {TxtTocRule} from './txt-rules';
 
 export type RemoteBookEntry={url:string;name:string;directory:boolean;size:number|null;modified:number};
@@ -107,7 +107,7 @@ export class RemoteBookClient {
     const {bytes}=await this.request('GET',url,signal);
     return !!bytes&&bytes.length===expected.length&&bytes.every((value,index)=>value===expected[index]);
   }
-  async book(entry:RemoteBookEntry,rules:TxtTocRule[],signal?:AbortSignal,parsing?:()=>void){
+  async book(entry:RemoteBookEntry,rules:TxtTocRule[],signal?:AbortSignal,parsing?:()=>void,options:LocalImportOptions={}){
     const url=remoteBookUrl(this.root,entry.url),name=decodeURIComponent(new URL(url).pathname.split('/').pop()||'');
     if(entry.directory||!remoteBookSupported(name))throw new Error('目前仅支持 TXT 和文字 EPUB');
     if(entry.size!==null&&entry.size>LIMIT)throw new Error('单本文件请小于 50 MB');
@@ -116,7 +116,7 @@ export class RemoteBookClient {
     if(bytes.length>LIMIT)throw new Error('单本文件请小于 50 MB');
     if(/\.txt$/i.test(name)&&bytes[0]===0x50&&bytes[1]===0x4b)throw new Error('TXT 文件实际为压缩包，无法作为文字导入');
     parsing?.();checkBackupCancelled(signal);
-    try{const book=await importLocalBook(bytes,name,rules);checkBackupCancelled(signal);return book;}
+    try{const book=await importLocalBook(bytes,name,rules,undefined,{...options,signal});checkBackupCancelled(signal);return book;}
     catch(error){checkBackupCancelled(signal);throw new Error(`无法解析书籍文件：${error instanceof Error?error.message:String(error)}`);}
   }
 }

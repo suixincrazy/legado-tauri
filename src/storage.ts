@@ -1,4 +1,5 @@
 import { openDB } from 'idb';
+import {FILENAME_RULE_KEY,validateFilenameRule} from './filename-rule-model';
 import {validateRemoteBooksConfig} from './remote-books-model';
 import {originalBookBytes} from './local-book-file';
 import {validateRssHistory} from './rss-history';
@@ -449,6 +450,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   for(const state of Object.values(data.sourceState||{}))if(!state||typeof state!=='object'||Array.isArray(state))throw new Error('备份书源变量损坏');
   const raw=data as any;
   if(raw.managerPreferences?.remoteBooks!==undefined)validateRemoteBooksConfig(raw.managerPreferences.remoteBooks);
+  if(raw.managerPreferences?.[FILENAME_RULE_KEY]!==undefined)validateFilenameRule(raw.managerPreferences[FILENAME_RULE_KEY]);
   const detached=raw.managerPreferences?.detachedBookmarks;
   if(detached!==undefined){if(!Array.isArray(detached))throw new Error('备份书签损坏');for(const item of detached){if(!item||typeof item!=='object')throw new Error('备份书签损坏');detachedMark(item);}}
   if(raw.managerPreferences&&typeof raw.managerPreferences==='object'&&!Array.isArray(raw.managerPreferences))migrateSourceSubscriptions(raw.managerPreferences);

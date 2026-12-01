@@ -23,7 +23,7 @@ export function RemoteBookBatchDialog({batch,directory,close,refresh,notify}:{ba
     <p className="remote-batch-location">{batch.server.name} · {path}</p>
     <p className="remote-batch-description">{started?'取消会停止当前请求和后续项目，已导入的副本保留。':'所列文件均创建新的书架副本；已有同名书、进度、书签和记录会保留。'}</p>
     <p className="remote-batch-summary" role="status" aria-live="polite">{running?cancelling?'正在取消':'正在导入':refreshing?'正在更新书架':started?'本次已结束':'等待确认'} · 共 {items.length} 本 · 成功 {success} · 失败 {failed} · 取消 {cancelled}</p>
-    <ol className="remote-batch-list" aria-label="批量导入文件与结果">{items.map(item=><li key={item.entry.url} data-status={item.status}><strong>{item.entry.name}</strong><span>{remoteImportLabels[item.status]}{item.bookName?` · 《${item.bookName}》的新副本`:''}</span>{item.error&&<p>{item.error}</p>}</li>)}</ol>
+    <ol className="remote-batch-list" aria-label="批量导入文件与结果">{items.map(item=><li key={item.entry.url} data-status={item.status}><strong>{item.entry.name}</strong><span>{remoteImportLabels[item.status]}{item.bookName?` · 《${item.bookName}》的新副本`:''}</span>{item.warning&&<p>{item.warning}</p>}{item.error&&<p>{item.error}</p>}</li>)}</ol>
     <div className="remote-batch-actions">
       {running?<button disabled={cancelling} onClick={stop}>{cancelling?'正在取消':'取消剩余导入'}</button>:<>
         <button onClick={requestClose}>{started?'完成':'返回选择'}</button>

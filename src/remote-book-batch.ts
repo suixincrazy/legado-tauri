@@ -2,10 +2,11 @@ import {RemoteBookClient,remoteBookSupported,type RemoteBookEntry} from './remot
 import {remoteBookRoot,remoteBookUrl,type RemoteBookServer} from './remote-books-model';
 import {checkBackupCancelled} from './backup-transport';
 import {defaultTxtRules,type TxtTocRule} from './txt-rules';
+import {FILENAME_RULE_KEY} from './filename-rule-model';
 import * as storage from './storage';
 
 export type RemoteImportStatus='pending'|'downloading'|'parsing'|'saving'|'success'|'failed'|'cancelled';
-export type RemoteImportItem={entry:RemoteBookEntry;status:RemoteImportStatus;error?:string;bookId?:string;bookName?:string};
+export type RemoteImportItem={entry:RemoteBookEntry;status:RemoteImportStatus;error?:string;warning?:string;bookId?:string;bookName?:string};
 export const remoteImportLabels:Record<RemoteImportStatus,string>={pending:'待处理',downloading:'正在下载',parsing:'正在解析',saving:'正在保存',success:'已导入',failed:'失败',cancelled:'已取消'};
 export class RemoteBookBatch {
   readonly server:RemoteBookServer;
@@ -32,15 +33,16 @@ export class RemoteBookBatch {
     const targets=this.items.filter(item=>item.status===mode);if(!targets.length)return;
     const controller=new AbortController();this.controller=controller;
     const signal=controller.signal,emit=()=>changed(this.snapshot());
-    for(const item of targets){item.status='pending';delete item.error;}
+    for(const item of targets){item.status='pending';delete item.error;delete item.warning;}
     emit();
     try{
       const rules=await storage.preference<TxtTocRule[]>('txtTocRules',defaultTxtRules);checkBackupCancelled(signal);
+      const filenameRule=await storage.preference(FILENAME_RULE_KEY,'');checkBackupCancelled(signal);
       for(const item of targets){
         if(signal.aborted)break;
         try{
           item.status='downloading';emit();
-          const book=await this.client.book(item.entry,rules,signal,()=>{if(!signal.aborted){item.status='parsing';emit();}});
+          const book=await this.client.book(item.entry,rules,signal,()=>{if(!signal.aborted){item.status='parsing';emit();}},{filenameRule,onWarning:warning=>{item.warning=warning;}});
           checkBackupCancelled(signal);item.status='saving';emit();
           await storage.addBookCopy(book,signal);
           item.status='success';item.bookId=book.id;item.bookName=book.name;emit();

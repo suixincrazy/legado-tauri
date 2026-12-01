@@ -1,0 +1,7 @@
+.activity-page>.modal-body.filename-rule-body{display:flex;flex-direction:column;overflow:hidden;min-height:0;padding:0 12px env(safe-area-inset-bottom)}
+.filename-rule-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;padding:8px 0}
+.filename-rule-scroll p{font-size:13px;line-height:1.5;margin:8px 0}.filename-rule-scroll label{display:block;font-size:14px;margin:10px 0}
+.filename-rule-scroll textarea,.filename-rule-scroll input{display:block;width:100%;min-width:0;margin-top:6px}.filename-rule-scroll textarea{height:160px;resize:vertical;font-family:monospace;font-size:14px;white-space:pre}
+.filename-rule-body button,.filename-rule-body input{min-height:44px;min-width:44px}.filename-rule-tools,.filename-rule-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.filename-rule-tools{font-size:13px}.filename-rule-actions{justify-content:flex-end;flex-shrink:0;padding:6px 0}.filename-rule-actions button{padding:8px 20px}.filename-rule-result{padding:8px 12px;background:var(--soft);border-radius:8px}
+@media(min-width:700px){.filename-rule-body{width:100%;max-width:960px;margin:auto}.filename-rule-scroll textarea{height:220px}}
+@media(max-height:450px){.filename-rule-actions{padding:2px 0}.filename-rule-scroll textarea{height:100px}}

@@ -1,6 +1,6 @@
 .activity-page>.modal-body.local-folder-body,.activity-page>.modal-body.local-batch-body{display:flex;flex-direction:column;overflow:hidden;min-height:0;padding:0 12px env(safe-area-inset-bottom)}
 .local-folder-body button,.local-folder-body select,.local-folder-body input,.local-batch-actions button{min-height:44px;min-width:44px}
-.local-folder-pick{min-height:44px;min-width:44px;padding:6px}
+.local-folder-pick{min-height:44px;min-width:44px;padding:6px;font-size:14px;white-space:nowrap}
 .local-folder-path,.local-folder-filter,.local-folder-scope,.local-folder-actions,.local-batch-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .local-folder-root{flex:1;min-width:0!important;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px}
 .local-folder-filter input{flex:1;min-width:0}.local-folder-filter select{width:116px;padding:4px;font-size:12px}

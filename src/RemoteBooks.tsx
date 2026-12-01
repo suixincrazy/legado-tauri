@@ -11,6 +11,7 @@ import {RemoteBookBatchDialog} from './RemoteBookBatch';
 import {RemoteBookDelete} from './remote-book-write';
 import {RemoteBookDeleteDialog} from './RemoteBookDelete';
 import './remote-books.css';
+import {FILENAME_RULE_KEY} from './filename-rule-model';
 
 const message=(error:unknown)=>error instanceof Error?error.message:String(error);
 export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=>void;refresh:()=>Promise<void>;notify:(text:string)=>void}) {
@@ -67,9 +68,10 @@ export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=
     const controller=new AbortController();importRef.current=controller;setImporting(true);setImportError('');
     try{
       const rules=await storage.preference<TxtTocRule[]>('txtTocRules',defaultTxtRules);
-      const book=await new RemoteBookClient(server).book(selected,rules,controller.signal);
+      const filenameRule=await storage.preference(FILENAME_RULE_KEY,'');let warning='';
+      const book=await new RemoteBookClient(server).book(selected,rules,controller.signal,undefined,{filenameRule,onWarning:value=>{warning=value;}});
       await storage.addBookCopy(book,controller.signal);
-      if(alive.current&&!controller.signal.aborted){setNotice(`已导入《${book.name}》的新副本`);setSelected(null);notify(`已导入《${book.name}》的新副本`);}
+      if(alive.current&&!controller.signal.aborted){const message=`已导入《${book.name}》的新副本${warning?`；${warning}`:''}`;setNotice(message);setSelected(null);notify(message);}
       await refresh().catch(()=>{if(alive.current)notify('书籍已导入，重新打开书架后可见');});
     }catch(error){if(alive.current&&!controller.signal.aborted)setImportError(message(error));}
     finally{if(importRef.current===controller){importRef.current=null;if(alive.current)setImporting(false);}}

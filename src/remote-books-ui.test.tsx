@@ -20,6 +20,7 @@ const xml=(names:string[])=>`<multistatus xmlns="DAV:">${names.map(name=>`<respo
 const listing=(names:string[]):DavResponse=>({status:207,text:xml(names)});
 let host:HTMLDivElement,root:ReturnType<typeof createRoot>,closed=vi.fn<()=>void>(),refresh=vi.fn<()=>Promise<void>>();
 const flush=()=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,0));});
+async function until(check:()=>void){for(let i=0;i<50;i++){await flush();try{check();return;}catch(error){if(i===49)throw error;}}}
 const buttons=()=>Array.from(host.querySelectorAll<HTMLButtonElement>('button'));
 const button=(label:string)=>{const found=buttons().find(item=>item.textContent?.trim()===label||item.getAttribute('aria-label')===label);if(!found)throw new Error('Missing '+label);return found;};
 const click=async(label:string)=>{await act(async()=>button(label).click());await flush();};
@@ -97,15 +98,15 @@ it('resets current selection when changing servers and when leaving multiple-sel
 it('lists per-item failures and retries only failed downloads without duplicating successful books',async()=>{
   await batchList();await pick('A.txt');await pick('B.txt');await click('导入所选（2）');let fail=true;
   vi.mocked(davRequest).mockImplementation(async request=>request.method==='GET'&&fail&&request.url.endsWith('B.txt')?{status:404,text:''}:{status:200,text:'',bytes:new TextEncoder().encode('Public batch body')});
-  await click('开始批量导入');expect(states()).toEqual([{name:'A.txt',status:'success'},{name:'B.txt',status:'failed'}]);expect(await storage.all('books')).toHaveLength(1);const first=(await storage.all<any>('books'))[0];
-  fail=false;await click('重试失败项（1）');expect(states().map(s=>s.status)).toEqual(['success','success']);expect(await storage.all('books')).toHaveLength(2);expect((await storage.all<any>('books')).find(b=>b.id===first.id)).toEqual(first);
+  await click('开始批量导入');await until(()=>expect(states()).toEqual([{name:'A.txt',status:'success'},{name:'B.txt',status:'failed'}]));expect(await storage.all('books')).toHaveLength(1);const first=(await storage.all<any>('books'))[0];
+  fail=false;await click('重试失败项（1）');await until(()=>expect(states().map(s=>s.status)).toEqual(['success','success']));expect(await storage.all('books')).toHaveLength(2);expect((await storage.all<any>('books')).find(b=>b.id===first.id)).toEqual(first);
   expect(vi.mocked(davRequest).mock.calls.filter(([r])=>r.method==='GET').map(([r])=>r.url)).toEqual(['A.txt','B.txt','B.txt'].map(name=>a.url+name));expect(uploadLocalBook).not.toHaveBeenCalled();
 });
 it('cancels remaining downloads, retains success results, then continues only the cancelled entries',async()=>{
   await batchList();await pick('A.txt');await pick('B.txt');await click('导入所选（2）');let finish!:(response:DavResponse)=>void,slow!:DavRequest;let delay=true;
   vi.mocked(davRequest).mockImplementation(async request=>{if(delay&&request.url.endsWith('B.txt')){slow=request;return new Promise(resolve=>{finish=resolve;});}return{status:200,text:'',bytes:new TextEncoder().encode('Public body')};});
-  await click('开始批量导入');expect(states().map(s=>s.status)).toEqual(['success','downloading']);await click('取消剩余导入');expect(slow.signal?.aborted).toBe(true);await act(async()=>finish({status:200,text:'',bytes:new TextEncoder().encode('Late body')}));await flush();expect(states().map(s=>s.status)).toEqual(['success','cancelled']);expect(await storage.all('books')).toHaveLength(1);
-  delay=false;await click('继续已取消项（1）');expect(states().map(s=>s.status)).toEqual(['success','success']);expect(await storage.all('books')).toHaveLength(2);expect(refresh).toHaveBeenCalledTimes(2);
+  await click('开始批量导入');await until(()=>expect(states().map(s=>s.status)).toEqual(['success','downloading']));await click('取消剩余导入');expect(slow.signal?.aborted).toBe(true);await act(async()=>finish({status:200,text:'',bytes:new TextEncoder().encode('Late body')}));await flush();expect(states().map(s=>s.status)).toEqual(['success','cancelled']);expect(await storage.all('books')).toHaveLength(1);
+  delay=false;await click('继续已取消项（1）');await until(()=>expect(states().map(s=>s.status)).toEqual(['success','success']));expect(await storage.all('books')).toHaveLength(2);expect(refresh).toHaveBeenCalledTimes(2);
 });
 it('asks to stop on Escape during a batch, supports staying, and keeps cancelled results visible before returning',async()=>{
   await batchList();await pick('A.txt');await click('导入所选（1）');let finish!:(response:DavResponse)=>void,request!:DavRequest;
@@ -121,15 +122,15 @@ it('unmount cancels an active batch and late replies do not add books',async()=>
 });
 it('does not turn a committed success into a retry after bookshelf refresh fails',async()=>{
   await batchList();await pick('A.txt');await click('导入所选（1）');refresh.mockRejectedValueOnce(new Error('Public refresh fixture'));vi.mocked(davRequest).mockResolvedValue({status:200,text:'',bytes:new TextEncoder().encode('Saved body')});
-  await click('开始批量导入');expect(states()[0].status).toBe('success');expect(await storage.all('books')).toHaveLength(1);expect(host.textContent).not.toContain('重试失败项');
+  await click('开始批量导入');await until(()=>expect(states()[0].status).toBe('success'));expect(await storage.all('books')).toHaveLength(1);expect(host.textContent).not.toContain('重试失败项');
 });
 
 it('keeps retry disabled while a previous batch is refreshing the bookshelf, then makes it available',async()=>{
   await batchList();await pick('A.txt');await pick('B.txt');await click('导入所选（2）');let finish!:()=>void;
   refresh.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
   vi.mocked(davRequest).mockImplementation(async request=>request.url.endsWith('B.txt')?{status:404,text:''}:{status:200,text:'',bytes:new TextEncoder().encode('Saved body')});
-  await click('开始批量导入');expect(states().map(s=>s.status)).toEqual(['success','failed']);expect(button('重试失败项（1）').disabled).toBe(true);expect(host.textContent).toContain('正在更新书架');
+  await click('开始批量导入');await until(()=>expect(states().map(s=>s.status)).toEqual(['success','failed']));expect(button('重试失败项（1）').disabled).toBe(true);expect(host.textContent).toContain('正在更新书架');
   await act(async()=>finish());await flush();expect(button('重试失败项（1）').disabled).toBe(false);
   vi.mocked(davRequest).mockResolvedValue({status:200,text:'',bytes:new TextEncoder().encode('Recovered body')});await click('重试失败项（1）');
-  expect(states().map(s=>s.status)).toEqual(['success','success']);expect(await storage.all('books')).toHaveLength(2);
+  await until(()=>expect(states().map(s=>s.status)).toEqual(['success','success']));expect(await storage.all('books')).toHaveLength(2);
 });

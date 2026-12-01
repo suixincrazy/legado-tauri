@@ -5,6 +5,7 @@ import type {Book} from './model';
 import {LOCAL_BOOK_LIMIT,pickLocalFolder,scanLocalFolder,visibleLocalFiles,localBookSupported,localEntryKey,type LocalFolder,type LocalFolderEntry} from './local-folder';
 import {LocalFolderBatch,localImportLabels} from './local-folder-batch';
 import './local-folder.css';
+import {FilenameRuleSettings} from './FilenameRuleSettings';
 
 const message=(error:unknown)=>error instanceof Error?error.message:String(error);
 const size=(value:number)=>value<1024?`${value} B`:value<1024*1024?`${(value/1024).toFixed(1)} KB`:`${(value/1024/1024).toFixed(1)} MB`;
@@ -13,7 +14,7 @@ export function LocalFolderImport({books,close,refresh,notify}:{books:Book[];clo
   const [folder,setFolder]=useState<LocalFolder|null>(null),[path,setPath]=useState<string[]>([]),[recursive,setRecursive]=useState(false);
   const [entries,setEntries]=useState<LocalFolderEntry[]>([]),[query,setQuery]=useState(''),[sort,setSort]=useState<'name'|'size'|'time'>('name'),[chosen,setChosen]=useState<Set<string>>(new Set());
   const [picking,setPicking]=useState(false),[listing,setListing]=useState(false),[count,setCount]=useState(0),[error,setError]=useState(''),[notice,setNotice]=useState(''),[warnings,setWarnings]=useState<string[]>([]);
-  const [batch,setBatch]=useState<LocalFolderBatch|null>(null);
+  const [batch,setBatch]=useState<LocalFolderBatch|null>(null),[editingRule,setEditingRule]=useState(false);
   const active=useRef<AbortController|null>(null),folderRef=useRef<LocalFolder|null>(null),batchRef=useRef<LocalFolderBatch|null>(null),alive=useRef(true),pickRef=useRef(false);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;active.current?.abort();batchRef.current?.cancel();void folderRef.current?.close().catch(()=>{});};},[]);
   const scan=async(current:LocalFolder,nextPath:string[],deep:boolean)=>{
@@ -39,7 +40,7 @@ export function LocalFolderImport({books,close,refresh,notify}:{books:Book[];clo
   const choose=(entry:LocalFolderEntry)=>setChosen(old=>{const next=new Set(old),key=localEntryKey(entry);if(next.has(key))next.delete(key);else next.add(key);return next;});
   const confirm=()=>{if(!folder||!selected.length||listing||batchRef.current)return;const next=new LocalFolderBatch(folder,selected);batchRef.current=next;setBatch(next);setChosen(new Set());};
   const busy=picking||listing;
-  return <Modal title="本地目录导入" close={close} bodyClassName="local-folder-body" actions={<button className="local-folder-pick" disabled={busy} onClick={()=>void pick()}>{picking?'正在选择':'选择目录'}</button>}>
+  return <Modal title="本地目录导入" close={close} bodyClassName="local-folder-body" actions={<><IconButton label="文件名规则" disabled={busy} onClick={()=>setEditingRule(true)}><FileText/></IconButton><button className="local-folder-pick" disabled={busy} onClick={()=>void pick()}>{picking?'正在选择':'选择目录'}</button></>}>
     {!folder?<div className="local-folder-empty"><p>选择一个目录，扫描 TXT 与文字 EPUB，核对清单后批量导入。</p><p>每本最多 50 MB；原文件保留不动，导入创建独立副本。</p><button className="primary" disabled={picking} onClick={()=>void pick()}>选择本地目录</button></div>:<>
       <div className="local-folder-path"><IconButton label="返回上级目录" disabled={busy||!path.length} onClick={()=>void scan(folder,path.slice(0,-1),recursive)}><ArrowUp/></IconButton><button className="local-folder-root" title={[folder.name,...path].join('/')} disabled={busy} onClick={()=>void scan(folder,[],recursive)} aria-label="返回所选根目录">{[folder.name,...path].join('/')}</button><IconButton label="重新扫描目录" disabled={busy} onClick={()=>void scan(folder,path,recursive)}><RefreshCw/></IconButton></div>
       <div className="local-folder-filter"><input aria-label="筛选本地文件" placeholder="筛选名称或相对路径" value={query} disabled={busy} onChange={event=>{setQuery(event.target.value);setChosen(new Set());}}/><select aria-label="本地文件排序" value={sort} disabled={busy} onChange={event=>setSort(event.target.value as typeof sort)}><option value="name">名称排序</option><option value="size">大小降序</option><option value="time">修改时间降序</option></select></div>
@@ -59,6 +60,7 @@ export function LocalFolderImport({books,close,refresh,notify}:{books:Book[];clo
       <div className="local-folder-actions"><button disabled={busy||!files.length} onClick={()=>setChosen(new Set(files.map(localEntryKey)))}>全选可见</button><button disabled={busy||!files.length} onClick={()=>setChosen(new Set(files.filter(entry=>!chosen.has(localEntryKey(entry))).map(localEntryKey)))}>反选可见</button><button className="primary" disabled={busy||!selected.length} onClick={confirm}>导入所选（{selected.length}）</button></div>
     </>}
     {error&&<p className="local-folder-message" role="alert">{error}</p>}{notice&&<p className="local-folder-message" role="status">{notice}</p>}
+    {editingRule&&<FilenameRuleSettings close={()=>setEditingRule(false)} notify={notify}/>}
     {batch&&<LocalFolderBatchDialog batch={batch} close={()=>{if(!batch.running){batchRef.current=null;setBatch(null);}}} refresh={refresh} notify={notify}/>}
   </Modal>;
 }
@@ -78,7 +80,7 @@ function LocalFolderBatchDialog({batch,close,refresh,notify}:{batch:LocalFolderB
   return <Modal title={started?'目录导入结果':'确认目录导入'} close={leave} bodyClassName="local-batch-body">
     <p>{batch.name} · {started?'取消会停止后续处理，已成功的副本保留。文件提供者响应可能需要时间。':'为每个文件创建新的书架副本，保留已有书、进度和书签。'}</p>
     <p role="status" aria-live="polite">{batch.running?stopping?'正在取消':'正在导入':refreshing?'正在更新书架':started?'本次已结束':'等待确认'} · 共 {items.length} 本 · 成功 {success} · 失败 {failed} · 取消 {cancelled}</p>
-    <ol className="local-batch-list" aria-label="目录导入清单与结果">{items.map(item=><li key={localEntryKey(item.entry)} data-status={item.status}><strong>{item.entry.name}</strong><small>{item.entry.path.join('/')} · {size(item.entry.size)}</small><span>{localImportLabels[item.status]}{item.bookName?` · 《${item.bookName}》的新副本`:''}</span>{item.error&&<p>{item.error}</p>}</li>)}</ol>
+    <ol className="local-batch-list" aria-label="目录导入清单与结果">{items.map(item=><li key={localEntryKey(item.entry)} data-status={item.status}><strong>{item.entry.name}</strong><small>{item.entry.path.join('/')} · {size(item.entry.size)}</small><span>{localImportLabels[item.status]}{item.bookName?` · 《${item.bookName}》的新副本`:''}</span>{item.warning&&<p>{item.warning}</p>}{item.error&&<p>{item.error}</p>}</li>)}</ol>
     <div className="local-batch-actions">{batch.running?<button disabled={stopping} onClick={stop}>{stopping?'正在取消':'取消剩余导入'}</button>:<><button onClick={leave}>{started?'完成':'返回选择'}</button>{!started&&<button className="primary" onClick={()=>void run('pending')}>开始批量导入</button>}{!!failed&&<button disabled={refreshing} onClick={()=>void run('failed')}>重试失败项（{failed}）</button>}{!!cancelled&&<button disabled={refreshing} onClick={()=>void run('cancelled')}>继续已取消项（{cancelled}）</button>}</>}</div>
     {confirmStop&&<Modal title="停止目录导入？" close={()=>setConfirmStop(false)} page={false} centered><p>已成功的 {success} 本会保留，停止后显示逐项结果。</p><div className="local-batch-actions"><button onClick={()=>setConfirmStop(false)}>继续导入</button><button onClick={stop}>停止并查看结果</button></div></Modal>}
   </Modal>;

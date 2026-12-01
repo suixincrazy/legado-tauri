@@ -1,11 +1,12 @@
 import {checkBackupCancelled} from './backup-transport';
 import {LOCAL_BOOK_LIMIT,localBookSupported,localEntryKey,validateLocalEntry,type LocalFolder,type LocalFolderEntry} from './local-folder';
 import {importLocalBook} from './local-books';
+import {FILENAME_RULE_KEY} from './filename-rule-model';
 import {defaultTxtRules,type TxtTocRule} from './txt-rules';
 import * as storage from './storage';
 
 export type LocalImportStatus='pending'|'reading'|'parsing'|'saving'|'success'|'failed'|'cancelled';
-export type LocalImportItem={entry:LocalFolderEntry;status:LocalImportStatus;error?:string;bookId?:string;bookName?:string};
+export type LocalImportItem={entry:LocalFolderEntry;status:LocalImportStatus;error?:string;warning?:string;bookId?:string;bookName?:string};
 export const localImportLabels:Record<LocalImportStatus,string>={pending:'待处理',reading:'正在读取',parsing:'正在解析',saving:'正在保存',success:'已导入',failed:'失败',cancelled:'已取消'};
 export class LocalFolderBatch {
   readonly name:string;
@@ -28,9 +29,10 @@ export class LocalFolderBatch {
     const targets=this.items.filter(item=>item.status===mode);if(!targets.length)return;
     const controller=new AbortController();this.controller=controller;
     const signal=controller.signal,emit=()=>changed(this.snapshot());
-    for(const item of targets){item.status='pending';delete item.error;}emit();
+    for(const item of targets){item.status='pending';delete item.error;delete item.warning;}emit();
     try{
       const rules=await storage.preference<TxtTocRule[]>('txtTocRules',defaultTxtRules);checkBackupCancelled(signal);
+      const filenameRule=await storage.preference(FILENAME_RULE_KEY,'');checkBackupCancelled(signal);
       for(const item of targets){
         if(signal.aborted)break;
         try{
@@ -41,7 +43,7 @@ export class LocalFolderBatch {
           if(bytes.length>LOCAL_BOOK_LIMIT)throw new Error('单本文件请小于 50 MB');
           if(/\.txt$/i.test(item.entry.name)&&bytes[0]===0x50&&bytes[1]===0x4b)throw new Error('TXT 文件实际为压缩包');
           item.status='parsing';emit();checkBackupCancelled(signal);
-          const book=await importLocalBook(bytes,item.entry.name,rules).catch(error=>{throw new Error(`${/\.epub$/i.test(item.entry.name)?'EPUB':'TXT'} 解析失败：${error instanceof Error?error.message:String(error)}`);});checkBackupCancelled(signal);
+          const book=await importLocalBook(bytes,item.entry.name,rules,undefined,{filenameRule,signal,onWarning:warning=>{item.warning=warning;}}).catch(error=>{throw new Error(`${/\.epub$/i.test(item.entry.name)?'EPUB':'TXT'} 解析失败：${error instanceof Error?error.message:String(error)}`);});checkBackupCancelled(signal);
           book.localOrigin={directory:this.name,path:[...item.entry.path],modified:item.entry.modified};
           item.status='saving';emit();await storage.addBookCopy(book,signal);
           item.status='success';item.bookId=book.id;item.bookName=book.name;emit();

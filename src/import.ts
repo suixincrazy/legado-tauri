@@ -37,7 +37,7 @@ export function htmlText(html: string): string {
   doc.querySelectorAll('p,div,section,h1,h2,h3,h4,li,blockquote,tr').forEach(el => el.append('\n'));
   return (doc.body.textContent || '').replace(/[\t ]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-export function parseEpub(bytes: Uint8Array, filename: string): Book {
+export function parseEpub(bytes: Uint8Array, filename: string, fallback?:{name:string;author:string}): Book {
   let total = 0;
   const files = unzipSync(bytes, { filter(entry) {
     total += entry.originalSize;
@@ -63,8 +63,8 @@ export function parseEpub(bytes: Uint8Array, filename: string): Book {
     if (content) chapters.push({ title: doc.querySelector('h1,h2,h3,title')?.textContent?.trim() || `第 ${chapters.length + 1} 节`, content });
   }
   if (!chapters.length) throw new Error('EPUB 没有文字章节');
-  const metadata = (name: string) => opf.getElementsByTagNameNS('*', name)[0]?.textContent || '';
-  const book = newBook(metadata('title') || filename.replace(/\.epub$/i, ''), 'epub', chapters, metadata('creator') || '未知作者');
+  const metadata = (name: string) => opf.getElementsByTagNameNS('*', name)[0]?.textContent?.trim() || '';
+  const book = newBook(metadata('title') || fallback?.name || filename.replace(/\.epub$/i, ''), 'epub', chapters, metadata('creator') || fallback?.author || '未知作者');
   const coverId = Array.from(opf.getElementsByTagName('meta')).find(i => i.getAttribute('name') === 'cover')?.getAttribute('content');
   const cover = items.find(i => i.getAttribute('properties')?.includes('cover-image') || i.id === coverId);
   const coverPath = cover?.getAttribute('href');
@@ -78,7 +78,7 @@ export function parseEpub(bytes: Uint8Array, filename: string): Book {
   }
   return book;
 }
-export function importBook(bytes: Uint8Array, filename: string): Book {
+export function importBook(bytes: Uint8Array, filename: string, fallback?:{name:string;author:string}): Book {
   if (bytes.length > 50 * 1024 * 1024) throw new Error('单本文件请小于 50 MB');
-  return /\.epub$/i.test(filename) || (bytes[0] === 0x50 && bytes[1] === 0x4b) ? parseEpub(bytes, filename) : parseTxt(decodeText(bytes), filename);
+  return /\.epub$/i.test(filename) || (bytes[0] === 0x50 && bytes[1] === 0x4b) ? parseEpub(bytes, filename, fallback) : parseTxt(decodeText(bytes), filename);
 }
