@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
+import android.os.Bundle
 import android.provider.DocumentsContract
 import android.util.Base64
 import org.json.JSONArray
@@ -97,7 +98,13 @@ class LocalFolder(private val context: Context) {
     val rootDocument = DocumentsContract.buildDocumentUriUsingTree(root, rootId)
     for (node in nodes) {
       signal.throwIfCanceled()
-      require(node.id != rootId && DocumentsContract.isChildDocument(resolver, rootDocument, DocumentsContract.buildDocumentUriUsingTree(root, node.id))) { "文件提供者无法确认所选目录范围" }
+      val request = Bundle().apply {
+        putParcelable("uri", rootDocument)
+        putParcelable("android.content.extra.TARGET_URI", DocumentsContract.buildDocumentUriUsingTree(root, node.id))
+      }
+      // The provider contract predates the API 29 ContentResolver convenience method.
+      val reply = resolver.call(root, "android:isChildDocument", null, request)
+      require(node.id != rootId && reply?.getBoolean("result") == true) { "文件提供者无法确认所选目录范围" }
     }
     return nodes
   }
