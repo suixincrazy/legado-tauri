@@ -62,3 +62,29 @@ it('keeps successful copies after refresh failure, releases a late picked folder
 it('opens the complete directory page from the bookshelf menu',async()=>{
   await storage.put('settings','reader',{...DEFAULT_SETTINGS,welcomeShowTime:0});await act(async()=>root.render(<App/>));await flush();await click('更多选项');await click('本地目录导入');expect(host.querySelector('[role=dialog][aria-label="本地目录导入"]')).not.toBeNull();
 });
+
+const toggleGroup=async()=>{await act(async()=>host.querySelector<HTMLInputElement>('[aria-label="创建目录分组"]')!.click());await flush();};
+it('offers an unchecked directory group, validates and edits its name before importing successful copies',async()=>{
+  await chosen();await click('全选可见');await click('导入所选（2）');expect(host.querySelector<HTMLInputElement>('[aria-label="创建目录分组"]')!.checked).toBe(false);expect(host.querySelector('[aria-label="新分组名称"]')).toBeNull();
+  await toggleGroup();expect(host.querySelector<HTMLInputElement>('[aria-label="新分组名称"]')!.value).toBe(source.name);await change('新分组名称','  ');await click('开始批量导入');expect(host.textContent).toContain('请输入新分组名称');expect(source.read).not.toHaveBeenCalled();
+  await change('新分组名称','  Custom 中文%  ');await click('开始批量导入');await until(()=>expect(states()).toEqual(['success','success']));const groups=await storage.preference<any[]>('bookGroups',[]);expect(groups).toHaveLength(1);expect(groups[0].name).toBe('Custom 中文%');expect((await storage.all<any>('books')).every(book=>book.groups?.[0]===groups[0].id)).toBe(true);expect(host.textContent).toContain('成功副本已加入新分组');expect(host.querySelector('[aria-label="新分组名称"]')).toBeNull();
+});
+it('shows a conflicting name without importing and cancelling grouping continues without altering the group',async()=>{
+  const existing={id:'existing',name:source.name,order:0,show:true,enableRefresh:true};await storage.put('settings','bookGroups',[existing]);await chosen();await click('全选可见');await click('导入所选（2）');await toggleGroup();await click('开始批量导入');expect(host.textContent).toContain('分组名称已存在');expect(source.read).not.toHaveBeenCalled();
+  await toggleGroup();await click('开始批量导入');await until(()=>expect(states()).toEqual(['success','success']));expect(await storage.preference('bookGroups',[])).toEqual([existing]);expect((await storage.all<any>('books')).every(book=>!book.groups?.length)).toBe(true);
+});
+it('defaults to the current child directory and hides grouping for a single file or recursive scope',async()=>{
+  vi.mocked(source.list).mockImplementation(async path=>path.length?[entry('Folder/One.txt'),entry('Folder/Two.txt')]:[entry('Folder',true),entry('Same.txt'),entry('Retry.txt')]);await chosen();await pickEntry('Same.txt');await click('导入所选（1）');expect(host.querySelector('[aria-label="创建目录分组"]')).toBeNull();await click('返回选择');
+  await pickEntry('Folder');await click('全选可见');await click('导入所选（2）');await toggleGroup();expect(host.querySelector<HTMLInputElement>('[aria-label="新分组名称"]')!.value).toBe('Folder');await click('返回选择');expect(source.read).not.toHaveBeenCalled();expect(await storage.preference('bookGroups',[])).toEqual([]);
+  await change('扫描范围','recursive');await click('全选可见');await click('导入所选（2）');expect(host.querySelector('[aria-label="创建目录分组"]')).toBeNull();
+});
+it('retries failed grouped copies using one group and keeps the group after cancellation and continuation',async()=>{
+  let fail=true;vi.mocked(source.read).mockImplementation(async item=>{if(fail&&item.name==='Retry.txt')throw new Error('Read fixture');return body;});await chosen();await click('全选可见');await click('导入所选（2）');await toggleGroup();await click('开始批量导入');await until(()=>expect(states()).toEqual(['failed','success']));const groups=await storage.preference('bookGroups',[]);
+  fail=false;await click('重试失败项（1）');await until(()=>expect(states()).toEqual(['success','success']));expect(await storage.preference('bookGroups',[])).toEqual(groups);expect(await storage.all('books')).toHaveLength(2);await click('完成');
+  let finish!:(bytes:Uint8Array)=>void,slow=true;vi.mocked(source.read).mockImplementation(async item=>{if(slow&&item.name==='Same.txt')return new Promise(resolve=>{finish=resolve;});return body;});await click('全选可见');await click('导入所选（2）');await toggleGroup();await change('新分组名称','Second');await click('开始批量导入');await until(()=>expect(states()).toEqual(['success','reading']));await click('取消剩余导入');await act(async()=>finish(body));await until(()=>expect(states()).toEqual(['success','cancelled']));const next=await storage.preference('bookGroups',[]);expect(next).toHaveLength(2);
+  slow=false;await click('继续已取消项（1）');await until(()=>expect(states()).toEqual(['success','success']));expect(await storage.preference('bookGroups',[])).toEqual(next);expect(await storage.all('books')).toHaveLength(4);
+});
+it('keeps a group-check failure editable and does not start after leaving a pending confirmation',async()=>{
+  await chosen();await click('全选可见');await click('导入所选（2）');await toggleGroup();const original=storage.preference;vi.spyOn(storage,'preference').mockRejectedValueOnce(new Error('Group read failed'));await click('开始批量导入');expect(host.textContent).toContain('Group read failed');expect(source.read).not.toHaveBeenCalled();expect(button('开始批量导入').disabled).toBe(false);
+  let finish!:(value:any)=>void;vi.mocked(storage.preference).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;})).mockImplementation(original);await click('开始批量导入');expect(button('开始批量导入').disabled).toBe(true);await click('返回选择');await act(async()=>finish([]));await flush();expect(source.read).not.toHaveBeenCalled();expect(await storage.preference('bookGroups',[])).toEqual([]);
+});

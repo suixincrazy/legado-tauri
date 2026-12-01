@@ -2,6 +2,7 @@ import { openDB } from 'idb';
 import {FILENAME_RULE_KEY,validateFilenameRule} from './filename-rule-model';
 import {validateRemoteBooksConfig} from './remote-books-model';
 import {originalBookBytes} from './local-book-file';
+import {directoryGroupName,type DirectoryImportGroup} from './directory-group';
 import {validateRssHistory} from './rss-history';
 import {inFeedScope,sortFeeds,type FeedScope,type FeedBatchAction} from './rss-management';
 import {validateFeedDocument} from './rss-transfer';
@@ -9,7 +10,7 @@ import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type F
 import {sortBooks} from './bookshelf-model';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
-import { DEFAULT_SETTINGS, type Book, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
+import { DEFAULT_SETTINGS, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
 import { parseReplaceRules } from './replacement-engine';
 import { parseThemes,dayTheme,nightTheme,defaultCover } from './theme-model';
 import { parseDictRules } from './dictionary';
@@ -276,14 +277,29 @@ export async function saveBook(book:Book) {
   if(pending.length!==result.detached.length)settings.put(result.detached,'detachedBookmarks');await tx.done;
   return {book:result.books[0],detached:result.detached};
 }
-export async function addBookCopy(book:Book,signal:AbortSignal) {
+export async function addBookCopy(book:Book,signal:AbortSignal,group?:DirectoryImportGroup) {
   const cancelled=()=>{if(signal.aborted)throw new DOMException('操作已取消','AbortError');};
   cancelled();const database=await db;cancelled();
-  const tx=database.transaction('books','readwrite');
+  const tx=database.transaction(group?['books','settings']:['books'],'readwrite');
   const abort=()=>{try{tx.abort();}catch{/* A committed copy is already complete. */}};
   signal.addEventListener('abort',abort,{once:true});
-  try{await tx.store.add(book,book.id);await tx.done;}
-  catch(error){await tx.done.catch(()=>{});cancelled();throw error;}
+  try{
+    if(group){
+      const settings=tx.objectStore('settings'),groups:BookGroup[]=await settings.get('bookGroups')||[];
+      const current=groups.find(value=>value.id===group.id);
+      if(group.created){
+        if(!current)throw new Error('本批次分组已删除，请结束批次后重新选择剩余文件');
+        if(current.name!==group.name)throw new Error('本批次分组已改名，请结束批次后重新选择剩余文件');
+      }else{
+        if(current)throw new Error('分组已变化，请结束批次后重新选择文件');
+        const name=directoryGroupName(group.name,groups),order=groups.reduce((max,value)=>Number.isFinite(value.order)?Math.max(max,value.order):max,-1)+1;
+        await settings.put([...groups,{id:group.id,name,order,show:true,enableRefresh:true}],'bookGroups');
+      }
+      book={...book,groups:[group.id]};
+    }
+    await tx.objectStore('books').add(book,book.id);await tx.done;
+  }
+  catch(error){abort();await tx.done.catch(()=>{});cancelled();throw error;}
   finally{signal.removeEventListener('abort',abort);}
 }
 export async function saveShelfCatalog(request:Book,fresh:Book):Promise<boolean> {
