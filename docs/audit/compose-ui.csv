@@ -152,12 +152,12 @@ md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,326
 md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,418,ImportPathNavigationBar,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,481,ImportBookItem,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,111,RemoteBookRouteScreen,26113008 书架入口与返回已验浏览器五视口/ARMv7；仅对应子范围；整页未等价
-md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,264,RemoteBookScreen,26113008 目录列表/筛选排序/单书确认导入已验浏览器五视口/ARMv7；仅对应子范围；整页未等价
+md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,264,RemoteBookScreen,26113008 目录列表/筛选排序/单书确认导入已验浏览器五视口/ARMv7；仅对应子范围；整页未等价；26120101 多选/可见全选反选/逐项批量结果/取消重试已验浏览器五视口/ARMv7；后台及整页缺项保留
 md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,386,ServersSheetContent,26113008 服务器增删改与选择已验浏览器五视口/ARMv7；仅对应子范围；整页未等价
 md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,429,ServerItem,26113008 服务器切换与配置删除确认已验浏览器五视口/ARMv7；仅对应子范围；整页未等价
 md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,480,ServerConfigSheetContent,26113008 名称/根目录/账号/密码及保存已验浏览器五视口/ARMv7；仅对应子范围；整页未等价
 md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,568,PathNavigationBar,26113008 根目录与上级导航已验浏览器五视口/ARMv7；仅对应子范围；整页未等价
-md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,638,RemoteBookItem,26113008 目录进入/TXT及文字EPUB下载/不支持格式提示已验浏览器五视口/ARMv7；仅对应子范围；整页未等价
+md3,app/src/main/java/io/legado/app/ui/book/import/remote/RemoteBookScreen.kt,638,RemoteBookItem,26113008 目录进入/TXT及文字EPUB下载/不支持格式提示已验浏览器五视口/ARMv7；仅对应子范围；整页未等价；26120101 多选/可见全选反选/逐项批量结果/取消重试已验浏览器五视口/ARMv7；后台及整页缺项保留
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoReadRecordSheet.kt,40,BookReadRecordSheet,26112921 本书阅读记录面板：总时长/本地日期倒序/空状态/长列表/关闭返回已验浏览器五视口及ARMv7；仅新版副本标识归属
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoReadRecordSheet.kt,117,TimelineSessionRow,26112921 单书详情行：可靠开始时间/时长/章节快照与未知状态已验浏览器及ARMv7；不合成结束时间或上游字数
 md3,app/src/main/java/io/legado/app/ui/book/info/BookInfoRouteScreen.kt,50,BookInfoRouteScreen,未逐页验收
