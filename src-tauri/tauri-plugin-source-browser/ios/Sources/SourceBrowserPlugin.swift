@@ -11,11 +11,33 @@ class SourceBrowserPlugin: Plugin {
   private var sharing = false
   private var scanner: QrScannerController?
   private var backupPicker: BackupDirectoryPicker?
+  private var folderPicker: LocalFolderPicker?
+  private let localFolders=LocalFolders()
   private lazy var readAloud = ReadAloud()
   @objc public func open(_ invoke: Invoke) throws {
     let args = try invoke.parseArgs(BrowserArgs.self)
     guard let data = args.payload.data(using: .utf8), let request = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { invoke.reject("Invalid browser request"); return }
     DispatchQueue.main.async {
+      if request["mode"] as? String == "localFolder" {
+        if request["action"] as? String == "pick" {
+          guard self.folderPicker==nil, let host=self.manager.viewController else { invoke.reject("目录选择窗口已经打开"); return }
+          let picker=LocalFolderPicker(invoke:invoke,folders:self.localFolders) { self.folderPicker=nil }
+          self.folderPicker=picker; picker.present(host)
+        } else if ["cancel","close","closeFile"].contains(request["action"] as? String ?? "") {
+          do { let result=try self.localFolders.control(request); let data=try JSONSerialization.data(withJSONObject:result); invoke.resolve(["json":String(decoding:data,as:UTF8.self)]) }
+          catch { invoke.reject(error.localizedDescription) }
+        } else {
+          do {
+            let work=try self.localFolders.begin(request)
+            self.localFolders.queue.async {
+              defer { self.localFolders.finish(request) }
+              do { let result=try self.localFolders.execute(request,work); let data=try JSONSerialization.data(withJSONObject:result); invoke.resolve(["json":String(decoding:data,as:UTF8.self)]) }
+              catch { invoke.reject(error.localizedDescription) }
+            }
+          } catch { invoke.reject(error.localizedDescription) }
+        }
+        return
+      }
       if request["mode"] as? String == "coverNetwork" {
         let value=self.coverImages?.network() ?? ["online":false,"wifi":false]
         let bytes=try! JSONSerialization.data(withJSONObject:["value":value])

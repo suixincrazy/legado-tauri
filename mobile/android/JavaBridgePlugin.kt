@@ -33,11 +33,26 @@ class JavaBridgePlugin(private val hostActivity: Activity) : Plugin(hostActivity
   private val engine = JavaBridgeEngine()
   private val executor = Executors.newSingleThreadExecutor()
   private val coverExecutor = Executors.newFixedThreadPool(3)
+  private val localFolder = LocalFolder(hostActivity)
+  private val folderExecutor = Executors.newSingleThreadExecutor()
+  private var folderPending = false
   override fun onDestroy(activity: androidx.appcompat.app.AppCompatActivity) {
+    localFolder.closeAll()
+    folderExecutor.shutdownNow()
     coverExecutor.shutdownNow()
     super.onDestroy(activity)
   }
   private var qrPending = false
+  @ActivityCallback
+  fun localFolderResult(invoke: Invoke, result: ActivityResult) {
+    folderPending = false
+    val uri = result.data?.data
+    if (result.resultCode != Activity.RESULT_OK || uri == null) { invoke.resolve(JSObject().put("json", "{\"directory\":null}")); return }
+    folderExecutor.execute {
+      try { invoke.resolve(JSObject().put("json", localFolder.select(uri).toString())) }
+      catch (error: Throwable) { invoke.reject(error.message ?: "目录授权失败，请重新选择") }
+    }
+  }
   @ActivityCallback
   fun backupDirectoryResult(invoke: Invoke, result: ActivityResult) {
     val uri = result.data?.data
@@ -59,6 +74,30 @@ class JavaBridgePlugin(private val hostActivity: Activity) : Plugin(hostActivity
   fun execute(invoke: Invoke) {
     val args = invoke.parseArgs(JavaBridgeArgs::class.java)
     val request = JSONObject(args.payload)
+    if (request.optString("operation") == "localFolder") {
+      when (request.optString("action")) {
+        "pick" -> hostActivity.runOnUiThread {
+          if (folderPending) invoke.reject("目录选择窗口已经打开")
+          else try {
+            folderPending = true
+            startActivityForResult(invoke, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "localFolderResult")
+          } catch (error: Throwable) { folderPending = false; invoke.reject(error.message ?: "无法选择目录") }
+        }
+        "cancel", "close", "closeFile" -> {
+          try { invoke.resolve(JSObject().put("json", localFolder.control(request).toString())) }
+          catch (error: Throwable) { invoke.reject(error.message ?: "无法关闭读取") }
+        }
+        else -> try {
+          val work = localFolder.begin(request)
+          folderExecutor.execute {
+            try { invoke.resolve(JSObject().put("json", localFolder.execute(request, work).toString())) }
+            catch (error: Throwable) { invoke.reject(error.message ?: "目录不可用，请重新授权") }
+            finally { localFolder.finish(request) }
+          }
+        } catch (error: Throwable) { invoke.reject(error.message ?: "无法读取目录") }
+      }
+      return
+    }
     if (request.optString("operation") == "coverNetwork") {
       try { invoke.resolve(JSObject().put("json", JSONObject().put("value", CoverImages.network(hostActivity)).toString())) }
       catch (error: Throwable) { invoke.reject(error.message ?: "Network state unavailable") }
