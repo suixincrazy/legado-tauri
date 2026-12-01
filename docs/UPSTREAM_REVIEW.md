@@ -2,11 +2,15 @@
 
 ## 最新迁移与全域复核
 
+构建 26120104 对照固定官方 `ImportBookActivity.alertImportFileName`、`LocalBook.analyzeNameAuthor`，以及 MD3 `ImportBookContent` 的菜单、`ImportBookScreen` 的编辑确认、`ImportBookViewModel` 的保存与 `LocalBook` 解析。新版提供独立规则偏好，保留 `src` 输入与 `name`/`author` 输出语义，补充公开预览、错误/超时回退和有限额的独立 Worker/VM，不开放书源宿主接口。EPUB 内置书名/作者分别优先；单文件、目录及远程新副本共用规则，原文件与旧书保持。
+
+989 项本地测试、五视口浏览器及 ARMv7 实际配置、三类导入、失败重试、取消预览、重启和六份自身系统 ZIP 已验。CSV 只更新官方导入文件名菜单，以及 MD3 菜单组件和规则编辑所在页面的对应子范围；整页未等价。新版没有新增旧偏好映射或旧格式输出。详见[文件名规则验收](VALIDATION.md#文件名解析规则)。下一完整流程为目录导入时可选创建书架分组；MD3 不存在的对应入口不标为已迁移。
+
 构建 26120103 补齐本地目录选择、递归扫描和确认批量导入。[2026-11-30 全域复核](audit/REVIEW-20261130.md)仍是历史快照，23 个功能域的其他缺项继续保留。
 
 本版对照固定官方 ImportBookActivity/ImportBookViewModel 和 MD3 ImportBookScreen/ImportBookViewModel 的目录导航、扫描、名称筛选、三种排序、选择和入架。新版以临时只读目录会话、稳定相对路径和独立书架副本实现；确认清单、逐项结果、失败重试和取消保持原文与已有数据。原版按目录建组、文件名脚本、保存位置、删除及压缩包等仍保留缺项，不将局部流程标成整页等价。
 
-952 项本地测试、生产构建、五视口浏览器页面及 ARMv7 真实系统目录授权/递归/混合批次/取消/重启/自身 ZIP 已验。浏览器采用页面内生成的公开文件样本，真实目录选择器未验；iOS/ARM64 仅编译和产物核验。详见[目录导入验收](VALIDATION.md#本地目录扫描与批量导入)。下一完整流程为文件名解析规则的配置、预览和实际导入，仍按新版偏好设计。
+952 项本地测试、生产构建、五视口浏览器页面及 ARMv7 真实系统目录授权/递归/混合批次/取消/重启/自身 ZIP 已验。浏览器采用页面内生成的公开文件样本，真实目录选择器未验；iOS/ARM64 仅编译和产物核验。详见[目录导入验收](VALIDATION.md#本地目录扫描与批量导入)。文件名规则已由后续 26120104 独立验收。
 
 26120102 对照固定官方 RemoteBookWebDav.upload/hasRemoteBook/delete、BookInfoActivity 的目标检查与覆盖确认，以及 MD3 BookInfoViewModel.uploadBook 和 RemoteBookWebDav。新版独立服务器与本地副本模型保存可校验原始 TXT/EPUB；详情选择目录/文件名，检查后确认创建或覆盖。创建与覆盖分别使用 If-None-Match 和强 ETag/If-Match，避免确认后发生竞争仍静默覆盖。无可靠版本的服务器拒绝覆盖和删除，不将编辑正文转换成伪原始 EPUB。
 
