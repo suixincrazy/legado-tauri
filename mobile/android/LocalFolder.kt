@@ -14,6 +14,12 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 class LocalFolder(private val context: Context) {
+  fun message(error: Throwable): String = when (error) {
+    is SecurityException -> "目录访问权限已失效，请重新选择目录"
+    is java.io.FileNotFoundException -> "文件或目录不存在，请重新扫描或选择目录"
+    is android.os.OperationCanceledException -> "读取已取消"
+    else -> error.message ?: "目录不可用，请重新授权"
+  }
   private val resolver = context.contentResolver
   private data class Session(val root: Uri, val files: ConcurrentHashMap<String, OpenFile> = ConcurrentHashMap(), @Volatile var closed: Boolean = false)
   private data class Node(val id: String, val name: String, val directory: Boolean, val size: Long, val modified: Long)

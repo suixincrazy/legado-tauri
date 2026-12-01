@@ -50,7 +50,7 @@ class JavaBridgePlugin(private val hostActivity: Activity) : Plugin(hostActivity
     if (result.resultCode != Activity.RESULT_OK || uri == null) { invoke.resolve(JSObject().put("json", "{\"directory\":null}")); return }
     folderExecutor.execute {
       try { invoke.resolve(JSObject().put("json", localFolder.select(uri).toString())) }
-      catch (error: Throwable) { invoke.reject(error.message ?: "目录授权失败，请重新选择") }
+      catch (error: Throwable) { invoke.reject(localFolder.message(error)) }
     }
   }
   @ActivityCallback
@@ -85,13 +85,13 @@ class JavaBridgePlugin(private val hostActivity: Activity) : Plugin(hostActivity
         }
         "cancel", "close", "closeFile" -> {
           try { invoke.resolve(JSObject().put("json", localFolder.control(request).toString())) }
-          catch (error: Throwable) { invoke.reject(error.message ?: "无法关闭读取") }
+          catch (error: Throwable) { invoke.reject(localFolder.message(error)) }
         }
         else -> try {
           val work = localFolder.begin(request)
           folderExecutor.execute {
             try { invoke.resolve(JSObject().put("json", localFolder.execute(request, work).toString())) }
-            catch (error: Throwable) { invoke.reject(error.message ?: "目录不可用，请重新授权") }
+            catch (error: Throwable) { invoke.reject(localFolder.message(error)) }
             finally { localFolder.finish(request) }
           }
         } catch (error: Throwable) { invoke.reject(error.message ?: "无法读取目录") }
