@@ -61,6 +61,7 @@ it('recomputes compositions and counts from its own persisted archive after rest
 
 it('opens a horizontal preview directly and restores vertical and horizontal scroll and focus',async()=>{
   vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}});
+  const createRange=document.createRange.bind(document);vi.spyOn(document,'createRange').mockImplementation(()=>Object.assign(createRange(),{getClientRects:()=>[],getBoundingClientRect:()=>new DOMRect()}));
   await storage.put('settings','reader',{...await storage.settings(),shelfFolderLayout:'horizontal',shelfFolderCoverCount:10,readingRecordEnabled:false,pageMode:'scroll'});
   await render();const main=host.querySelector<HTMLElement>('main')!,row=host.querySelector<HTMLElement>('.shelf-folder-books')!;main.scrollTop=222;row.scrollLeft=92;
   const original=await storage.all('books');await act(async()=>host.querySelector<HTMLButtonElement>('[data-folder-book="Beta"]')!.click());

@@ -141,13 +141,13 @@ export default function App() {
       if (button) button.click();
       else if (menu) setMenu(false);
       else if (tab !== '书架') setTab('书架');
-      else if (prefs.shelfGroupStyle==='folder'&&group!=='全部'&&shelfGroupIds(bookGroups,prefs).includes(group)) returnToFolders();
+      else if (prefs.shelfGroupStyle==='folder'&&group!=='全部'&&shelfGroupIds(bookGroups,prefs,books).includes(group)) returnToFolders();
       else return;
       event.preventDefault();
     };
     window.addEventListener('legado-back', back);
     return () => window.removeEventListener('legado-back', back);
-  }, [menu, tab,group,bookGroups,prefs]);
+  }, [menu, tab,group,bookGroups,prefs,books]);
   useEffect(()=>{
     if(!ready)return;
     const tick=()=>void automaticBackupTick(notify,()=>notify('WebDAV 中发现较新的备份，可在“备份与恢复”中选择恢复')).catch(error=>notify(String(error)));
@@ -240,7 +240,8 @@ export default function App() {
   const selectedBook = books.find(b => b.id === detail) || previewBook;
   const readingBook = books.find(b => b.id === reader);
   const allGroup=bookGroups.find(g=>g.id==='legado-group--1');
-  const shelfGroups=shelfGroupIds(bookGroups,prefs);
+  const shelfGroups=shelfGroupIds(bookGroups,prefs,books);
+  useEffect(()=>{if(group!=='全部'&&!shelfGroups.includes(group))setGroup(prefs.shelfGroupStyle==='folder'||shelfGroups.includes('全部')?'全部':shelfGroups[0]);},[group,shelfGroups,prefs.shelfGroupStyle]);
   const folderRoot=prefs.shelfGroupStyle==='folder'&&(group==='全部'||!shelfGroups.includes(group));
   const currentGroup=folderRoot?'全部':shelfGroups.includes(group)?group:shelfGroups[0];
   const groupName=(id:string)=>(id==='全部'?allGroup:bookGroups.find(g=>g.id===id))?.name||id;
