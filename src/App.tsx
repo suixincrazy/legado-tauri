@@ -56,7 +56,7 @@ import { SourceSettings } from './SourceSettings';
 import { SourceManager } from './SourceManager';
 import { ExplorePage } from './ExplorePage';
 import { Bookshelf, BookshelfSettings } from './Bookshelf';
-import { bookInGroup,booksForShelfUpdate,effectiveShelfSort,isUserBookGroup,sortBooks } from './bookshelf-model';
+import { booksForShelfUpdate,effectiveShelfSort,isUserBookGroup,shelfGroupBooks,shelfGroupIds } from './bookshelf-model';
 import {bindShelfRefresh} from './shelf-refresh';
 import { ThemeSettings } from './ThemeSettings';
 import { cssColor,contrastText,defaultCover,themeColors,readerColors,readerMode } from './theme-model';
@@ -64,7 +64,7 @@ import { sourceGroups } from './source-management';
 import { LegadoIcon } from './LegadoIcon';
 import { Welcome, WelcomeSettings } from './Welcome';
 import { GroupManager, LibraryManager } from './LibraryManager';
-import {GroupCover} from './GroupCover';
+import {ShelfFolders} from './ShelfFolders';
 import { ReplaceManager } from './ReplaceManager';
 import {BackupPage} from './BackupSettings';
 import {RemoteBooks} from './RemoteBooks';
@@ -140,12 +140,13 @@ export default function App() {
       if (button) button.click();
       else if (menu) setMenu(false);
       else if (tab !== '书架') setTab('书架');
+      else if (prefs.shelfGroupStyle==='folder'&&group!=='全部'&&shelfGroupIds(bookGroups,prefs).includes(group)) returnToFolders();
       else return;
       event.preventDefault();
     };
     window.addEventListener('legado-back', back);
     return () => window.removeEventListener('legado-back', back);
-  }, [menu, tab]);
+  }, [menu, tab,group,bookGroups,prefs]);
   useEffect(()=>{
     if(!ready)return;
     const tick=()=>void automaticBackupTick(notify,()=>notify('WebDAV 中发现较新的备份，可在“备份与恢复”中选择恢复')).catch(error=>notify(String(error)));
@@ -238,14 +239,27 @@ export default function App() {
   const selectedBook = books.find(b => b.id === detail) || previewBook;
   const readingBook = books.find(b => b.id === reader);
   const allGroup=bookGroups.find(g=>g.id==='legado-group--1');
-  const shelfGroups=[...(!allGroup||allGroup.show?['全部']:[]),...(prefs.shelfSmartGroups?['未读','在读','已读']:[]),...bookGroups.filter(g=>g.show&&g.id!=='legado-group--1'&&g.id!=='legado-group--100').sort((a,b)=>a.order-b.order).map(g=>g.id)];
-  if(!shelfGroups.length)shelfGroups.push('全部');
-  const currentGroup=shelfGroups.includes(group)?group:shelfGroups[0];
+  const shelfGroups=shelfGroupIds(bookGroups,prefs);
+  const folderRoot=prefs.shelfGroupStyle==='folder'&&(group==='全部'||!shelfGroups.includes(group));
+  const currentGroup=folderRoot?'全部':shelfGroups.includes(group)?group:shelfGroups[0];
   const groupName=(id:string)=>(id==='全部'?allGroup:bookGroups.find(g=>g.id===id))?.name||id;
   const activeShelfGroup=currentGroup==='全部'?allGroup:bookGroups.find(g=>g.id===currentGroup);
   const groupSort=effectiveShelfSort(activeShelfGroup,prefs.shelfSort);
-  const visible=sortBooks(books.filter(b=>bookInGroup(b,currentGroup,bookGroups)&&`${b.name}${b.author}`.toLowerCase().includes(filter.toLowerCase())),groupSort);
+  const visible=shelfGroupBooks(books,currentGroup,bookGroups,prefs,filter);
   const shelfMain=useRef<HTMLElement>(null);
+  const folderOrigin=useRef<{id:string;scroll:number}|null>(null),folderFocus=useRef(false);
+  function openFolder(id:string){folderOrigin.current={id,scroll:shelfMain.current?.scrollTop||0};setGroup(id);if(shelfMain.current)shelfMain.current.scrollTop=0;}
+  function returnToFolders(){folderFocus.current=true;setGroup('全部');}
+  useEffect(()=>{
+    if(!folderRoot||tab!=='书架'||!folderFocus.current)return;
+    folderFocus.current=false;const origin=folderOrigin.current,main=shelfMain.current;
+    if(origin&&main){main.scrollTop=origin.scroll;Array.from(main.querySelectorAll<HTMLButtonElement>('[data-shelf-group]')).find(button=>button.dataset.shelfGroup===origin.id)?.focus({preventScroll:true});}
+  },[folderRoot,tab]);
+  useEffect(()=>{
+    if(prefs.shelfGroupStyle!=='folder'||folderRoot||tab!=='书架'||panel||menu||reader||detail||previewBook)return;
+    const key=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();returnToFolders();}};
+    window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
+  },[prefs.shelfGroupStyle,folderRoot,tab,panel,menu,reader,detail,previewBook]);
   const refreshFromTouch=useEffectEvent(updateBooks);
   useEffect(()=>{
     if(tab==='书架'&&!busy&&activeShelfGroup?.enableRefresh!==false&&shelfMain.current)return bindShelfRefresh(shelfMain.current,refreshFromTouch);
@@ -256,14 +270,14 @@ export default function App() {
   const closePanel = useCallback(() => {setPanel(recordReturn.current?'stats':null);setRecordSearchTitle('');setEditSource(null);}, []);
   return <CoverNetworkContext.Provider value={{onlyWifi:prefs.coverConfig?.onlyWifi===true,connection:coverConnection}}><CoverSettingsContext.Provider value={{...defaultCover,...prefs.coverConfig,night:prefs.dark}}><div className="app" style={{ '--shelf-columns': prefs.shelfColumns } as CSSProperties}>
     <Welcome ready={ready} prefs={prefs} error={ready ? '' : toast} />
-    <header className="toolbar">{tab === '书架' && prefs.shelfGroupStyle==='tabs' ? <div className="shelf-tabs" role="tablist" aria-label="书架分组">{shelfGroups.map(name => <button key={name} role="tab" aria-selected={currentGroup === name} className={currentGroup === name ? 'selected' : ''} onClick={() => setGroup(name)}>{groupName(name)}</button>)}</div> : tab==='发现'?<label className="source-toolbar-search explore-toolbar-search"><input aria-label="搜索发现" placeholder="搜索" value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)}/></label>:<h1>{tab==='书架'&&currentGroup!=='全部'?<button onClick={()=>setGroup('全部')}>{groupName(currentGroup)}</button>:tab}</h1>}<div className="toolbar-actions">{tab==='订阅'&&<IconButton label="文章收藏" onClick={()=>{setMenu(false);setPanel('rssFavorites');}}><Star/></IconButton>}{tab === '书架' && <IconButton label="搜索书籍" onClick={() => { setSearchTarget(null); setExploreUrl(undefined); setPanel('search'); }}><LegadoIcon name="ic_search" /></IconButton>}<IconButton label={tab==='发现'?'发现分组':'更多选项'} onClick={() => tab==='发现'?setExploreGroupsOpen(!exploreGroupsOpen):setMenu(!menu)}><LegadoIcon name={tab==='发现'?'ic_groups':'ic_more_vert'} /></IconButton>{tab==='发现'&&<IconButton label="书源管理" onClick={()=>{setEditSource(null);setPanel('sources');}}><LegadoIcon name="ic_settings"/></IconButton>}</div>{tab==='发现'&&exploreGroupsOpen&&<><button className="source-panel-dismiss" aria-label="关闭发现分组" onClick={()=>setExploreGroupsOpen(false)}/><div className="source-popup">{['',...new Set(sources.flatMap(sourceGroups))].map(name=><button key={name} onClick={()=>{setExploreGroup(name);setExploreGroupsOpen(false);}}>{name||'全部'}</button>)}</div></>}
+    <header className="toolbar">{tab === '书架' && prefs.shelfGroupStyle==='tabs' ? <div className="shelf-tabs" role="tablist" aria-label="书架分组">{shelfGroups.map(name => <button key={name} role="tab" aria-selected={currentGroup === name} className={currentGroup === name ? 'selected' : ''} onClick={() => setGroup(name)}>{groupName(name)}</button>)}</div> : tab==='发现'?<label className="source-toolbar-search explore-toolbar-search"><input aria-label="搜索发现" placeholder="搜索" value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)}/></label>:<h1 className={tab==='书架'&&prefs.shelfGroupStyle==='folder'?'shelf-folder-title':undefined}>{tab==='书架'&&currentGroup!=='全部'?<button className="shelf-folder-back" aria-label="返回书架文件夹" onClick={returnToFolders}><ArrowLeft size={22}/><span>{groupName(currentGroup)}</span></button>:tab}</h1>}<div className="toolbar-actions">{tab==='订阅'&&<IconButton label="文章收藏" onClick={()=>{setMenu(false);setPanel('rssFavorites');}}><Star/></IconButton>}{tab === '书架' && <IconButton label="搜索书籍" onClick={() => { setSearchTarget(null); setExploreUrl(undefined); setPanel('search'); }}><LegadoIcon name="ic_search" /></IconButton>}<IconButton label={tab==='发现'?'发现分组':'更多选项'} onClick={() => tab==='发现'?setExploreGroupsOpen(!exploreGroupsOpen):setMenu(!menu)}><LegadoIcon name={tab==='发现'?'ic_groups':'ic_more_vert'} /></IconButton>{tab==='发现'&&<IconButton label="书源管理" onClick={()=>{setEditSource(null);setPanel('sources');}}><LegadoIcon name="ic_settings"/></IconButton>}</div>{tab==='发现'&&exploreGroupsOpen&&<><button className="source-panel-dismiss" aria-label="关闭发现分组" onClick={()=>setExploreGroupsOpen(false)}/><div className="source-popup">{['',...new Set(sources.flatMap(sourceGroups))].map(name=><button key={name} onClick={()=>{setExploreGroup(name);setExploreGroupsOpen(false);}}>{name||'全部'}</button>)}</div></>}
       {menu && <><button className="menu-dismiss" aria-label="关闭菜单" onClick={() => setMenu(false)} /><div className="overflow-menu">{tab === '书架' ? <><button onClick={() => { setMenu(false); updateBooks(); }}>更新目录</button><button onClick={localImport}>添加本地</button><button onClick={() => { setPanel('localFolder'); setMenu(false); }}>本地目录导入</button><button onClick={() => { setPanel('localZip'); setMenu(false); }}>本地 ZIP 导入</button><button onClick={() => { setPanel('filenameRule'); setMenu(false); }}>文件名解析规则</button><button onClick={() => { setPanel('remoteBooks'); setMenu(false); }}>远程书籍</button><button onClick={() => { setPanel('library'); setMenu(false); }}>书架管理</button><button onClick={() => { setPanel('groups'); setMenu(false); }}>分组管理</button><button onClick={() => { setPanel('layout'); setMenu(false); }}>书架布局</button><button onClick={() => { setPanel('backup'); setMenu(false); }}>导出书架 / 导入书架</button></> : tab === '订阅' ? <><button onClick={() => { setRssAdd(true); setMenu(false); }}>添加订阅</button><button onClick={openRssManager}>订阅源管理</button><button onClick={()=>showHistory()}>阅读历史</button></> : <><button onClick={() => { setPanel('sources'); setMenu(false); }}>书源管理</button><button onClick={() => { setPanel('theme'); setMenu(false); }}>主题设置</button></>}</div></>}
     </header>
     <main ref={shelfMain} className="main-content">
       {tab === '书架' && <>
         {books.length > 0 && prefs.showShelfStatus && <div className="shelf-tools"><span>{visible.length} 本书</span><input aria-label="筛选书架" placeholder="筛选书架" value={filter} onChange={e => setFilter(e.target.value)} /></div>}
-        {prefs.shelfGroupStyle==='folder'&&(group==='全部'||!shelfGroups.includes(group))&&<div className="shelf-folders">{shelfGroups.filter(name=>name!=='全部').map(name=><button key={name} onClick={()=>setGroup(name)}><GroupCover name={groupName(name)} cover={bookGroups.find(item=>item.id===name)?.cover}/><span>{groupName(name)}</span></button>)}</div>}
-        {visible.length ? <Bookshelf books={visible} prefs={prefs} sort={groupSort} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">书架还空着，先去搜索书籍或从发现里添加吧!</div>}
+        {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={prefs} filter={filter} open={openFolder}/>}
+        {visible.length ? <Bookshelf books={visible} prefs={prefs} sort={groupSort} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">{filter?'没有匹配的书籍':currentGroup!=='全部'?'此分组暂无书籍':'书架还空着，先去搜索书籍或从发现里添加吧!'}</div>}
       </>}
       {tab === '发现' && <ExplorePage sources={sources} query={exploreQuery} group={exploreGroup} browse={(source,url)=>{setSearchTarget(source);setExploreUrl(url);setPanel('search');}} login={setSourceSettings} search={source=>{setSearchTarget(source);setExploreUrl(undefined);setPanel('search');}} edit={source=>{setEditSource(source);setPanel('sources');}} save={async source=>{await storage.saveSources([source]);await refresh();}} notify={notify}/>}
       {tab === '订阅' && <div className="rss-page">{rssAdd && <form className="input-row" onSubmit={e => { e.preventDefault(); loadFeed(feedUrl, true); }}><input required type="url" aria-label="订阅地址" placeholder="输入 RSS / Atom 地址" value={feedUrl} onChange={e => setFeedUrl(e.target.value)} /><button className="primary" disabled={!!busy||feedLoading}>添加</button><button type="button" onClick={() => setRssAdd(false)}>取消</button></form>}<RssSourceList feeds={feeds} group={currentRssGroup} groups={enabledFeedGroups} choose={chooseRssGroup} open={loadFeed} busy={!!busy||feedLoading}/>{loadedVisible&&loadedFeed&&<div className="favorite-controls"><strong>{loadedFeed.sourceName}</strong><button onClick={()=>showHistory(loadedFeed)}>本来源历史</button></div>}{loadedVisible&&feedArticles.map((article, index) => <button className="article-row" key={index} onClick={() => openArticle(article)}><h3>{article.title}</h3><p>{article.content.slice(0, 140)}</p></button>)}</div>}

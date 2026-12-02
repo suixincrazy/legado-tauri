@@ -9,6 +9,15 @@ export function groupBookSort(group?:BookGroup):number {
 export function effectiveShelfSort(group:BookGroup|undefined,fallback:Settings['shelfSort']):Settings['shelfSort'] {
   return shelfSortOptions[groupBookSort(group)]?.[0]??fallback;
 }
+export function shelfGroupIds(groups:BookGroup[],prefs:Settings):string[] {
+  const all=groups.find(group=>group.id==='legado-group--1');
+  const ids=[...(!all||all.show?['全部']:[]),...(prefs.shelfSmartGroups?['未读','在读','已读']:[]),...groups.filter(group=>group.show&&group.id!=='legado-group--1'&&group.id!=='legado-group--100').sort((a,b)=>a.order-b.order).map(group=>group.id)];
+  return ids.length?ids:['全部'];
+}
+export function shelfGroupBooks(books:Book[],id:string,groups:BookGroup[],prefs:Settings,filter=''):Book[] {
+  const group=groups.find(group=>group.id===(id==='全部'?'legado-group--1':id)),query=filter.toLowerCase();
+  return sortBooks(books.filter(book=>bookInGroup(book,id,groups)&&`${book.name}${book.author}`.toLowerCase().includes(query)),effectiveShelfSort(group,prefs.shelfSort));
+}
 export function groupOnlyUpdateRead(group?:Pick<BookGroup,'onlyUpdateRead'|'legacy'>):boolean {
   const value=group?.onlyUpdateRead??group?.legacy?.onlyUpdateRead;
   return value===true||value===1;
