@@ -12,6 +12,7 @@ import {sortBooks} from './bookshelf-model';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
 import { DEFAULT_SETTINGS, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
+import {validateGroupCover} from './group-cover';
 import { parseReplaceRules } from './replacement-engine';
 import { parseThemes,dayTheme,nightTheme,defaultCover } from './theme-model';
 import { parseDictRules } from './dictionary';
@@ -491,6 +492,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   if (preferences.dictRules) preferences.dictRules = parseDictRules(JSON.stringify(preferences.dictRules));
   if (preferences.txtTocRules) preferences.txtTocRules = parseTxtRules(JSON.stringify(preferences.txtTocRules));
   if (preferences.bookGroups && (!Array.isArray(preferences.bookGroups) || preferences.bookGroups.some((g: any) => !g || typeof g.id !== 'string' || typeof g.name !== 'string'||g.onlyUpdateRead!==undefined&&typeof g.onlyUpdateRead!=='boolean'||g.bookSort!==undefined&&(!Number.isInteger(g.bookSort)||g.bookSort<-1||g.bookSort>5)))) throw new Error('备份书籍分组损坏');
+  for(const group of preferences.bookGroups||[])validateGroupCover(group.cover);
   const currentSubscriptions=preferences.sourceSubscriptions!==undefined?await sourceSubscriptions():[];
   const transaction = (await db).transaction(['books', 'sources', 'records', 'feeds', 'settings', 'sourceState','rssFavorites','rssHistory'], 'readwrite');
   for (const book of data.books) {
@@ -562,7 +564,11 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
       const current=await transaction.objectStore('settings').get(key)||[];
       for(const theme of value as any[])theme.backgroundImgPath=current.find((item:any)=>item.themeName===theme.themeName&&item.isNightTheme===theme.isNightTheme)?.backgroundImgPath||'';
     }
-    if(key==='backupConfig'){
+    if(key==='bookGroups'&&(ignore.includes('covers')||raw.backupContent?.covers===false)){
+      const current:BookGroup[]=await transaction.objectStore('settings').get(key)||[];
+      const groups=(value as BookGroup[]).map(group=>{const next={...group},old=current.find(item=>item.id===group.id);if(old?.cover!==undefined)next.cover=old.cover;else delete next.cover;return next;});
+      transaction.objectStore('settings').put(groups,key);
+    }else if(key==='backupConfig'){
       const current=await transaction.objectStore('settings').get(key);
       if(current)transaction.objectStore('settings').put({...value as object,localDirectory:current.localDirectory,deviceName:current.deviceName,...(current.username?{url:current.url,username:current.username,password:current.password,directory:current.directory}:{}),autoEnabled:current.autoEnabled},key);
       else transaction.objectStore('settings').put({...value as object,localDirectory:'',autoEnabled:false},key);

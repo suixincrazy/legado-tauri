@@ -1,24 +1,40 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type Book, type BookGroup } from './model';
 import {newBookGroupId} from './legacy-book-groups';
 import { LegadoIcon } from './LegadoIcon';
 import {groupBookSort,groupOnlyUpdateRead,isUserBookGroup,shelfSortOptions} from './bookshelf-model';
+import {GroupCover} from './GroupCover';
+import {prepareGroupCover,validateGroupCover} from './group-cover';
+import {pickFiles} from './files';
+import './group-cover.css';
 
 export function GroupManager({ groups, save }: { groups: BookGroup[]; save: (groups: BookGroup[], removed?: string) => Promise<void> }) {
   const [name, setName] = useState(''), [editing, setEditing] = useState(''), [error, setError] = useState('');
-  const [sort,setSort]=useState(-1),[onlyRead,setOnlyRead]=useState(false);
-  const reset=()=>{setName('');setEditing('');setSort(-1);setOnlyRead(false);setError('');};
-  const run = async (next: BookGroup[], removed?: string) => { try { await save(next, removed); setError(''); } catch (e) { setError(String(e)); } };
-  return <div><form className="group-editor" onSubmit={async e => {
-    e.preventDefault();const value=name.trim();if(!value)return;
+  const [sort,setSort]=useState(-1),[onlyRead,setOnlyRead]=useState(false),[cover,setCover]=useState<string>(),[picking,setPicking]=useState(false),[saving,setSaving]=useState(false);
+  const active=useRef<AbortController|null>(null),savingRef=useRef(false),alive=useRef(true),form=useRef<HTMLFormElement>(null);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;active.current?.abort();active.current=null;};},[]);
+  const cancelImage=()=>{active.current?.abort();active.current=null;setPicking(false);};
+  const reset=()=>{cancelImage();setName('');setEditing('');setSort(-1);setOnlyRead(false);setCover(undefined);setError('');};
+  const chooseCover=async()=>{
+    if(active.current||savingRef.current)return;const controller=new AbortController();active.current=controller;setPicking(true);setError('');
+    try{const files=await pickFiles(['png','jpg','jpeg','webp']);if(active.current!==controller||!files[0])return;const data=await prepareGroupCover(files[0].bytes,controller.signal);if(alive.current&&active.current===controller)setCover(data);}
+    catch(error){if(alive.current&&active.current===controller)setError(error instanceof Error?error.message:String(error));}
+    finally{if(active.current===controller){active.current=null;if(alive.current)setPicking(false);}}
+  };
+  const run = async (next: BookGroup[], removed?: string) => { if(savingRef.current)return;savingRef.current=true;setSaving(true);try { await save(next, removed); if(alive.current)setError(''); } catch (e) { if(alive.current)setError(String(e)); }finally{savingRef.current=false;if(alive.current)setSaving(false);} };
+  const withCover=(group:BookGroup)=>{const next={...group};if(cover===undefined)delete next.cover;else next.cover=cover;return next;};
+  return <div className="group-manager"><form ref={form} className="group-editor" aria-label={editing?'编辑分组':'新建分组'} onSubmit={async e => {
+    e.preventDefault();if(savingRef.current||active.current)return;const value=name.trim();if(!value)return;
     if(groups.some(g=>g.id!==editing&&g.name===value)){setError('分组名称已存在');return;}
-    const next=editing?groups.map(g=>g.id===editing?{...g,name:value,bookSort:sort,onlyUpdateRead:onlyRead}:g):[...groups,{id:newBookGroupId(groups),name:value,order:groups.length,show:true,enableRefresh:true,bookSort:sort,onlyUpdateRead:onlyRead}];
-    try{await save(next);reset();}catch(e){setError(String(e));}
-  }}><input aria-label="分组名称" placeholder="分组名称" value={name} onChange={e=>setName(e.target.value)} required/>
-    <label>书籍排序<select value={sort} onChange={e=>setSort(Number(e.target.value))}><option value={-1}>默认（跟随书架）</option>{shelfSortOptions.map(([key,label],i)=><option key={key} value={i}>{label}</option>)}</select></label>
-    <label><input type="checkbox" checked={onlyRead} onChange={e=>setOnlyRead(e.target.checked)}/>只更新已读</label>
-    <div>{editing&&<button type="button" className="text-button" onClick={reset}>取消</button>}<button className="text-button">{editing?'保存':'新建'}</button></div></form>{error&&<p role="alert">{error}</p>}
-    {groups.map((group,index) => <div className="book-group-row" key={group.id}><button onClick={() => { setEditing(group.id); setName(group.name);setSort(groupBookSort(group));setOnlyRead(groupOnlyUpdateRead(group));setError(''); }}>{group.name}</button><label><input type="checkbox" checked={group.show} onChange={e => run(groups.map(g => g.id === group.id ? { ...g, show:e.target.checked } : g))} />显示</label><label><input type="checkbox" checked={group.enableRefresh} onChange={e => run(groups.map(g => g.id === group.id ? { ...g, enableRefresh:e.target.checked } : g))} />下拉刷新</label><button disabled={index === 0} className="text-button" onClick={() => { const next=[...groups]; [next[index-1],next[index]]=[next[index],next[index-1]]; run(next.map((g,order)=>({...g,order}))); }}>上移</button>{isUserBookGroup(group)&&<button className="text-button" onClick={()=>{if(editing===group.id)reset();void run(groups.filter(g=>g.id!==group.id),group.id);}}>删除</button>}</div>)}
+    if(editing&&!groups.some(g=>g.id===editing)){setError('分组已不存在，请重新选择');return;}
+    const next=editing?groups.map(g=>g.id===editing?withCover({...g,name:value,bookSort:sort,onlyUpdateRead:onlyRead}):g):[...groups,withCover({id:newBookGroupId(groups),name:value,order:groups.length,show:true,enableRefresh:true,bookSort:sort,onlyUpdateRead:onlyRead})];
+    savingRef.current=true;setSaving(true);try{validateGroupCover(cover);await save(next);if(alive.current)reset();}catch(e){if(alive.current)setError(String(e));}finally{savingRef.current=false;if(alive.current)setSaving(false);}
+  }}><input aria-label="分组名称" placeholder="分组名称" value={name} onChange={e=>setName(e.target.value)} disabled={saving} required/>
+    <label>书籍排序<select aria-label="分组书籍排序" value={sort} disabled={saving} onChange={e=>setSort(Number(e.target.value))}><option value={-1}>默认（跟随书架）</option>{shelfSortOptions.map(([key,label],i)=><option key={key} value={i}>{label}</option>)}</select></label>
+    <label><input type="checkbox" checked={onlyRead} disabled={saving} onChange={e=>setOnlyRead(e.target.checked)}/>只更新已读</label>
+    <div className="group-cover-editor"><GroupCover cover={cover} name={name.trim()||'当前分组'}/><div><button type="button" disabled={picking||saving} onClick={()=>void chooseCover()}>{picking?'正在读取封面':'选择封面'}</button><button type="button" disabled={!cover||saving} onClick={()=>{cancelImage();setCover('');setError('');}}>移除封面</button><p>PNG、JPEG 或 WebP，不超过 5 MB，宽和高均不超过 4096 像素。{editing?'选择或移除后点“保存”生效。':'封面随新分组一起保存。'}</p></div></div>
+    <div className="group-editor-actions"><button type="button" className="text-button" disabled={saving} onClick={reset}>取消</button><button className="text-button" disabled={picking||saving}>{saving?'正在保存':editing?'保存':'新建'}</button></div></form>{error&&<p role="alert">{error}</p>}
+    {groups.map((group,index) => <div className="book-group-row" key={group.id}><button aria-label={`编辑分组 ${group.name}`} disabled={saving} onClick={() => { cancelImage();setEditing(group.id);setName(group.name);setSort(groupBookSort(group));setOnlyRead(groupOnlyUpdateRead(group));setCover(group.cover);setError('');form.current?.scrollIntoView?.({block:'start'});form.current?.querySelector('input')?.focus(); }}><GroupCover cover={group.cover} name={group.name}/><span>{group.name}</span></button><label><input type="checkbox" checked={group.show} disabled={saving||picking} onChange={e => run(groups.map(g => g.id === group.id ? { ...g, show:e.target.checked } : g))} />显示</label><label><input type="checkbox" checked={group.enableRefresh} disabled={saving||picking} onChange={e => run(groups.map(g => g.id === group.id ? { ...g, enableRefresh:e.target.checked } : g))} />下拉刷新</label><button disabled={saving||picking||index === 0} className="text-button" onClick={() => { const next=[...groups]; [next[index-1],next[index]]=[next[index],next[index-1]]; run(next.map((g,order)=>({...g,order}))); }}>上移</button>{isUserBookGroup(group)&&<button disabled={saving||picking} className="text-button" onClick={()=>{if(editing===group.id)reset();void run(groups.filter(g=>g.id!==group.id),group.id);}}>删除</button>}</div>)}
   </div>;
 }
 

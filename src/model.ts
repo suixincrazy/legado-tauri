@@ -1,4 +1,4 @@
-export const VERSION = 'legado_app_3.26120204';
+export const VERSION = 'legado_app_3.26120205';
 export function createId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -24,7 +24,7 @@ export type Book = {
   localOrigin?:{directory:string;path:string[];modified:number};
   archiveOrigin?:import('./local-zip-model').ArchiveOrigin;
 };
-export type BookGroup = { id: string; name: string; order: number; show: boolean; enableRefresh: boolean; bookSort?:number; onlyUpdateRead?:boolean; legacy?:Record<string,any> };
+export type BookGroup = { id: string; name: string; order: number; show: boolean; enableRefresh: boolean; bookSort?:number; onlyUpdateRead?:boolean; cover?:string; legacy?:Record<string,any> };
 export type Source = {
   [key: string]: unknown;
   bookSourceUrl: string; bookSourceName: string; bookSourceGroup?: string;

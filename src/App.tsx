@@ -64,6 +64,7 @@ import { sourceGroups } from './source-management';
 import { LegadoIcon } from './LegadoIcon';
 import { Welcome, WelcomeSettings } from './Welcome';
 import { GroupManager, LibraryManager } from './LibraryManager';
+import {GroupCover} from './GroupCover';
 import { ReplaceManager } from './ReplaceManager';
 import {BackupPage} from './BackupSettings';
 import {RemoteBooks} from './RemoteBooks';
@@ -261,7 +262,7 @@ export default function App() {
     <main ref={shelfMain} className="main-content">
       {tab === '书架' && <>
         {books.length > 0 && prefs.showShelfStatus && <div className="shelf-tools"><span>{visible.length} 本书</span><input aria-label="筛选书架" placeholder="筛选书架" value={filter} onChange={e => setFilter(e.target.value)} /></div>}
-        {prefs.shelfGroupStyle==='folder'&&(group==='全部'||!shelfGroups.includes(group))&&<div className="shelf-folders">{shelfGroups.filter(name=>name!=='全部').map(name=><button key={name} onClick={()=>setGroup(name)}><LegadoIcon name="ic_folder_outline" size={40}/><span>{groupName(name)}</span></button>)}</div>}
+        {prefs.shelfGroupStyle==='folder'&&(group==='全部'||!shelfGroups.includes(group))&&<div className="shelf-folders">{shelfGroups.filter(name=>name!=='全部').map(name=><button key={name} onClick={()=>setGroup(name)}><GroupCover name={groupName(name)} cover={bookGroups.find(item=>item.id===name)?.cover}/><span>{groupName(name)}</span></button>)}</div>}
         {visible.length ? <Bookshelf books={visible} prefs={prefs} sort={groupSort} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">书架还空着，先去搜索书籍或从发现里添加吧!</div>}
       </>}
       {tab === '发现' && <ExplorePage sources={sources} query={exploreQuery} group={exploreGroup} browse={(source,url)=>{setSearchTarget(source);setExploreUrl(url);setPanel('search');}} login={setSourceSettings} search={source=>{setSearchTarget(source);setExploreUrl(undefined);setPanel('search');}} edit={source=>{setEditSource(source);setPanel('sources');}} save={async source=>{await storage.saveSources([source]);await refresh();}} notify={notify}/>}

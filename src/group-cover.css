@@ -1,0 +1,22 @@
+.group-cover{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:60px;height:80px;border-radius:4px;background:var(--bottom);color:var(--muted);overflow:hidden}
+.group-cover>img{width:100%;height:100%;object-fit:cover}
+.group-cover-fallback{position:absolute;bottom:0;left:0;right:0;background:var(--bottom);font-size:11px;text-align:center}
+.group-manager .group-editor{padding-bottom:12px;border-bottom:1px solid #8883}
+.group-manager .group-editor>input{min-height:44px}
+.group-manager .group-editor label{min-height:44px;max-width:100%}
+.group-manager .group-editor select{min-height:44px;min-width:0;max-width:100%}
+.group-manager .group-editor button,.group-manager .book-group-row>button,.group-manager .book-group-row>label{min-height:44px}
+.group-manager .group-cover-editor{display:flex;align-items:center;gap:12px;flex-basis:100%;margin:0;min-width:0}
+.group-cover-editor>.group-cover{width:72px;height:96px}
+.group-cover-editor>div{min-width:0;flex:1}
+.group-cover-editor button{padding:6px 12px;color:var(--accent)}
+.group-cover-editor p{font-size:12px;line-height:1.5;color:var(--muted);margin:6px 0;overflow-wrap:anywhere}
+.group-manager .group-editor-actions{display:flex;justify-content:flex-end;gap:12px;flex-basis:100%;margin:0}
+.group-editor-actions button{padding:6px 16px}
+.group-manager .book-group-row{border-bottom:1px solid #8882}
+.group-manager .book-group-row>button:first-child{display:flex;align-items:center;gap:12px;min-width:160px;max-width:100%;overflow-wrap:anywhere}
+.group-manager .book-group-row>button:first-child>span:last-child{min-width:0;flex:1}
+.group-manager .book-group-row .group-cover{width:42px;height:56px}
+.shelf-folders>button{min-width:72px;max-width:140px;min-height:44px;overflow-wrap:anywhere}
+.shelf-folders .group-cover{width:60px;height:80px}
+@media(max-width:420px){.group-manager .group-editor>input{flex-basis:100%}.group-manager .book-group-row>button:first-child{flex-basis:100%}.shelf-folders{gap:16px}}

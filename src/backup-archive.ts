@@ -46,6 +46,7 @@ function omitMedia(value:any,content:BackupContent):any {
 export function selectBackup(raw:any,content:BackupContent) {
   const data=copyBackupData(raw);data.backupContent=content;
   const prefs=data.managerPreferences||{};delete prefs.backupPassword;delete prefs.backupRuntime;delete prefs.backupLog;
+  if(!content.covers&&Array.isArray(prefs.bookGroups))for(const group of prefs.bookGroups)delete group.cover;
   for(const book of data.books){for(const key of ['cover','coverUrl','customCoverUrl'])if(!content.covers){if(key in book)book[key]='';if(book.legacy&&key in book.legacy)book.legacy[key]='';}}
   omitMedia(data.records,content);
   omitMedia(data.settings,content);omitMedia(prefs.themeConfigs,content);
