@@ -790,11 +790,11 @@ md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookItem.kt,291,BookshelfI
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookItem.kt,357,BookGroupCover,26120206 新版四书组合/自定义优先与损坏回退/空组/本数及三布局子范围已实现；预览沿用筛选与置顶/分组排序；进入返回保留筛选滚动焦点；1129本地测试、五视口25检查及ARMv7升级恢复重启/六份自身ZIP通过；MD3角标采用独立本数，横排/沉浸及整组件配置未等价，ARM64/iOS交互待验
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookItem.kt,485,BookGroupItemGrid,26120206 新版四书组合/自定义优先与损坏回退/空组/本数及三布局子范围已实现；预览沿用筛选与置顶/分组排序；进入返回保留筛选滚动焦点；1129本地测试、五视口25检查及ARMv7升级恢复重启/六份自身ZIP通过；MD3角标采用独立本数，横排/沉浸及整组件配置未等价，ARM64/iOS交互待验
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookItem.kt,527,BookGroupItemList,26120206 新版四书组合/自定义优先与损坏回退/空组/本数及三布局子范围已实现；预览沿用筛选与置顶/分组排序；进入返回保留筛选滚动焦点；1129本地测试、五视口25检查及ARMv7升级恢复重启/六份自身ZIP通过；MD3角标采用独立本数，横排/沉浸及整组件配置未等价，ARM64/iOS交互待验
-md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookItem.kt,593,BookGroupItemHorizontalCovers,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookItem.kt,593,BookGroupItemHorizontalCovers,26120207 横排封面/1–10数量/标题进组与封面直读子范围已实现；共用筛选置顶分组排序，返回横纵滚动焦点保持；1142本地测试、五视口20检查、ARMv7升级恢复重启与六份自身ZIP通过；整页装饰/长按/全部配置未等价，ARM64/iOS交互待验
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookItem.kt,710,BookItem,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookItem.kt,1035,PrivateLockedBookItem,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookItem.kt,1109,BookItemIntro,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookshelfConfigSheet.kt,50,BookshelfConfigSheet,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookshelfConfigSheet.kt,50,BookshelfConfigSheet,26120207 横排封面/1–10数量/标题进组与封面直读子范围已实现；共用筛选置顶分组排序，返回横纵滚动焦点保持；1142本地测试、五视口20检查、ARMv7升级恢复重启与六份自身ZIP通过；整页装饰/长按/全部配置未等价，ARM64/iOS交互待验
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookshelfConfigSheet.kt,749,BookshelfTagContentDialog,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookshelfScreen.kt,185,BookshelfRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookshelfScreen.kt,241,BookshelfScreen,未逐页验收
