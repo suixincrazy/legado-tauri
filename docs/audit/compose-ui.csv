@@ -147,7 +147,7 @@ md3,app/src/main/java/io/legado/app/ui/book/group/GroupEditSheet.kt,335,groupDel
 md3,app/src/main/java/io/legado/app/ui/book/group/GroupEditSheet.kt,343,GroupDeleteConfirmDialog,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/group/GroupEditSheet.kt,375,groupResetCoverAction,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,83,ImportBookContent,26120104 文件名规则菜单入口子范围；浏览器五视口和 ARMv7 实际入口已验；整页未等价
-md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,227,ImportBookRouteScreen,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,227,ImportBookRouteScreen,26120202 ZIP成员列表与确认导入子范围已验；筛选/多选/有界解压/CRC/重试/取消继续/自身ZIP；1039测试及五视口和ARMv7实际系统ZIP/重启/六份ZIP；未标整页等价，其他平台未验
 md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,326,ImportBookScreen,26120103 目录扫描/筛选排序/多选确认/逐项结果重试取消；ARMv7 实际目录及浏览器页面样本已验，浏览器真实选择器未验；仅对应子范围，整页未等价；26120104 增补文件名规则编辑/保存/取消/清空/预览及实际导入/自身ZIP；不含其他未实现操作
 md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,418,ImportPathNavigationBar,26120103 根目录与上级导航，任意中间层面包屑未等价；ARMv7 实际目录及浏览器页面样本已验，浏览器真实选择器未验；仅对应子范围，整页未等价
 md3,app/src/main/java/io/legado/app/ui/book/import/local/ImportBookScreen.kt,481,ImportBookItem,26120103 相对路径/元数据/同名提示/选择与独立副本导入；ARMv7 实际目录及浏览器页面样本已验，浏览器真实选择器未验；仅对应子范围，整页未等价

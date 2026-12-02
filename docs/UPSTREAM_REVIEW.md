@@ -2,9 +2,13 @@
 
 ## 最新迁移与全域复核
 
+构建 26120202 对照固定官方 `BaseImportBookActivity.onArchiveFileClick`、`ArchiveUtils`、`LocalBook.importArchiveFile`，以及 MD3 `ImportBookRouteScreen` 的成员列表/确认效果与 ViewModel 对应处理。上游按文件名寻找已有书并选择单成员，新版使用筛选、多选、独立确认及新的书架副本，已有书、进度和源 ZIP 保持；成功副本保存原始成员和归档来源。路径、大小、结构与 CRC 在有界 Worker 中校验，取消终止解压，失败重试和继续不重复已完成项。
+
+1039 项测试、五视口 ZIP 页面及 ARMv7 实际系统选择、在途取消、升级、重启和六份自身 ZIP 已验。大成员自身备份/恢复及原始文件校验减少内存复制，保留既有内容筛选与加密行为。CSV 仅补官方 `activity_import_book.xml` 和 MD3 `ImportBookRouteScreen` 的 ZIP 成员子范围，保留目录分组等历史结论；整个页面及其他平台仍未等价。[本地 ZIP 验收](VALIDATION.md#本地-zip-成员导入)。下一完整流程为远程 ZIP 下载、成员选择与新副本导入；RAR/7z、后台队列及媒体阅读器独立保留。
+
 构建 26120201 对照固定官方 `ImportBookActivity.onClickSelectBarMainAction/alertDirectoryGroup` 和 `ImportBookViewModel.addToBookshelf`：当前非递归目录至少两项时，询问是否按目录建组，默认不勾选，仅成功书籍入组。新版将选项放在批次确认页，允许修改名称，同名须更名或取消分组；首个成功副本与新组同事务提交，重试和继续复用本批次组。新版随机标识不继承旧位掩码容量限制；目标组被删除/改名或发生竞争时明确失败，已有书及源文件保持。
 
-固定 MD3 的本地导入页和 ViewModel 未发现对应建组入口，因此只更新官方 `activity_import_book` 主操作的这个子范围，不把整页或 MD3 标为等价。1011 项测试、五视口浏览器及 ARMv7 真实目录、取消/重试、升级、重启和六份自身 ZIP 已验。[目录分组验收](VALIDATION.md#目录导入分组)。下一完整流程为本地 ZIP 成员列表、选择与导入；RAR/7z、其他格式和后台能力继续独立保留。
+固定 MD3 的本地导入页和 ViewModel 未发现对应建组入口，因此只更新官方 `activity_import_book` 主操作的这个子范围，不把整页或 MD3 标为等价。1011 项测试、五视口浏览器及 ARMv7 真实目录、取消/重试、升级、重启和六份自身 ZIP 已验。[目录分组验收](VALIDATION.md#目录导入分组)。本地 ZIP 成员子流程已由后续 26120202 完成；RAR/7z、其他格式和后台能力继续独立保留。
 
 构建 26120104 对照固定官方 `ImportBookActivity.alertImportFileName`、`LocalBook.analyzeNameAuthor`，以及 MD3 `ImportBookContent` 的菜单、`ImportBookScreen` 的编辑确认、`ImportBookViewModel` 的保存与 `LocalBook` 解析。新版提供独立规则偏好，保留 `src` 输入与 `name`/`author` 输出语义，补充公开预览、错误/超时回退和有限额的独立 Worker/VM，不开放书源宿主接口。EPUB 内置书名/作者分别优先；单文件、目录及远程新副本共用规则，原文件与旧书保持。
 
