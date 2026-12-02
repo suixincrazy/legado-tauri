@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Download,Trash2} from 'lucide-react';
+import {isTauri} from '@tauri-apps/api/core';
 import {Modal,IconButton} from './ui';
 import {saveFile} from './files';
 import {remoteBookLog,remoteBookLogIssue,subscribeRemoteBookLog,clearRemoteBookLog,remoteBookLogText,remoteLogOperations,remoteLogStatuses,type RemoteBookLogEntry,type RemoteLogStatus} from './remote-book-log';
@@ -16,7 +17,7 @@ export function RemoteBookLog({close}:{close:()=>void}){
   },[]);
   const text=query.trim().toLocaleLowerCase(),visible=rows.filter(row=>(status==='all'||row.status===status)&&(!text||[row.server,row.target,row.detail,remoteLogOperations[row.operation]].join(' ').toLocaleLowerCase().includes(text)));
   const run=async(work:()=>Promise<void>)=>{if(active.current)return;active.current=true;setBusy(true);setError('');setNotice('');try{await work();}catch{if(alive.current)setError('操作失败，日志未清空；请检查存储空间后重试');}finally{active.current=false;if(alive.current)setBusy(false);}};
-  const exportLogs=()=>run(async()=>{const snapshot=[...visible];try{const saved=await saveFile('remote-book-log.txt',remoteBookLogText(snapshot));if(alive.current)setNotice(saved?`已导出 ${snapshot.length} 条日志`:'已取消导出，日志保持不变');}catch{if(alive.current)setError('导出失败，请重新选择保存位置后重试');}});
+  const exportLogs=()=>run(async()=>{const snapshot=[...visible];try{const saved=await saveFile('remote-book-log.txt',remoteBookLogText(snapshot));if(alive.current)setNotice(saved?isTauri()?`已导出 ${snapshot.length} 条日志`:`已发起导出 ${snapshot.length} 条日志，请在浏览器下载列表确认保存`:'已取消导出，日志保持不变');}catch{if(alive.current)setError('导出失败，请重新选择保存位置后重试');}});
   return <Modal title="远程书籍日志" close={()=>{if(!active.current)close();}} bodyClassName="remote-log-body" actions={<><IconButton label="导出当前日志" disabled={busy||!visible.length} onClick={()=>void exportLogs()}><Download/></IconButton><IconButton label="清空远程书籍日志" disabled={busy||!rows.length} onClick={()=>setConfirm(true)}><Trash2/></IconButton></>}>
     <p className="remote-log-note">仅保留本机最近 200 条结果，重启后保留，不随书库备份或恢复。</p>
     <div className="remote-filter"><input aria-label="筛选操作日志" placeholder="筛选服务器、文件或操作" value={query} onChange={event=>setQuery(event.target.value)}/><select aria-label="日志结果筛选" value={status} onChange={event=>setStatus(event.target.value as typeof status)}><option value="all">全部结果</option>{Object.entries(remoteLogStatuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></div>

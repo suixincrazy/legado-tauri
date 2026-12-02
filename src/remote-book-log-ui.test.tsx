@@ -34,7 +34,7 @@ it('shows a help persistence failure and permits retry without claiming acknowle
 it('updates a live list, filters results, opens detail and exports the selected snapshot',async()=>{
   await logs();await act(async()=>{await recordRemoteBookEvent('directory','success',server,'Folder','读取 2 项');await recordRemoteBookEvent('import','error',server,'Fail.txt','',new Error('HTTP 503'));});await flush();expect(host.querySelectorAll('.remote-log-list button')).toHaveLength(2);
   await change('[aria-label="日志结果筛选"]','error');expect(host.querySelectorAll('.remote-log-list button')).toHaveLength(1);await act(async()=>host.querySelector<HTMLButtonElement>('.remote-log-list button')!.click());expect(host.textContent).toContain('HTTP 503');await escape();expect(host.querySelector('[aria-label="操作日志详情"]')).toBeNull();
-  await click('导出当前日志');expect(saveFile).toHaveBeenCalledOnce();expect(vi.mocked(saveFile).mock.lastCall![1]).toContain('Fail.txt');expect(vi.mocked(saveFile).mock.lastCall![1]).not.toContain('Folder');expect(host.textContent).toContain('已导出 1 条');
+  await click('导出当前日志');expect(saveFile).toHaveBeenCalledOnce();expect(vi.mocked(saveFile).mock.lastCall![1]).toContain('Fail.txt');expect(vi.mocked(saveFile).mock.lastCall![1]).not.toContain('Folder');expect(host.textContent).toContain('已发起导出 1 条');expect(host.textContent).toContain('浏览器下载列表确认保存');
   await change('[aria-label="筛选操作日志"]','no match');expect(host.textContent).toContain('没有匹配的日志');expect(button('导出当前日志').disabled).toBe(true);
 });
 it('cancels clear without writes and confirms clearing all rows even under a filter',async()=>{
