@@ -99,3 +99,5 @@
 .group-editor{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}.group-editor>input{flex:1 1 140px;min-width:0}.group-editor label{display:flex;align-items:center;gap:8px}.group-editor>div{margin-inline-start:auto}
 
 .book[draggable=true]{position:relative}.bookshelf.list .book[draggable=true]{padding-right:48px}.shelf-reorder{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;color:var(--muted);touch-action:none;user-select:none;cursor:grab}.shelf-reorder:active{color:var(--accent);cursor:grabbing}.bookshelf.grid .shelf-reorder{left:0;right:auto;top:0;transform:none;background:var(--bottom)}
+
+.shelf-book-type{position:absolute;bottom:0;left:0;max-width:100%;padding:1px 3px;border-radius:0 3px 0 4px;background:#000b;color:#fff;font-size:10px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}.grid.shelf-name-overlay .shelf-book-type{top:0;bottom:auto}.bookshelf-config .shelf-type-option{min-height:44px}

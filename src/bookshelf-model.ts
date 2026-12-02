@@ -2,6 +2,9 @@ import {smartGroup,type Book,type BookGroup,type Settings} from './model';
 import {originalReadConfig} from './toc-config';
 
 export const shelfSortOptions=[['recent','最近阅读'],['updated','更新时间'],['name','书名'],['manual','手动排序'],['combined','综合排序'],['author','作者']] as const;
+export function shelfBookType(book:Pick<Book,'kind'>):string {
+  return book.kind==='txt'?'TXT':book.kind==='epub'?'EPUB':book.kind==='online'?'在线':'';
+}
 export function folderCoverCount(prefs:Pick<Settings,'shelfFolderCoverCount'>):number {
   const count=prefs.shelfFolderCoverCount;
   return typeof count==='number'&&Number.isInteger(count)&&count>=1&&count<=10?count:4;
