@@ -2,9 +2,13 @@
 
 ## 最新迁移与全域复核
 
+构建 26120206 对照固定官方 style2 `BooksAdapterGrid`、`BooksAdapterList`、`BookshelfGroupItem` 和三个分组布局，以及 MD3 `BookGroupCover`、`BookGroupItemGrid/List`。新版实现自定义图片优先、按当前筛选与分组排序的前四书组合、空组、本数和列表/紧凑/网格入口，进入和返回保留筛选、滚动与焦点。MD3 的封面角标在新版采用独立可读本数；横排封面、沉浸模式和全部装饰配置没有迁移，不标整个组件等价。
+
+22 项新增回归、1129 项本地测试、五视口 25 次检查与真实键盘、ARMv7 升级/六份系统 ZIP/重启通过。组合图由现有新版数据计算，不新增旧格式输出或映射。CSV 仅更新三个布局及三个 Compose 组件的本轮子范围。[验收](VALIDATION.md#文件夹组合封面与计数)。私密组、标签规则和后台更新仍独立保留。
+
 构建 26120205 对照固定官方 `GroupEditDialog`、`BookGroup` 和 `dialog_book_group_edit`，以及 MD3 `GroupEditSheet`、`groupResetCoverAction`、`BookGroupCover` 和 `GroupManageSheet`。官方选择与移除只修改草稿，确认后写入；固定 MD3 对已有组的重置通过 `clearCover` 立即保存，新组仅清草稿。新版明确采用选择/移除后确认保存，不能声称两种上游行为完全等价。
 
-新版以本地 data URL 保留原图，限定 PNG/JPEG/WebP、5 MiB 和 4096 像素，实际解码、错误回退、取消隔离及失败草稿保留已验证。自有完整备份包含图片，排除或忽略封面恢复按分组 ID 保留本机图片。1107 项本地测试、五视口 25 次布局、键盘/长列表、ARMv7 系统选择与十份 ZIP 验收通过。CSV 只补分组编辑、重置及自定义分组图片显示子范围；默认四书组合封面、完整文件夹布局、私密组和标签规则仍未等价。[验收](VALIDATION.md#分组封面与文件夹显示)。下一完整范围为文件夹默认组合封面与计数布局。
+新版以本地 data URL 保留原图，限定 PNG/JPEG/WebP、5 MiB 和 4096 像素，实际解码、错误回退、取消隔离及失败草稿保留已验证。自有完整备份包含图片，排除或忽略封面恢复按分组 ID 保留本机图片。1107 项本地测试、五视口 25 次布局、键盘/长列表、ARMv7 系统选择与十份 ZIP 验收通过。CSV 只补分组编辑、重置及自定义分组图片显示子范围；默认四书组合封面、完整文件夹布局、私密组和标签规则仍未等价。[验收](VALIDATION.md#分组封面与文件夹显示)。文件夹默认组合封面与计数由后续 26120206 补齐。
 
 构建 26120204 对照固定官方 `RemoteBookActivity` 的 `menu_help/menu_log`、`webDavBookHelp.md`、`AppLog` 和 `AppLogDialog`。官方对话框提供实时列表、详情、确认清空和导出，远程帮助具有首次显示记忆。固定 MD3 `RemoteBookViewModel` 写入共享 `AppLog`；`AppLogSheet` 只在打开时加载列表，提供详情和直接清空，没有清空确认、导出或实时订阅，固定 `RemoteBookScreen` 也没有相同的帮助/日志菜单。这些差异已按固定源码核对，不把 MD3 功能扩大描述。
 

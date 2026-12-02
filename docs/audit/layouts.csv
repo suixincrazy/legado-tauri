@@ -145,11 +145,11 @@ legado,app/src/main/res/layout/item_book_source.xml,androidx.constraintlayout.wi
 legado,app/src/main/res/layout/item_bookmark.xml,androidx.cardview.widget.CardView,5,26112704 含未入架书签列表和编辑器;手机和平板浏览器及ARMv7原生通过;ARM64/iOS待验收
 legado,app/src/main/res/layout/item_bookshelf_grid.xml,androidx.constraintlayout.widget.ConstraintLayout,9,未逐页验收
 legado,app/src/main/res/layout/item_bookshelf_grid2.xml,androidx.constraintlayout.widget.ConstraintLayout,9,未逐页验收
-legado,app/src/main/res/layout/item_bookshelf_grid_group.xml,androidx.constraintlayout.widget.ConstraintLayout,8,未逐页验收
-legado,app/src/main/res/layout/item_bookshelf_grid_group2.xml,androidx.constraintlayout.widget.ConstraintLayout,8,未逐页验收
+legado,app/src/main/res/layout/item_bookshelf_grid_group.xml,androidx.constraintlayout.widget.ConstraintLayout,8,26120206 新版四书组合/自定义优先与损坏回退/空组/本数及三布局子范围已实现；预览沿用筛选与置顶/分组排序；进入返回保留筛选滚动焦点；1129本地测试、五视口25检查及ARMv7升级恢复重启/六份自身ZIP通过；MD3角标采用独立本数，横排/沉浸及整组件配置未等价，ARM64/iOS交互待验
+legado,app/src/main/res/layout/item_bookshelf_grid_group2.xml,androidx.constraintlayout.widget.ConstraintLayout,8,26120206 新版四书组合/自定义优先与损坏回退/空组/本数及三布局子范围已实现；预览沿用筛选与置顶/分组排序；进入返回保留筛选滚动焦点；1129本地测试、五视口25检查及ARMv7升级恢复重启/六份自身ZIP通过；MD3角标采用独立本数，横排/沉浸及整组件配置未等价，ARM64/iOS交互待验
 legado,app/src/main/res/layout/item_bookshelf_list.xml,androidx.constraintlayout.widget.ConstraintLayout,16,未逐页验收
 legado,app/src/main/res/layout/item_bookshelf_list2.xml,androidx.constraintlayout.widget.ConstraintLayout,16,未逐页验收
-legado,app/src/main/res/layout/item_bookshelf_list_group.xml,androidx.constraintlayout.widget.ConstraintLayout,13,未逐页验收
+legado,app/src/main/res/layout/item_bookshelf_list_group.xml,androidx.constraintlayout.widget.ConstraintLayout,13,26120206 新版四书组合/自定义优先与损坏回退/空组/本数及三布局子范围已实现；预览沿用筛选与置顶/分组排序；进入返回保留筛选滚动焦点；1129本地测试、五视口25检查及ARMv7升级恢复重启/六份自身ZIP通过；MD3角标采用独立本数，横排/沉浸及整组件配置未等价，ARM64/iOS交互待验
 legado,app/src/main/res/layout/item_bottom_bar_skin.xml,FrameLayout,5,未逐页验收
 legado,app/src/main/res/layout/item_bottom_bar_skin_assign_row.xml,LinearLayout,10,未逐页验收
 legado,app/src/main/res/layout/item_bottom_bar_skin_palette.xml,FrameLayout,2,未逐页验收
