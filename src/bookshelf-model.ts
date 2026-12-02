@@ -20,7 +20,7 @@ export function shelfGroupIds(groups:BookGroup[],prefs:Settings):string[] {
 }
 export function shelfGroupBooks(books:Book[],id:string,groups:BookGroup[],prefs:Settings,filter=''):Book[] {
   const group=groups.find(group=>group.id===(id==='全部'?'legado-group--1':id)),query=filter.toLowerCase();
-  return sortBooks(books.filter(book=>bookInGroup(book,id,groups)&&`${book.name}${book.author}`.toLowerCase().includes(query)),effectiveShelfSort(group,prefs.shelfSort));
+  return sortBooks(books.filter(book=>bookInGroup(book,id,groups)&&`${book.name}${book.author}`.toLowerCase().includes(query)),effectiveShelfSort(group,prefs.shelfSort),prefs.shelfSortDirection);
 }
 export function groupOnlyUpdateRead(group?:Pick<BookGroup,'onlyUpdateRead'|'legacy'>):boolean {
   const value=group?.onlyUpdateRead??group?.legacy?.onlyUpdateRead;
@@ -86,17 +86,23 @@ export function bookInGroup(book:Book,selected:string,groups:BookGroup[]):boolea
   }
 }
 
-export function sortBooks(books:Book[],sort:Settings['shelfSort']):Book[] {
+export function shelfSortDirection(sort:Settings['shelfSort'],direction:Settings['shelfSortDirection']):'asc'|'desc' {
+  return direction==='asc'||direction==='desc'?direction:['name','author','manual'].includes(sort)?'asc':'desc';
+}
+export function sortBooks(books:Book[],sort:Settings['shelfSort'],direction?:Settings['shelfSortDirection']):Book[] {
+  const sign=shelfSortDirection(sort,direction)==='asc'?1:-1;
   return [...books].sort((a,b)=>{
     const pinned=Number(!!b.pinned)-Number(!!a.pinned);if(pinned)return pinned;
+    let value:number;
     switch(sort) {
-      case 'updated':return (b.latestChapterTime||0)-(a.latestChapterTime||0);
-      case 'name':return a.name.localeCompare(b.name,'zh-CN',{numeric:true});
-      case 'author':return a.author.localeCompare(b.author,'zh-CN',{numeric:true});
-      case 'manual':return (a.order??a.added)-(b.order??b.added);
-      case 'combined':return Math.max(b.latestChapterTime||0,b.lastRead)-Math.max(a.latestChapterTime||0,a.lastRead);
-      default:return b.lastRead-a.lastRead||b.added-a.added;
+      case 'updated':value=(a.latestChapterTime||0)-(b.latestChapterTime||0);break;
+      case 'name':value=a.name.localeCompare(b.name,'zh-CN',{numeric:true});break;
+      case 'author':value=a.author.localeCompare(b.author,'zh-CN',{numeric:true});break;
+      case 'manual':value=(a.order??a.added)-(b.order??b.added);break;
+      case 'combined':value=Math.max(a.latestChapterTime||0,a.lastRead)-Math.max(b.latestChapterTime||0,b.lastRead);break;
+      default:value=a.lastRead-b.lastRead||a.added-b.added;
     }
+    return sign*value;
   });
 }
 export function unreadChapters(book:Book):number {return book.finished?0:Math.max(0,book.chapters.length-book.chapter-1);}

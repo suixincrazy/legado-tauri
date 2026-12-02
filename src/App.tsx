@@ -266,7 +266,7 @@ export default function App() {
     if(tab==='书架'&&!busy&&activeShelfGroup?.enableRefresh!==false&&shelfMain.current)return bindShelfRefresh(shelfMain.current,refreshFromTouch);
   },[tab,busy,currentGroup,activeShelfGroup?.enableRefresh]);
   const assignableGroups=bookGroups.filter(isUserBookGroup);
-  const reorderBooks=(from:string,to:string)=>task('保存排序',async()=>{if(groupSort!=='manual'||from===to)return;const list=[...visible],index=list.findIndex(book=>book.id===from),target=list.findIndex(book=>book.id===to);if(index<0||target<0||!!list[index].pinned!==!!list[target].pinned)return;const [moved]=list.splice(index,1);list.splice(target,0,moved);const changed=await storage.saveShelfOrder(list.map(b=>b.id));setBooks(old=>old.map(b=>changed.has(b.id)?{...b,order:changed.get(b.id)}:b));});
+  const reorderBooks=(from:string,to:string)=>task('保存排序',async()=>{if(groupSort!=='manual'||from===to)return;const list=[...visible],index=list.findIndex(book=>book.id===from),target=list.findIndex(book=>book.id===to);if(index<0||target<0||!!list[index].pinned!==!!list[target].pinned)return;const [moved]=list.splice(index,1);list.splice(target,0,moved);const changed=await storage.saveShelfOrder(list.map(b=>b.id),prefs.shelfSortDirection);setBooks(old=>old.map(b=>changed.has(b.id)?{...b,order:changed.get(b.id)}:b));});
 
   const closeReader=async()=>{
     await refresh();setReader(null);if(recordReturn.current)closePanel();

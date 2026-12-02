@@ -8,7 +8,7 @@ import {validateRssHistory} from './rss-history';
 import {inFeedScope,sortFeeds,type FeedScope,type FeedBatchAction} from './rss-management';
 import {validateFeedDocument} from './rss-transfer';
 import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type FeedArticle,type RssFavorite} from './rss-favorites';
-import {sortBooks} from './bookshelf-model';
+import {sortBooks,shelfSortDirection} from './bookshelf-model';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
 import { DEFAULT_SETTINGS, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
@@ -249,10 +249,11 @@ export async function removeRssFavorites(target:FavoriteRemoval){
 export async function all<T>(store: string): Promise<T[]> { return (await db).getAll(store); }
 export async function put(store: string, key: string, value: unknown) { return (await db).put(store, value, key); }
 export async function remove(store: string, key: string) { return (await db).delete(store, key); }
-export async function saveShelfOrder(orderedIds:string[]) {
+export async function saveShelfOrder(orderedIds:string[],direction?:Settings['shelfSortDirection']) {
   const tx=(await db).transaction('books','readwrite'),store=tx.objectStore('books');
   const books=sortBooks(await store.getAll(),'manual'),byId=new Map(books.map(book=>[book.id,book]));
-  const ids=[...new Set(orderedIds)].filter(id=>byId.has(id)),selected=new Set(ids);
+  const requested=[...new Set(orderedIds)].filter(id=>byId.has(id));
+  const ids=[true,false].flatMap(pinned=>{const part=requested.filter(id=>!!byId.get(id)!.pinned===pinned);return shelfSortDirection('manual',direction)==='desc'?part.reverse():part;}),selected=new Set(ids);
   const changed=new Map<string,number>();let next=0;
   const merged=books.map(book=>selected.has(book.id)?byId.get(ids[next++])!:book);
   if(merged.some((b,i)=>b.id!==books[i].id)){
