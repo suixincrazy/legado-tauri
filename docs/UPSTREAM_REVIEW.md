@@ -2,9 +2,13 @@
 
 ## 最新迁移与全域复核
 
+构建 26120203 对照固定官方 `RemoteBookActivity.startRead`、`RemoteBookViewModel`、`RemoteBookWebDav`，以及 MD3 `RemoteBookRouteScreen` 的下载确认、`ShowArchiveEntries`、`ImportArchiveConfirmed` 和对应 ViewModel。上游下载缺失包后按成员选择，新版先独立确认并有界下载，再复用成员多选、新副本确认和结果；保留已有书库、原始成员与归档来源，凭据不进入书籍来源。
+
+50 MiB 下载限额、请求级进度/取消/重试和迟到隔离贯通浏览器流与原生 Rust；下载后复用有界 ZIP 解压及自身备份。1067 项本地测试、5 项 Rust 网络测试、五种浏览器视口和 ARMv7 实际网络/解压取消/升级/重启/六份系统 ZIP 已验。CSV 只补官方共用 `activity_import_book.xml`，以及 MD3 `RemoteBookRouteScreen` 和 `RemoteBookItem` 的远程 ZIP 子范围，整页及其他平台未标等价。[验收](VALIDATION.md#远程-zip-下载与成员导入)。下一完整流程为远程书籍使用帮助、操作日志查看/筛选/清空/导出及持久化；后台队列和其他格式独立保留。
+
 构建 26120202 对照固定官方 `BaseImportBookActivity.onArchiveFileClick`、`ArchiveUtils`、`LocalBook.importArchiveFile`，以及 MD3 `ImportBookRouteScreen` 的成员列表/确认效果与 ViewModel 对应处理。上游按文件名寻找已有书并选择单成员，新版使用筛选、多选、独立确认及新的书架副本，已有书、进度和源 ZIP 保持；成功副本保存原始成员和归档来源。路径、大小、结构与 CRC 在有界 Worker 中校验，取消终止解压，失败重试和继续不重复已完成项。
 
-1039 项测试、五视口 ZIP 页面及 ARMv7 实际系统选择、在途取消、升级、重启和六份自身 ZIP 已验。大成员自身备份/恢复及原始文件校验减少内存复制，保留既有内容筛选与加密行为。CSV 仅补官方 `activity_import_book.xml` 和 MD3 `ImportBookRouteScreen` 的 ZIP 成员子范围，保留目录分组等历史结论；整个页面及其他平台仍未等价。[本地 ZIP 验收](VALIDATION.md#本地-zip-成员导入)。下一完整流程为远程 ZIP 下载、成员选择与新副本导入；RAR/7z、后台队列及媒体阅读器独立保留。
+1039 项测试、五视口 ZIP 页面及 ARMv7 实际系统选择、在途取消、升级、重启和六份自身 ZIP 已验。大成员自身备份/恢复及原始文件校验减少内存复制，保留既有内容筛选与加密行为。CSV 仅补官方 `activity_import_book.xml` 和 MD3 `ImportBookRouteScreen` 的 ZIP 成员子范围，保留目录分组等历史结论；整个页面及其他平台仍未等价。[本地 ZIP 验收](VALIDATION.md#本地-zip-成员导入)。远程 ZIP 下载及成员导入已由后续 26120203 完成；RAR/7z、后台队列及媒体阅读器独立保留。
 
 构建 26120201 对照固定官方 `ImportBookActivity.onClickSelectBarMainAction/alertDirectoryGroup` 和 `ImportBookViewModel.addToBookshelf`：当前非递归目录至少两项时，询问是否按目录建组，默认不勾选，仅成功书籍入组。新版将选项放在批次确认页，允许修改名称，同名须更名或取消分组；首个成功副本与新组同事务提交，重试和继续复用本批次组。新版随机标识不继承旧位掩码容量限制；目标组被删除/改名或发生竞争时明确失败，已有书及源文件保持。
 
