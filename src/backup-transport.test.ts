@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import {beforeEach,expect,it,vi} from 'vitest';
 import {davRequest,pickLegacyBackupFiles} from './backup-transport';
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
-vi.mock('@tauri-apps/api/core',()=>({isTauri:()=>true,invoke:bridge.call}));
+vi.mock('@tauri-apps/api/core',()=>({isTauri:()=>true,invoke:bridge.call,Channel:class {constructor(public onmessage:(value:unknown)=>void){}}}));
 beforeEach(()=>{bridge.call.mockReset();});
 it('stages binary uploads in bounded messages and removes the temporary file on HTTP failure',async()=>{
   bridge.call.mockImplementation(async(_name,{request})=>({status:request.operation==='request'?507:200,body:'',size:0}));
@@ -53,4 +53,20 @@ it('aborts before a native request starts and never reads a result arriving afte
   const controller=new AbortController();bridge.call.mockImplementation(async(_name,{request})=>{if(request.operation==='request')controller.abort();return{status:200,body:'',size:100};});
   await expect(davRequest({url:'https://dav.example.test/backup.zip',method:'GET',headers:{},signal:controller.signal})).rejects.toMatchObject({name:'AbortError'});
   const operations=bridge.call.mock.calls.map(([,value])=>value.request.operation);expect(operations).not.toContain('read');expect(operations.at(-1)).toBe('discard');
+});
+it('sends a serializable per-request progress channel and ignores messages after completion',async()=>{
+  let channel!:{onmessage:(value:unknown)=>void};const progress=vi.fn(),signal=new AbortController().signal;
+  bridge.call.mockImplementation(async(_name,{request})=>{
+    if(request.operation==='request'){channel=request.onProgress;channel.onmessage({received:2,total:2});return{status:200,body:'',size:2};}
+    return{status:200,body:request.operation==='read'?'504b':'',size:2};
+  });
+  expect((await davRequest({url:'https://dav.test/a.zip',method:'GET',headers:{},signal,maxBytes:50,onProgress:progress})).bytes).toEqual(new Uint8Array([80,75]));
+  const request=bridge.call.mock.calls.find(([,args])=>args.request.operation==='request')![1].request;
+  expect(request.signal).toBeUndefined();expect(request.maxBytes).toBe(50);expect(typeof request.onProgress).toBe('object');expect(progress).toHaveBeenCalledOnce();
+  channel.onmessage({received:999,total:999});expect(progress).toHaveBeenCalledOnce();
+});
+it.each([{status:200,size:51},{status:206,size:2},{status:200,size:-1}])('rejects oversized, partial and invalid native replies before allocating or reading (%j)',async reply=>{
+  bridge.call.mockResolvedValue({...reply,body:''});
+  await expect(davRequest({url:'https://dav.test/a.zip',method:'GET',headers:{},maxBytes:50})).rejects.toThrow();
+  expect(bridge.call.mock.calls.some(([,args])=>args.request.operation==='read')).toBe(false);expect(bridge.call.mock.calls.at(-1)![1].request.operation).toBe('discard');
 });

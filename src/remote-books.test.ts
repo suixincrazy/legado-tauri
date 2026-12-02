@@ -6,7 +6,7 @@ import {newBook} from './model';
 import * as storage from './storage';
 import {createBackupArchive,readBackupArchive,defaultContent} from './backup-archive';
 import {remoteBookRoot,remoteBookUrl,validateRemoteBooksConfig,type RemoteBookServer} from './remote-books-model';
-import {RemoteBookClient,parseRemoteBookList,visibleRemoteBooks,type RemoteBookEntry} from './remote-books';
+import {RemoteBookClient,parseRemoteBookList,visibleRemoteBooks,remoteBookSupported,remoteBookTarget,type RemoteBookEntry} from './remote-books';
 import {parseDavList} from './webdav';
 import type {DavRequest,DavResponse} from './backup-transport';
 
@@ -80,6 +80,27 @@ it('discards late transport and importer results after cancellation',async()=>{
   let finish!:(value:DavResponse)=>void;const client=new RemoteBookClient(server,()=>new Promise(resolve=>{finish=resolve;}));const controller=new AbortController();
   const pending=client.book(entry(),[],controller.signal);controller.abort();finish({status:200,text:'',bytes:bookBytes});await expect(pending).rejects.toMatchObject({name:'AbortError'});
   const stopped=new AbortController();stopped.abort();await expect(client.list(root,stopped.signal)).rejects.toMatchObject({name:'AbortError'});
+});
+it('downloads ZIP through an isolated bounded operation using the immutable server and actual URL name',async()=>{
+  const config={...server},bytes=zipSync({'Public.txt':bookBytes}),transport=vi.fn(async(request:DavRequest)=>{request.onProgress?.({received:bytes.length,total:bytes.length});return{status:200,text:'',bytes};}),progress=vi.fn();
+  const client=new RemoteBookClient(config,transport);config.username='Changed';config.password='Changed';
+  expect(await client.zip({...entry('Archive %.zip'),name:'Misleading.txt'},undefined,progress)).toEqual({name:'Archive %.zip',bytes});
+  const request=transport.mock.calls[0][0];expect(request.maxBytes).toBe(50*1024*1024);expect(request.method).toBe('GET');expect(progress).toHaveBeenCalledOnce();
+  expect(new TextDecoder().decode(Uint8Array.from(atob(request.headers.Authorization.slice(6)),c=>c.charCodeAt(0)))).toBe('读者:公开密码');
+  expect(remoteBookSupported('Archive.zip')).toBe(false);expect(()=>remoteBookTarget(root,root,'Archive.zip')).toThrow();await expect(client.book(entry('Archive.zip'),[])).rejects.toThrow('仅支持');
+  expect(transport).toHaveBeenCalledOnce();expect(await storage.all('books')).toEqual([]);
+});
+it('rejects unsafe ZIP requests before credentials and checks HTTP and actual size without writes',async()=>{
+  const transport=vi.fn(async()=>({status:200,text:'',bytes:new Uint8Array()})),client=new RemoteBookClient(server,transport);
+  for(const row of [{...entry('A.zip'),directory:true},entry('fake.txt'),{...entry('A.zip'),size:50*1024*1024+1},{...entry('A.zip'),url:'https://other.test/A.zip'}])await expect(client.zip(row)).rejects.toThrow();
+  expect(transport).not.toHaveBeenCalled();await expect(client.zip(entry('A.zip'))).rejects.toThrow('不能为空');
+  transport.mockResolvedValue({status:200,text:'',bytes:new Uint8Array(50*1024*1024+1)});await expect(client.zip(entry('A.zip'))).rejects.toThrow('50 MB');
+  for(const status of [206,302,401,403,404,500]){transport.mockResolvedValue({status,text:'',bytes:bookBytes});await expect(client.zip(entry('A.zip'))).rejects.toThrow();}
+  expect(await storage.all('books')).toEqual([]);
+});
+it('discards ZIP bytes after cancellation even when the transport ignores abort',async()=>{
+  let finish!:(value:DavResponse)=>void;const controller=new AbortController(),client=new RemoteBookClient(server,()=>new Promise(resolve=>{finish=resolve;}));
+  const pending=client.zip(entry('A.zip'),controller.signal);controller.abort();finish({status:200,text:'',bytes:bookBytes});await expect(pending).rejects.toMatchObject({name:'AbortError'});
 });
 it('adds an independent copy without touching existing progress, records or detached bookmarks, and rejects ID collisions',async()=>{
   const existing={...newBook('Public','txt',[{title:'One',content:'Original body'}]),offset:.65,note:'Protected',bookmarks:[{chapter:0,offset:.3,title:'Saved mark',created:1}]};

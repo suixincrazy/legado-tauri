@@ -1,4 +1,4 @@
-import {invoke,isTauri} from '@tauri-apps/api/core';
+import {Channel,invoke,isTauri} from '@tauri-apps/api/core';
 import {createId} from './model';
 import * as storage from './storage';
 import {legacyBackupNames} from './legacy-backup';
@@ -14,8 +14,8 @@ export async function stageBackup(bytes:Uint8Array,id:string,signal?:AbortSignal
     await native({operation:'write',id,offset,hex});
   }
 }
-export async function readStagedBackup(id:string,size:number,signal?:AbortSignal) {
-  if(size>512*1024*1024)throw new Error('备份超过 512 MB');
+export async function readStagedBackup(id:string,size:number,signal?:AbortSignal,maxBytes=512*1024*1024) {
+  if(!Number.isSafeInteger(size)||size<0||size>maxBytes)throw new Error('下载文件长度无效或超过大小限制');
   const bytes=new Uint8Array(size);
   for(let offset=0;offset<size;){
     checkBackupCancelled(signal);
@@ -28,10 +28,15 @@ export async function readStagedBackup(id:string,size:number,signal?:AbortSignal
   }
   return bytes;
 }
-export type DavRequest={url:string;method:string;headers:Record<string,string>;body?:string|Uint8Array;signal?:AbortSignal};
+export type DavProgress={received:number;total:number|null};
+export type DavRequest={url:string;method:string;headers:Record<string,string>;body?:string|Uint8Array;signal?:AbortSignal;maxBytes?:number;onProgress?:(progress:DavProgress)=>void};
 export type DavResponse={status:number;text:string;bytes?:Uint8Array};
 export async function davRequest(request:DavRequest):Promise<DavResponse> {
-  const {signal,...payload}=request;checkBackupCancelled(signal);
+  const {signal,onProgress,...payload}=request;checkBackupCancelled(signal);
+  const limit=request.maxBytes??512*1024*1024;
+  if(!Number.isSafeInteger(limit)||limit<=0||limit>512*1024*1024)throw new Error('无效的下载大小限制');
+  let active=true;
+  const report=(value:DavProgress)=>{if(active&&!signal?.aborted)onProgress?.(value);};
   if(isTauri()){
     const id=createId();let cancel:Promise<unknown>|undefined;
     const abort=()=>{cancel=native({operation:'requestCancel',id}).catch(()=>{});};
@@ -39,20 +44,45 @@ export async function davRequest(request:DavRequest):Promise<DavResponse> {
       if(signal){await native({operation:'requestPrepare',id});signal.addEventListener('abort',abort,{once:true});checkBackupCancelled(signal);}
       if(request.body instanceof Uint8Array)await stageBackup(request.body,id,signal);
       checkBackupCancelled(signal);
-      const response=await native({operation:'request',id,...payload,body:typeof request.body==='string'?request.body:undefined});
+      const response=await native({operation:'request',id,...payload,body:typeof request.body==='string'?request.body:undefined,onProgress:onProgress?new Channel<DavProgress>(report):undefined});
       checkBackupCancelled(signal);
-      return {status:response.status,text:response.body,bytes:request.method==='GET'&&response.status>=200&&response.status<300?await readStagedBackup(id,response.size,signal):undefined};
+      if(request.maxBytes!==undefined&&response.status>=200&&response.status<300&&response.status!==200)throw new Error('服务器未返回完整文件');
+      return {status:response.status,text:response.body,bytes:request.method==='GET'&&response.status>=200&&response.status<300?await readStagedBackup(id,response.size,signal,limit):undefined};
     }catch(error){checkBackupCancelled(signal);throw error;}
-    finally{signal?.removeEventListener('abort',abort);await cancel;await native({operation:'discard',id}).catch(()=>{});}
+    finally{active=false;signal?.removeEventListener('abort',abort);await cancel;await native({operation:'discard',id}).catch(()=>{});}
   }
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),300000);
+  let timedOut=false,reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
+  const controller=new AbortController(),timer=setTimeout(()=>{timedOut=true;controller.abort();},300000);
   const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});
+  const stopRead=()=>{void reader?.cancel().catch(()=>{});};controller.signal.addEventListener('abort',stopRead,{once:true});
   try{
     const response=await fetch(request.url,{method:request.method,headers:request.headers,body:request.body as BodyInit,signal:controller.signal,redirect:'error',credentials:'omit',cache:'no-store'});
-    if(request.method==='GET'&&response.ok){const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length>512*1024*1024)throw new Error('备份超过 512 MB');return{status:response.status,text:'',bytes};}
+    if(request.method==='GET'&&response.ok)reader=response.body?.getReader();
+    checkBackupCancelled(controller.signal);
+    if(request.method==='GET'&&response.ok){
+      const encoding=response.headers.get('Content-Encoding'),length=response.headers.get('Content-Length');
+      if(request.maxBytes!==undefined&&(response.status!==200||response.headers.has('Content-Range')||(encoding&&encoding.toLowerCase()!=='identity')))throw new Error('服务器未返回完整的原始文件');
+      const total=(!encoding||encoding.toLowerCase()==='identity')&&length!==null?Number(length):null;
+      if(total!==null&&(!/^\d+$/.test(length!)||!Number.isSafeInteger(total)||total<0))throw new Error('服务器文件长度无效');
+      if(total!==null&&total>limit)throw new Error(`下载文件超过 ${limit/1024/1024} MB`);
+      const chunks:Uint8Array[]=[];let received=0;report({received,total});
+      while(reader){
+        checkBackupCancelled(controller.signal);
+        const next=await reader.read().catch(()=>{checkBackupCancelled(controller.signal);throw new Error('WebDAV 下载中断或文件不完整');});
+        checkBackupCancelled(controller.signal);if(next.done)break;
+        if(received+next.value.length>limit)throw new Error(`下载文件超过 ${limit/1024/1024} MB`);
+        received+=next.value.length;
+        if(total!==null&&received>total)throw new Error('下载文件长度不一致');
+        chunks.push(next.value);report({received,total});
+      }
+      checkBackupCancelled(controller.signal);
+      if(total!==null&&received!==total)throw new Error('下载文件不完整，请重试');
+      const bytes=new Uint8Array(received);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+      return{status:response.status,text:'',bytes};
+    }
     return {status:response.status,text:await response.text()};
-  }catch(error){checkBackupCancelled(signal);if(error instanceof TypeError)throw new Error('WebDAV 连接失败，请检查地址、网络和证书；浏览器测试还需要服务器允许跨域');throw error;}
-  finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
+  }catch(error){checkBackupCancelled(signal);if(timedOut)throw new Error('WebDAV 请求超时，请重试');if(error instanceof TypeError)throw new Error('WebDAV 连接失败，请检查地址、网络和证书；浏览器测试还需要服务器允许跨域');throw error;}
+  finally{active=false;clearTimeout(timer);signal?.removeEventListener('abort',abort);controller.signal.removeEventListener('abort',stopRead);if(reader){await reader.cancel().catch(()=>{});reader.releaseLock();}}
 }
 export type BackupEntry={name:string;size:number;modified:number;url?:string};
 export async function pickBackupDirectory():Promise<string|null> {

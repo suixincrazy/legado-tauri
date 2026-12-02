@@ -29,14 +29,14 @@ const snapshot=async()=>{const data=JSON.parse(await storage.backup());delete da
 beforeEach(async()=>{
   await storage.all('books');const db=await openDB('legado-reader');for(const name of db.objectStoreNames)await db.clear(name);db.close();
   await storage.put('settings','remoteBooks',{servers:[a,b],selectedId:'a'});await storage.put('settings','txtTocRules',[]);
-  vi.mocked(davRequest).mockReset().mockImplementation(async()=>listing(['中文 空格%/','Same.txt','Empty/','unsupported.zip']));vi.mocked(uploadLocalBook).mockReset();
+  vi.mocked(davRequest).mockReset().mockImplementation(async()=>listing(['中文 空格%/','Same.txt','Empty/','unsupported.rar']));vi.mocked(uploadLocalBook).mockReset();
   host=document.createElement('div');document.body.append(host);root=createRoot(host);closed=vi.fn();refresh=vi.fn(async()=>{});
 });
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.unstubAllGlobals();});
 async function render(){await act(async()=>root.render(<RemoteBooks books={await storage.all('books')} close={closed} refresh={refresh} notify={()=>{}}/>));await flush();}
 
 it('navigates encoded directories, filters/sorts locally, handles empty lists and leaves the entire library unchanged',async()=>{
-  const before=await snapshot();await render();expect(host.textContent).toContain('unsupported.zip');expect(button('unsupported.zip暂不支持此格式').disabled).toBe(true);
+  const before=await snapshot();await render();expect(host.textContent).toContain('unsupported.rar');expect(button('unsupported.rar暂不支持此格式').disabled).toBe(true);
   await change('[aria-label="筛选远程文件"]','Same');expect(host.querySelectorAll('.remote-entry')).toHaveLength(1);expect(davRequest).toHaveBeenCalledTimes(1);
   await change('[aria-label="远程文件排序"]','newest');expect(davRequest).toHaveBeenCalledTimes(1);await change('[aria-label="筛选远程文件"]','');
   vi.mocked(davRequest).mockResolvedValueOnce(listing([]));await click('中文 空格%文件夹');expect(host.textContent).toContain('此目录为空');expect(vi.mocked(davRequest).mock.lastCall?.[0].url).toBe(a.url+'%E4%B8%AD%E6%96%87%20%E7%A9%BA%E6%A0%BC%25/');

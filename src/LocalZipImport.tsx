@@ -12,11 +12,11 @@ import './local-folder.css';
 
 const message=(error:unknown)=>error instanceof Error?error.message:String(error);
 const size=(value:number)=>value<1024?`${value} B`:value<1024*1024?`${(value/1024).toFixed(1)} KB`:`${(value/1024/1024).toFixed(1)} MB`;
-export function LocalZipImport({books,close,refresh,notify}:{books:Book[];close:()=>void;refresh:()=>Promise<void>;notify:(text:string)=>void}) {
-  const [archive,setArchive]=useState<LocalZip|null>(null),[query,setQuery]=useState(''),[type,setType]=useState<'all'|'txt'|'epub'>('all'),[sort,setSort]=useState<'name'|'size'>('name'),[chosen,setChosen]=useState<Set<string>>(new Set());
+export function LocalZipImport({books,close,refresh,notify,initialArchive}:{books:Book[];close:()=>void;refresh:()=>Promise<void>;notify:(text:string)=>void;initialArchive?:LocalZip}) {
+  const [archive,setArchive]=useState<LocalZip|null>(initialArchive||null),[query,setQuery]=useState(''),[type,setType]=useState<'all'|'txt'|'epub'>('all'),[sort,setSort]=useState<'name'|'size'>('name'),[chosen,setChosen]=useState<Set<string>>(new Set());
   const [picking,setPicking]=useState(false),[loading,setLoading]=useState(false),[count,setCount]=useState(0),[error,setError]=useState(''),[notice,setNotice]=useState(''),[editingRule,setEditingRule]=useState(false),[batch,setBatch]=useState<LocalFolderBatch|null>(null);
-  const active=useRef<AbortController|null>(null),archiveRef=useRef<LocalZip|null>(null),batchRef=useRef<LocalFolderBatch|null>(null),alive=useRef(true),pickRef=useRef(false);
-  useEffect(()=>{alive.current=true;return()=>{alive.current=false;active.current?.abort();batchRef.current?.cancel();void archiveRef.current?.close();};},[]);
+  const active=useRef<AbortController|null>(null),archiveRef=useRef<LocalZip|null>(initialArchive||null),batchRef=useRef<LocalFolderBatch|null>(null),alive=useRef(true),pickRef=useRef(false);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;active.current?.abort();batchRef.current?.cancel();if(!initialArchive)void archiveRef.current?.close();};},[]);
   const pick=async()=>{
     if(pickRef.current)return;pickRef.current=true;setPicking(true);setError('');setNotice('');
     const controller=new AbortController();active.current=controller;
@@ -33,7 +33,7 @@ export function LocalZipImport({books,close,refresh,notify}:{books:Book[];close:
   const stop=()=>{active.current?.abort();setNotice('已取消读取，当前清单与书库保持不变');};
   const visible=visibleZipMembers(archive?.members||[],query,type,sort),files=visible.filter(item=>!item.blocked),selected=files.filter(item=>chosen.has(localEntryKey(item))),busy=picking||loading;
   const confirm=()=>{if(!archive||!selected.length||batchRef.current||busy)return;const next=new LocalFolderBatch(archive,selected);batchRef.current=next;setBatch(next);setChosen(new Set());};
-  return <Modal title="本地 ZIP 导入" close={close} bodyClassName="local-folder-body local-zip-body" actions={<><IconButton label="文件名规则" disabled={busy} onClick={()=>setEditingRule(true)}><FileText/></IconButton><button className="local-folder-pick" disabled={busy} onClick={()=>void pick()}>选择 ZIP</button></>}>
+  return <Modal title={initialArchive?'远程 ZIP 成员':'本地 ZIP 导入'} close={close} bodyClassName="local-folder-body local-zip-body" actions={<><IconButton label="文件名规则" disabled={busy} onClick={()=>setEditingRule(true)}><FileText/></IconButton>{!initialArchive&&<button className="local-folder-pick" disabled={busy} onClick={()=>void pick()}>选择 ZIP</button>}</>}>
     {loading&&<div className="local-folder-scope"><span role="status">正在读取 ZIP · {size(count)}</span><button onClick={stop}>取消读取</button></div>}
     {!archive?<div className="local-folder-empty"><p>选择 ZIP，按路径或类型筛选成员，核对清单后导入 TXT 与文字 EPUB。</p><p>ZIP 最多 50 MB、1000 项；单本解压后最多 50 MB，总量最多 200 MB。原 ZIP 保留不动。</p><button className="primary" disabled={busy} onClick={()=>void pick()}>{picking?'正在选择':'选择本地 ZIP'}</button></div>:<>
       <p className="local-zip-name" title={archive.name}>{archive.name}</p>

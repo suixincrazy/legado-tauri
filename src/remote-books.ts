@@ -2,6 +2,7 @@ import {davRequest,checkBackupCancelled,type DavRequest,type DavResponse} from '
 import {remoteBookRoot,remoteBookUrl,type RemoteBookServer} from './remote-books-model';
 import {importLocalBook,type LocalImportOptions} from './local-books';
 import type {TxtTocRule} from './txt-rules';
+import {ZIP_FILE_LIMIT} from './local-zip-model';
 
 export type RemoteBookEntry={url:string;name:string;directory:boolean;size:number|null;modified:number};
 export type RemoteBookSort='name'|'newest'|'oldest';
@@ -10,6 +11,7 @@ const PROPS='<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d
 const children=(node:Element,name:string)=>Array.from(node.children).filter(child=>child.namespaceURI==='DAV:'&&child.localName===name);
 const success=(node:Element)=>/^HTTP\/\S+\s+2\d\d(?:\s|$)/i.test(children(node,'status')[0]?.textContent?.trim()||'');
 export function remoteBookSupported(name:string){return /\.(txt|epub)$/i.test(name);}
+export function remoteZipSupported(name:string){return /\.zip$/i.test(name);}
 
 export function parseRemoteBookList(xml:string,root:string,directory=root):RemoteBookEntry[] {
   const current=remoteBookUrl(root,directory),base=new URL(current);
@@ -75,13 +77,13 @@ export class RemoteBookClient {
   readonly root:string;
   readonly server:RemoteBookServer;
   constructor(server:RemoteBookServer,private transport:(request:DavRequest)=>Promise<DavResponse>=davRequest){this.server={...server};this.root=remoteBookRoot(server.url);}
-  private async request(method:string,url:string,signal?:AbortSignal,extra:Record<string,string>={},body?:Uint8Array) {
+  private async request(method:string,url:string,signal?:AbortSignal,extra:Record<string,string>={},body?:Uint8Array,download:Pick<DavRequest,'maxBytes'|'onProgress'>={}) {
     const target=remoteBookUrl(this.root,url);checkBackupCancelled(signal);
     const bytes=new TextEncoder().encode(`${this.server.username}:${this.server.password}`);
     let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
     const headers:Record<string,string>=this.server.username||this.server.password?{Authorization:`Basic ${btoa(binary)}`} :{};
     if(method==='PROPFIND')Object.assign(headers,{Depth:'1','Content-Type':'application/xml; charset=utf-8'});
-    const response=await this.transport({method,url:target,headers:{...headers,...extra},body:method==='PROPFIND'?PROPS:body,signal});
+    const response=await this.transport({method,url:target,headers:{...headers,...extra},body:method==='PROPFIND'?PROPS:body,signal,...download});
     checkBackupCancelled(signal);if(response.status<200||response.status>=300)throw new RemoteBookHttpError(response.status);return response;
   }
   async list(directory=this.root,signal?:AbortSignal){return parseRemoteBookList((await this.request('PROPFIND',directory,signal)).text,this.root,directory);}
@@ -106,6 +108,15 @@ export class RemoteBookClient {
   async matches(url:string,expected:Uint8Array,signal?:AbortSignal) {
     const {bytes}=await this.request('GET',url,signal);
     return !!bytes&&bytes.length===expected.length&&bytes.every((value,index)=>value===expected[index]);
+  }
+  async zip(entry:RemoteBookEntry,signal?:AbortSignal,onProgress?:DavRequest['onProgress']) {
+    const url=remoteBookUrl(this.root,entry.url),name=decodeURIComponent(new URL(url).pathname.split('/').pop()||'');
+    if(entry.directory||!remoteZipSupported(name))throw new Error('请选择 ZIP 文件');
+    if(entry.size!==null&&entry.size>ZIP_FILE_LIMIT)throw new Error('ZIP 文件请不超过 50 MB');
+    const response=await this.request('GET',url,signal,{},undefined,{maxBytes:ZIP_FILE_LIMIT,onProgress});
+    if(response.status!==200)throw new Error('服务器未返回完整 ZIP');
+    if(!response.bytes?.length||response.bytes.length>ZIP_FILE_LIMIT)throw new Error('ZIP 文件不能为空且请不超过 50 MB');
+    return {name,bytes:response.bytes};
   }
   async book(entry:RemoteBookEntry,rules:TxtTocRule[],signal?:AbortSignal,parsing?:()=>void,options:LocalImportOptions={}){
     const url=remoteBookUrl(this.root,entry.url),name=decodeURIComponent(new URL(url).pathname.split('/').pop()||'');

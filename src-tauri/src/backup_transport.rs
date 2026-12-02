@@ -24,7 +24,11 @@ pub struct Request {
     headers: Option<HashMap<String, String>>,
     body: Option<String>,
     token: Option<String>,
+    max_bytes: Option<u64>,
+    on_progress: Option<tauri::ipc::JavaScriptChannelId>,
 }
+#[derive(Clone,Serialize)]
+struct DownloadProgress { received:u64, total:Option<u64> }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Response {
@@ -61,7 +65,7 @@ fn file_info(path: &Path) -> Result<serde_json::Value, String> {
 }
 
 #[tauri::command]
-pub async fn backup_transfer(app: tauri::AppHandle, request: Request) -> Result<Response, String> {
+pub async fn backup_transfer(app: tauri::AppHandle, webview:tauri::Webview, request: Request) -> Result<Response, String> {
     let cache = app.path().app_cache_dir().map_err(|e|e.to_string())?.join("backup-transfer");
     fs::create_dir_all(&cache).map_err(|e|e.to_string())?;
     let id = request.id.as_deref().unwrap_or("backup");
@@ -172,13 +176,14 @@ pub async fn backup_transfer(app: tauri::AppHandle, request: Request) -> Result<
         }
         "request" => {
             let cancel=app.state::<DavRequests>().0.lock().map_err(|e|e.to_string())?.get(id).cloned().unwrap_or_default();
-            webdav_request(request,staged,cancel).await
+            let progress=request.on_progress.as_ref().map(|channel|channel.channel_on(webview));
+            webdav_request(request,staged,cancel,progress).await
         }
         _ => Err("Unknown backup operation".into()),
     }
 }
 
-async fn webdav_request(request:Request,staged:PathBuf,cancel:CancellationToken)->Result<Response,String> {
+async fn webdav_request(request:Request,staged:PathBuf,cancel:CancellationToken,progress:Option<tauri::ipc::Channel<DownloadProgress>>)->Result<Response,String> {
     tokio::select! {
         biased;
         _=cancel.cancelled()=>Err("WebDAV request cancelled".into()),
@@ -187,7 +192,11 @@ async fn webdav_request(request:Request,staged:PathBuf,cancel:CancellationToken)
             if !matches!(url.scheme(),"http"|"https")||!url.username().is_empty()||url.password().is_some(){return Err("Invalid WebDAV URL".into());}
             let method=request.method.as_deref().unwrap_or("PROPFIND");
             if !matches!(method,"PROPFIND"|"MKCOL"|"PUT"|"GET"|"DELETE"|"HEAD"){return Err("Unsupported WebDAV method".into());}
-            let client=reqwest::Client::builder().timeout(Duration::from_secs(300)).connect_timeout(Duration::from_secs(15)).redirect(reqwest::redirect::Policy::none()).build().map_err(|_|"Could not create WebDAV connection")?;
+            let limit=request.max_bytes.unwrap_or(LIMIT);
+            if limit==0||limit>LIMIT{return Err("Invalid download size limit".into());}
+            let mut client=reqwest::Client::builder().timeout(Duration::from_secs(300)).connect_timeout(Duration::from_secs(15)).redirect(reqwest::redirect::Policy::none());
+            if request.max_bytes.is_some(){client=client.no_gzip();}
+            let client=client.build().map_err(|_|"Could not create WebDAV connection")?;
             let mut builder=client.request(method.parse::<reqwest::Method>().map_err(|_|"Invalid method")?,url);
             for(key,value)in request.headers.unwrap_or_default(){builder=builder.header(key,value);}
             if method=="PUT" {
@@ -198,10 +207,22 @@ async fn webdav_request(request:Request,staged:PathBuf,cancel:CancellationToken)
             let mut response=builder.send().await.map_err(|e|if e.is_timeout(){"WebDAV connection timed out"}else{"WebDAV connection failed; check the address, network and certificate"}.to_string())?;
             let status=response.status().as_u16();
             if method=="GET"&&response.status().is_success(){
+                if request.max_bytes.is_some()&&(status!=200||response.headers().contains_key(reqwest::header::CONTENT_RANGE)||response.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v|v.to_str().map_or(true,|s|!s.eq_ignore_ascii_case("identity")))){return Err("Server did not return a complete original file".into());}
+                let total=match response.headers().get(reqwest::header::CONTENT_LENGTH){
+                    Some(value)=>{let text=value.to_str().map_err(|_|"Invalid download length")?;if text.is_empty()||!text.bytes().all(|b|b.is_ascii_digit()){return Err("Invalid download length".into());}Some(text.parse::<u64>().map_err(|_|"Invalid download length")?)},None=>None
+                };
+                if total.is_some_and(|size|size>limit){return Err("Download exceeds size limit".into());}
+                let report=|received|{if let Some(channel)=&progress{let _=channel.send(DownloadProgress{received,total});}};
+                report(0);let mut last_report=Instant::now();
                 let mut file=fs::File::create(&staged).map_err(|e|e.to_string())?;let mut size=0;
                 while let Some(chunk)=response.chunk().await.map_err(|_|"WebDAV download interrupted")?{
-                    size+=chunk.len()as u64;if size>LIMIT{return Err("Backup exceeds 512 MiB".into());}file.write_all(&chunk).map_err(|e|e.to_string())?;
+                    if chunk.len()as u64>limit-size{return Err("Download exceeds size limit".into());}
+                    size+=chunk.len()as u64;
+                    if total.is_some_and(|length|size>length){return Err("Download length mismatch".into());}
+                    file.write_all(&chunk).map_err(|e|e.to_string())?;
+                    if last_report.elapsed()>=Duration::from_millis(80){report(size);last_report=Instant::now();}
                 }
+                if total.is_some_and(|length|size!=length){return Err("Download is incomplete".into());}report(size);
                 return Ok(Response{status,body:String::new(),size});
             }
             let mut bytes=Vec::new();
@@ -237,8 +258,45 @@ mod tests {
         let stop=std::thread::spawn(move||{ready.recv_timeout(Duration::from_secs(5)).unwrap();token.cancel();});
         let request:Request=serde_json::from_value(serde_json::json!({"operation":"request","method":"GET","url":format!("http://{address}/backup.zip")})).unwrap();
         let runtime=tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        let result=runtime.block_on(webdav_request(request,PathBuf::new(),cancel));
+        let result=runtime.block_on(webdav_request(request,PathBuf::new(),cancel,None));
         assert_eq!(result.err().as_deref(),Some("WebDAV request cancelled"));drop(runtime);
         assert!(done.recv_timeout(Duration::from_secs(5)).unwrap());stop.join().unwrap();server.join().unwrap();
+    }
+    fn download_fixture(headers:&str,body:&[u8],limit:u64)->(Result<Response,String>,Vec<u8>){
+        let listener=TcpListener::bind("127.0.0.1:0").unwrap();let address=listener.local_addr().unwrap();
+        let reply=[headers.as_bytes(),body].concat();
+        let server=std::thread::spawn(move||{
+            let (mut socket,_)=listener.accept().unwrap();socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut buffer=[0u8;4096];let mut request=Vec::new();
+            while !request.windows(4).any(|bytes|bytes==b"\r\n\r\n"){let count=socket.read(&mut buffer).unwrap();assert!(count>0);request.extend_from_slice(&buffer[..count]);}
+            let _=socket.write_all(&reply);
+        });
+        let path=std::env::temp_dir().join(format!("legado-bounded-download-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let request:Request=serde_json::from_value(serde_json::json!({"operation":"request","method":"GET","url":format!("http://{address}/Archive.zip"),"maxBytes":limit})).unwrap();
+        let runtime=tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let result=runtime.block_on(webdav_request(request,path.clone(),CancellationToken::new(),None));server.join().unwrap();
+        let bytes=fs::read(&path).unwrap_or_default();if path.exists(){fs::remove_file(path).unwrap();}(result,bytes)
+    }
+    #[test]fn streams_a_bounded_native_download(){
+        let(result,bytes)=download_fixture("HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\n",b"PK34",5);
+        assert_eq!(result.unwrap().size,4);assert_eq!(bytes,b"PK34");
+        let(result,bytes)=download_fixture("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",b"2\r\nPK\r\n2\r\n34\r\n0\r\n\r\n",5);
+        assert_eq!(result.unwrap().size,4);assert_eq!(bytes,b"PK34");
+    }
+    #[test]fn rejects_native_lengths_and_stops_oversized_streams(){
+        let(result,bytes)=download_fixture("HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\n",b"",5);
+        assert!(result.is_err());assert!(bytes.is_empty());
+        let(result,bytes)=download_fixture("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",b"3\r\n123\r\n3\r\n456\r\n0\r\n\r\n",5);
+        assert!(result.is_err());assert!(bytes.len()<=5);
+        let(result,_)=download_fixture("HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\n",b"12",5);
+        assert!(result.is_err());
+    }
+    #[test]fn rejects_native_partial_encoded_files_and_does_not_follow_redirects(){
+        for header in ["HTTP/1.1 206 Partial Content\r\nContent-Length: 2\r\n", "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Range: bytes 0-1/9\r\n", "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Encoding: gzip\r\n"]{
+            let(result,bytes)=download_fixture(&format!("{header}Connection: close\r\n\r\n"),b"PK",5);
+            assert!(result.is_err());assert!(bytes.is_empty());
+        }
+        let(result,bytes)=download_fixture("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/private.zip\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",b"",5);
+        assert_eq!(result.unwrap().status,302);assert!(bytes.is_empty());
     }
 }
