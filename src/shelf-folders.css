@@ -16,4 +16,14 @@
 .toolbar .shelf-folder-back{display:flex;align-items:center;gap:8px;min-height:44px;max-width:100%;text-align:left}
 .shelf-folder-back>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toolbar .shelf-folder-title{min-width:0;flex:1}
+.shelf-folders.horizontal{display:flex;flex-direction:column;gap:12px;padding:12px}
+.shelf-folder-row{min-width:0;width:100%;border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--surface)}
+.shelf-folder-heading{display:flex;align-items:center;gap:12px;min-height:44px;width:100%;text-align:left;padding:4px 8px}
+.shelf-folder-heading>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.shelf-folder-heading>small{flex-shrink:0;color:var(--muted)}
+.shelf-folder-books{display:grid;gap:8px;overflow-x:auto;padding:4px;max-width:100%;overscroll-behavior-x:contain}
+.shelf-folder-book{padding:0;min-width:0;min-height:44px;max-width:140px;text-align:center;align-self:start}
+.shelf-folder-book>.cover{width:100%;aspect-ratio:3/4}
+.shelf-folder-book>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:12px;line-height:1.4;margin-top:6px}
+.shelf-folder-row>.shelf-folder-empty{padding:4px 8px;margin:0}
 @media(max-width:420px){.shelf-folders.grid{padding:8px;gap:8px}}

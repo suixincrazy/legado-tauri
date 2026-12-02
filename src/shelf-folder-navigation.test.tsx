@@ -20,7 +20,7 @@ beforeEach(async()=>{
   await backupConfig();
   host=document.createElement('div');document.body.append(host);root=createRoot(host);
 });
-afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.restoreAllMocks();});
+afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.restoreAllMocks();vi.unstubAllGlobals();});
 const render=async()=>{await act(async()=>root.render(<App/>));await vi.waitFor(async()=>{await act(async()=>{await storage.settings();});expect(host.querySelector('[data-shelf-group]')).not.toBeNull();});};
 const click=async(label:string)=>act(async()=>Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(button=>button.getAttribute('aria-label')===label||button.textContent===label)!.click());
 const folder=()=>host.querySelector<HTMLButtonElement>('[data-shelf-group="group-a"]')!;
@@ -57,4 +57,20 @@ it('recomputes compositions and counts from its own persisted archive after rest
   await storage.put('settings','bookGroups',[]);await storage.remove('books',books[0].id);
   await storage.restore(JSON.stringify(before));await render();expect(folder().textContent).toContain('2 本书');
   const after=await readBackupArchive(await createBackupArchive());expect({...after,created:before.created}).toEqual(before);
+});
+
+it('opens a horizontal preview directly and restores vertical and horizontal scroll and focus',async()=>{
+  vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}});
+  await storage.put('settings','reader',{...await storage.settings(),shelfFolderLayout:'horizontal',shelfFolderCoverCount:10,readingRecordEnabled:false,pageMode:'scroll'});
+  await render();const main=host.querySelector<HTMLElement>('main')!,row=host.querySelector<HTMLElement>('.shelf-folder-books')!;main.scrollTop=222;row.scrollLeft=92;
+  const original=await storage.all('books');await act(async()=>host.querySelector<HTMLButtonElement>('[data-folder-book="Beta"]')!.click());
+  await vi.waitFor(async()=>{await act(async()=>{await storage.settings();});expect(host.querySelector('.reader')).not.toBeNull();});expect(host.querySelector('.reader-toolbar')!.textContent).toContain('Beta');
+  await click('返回书架');await vi.waitFor(async()=>{await act(async()=>{await new Promise(resolve=>setTimeout(resolve,25));});expect(host.querySelector('.reader')).toBeNull();expect(document.activeElement?.getAttribute('data-folder-book')).toBe('Beta');});
+  expect(main.scrollTop).toBe(222);expect(row.scrollLeft).toBe(92);expect(host.querySelector('.shelf-folders.horizontal')).not.toBeNull();
+  const saved=await storage.all<any>('books');expect(saved.find(b=>b.id==='Alpha')).toEqual(original.find((b:any)=>b.id==='Alpha'));expect(saved.find(b=>b.id==='Beta')).toMatchObject({name:'Beta',groups:['group-a'],chapters:books[1].chapters,bookmarks:books[1].bookmarks});
+});
+it('keeps a cancelled missing-file restore on the horizontal shelf',async()=>{
+  await storage.put('settings','reader',{...await storage.settings(),shelfFolderLayout:'horizontal'});await storage.put('books','Beta',{...books[1],chapters:[]});
+  const inputClick=vi.spyOn(HTMLInputElement.prototype,'click').mockImplementation(function(this:HTMLInputElement){if(this.type==='file')this.dispatchEvent(new Event('cancel'));});
+  await render();const before=JSON.parse(await storage.backup());await act(async()=>host.querySelector<HTMLButtonElement>('[data-folder-book="Beta"]')!.click());await vi.waitFor(()=>expect(host.querySelector('.busy')).toBeNull());expect(host.querySelector('.reader')).toBeNull();expect(inputClick).toHaveBeenCalled();const after=JSON.parse(await storage.backup());expect({...after,created:before.created}).toEqual(before);
 });

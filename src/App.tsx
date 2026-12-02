@@ -98,6 +98,7 @@ export default function App() {
   const {tab,tabs,setTab}=useMainNavigation(prefs,ready);
   const coverConnection=useCoverConnection(ready&&prefs.coverConfig?.onlyWifi===true);
   const [exploreUrl, setExploreUrl] = useState<string | undefined>();
+  const folderReadReturn=useRef<{groupId:string;bookId:string;scroll:number;horizontalScroll:number}|null>(null);
   const recordReturn=useRef<ReadingRecordView|undefined>(undefined);
   const [recordSearchTitle,setRecordSearchTitle]=useState('');
   const [searchTarget, setSearchTarget] = useState<Source | null>(null);
@@ -163,7 +164,7 @@ export default function App() {
     for (const file of files) { try { const book=await importLocalBook(file.bytes,file.name,rules,undefined,{filenameRule,onWarning:warning=>errors.push(`${file.name}：${warning}`)});await saveBook(book);imported++;try{await uploadLocalBook(file.name,file.bytes);}catch(error){errors.push(`${file.name} 已导入，WebDAV 上传失败：${error}`);} } catch (e) { errors.push(`${file.name}: ${String(e)}`); } }
     if (files.length) notify(`已导入 ${imported} 本${errors.length ? `；${errors.join('；')}` : ''}`); setMenu(false);
   });
-  const openBook = async (book: Book, mark?:Bookmark) => { await task('正在打开书籍',async()=>{
+  const openBook = async (book: Book, mark?:Bookmark,fromFolder?:string) => { folderReadReturn.current=fromFolder?{groupId:fromFolder,bookId:book.id,scroll:shelfMain.current?.scrollTop||0,horizontalScroll:Array.from(shelfMain.current?.querySelectorAll<HTMLElement>('.shelf-folder-row')||[]).find(row=>row.querySelector<HTMLElement>('[data-shelf-group]')?.dataset.shelfGroup===fromFolder)?.querySelector('.shelf-folder-books')?.scrollLeft||0}:null;await task('正在打开书籍',async()=>{
     if(!book.chapters.length){
       if(book.kind==='online'){
         const source=sources.find(item=>item.bookSourceUrl===book.sourceUrl);if(!source||!book.url)throw new Error('请先恢复对应书源');
@@ -267,6 +268,17 @@ export default function App() {
   const assignableGroups=bookGroups.filter(isUserBookGroup);
   const reorderBooks=(from:string,to:string)=>task('保存排序',async()=>{if(groupSort!=='manual'||from===to)return;const list=[...visible],index=list.findIndex(book=>book.id===from),target=list.findIndex(book=>book.id===to);if(index<0||target<0||!!list[index].pinned!==!!list[target].pinned)return;const [moved]=list.splice(index,1);list.splice(target,0,moved);const changed=await storage.saveShelfOrder(list.map(b=>b.id));setBooks(old=>old.map(b=>changed.has(b.id)?{...b,order:changed.get(b.id)}:b));});
 
+  const closeReader=async()=>{
+    await refresh();setReader(null);if(recordReturn.current)closePanel();
+    const origin=folderReadReturn.current;folderReadReturn.current=null;
+    if(origin)requestAnimationFrame(()=>{
+      const main=shelfMain.current;if(!main)return;main.scrollTop=origin.scroll;
+      const book=Array.from(main.querySelectorAll<HTMLButtonElement>('[data-folder-book]')).find(button=>button.dataset.folderBook===origin.bookId&&button.dataset.folderId===origin.groupId);
+      const group=Array.from(main.querySelectorAll<HTMLButtonElement>('[data-shelf-group]')).find(button=>button.dataset.shelfGroup===origin.groupId);
+      const row=group?.closest('.shelf-folder-row')?.querySelector('.shelf-folder-books');if(row)row.scrollLeft=origin.horizontalScroll;
+      (book||group)?.focus({preventScroll:true});
+    });
+  };
   const closePanel = useCallback(() => {setPanel(recordReturn.current?'stats':null);setRecordSearchTitle('');setEditSource(null);}, []);
   return <CoverNetworkContext.Provider value={{onlyWifi:prefs.coverConfig?.onlyWifi===true,connection:coverConnection}}><CoverSettingsContext.Provider value={{...defaultCover,...prefs.coverConfig,night:prefs.dark}}><div className="app" style={{ '--shelf-columns': prefs.shelfColumns } as CSSProperties}>
     <Welcome ready={ready} prefs={prefs} error={ready ? '' : toast} />
@@ -276,7 +288,7 @@ export default function App() {
     <main ref={shelfMain} className="main-content">
       {tab === '书架' && <>
         {books.length > 0 && prefs.showShelfStatus && <div className="shelf-tools"><span>{visible.length} 本书</span><input aria-label="筛选书架" placeholder="筛选书架" value={filter} onChange={e => setFilter(e.target.value)} /></div>}
-        {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={prefs} filter={filter} open={openFolder}/>}
+        {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={prefs} filter={filter} open={openFolder} read={(book,id)=>void openBook(book,undefined,id)}/>}
         {visible.length ? <Bookshelf books={visible} prefs={prefs} sort={groupSort} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">{filter?'没有匹配的书籍':currentGroup!=='全部'?'此分组暂无书籍':'书架还空着，先去搜索书籍或从发现里添加吧!'}</div>}
       </>}
       {tab === '发现' && <ExplorePage sources={sources} query={exploreQuery} group={exploreGroup} browse={(source,url)=>{setSearchTarget(source);setExploreUrl(url);setPanel('search');}} login={setSourceSettings} search={source=>{setSearchTarget(source);setExploreUrl(undefined);setPanel('search');}} edit={source=>{setEditSource(source);setPanel('sources');}} save={async source=>{await storage.saveSources([source]);await refresh();}} notify={notify}/>}
@@ -327,7 +339,7 @@ export default function App() {
     {panel==='rssSources'&&<RssSourceManager feeds={feeds} changed={async ids=>{if(loadedFeed&&feeds.some(f=>f.url===loadedFeed.sourceUrl&&ids.includes(f.id)))clearLoadedFeed();await refresh();}} close={closePanel} notify={notify}/>}
     {historyScope&&<RssHistory scope={historyScope} select={setHistoryScope} revision={historyRevision} enabled={prefs.rssHistoryEnabled!==false} toggle={rssHistoryEnabled=>savePrefs({...prefs,rssHistoryEnabled})} open={openArticle} close={closeHistory} notify={notify}/>}
     {(panel==='rssFavorites'||activeArticle)&&<RssArticleViews fromHistory={!!historyScope} list={panel==='rssFavorites'} article={activeArticle} open={openArticle} closeList={closePanel} notify={notify} history={()=>activeArticle&&showHistory(activeArticle)}/>}
-    {readingBook && <Reader backLabel={recordReturn.current?'返回阅读记录':'返回书架'} book={readingBook} sources={sources} source={sources.find(s => s.bookSourceUrl === readingBook.sourceUrl)} prefs={prefs} savePrefs={savePrefs} saveCountWords={async value=>{const next={...await storage.settings(),tocCountWords:value};await storage.put('settings','reader',next);setPrefs(next);}} saveUseReplace={async value=>{const next={...await storage.settings(),tocUiUseReplace:value};await storage.put('settings','reader',next);setPrefs(next);}} save={saveBook} close={() => { setReader(null);if(recordReturn.current)closePanel();void refresh(); }} notify={notify} />}
+    {readingBook && <Reader backLabel={recordReturn.current?'返回阅读记录':'返回书架'} book={readingBook} sources={sources} source={sources.find(s => s.bookSourceUrl === readingBook.sourceUrl)} prefs={prefs} savePrefs={savePrefs} saveCountWords={async value=>{const next={...await storage.settings(),tocCountWords:value};await storage.put('settings','reader',next);setPrefs(next);}} saveUseReplace={async value=>{const next={...await storage.settings(),tocUiUseReplace:value};await storage.put('settings','reader',next);setPrefs(next);}} save={saveBook} close={()=>void closeReader().catch(error=>notify(String(error)))} notify={notify} />}
     {pendingCloud&&<Modal title="发现云端阅读进度" close={()=>setPendingCloud(null)} page={false} centered><p>{pendingCloud.book.name} · {pendingCloud.progress.durChapterTitle||`第 ${pendingCloud.progress.durChapterIndex+1} 章`}</p><div className="source-actions">{[false,true].map(apply=><button key={String(apply)} onClick={()=>task('打开书籍',async()=>{const book=apply?applyBookProgress(pendingCloud.book,pendingCloud.progress):pendingCloud.book;await storage.put('settings','webdavProgressSynced:'+book.id,pendingCloud.progress.durChapterTime);await saveBook({...book,lastRead:Date.now()});setPendingCloud(null);setReader(book.id);setDetail(null);setPreviewBook(null);setPanel(null);})}>{apply?'同步云端进度':'保留本地进度'}</button>)}</div></Modal>}
     {(busy||feedLoading) && <div className="busy" role="status"><span className="spinner" />{busy||'正在获取订阅'}</div>}{toast && <div className="toast" role="alert" onClick={() => setToast('')}>{toast}</div>}
   </div></CoverSettingsContext.Provider></CoverNetworkContext.Provider>;
