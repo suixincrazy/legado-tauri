@@ -18,7 +18,7 @@ export class LocalFolderBatch {
   private targetGroup:DirectoryImportGroup|null=null;
   private started=false;
   readonly suggestedGroupName?:string;
-  constructor(private folder:LocalFolder,entries:LocalFolderEntry[],directoryName?:string) {
+  constructor(private folder:LocalFolder,entries:LocalFolderEntry[],directoryName?:string,private completed?:(items:LocalImportItem[])=>void) {
     this.name=folder.name;this.archive=!!folder.archive;const paths=new Set<string>();
     if(!entries.length)throw new Error('请先选择文件');
     if(!this.archive&&entries.length>=2&&directoryName?.trim())this.suggestedGroupName=directoryName;
@@ -72,6 +72,7 @@ export class LocalFolderBatch {
     }catch(error){for(const item of targets)if(item.status==='pending'){item.status=signal.aborted?'cancelled':'failed';if(!signal.aborted)item.error=error instanceof Error?error.message:String(error);}}
     finally{
       if(signal.aborted)for(const item of targets)if(['pending','reading','parsing','saving'].includes(item.status))item.status='cancelled';
+      this.completed?.(targets.map(item=>({...item,entry:{...item.entry,path:[...item.entry.path]}})));
       this.controller=null;emit();
     }
   }

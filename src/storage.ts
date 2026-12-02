@@ -419,6 +419,7 @@ export async function backupData() {
   const [books,sources,records,feeds,preferences,sourceState,rssFavorites,rssHistory] = await Promise.all([transaction.objectStore('books').getAll(),transaction.objectStore('sources').getAll(),transaction.objectStore('records').getAll(),transaction.objectStore('feeds').getAll(),entries('settings'),entries('sourceState'),transaction.objectStore('rssFavorites').getAll(),transaction.objectStore('rssHistory').getAll()]);
   await transaction.done;
   const {reader,...managerPreferences}=preferences;
+  delete managerPreferences.remoteBookLog;delete managerPreferences.remoteBookHelpSeen;
   migrateSourceSubscriptions(managerPreferences);
   return { format: 'legado-tauri', version: 1, created: new Date().toISOString(), books, sources, records, feeds, rssFavorites, rssHistory, settings: {...DEFAULT_SETTINGS,...reader}, sourceState, managerPreferences };
 }
@@ -555,7 +556,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
     transaction.objectStore('settings').put(data.settings, 'reader');
   }
   for (const [key,value] of Object.entries(preferences)) {
-    if(value===undefined||key==='reader'||['backupRuntime','backupPassword','backupLog','detachedBookmarks'].includes(key))continue;
+    if(value===undefined||key==='reader'||['backupRuntime','backupPassword','backupLog','remoteBookLog','remoteBookHelpSeen','detachedBookmarks'].includes(key))continue;
     if(ignore.includes('reader')&&['readerMenuConfig','contentEditPlainText','contentSearchScope','contentSearchReplace'].includes(key)||raw.backupContent?.settings===false&&['contentSearchScope','contentSearchReplace'].includes(key)||ignore.includes('theme')&&key==='themeConfigs'||ignore.includes('annotations')&&['highlightRules','highlightLastStyle'].includes(key))continue;
     if(key==='themeConfigs'&&raw.backupContent?.backgrounds===false){
       const current=await transaction.objectStore('settings').get(key)||[];

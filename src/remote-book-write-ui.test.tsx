@@ -32,6 +32,7 @@ const transport=async(request:DavRequest):Promise<DavResponse>=>{
 };
 beforeEach(async()=>{
   await storage.all('books');const db=await openDB('legado-reader');for(const name of db.objectStoreNames)await db.clear(name);db.close();
+  await storage.put('settings','remoteBookHelpSeen',true);
   await storage.put('settings','remoteBooks',{servers:[server,{...server,id:'b',name:'Other',url:'https://other.test/public/'}],selectedId:server.id});
   book={...await importLocalBook(bytes,'Public.txt',[]),offset:.625,bookmarks:[{chapter:0,offset:.3,title:'Keep',created:1}]};await storage.put('books',book.id,book);
   files=new Map([[server.url+'Public.txt',bytes],[server.url+'Second.txt',bytes]]);version='"v1"';vi.mocked(davRequest).mockReset().mockImplementation(transport);

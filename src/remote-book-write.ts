@@ -3,6 +3,7 @@ import {originalBookBytes} from './local-book-file';
 import {checkBackupCancelled} from './backup-transport';
 import {RemoteBookClient,RemoteBookHttpError,remoteBookTarget,type RemoteBookEntry,type RemoteBookStat} from './remote-books';
 import {remoteBookUrl,type RemoteBookServer} from './remote-books-model';
+import {recordRemoteBookEvent,remoteLogOutcome,remoteLogTarget} from './remote-book-log';
 
 const message=(error:unknown)=>error instanceof Error?error.message:String(error);
 const definite=(error:unknown)=>error instanceof RemoteBookHttpError&&error.status>=400&&error.status<500&&![408,429].includes(error.status);
@@ -27,7 +28,7 @@ export class RemoteBookUpload {
   }
   get running(){return this.controller!==null;}
   snapshot():UploadState {return {...this.state,existing:this.state.existing?{...this.state.existing}:null};}
-  cancel(){this.controller?.abort();}
+  cancel(){if(this.controller&&!this.controller.signal.aborted){void recordRemoteBookEvent('upload','cancelled',this.server,remoteLogTarget(this.state.target),'已请求停止；已发送的写请求须查看最终复核结果');this.controller.abort();}}
   async prepare(changed:(state:UploadState)=>void) {
     if(this.running||this.state.status==='success')return;
     const controller=new AbortController();this.controller=controller;
@@ -42,7 +43,7 @@ export class RemoteBookUpload {
         this.state={...this.state,status:'ready',existing,detail:existing?'文件已存在。确认只覆盖此版本；远端变化将要求重新确认。':'文件不存在。确认后以不覆盖方式创建；同名竞争将停止上传。'};
       }
     }catch(error){this.state={...this.state,status:controller.signal.aborted?'cancelled':'failed',error:controller.signal.aborted?'目标检查已取消，尚未发送写请求':message(error)};}
-    finally{this.controller=null;changed(this.snapshot());}
+    finally{void recordRemoteBookEvent('uploadCheck',remoteLogOutcome(this.state.status),this.server,remoteLogTarget(this.state.target),this.state.status==='ready'?'检查完成，等待独立确认':this.state.status==='success'?'读取复核：原文件一致，无需再次上传':'',this.state.error||undefined);this.controller=null;changed(this.snapshot());}
   }
   async run(changed:(state:UploadState)=>void) {
     if(this.running||this.state.status!=='ready')return;
@@ -63,7 +64,7 @@ export class RemoteBookUpload {
           this.state={...this.state,status:matches?'success':'unknown',detail:matches?'读取复核：远端内容与本地原文件完全一致，无需再次上传':'写入结果未知。当前未读到一致内容，延迟写入仍可能完成；请重新检查目标后决定。'};
         }catch(readError){this.state={...this.state,status:'unknown',error:message(readError),detail:'无法复核写入结果。服务器可能已经完成，请恢复连接后重新检查目标。'};}
       }
-    }finally{this.controller=null;changed(this.snapshot());}
+    }finally{void recordRemoteBookEvent('upload',remoteLogOutcome(this.state.status),this.server,remoteLogTarget(this.state.target),this.state.detail,this.state.error||undefined);this.controller=null;changed(this.snapshot());}
   }
 }
 
@@ -87,7 +88,7 @@ export class RemoteBookDelete {
   }
   get running(){return this.controller!==null;}
   snapshot(){return this.items.map(item=>({...item,entry:{...item.entry}}));}
-  cancel(){this.controller?.abort();}
+  cancel(){if(this.controller&&!this.controller.signal.aborted){void recordRemoteBookEvent('delete','cancelled',this.server,'所选文件','已请求停止后续项目；在途删除须查看最终复核结果');this.controller.abort();}}
   async prepare(changed:(items:RemoteDeleteItem[])=>void) {
     if(this.running)return;
     const targets=this.items.filter(item=>!['success','absent'].includes(item.status));if(!targets.length)return;
@@ -109,6 +110,7 @@ export class RemoteBookDelete {
       }
     }finally{
       for(const item of targets)if(['pending','checking'].includes(item.status))item.status='cancelled';
+      for(const item of targets)void recordRemoteBookEvent('deleteCheck',remoteLogOutcome(item.status),this.server,item.entry.name,item.status==='ready'?'版本检查完成，等待独立确认':item.status==='absent'?'文件已不存在，未发送删除请求':'',item.status==='failed'?item.detail:undefined);
       this.controller=null;changed(this.snapshot());
     }
   }
@@ -136,6 +138,7 @@ export class RemoteBookDelete {
       }
     }finally{
       if(controller.signal.aborted)for(const item of targets)if(item.status==='ready'){item.status='cancelled';item.detail='已停止后续项目，未发送删除请求';}
+      for(const item of targets)void recordRemoteBookEvent('delete',remoteLogOutcome(item.status),this.server,item.entry.name,item.status==='success'?'远端已删除，本地副本保留':item.status==='absent'?'复核文件已不存在，本地副本保留':item.status==='unknown'?'结果未知，服务器可能已完成，请重新检查':item.status==='cancelled'?'未发送此项删除请求':'',item.status==='failed'||item.status==='conflict'?item.detail:undefined);
       this.controller=null;changed(this.snapshot());
     }
   }

@@ -4,6 +4,7 @@ import {checkBackupCancelled} from './backup-transport';
 import {defaultTxtRules,type TxtTocRule} from './txt-rules';
 import {FILENAME_RULE_KEY} from './filename-rule-model';
 import * as storage from './storage';
+import {recordRemoteBookEvent,remoteLogOutcome} from './remote-book-log';
 
 export type RemoteImportStatus='pending'|'downloading'|'parsing'|'saving'|'success'|'failed'|'cancelled';
 export type RemoteImportItem={entry:RemoteBookEntry;status:RemoteImportStatus;error?:string;warning?:string;bookId?:string;bookName?:string};
@@ -56,6 +57,7 @@ export class RemoteBookBatch {
       for(const item of targets)if(item.status==='pending'){item.status=signal.aborted?'cancelled':'failed';if(!signal.aborted)item.error=error instanceof Error?error.message:String(error);}
     }finally{
       if(signal.aborted)for(const item of targets)if(['pending','downloading','parsing','saving'].includes(item.status))item.status='cancelled';
+      for(const item of targets)void recordRemoteBookEvent('batchImport',remoteLogOutcome(item.status),this.server,item.entry.name,item.status==='success'?'已创建新副本':item.status==='cancelled'?'未导入此项；已成功的副本保留':'',item.error);
       this.controller=null;emit();
     }
   }

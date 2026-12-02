@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {ArrowUp,Folder,FileText,Plus,Pencil,Trash2,RefreshCw,ListChecks,CheckSquare,Square} from 'lucide-react';
+import {ArrowUp,Folder,FileText,Plus,Pencil,Trash2,RefreshCw,ListChecks,CheckSquare,Square,HelpCircle,ScrollText} from 'lucide-react';
 import {Modal,IconButton} from './ui';
 import {createId,type Book} from './model';
 import * as storage from './storage';
@@ -13,9 +13,13 @@ import {RemoteBookDelete} from './remote-book-write';
 import {RemoteBookDeleteDialog} from './RemoteBookDelete';
 import './remote-books.css';
 import {FILENAME_RULE_KEY} from './filename-rule-model';
+import {RemoteBookHelp} from './RemoteBookHelp';
+import {RemoteBookLog} from './RemoteBookLog';
+import {recordRemoteBookEvent,remoteLogTarget} from './remote-book-log';
 
 const message=(error:unknown)=>error instanceof Error?error.message:String(error);
 export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=>void;refresh:()=>Promise<void>;notify:(text:string)=>void}) {
+  const [help,setHelp]=useState(false),[log,setLog]=useState(false);
   const [config,setConfig]=useState<RemoteBooksConfig>(emptyRemoteBooksConfig),[loaded,setLoaded]=useState(false);
   const [directory,setDirectory]=useState(''),[entries,setEntries]=useState<RemoteBookEntry[]>([]),[query,setQuery]=useState(''),[sort,setSort]=useState<RemoteBookSort>('name');
   const [reload,setReload]=useState(0),[listing,setListing]=useState(false),[listError,setListError]=useState(''),[notice,setNotice]=useState('');
@@ -30,12 +34,14 @@ export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=
   useEffect(()=>{
     alive.current=true;
     storage.preference('remoteBooks',emptyRemoteBooksConfig).then(value=>{validateRemoteBooksConfig(value);if(alive.current){setConfig(value);setLoaded(true);}}).catch(error=>{if(alive.current){setListError(message(error));setLoaded(true);}});
+    storage.preference('remoteBookHelpSeen',false).then(seen=>{if(alive.current&&!seen)setHelp(true);}).catch(()=>{if(alive.current)setHelp(true);});
     return()=>{alive.current=false;listingRef.current?.abort();importRef.current?.abort();batchRef.current?.cancel();deletionRef.current?.cancel();};
   },[]);
   useEffect(()=>{
     if(!server||!current)return;
     const controller=new AbortController();listingRef.current=controller;setListing(true);setEntries([]);setListError('');
-    void new RemoteBookClient(server).list(current,controller.signal).then(next=>{if(!controller.signal.aborted)setEntries(next);}).catch(error=>{if(!controller.signal.aborted)setListError(message(error));}).finally(()=>{if(listingRef.current===controller){listingRef.current=null;setListing(false);}});
+    let finished=false;const cancelled=()=>{if(!finished){finished=true;void recordRemoteBookEvent('directory','cancelled',server,remoteLogTarget(current),'目录读取已取消');}};controller.signal.addEventListener('abort',cancelled,{once:true});
+    void new RemoteBookClient(server).list(current,controller.signal).then(next=>{if(!controller.signal.aborted){finished=true;setEntries(next);void recordRemoteBookEvent('directory','success',server,remoteLogTarget(current),`读取 ${next.length} 项`);}}).catch(error=>{if(!controller.signal.aborted){finished=true;setListError(message(error));void recordRemoteBookEvent('directory','error',server,remoteLogTarget(current),'',error);}}).finally(()=>{controller.signal.removeEventListener('abort',cancelled);if(listingRef.current===controller){listingRef.current=null;setListing(false);}});
     return()=>{controller.abort();if(listingRef.current===controller)listingRef.current=null;};
   },[server,current,reload]);
   const cancelImport=()=>{importRef.current?.abort();importRef.current=null;setImporting(false);setImportError('');setSelected(null);setZip(null);};
@@ -73,9 +79,10 @@ export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=
       const filenameRule=await storage.preference(FILENAME_RULE_KEY,'');let warning='';
       const book=await new RemoteBookClient(server).book(selected,rules,controller.signal,undefined,{filenameRule,onWarning:value=>{warning=value;}});
       await storage.addBookCopy(book,controller.signal);
+      void recordRemoteBookEvent('import','success',server,selected.name,warning?'已创建新副本；文件名规则未完全执行':'已创建新副本');
       if(alive.current&&!controller.signal.aborted){const message=`已导入《${book.name}》的新副本${warning?`；${warning}`:''}`;setNotice(message);setSelected(null);notify(message);}
       await refresh().catch(()=>{if(alive.current)notify('书籍已导入，重新打开书架后可见');});
-    }catch(error){if(alive.current&&!controller.signal.aborted)setImportError(message(error));}
+    }catch(error){void recordRemoteBookEvent('import',controller.signal.aborted?'cancelled':'error',server,selected.name,'',controller.signal.aborted?undefined:error);if(alive.current&&!controller.signal.aborted)setImportError(message(error));}
     finally{if(importRef.current===controller){importRef.current=null;if(alive.current)setImporting(false);}}
   };
   const visible=visibleRemoteBooks(entries,query,sort),relative=root&&current.startsWith(root)?decodeURIComponent(current.slice(root.length)):'';
@@ -93,7 +100,7 @@ export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=
   const closeDelete=()=>{if(deletionRef.current?.running)return;deletionRef.current=null;setDeletion(null);setChosen(new Set());setReload(value=>value+1);};
   const parent=current===root?root:current.slice(0,-1).slice(0,current.slice(0,-1).lastIndexOf('/')+1);
   const copies=selected?books.filter(book=>book.localFileName===selected.name||book.name===selected.name.replace(/\.(txt|epub)$/i,'')).length:0;
-  return <Modal title="远程书籍" close={leave} bodyClassName="remote-books-body" actions={<IconButton label={multiple?'结束多选':'多选文件'} active={multiple} disabled={!server||configBusy} onClick={()=>{setMultiple(!multiple);setChosen(new Set());}}><ListChecks/></IconButton>}>
+  return <Modal title="远程书籍" close={leave} bodyClassName="remote-books-body" actions={<><IconButton label={multiple?'结束多选':'多选文件'} active={multiple} disabled={!server||configBusy} onClick={()=>{setMultiple(!multiple);setChosen(new Set());}}><ListChecks/></IconButton><IconButton label="远程书籍日志" onClick={()=>setLog(true)}><ScrollText/></IconButton><IconButton label="远程书籍帮助" onClick={()=>setHelp(true)}><HelpCircle/></IconButton></>}>
     {!loaded?<p role="status">正在读取服务器配置</p>:<>
       <div className="remote-server">
         <label><span>服务器</span><select aria-label="远程书籍服务器" value={config.selectedId} disabled={configBusy||!config.servers.length} onChange={event=>void persist({...config,selectedId:event.target.value})}>{!config.servers.length&&<option value="">尚未添加</option>}{config.servers.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -129,5 +136,7 @@ export function RemoteBooks({books,close,refresh,notify}:{books:Book[];close:()=
     {deletion&&<RemoteBookDeleteDialog batch={deletion.session} directory={deletion.directory} close={closeDelete}/>}
     {batch&&<RemoteBookBatchDialog batch={batch.session} directory={batch.directory} close={cancelBatch} refresh={refresh} notify={notify}/>}
     {zip&&<RemoteZipImport server={zip.server} entry={zip.entry} books={books} close={()=>setZip(null)} refresh={refresh} notify={notify}/>}
+    {log&&<RemoteBookLog close={()=>setLog(false)}/>}
+    {help&&<RemoteBookHelp close={()=>setHelp(false)}/>}
   </Modal>;
 }

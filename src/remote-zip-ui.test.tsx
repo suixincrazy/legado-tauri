@@ -10,6 +10,7 @@ import {newBook,type Book} from './model';
 import * as storage from './storage';
 import {defaultContent,createBackupArchive,readBackupArchive} from './backup-archive';
 import {openLocalZip} from './local-zip';
+import {remoteBookLog} from './remote-book-log';
 
 vi.mock('./backup-transport',async original=>({...await original<typeof import('./backup-transport')>(),davRequest:vi.fn()}));
 vi.mock('./local-zip',async original=>({...await original<typeof import('./local-zip')>(),openLocalZip:vi.fn(async(name:string,bytes:Uint8Array,signal?:AbortSignal)=>(await original<typeof import('./local-zip')>()).openLocalZip(name,bytes,signal))}));
@@ -28,6 +29,7 @@ const states=()=>Array.from(host.querySelectorAll<HTMLElement>('.local-batch-lis
 const payload=async()=>{const value=JSON.parse(await storage.backup());delete value.created;return value;};
 beforeEach(async()=>{
   await storage.all('books');const db=await openDB('legado-reader');for(const name of db.objectStoreNames)await db.clear(name);db.close();
+  await storage.put('settings','remoteBookHelpSeen',true);
   await storage.put('settings','remoteBooks',{servers:[server],selectedId:server.id});await storage.put('settings','txtTocRules',[]);
   vi.mocked(davRequest).mockReset().mockImplementation(async request=>request.method==='PROPFIND'?listing:{status:200,text:'',bytes:archive()});
   host=document.createElement('div');document.body.append(host);root=createRoot(host);refresh=vi.fn(async()=>{});
@@ -66,6 +68,7 @@ it('keeps copies and credential-free archive origin through own backup, retries 
   const before=await payload();expect(before.books).toHaveLength(3);expect(before.books.find((b:Book)=>b.id===kept.id)).toEqual(kept);
   for(const book of before.books.filter((b:Book)=>b.id!==kept.id)){expect(Object.keys(book.archiveOrigin).sort()).toEqual(['name','path','sha256','size']);expect(JSON.stringify(book)).not.toContain('dav.test');expect(book.archiveOrigin.name).toBe('Public %.zip');}
   await click('重试失败项（2）');await until(()=>expect(states()).toEqual(['success','success','failed','failed']));expect(await payload()).toEqual(before);
+  const logs=await remoteBookLog();expect(logs.filter(row=>row.operation==='zipDownload'&&row.status==='success')).toHaveLength(1);expect(logs.filter(row=>row.operation==='zipImport'&&row.status==='success')).toHaveLength(2);expect(logs.filter(row=>row.operation==='zipImport'&&row.status==='error')).toHaveLength(4);expect(JSON.stringify(logs)).not.toContain('Public member body');
   const backup=await readBackupArchive(await createBackupArchive(defaultContent));await storage.put('books',kept.id,{...kept,name:'Changed'});await storage.restoreData(backup);expect(await payload()).toEqual(before);
   expect(vi.mocked(davRequest).mock.calls.every(([r])=>['GET','PROPFIND'].includes(r.method))).toBe(true);
 });
@@ -74,6 +77,7 @@ it('cancels and continues member import without repeating saved copies',async()=
   const original=storage.addBookCopy;let finish!:()=>void,slow=true;vi.spyOn(storage,'addBookCopy').mockImplementation(async(book,signal,group)=>{if(slow&&book.archiveOrigin?.path[0]==='B')await new Promise<void>(resolve=>{finish=resolve;});return original(book,signal,group);});
   await click('开始批量导入');await until(()=>expect(states()).toEqual(['success','saving']));await click('取消剩余导入');await act(async()=>finish());await until(()=>expect(states()).toEqual(['success','cancelled']));
   slow=false;await click('继续已取消项（1）');await until(()=>expect(states()).toEqual(['success','success']));expect(await storage.all('books')).toHaveLength(2);
+  expect((await remoteBookLog()).filter(row=>row.operation==='zipImport').map(row=>row.status)).toEqual(['success','cancelled','success']);
 });
 it('cancels ZIP inspection, closes a late opened archive and permits a fresh retry',async()=>{
   await render();await selectZip();let finish!:(value:Awaited<ReturnType<typeof openLocalZip>>)=>void,signal:AbortSignal|undefined;const close=vi.fn(async()=>{});

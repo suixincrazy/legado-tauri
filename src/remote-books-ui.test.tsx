@@ -28,6 +28,7 @@ async function change(selector:string,value:string){await act(async()=>{const el
 const snapshot=async()=>{const data=JSON.parse(await storage.backup());delete data.created;return data;};
 beforeEach(async()=>{
   await storage.all('books');const db=await openDB('legado-reader');for(const name of db.objectStoreNames)await db.clear(name);db.close();
+  await storage.put('settings','remoteBookHelpSeen',true);
   await storage.put('settings','remoteBooks',{servers:[a,b],selectedId:'a'});await storage.put('settings','txtTocRules',[]);
   vi.mocked(davRequest).mockReset().mockImplementation(async()=>listing(['中文 空格%/','Same.txt','Empty/','unsupported.rar']));vi.mocked(uploadLocalBook).mockReset();
   host=document.createElement('div');document.body.append(host);root=createRoot(host);closed=vi.fn();refresh=vi.fn(async()=>{});

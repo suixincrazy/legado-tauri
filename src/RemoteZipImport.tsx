@@ -6,6 +6,7 @@ import {RemoteBookClient,type RemoteBookEntry} from './remote-books';
 import type {RemoteBookServer} from './remote-books-model';
 import {openLocalZip,type LocalZip} from './local-zip';
 import {LocalZipImport} from './LocalZipImport';
+import {recordRemoteBookEvent,remoteLogOutcome} from './remote-book-log';
 
 const size=(value:number)=>value<1024?`${value} B`:value<1024*1024?`${(value/1024).toFixed(1)} KB`:`${(value/1024/1024).toFixed(1)} MB`;
 export function RemoteZipImport({server,entry,books,close,refresh,notify}:{server:RemoteBookServer;entry:RemoteBookEntry;books:Book[];close:()=>void;refresh:()=>Promise<void>;notify:(text:string)=>void}) {
@@ -20,14 +21,15 @@ export function RemoteZipImport({server,entry,books,close,refresh,notify}:{serve
     const current=()=>alive.current&&active.current===controller&&!controller.signal.aborted;
     try{
       const file=await client.current.zip(entry,controller.signal,value=>{if(current())setProgress(value);});
-      if(!current())return;setPhase('checking');
+      if(!current()){void recordRemoteBookEvent('zipDownload','cancelled',server,entry.name);return;}setPhase('checking');
       const next=await openLocalZip(file.name,file.bytes,controller.signal);
-      if(!current()){await next.close();return;}
+      if(!current()){await next.close();void recordRemoteBookEvent('zipDownload','cancelled',server,entry.name);return;}
+      void recordRemoteBookEvent('zipDownload','success',server,entry.name,`已下载并检查 ${next.members.length} 项，等待选择导入`);
       archiveRef.current=next;setArchive(next);
-    }catch(error){if(current()){setError(error instanceof Error?error.message:String(error));setPhase('failed');}}
+    }catch(error){void recordRemoteBookEvent('zipDownload',controller.signal.aborted?'cancelled':'error',server,entry.name,'',controller.signal.aborted?undefined:error);if(current()){setError(error instanceof Error?error.message:String(error));setPhase('failed');}}
     finally{if(active.current===controller)active.current=null;}
   };
-  if(archive)return <LocalZipImport initialArchive={archive} books={books} close={leave} refresh={refresh} notify={notify}/>;
+  if(archive)return <LocalZipImport initialArchive={archive} books={books} close={leave} refresh={refresh} notify={notify} onImported={items=>{for(const item of items)void recordRemoteBookEvent('zipImport',remoteLogOutcome(item.status),server,`${entry.name} / ${item.entry.path.join('/')}`,item.status==='success'?'已创建新副本':item.status==='cancelled'?'未导入此项；已成功的副本保留':'',item.error);}}/>;
   const busy=phase==='downloading'||phase==='checking';
   return <Modal title="下载远程 ZIP" close={leave} page={false} centered bodyClassName="remote-confirm remote-zip-download">
     <p>{entry.name}</p><p>{entry.size===null?'大小未知':`目录标注 ${size(entry.size)}`} · 最多 50 MB</p>
