@@ -6,6 +6,7 @@ import {groupBookSort,groupOnlyUpdateRead,shelfSortOptions} from './bookshelf-mo
 import {compatibleGroupIds,groupBit,groupMask,jsonLong,parseShelfRows} from './legacy-book-groups';
 import {bookTocExpanded,originalReadConfig} from './toc-config';
 import * as storage from './storage';
+import {backupJsonBytes,copyBackupData} from './backup-json';
 import {convertLegacyFiles,legacyBackupNames} from './legacy-backup';
 import {legacyLayout,legacyMedia,legacySettings} from './legacy-settings';
 import {parseSubscriptions,serializeSubscriptions} from './source-subscriptions';
@@ -16,8 +17,8 @@ export type BackupContent=Record<keyof typeof contentLabels,boolean>;
 export const defaultContent:BackupContent={bookshelf:true,annotations:true,sources:true,rssFavorites:true,rssHistory:true,rules:true,history:true,settings:true,covers:true,backgrounds:true,cookies:false,sourceState:false};
 export const ignoreLabels={reader:'阅读配置',theme:'主题配置及模式',covers:'封面配置',layout:'书架布局',localBooks:'本地书籍',annotations:'书签与高亮',rssFavorites:'订阅文章收藏',rssHistory:'订阅阅读历史',cookies:'Cookie',sourceState:'书源变量与登录状态'};
 export const bytesToBase64=(bytes:Uint8Array)=>{let value='';for(let i=0;i<bytes.length;i+=32768)value+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(value);};
-export const base64ToBytes=(value:string)=>Uint8Array.from(atob(value),char=>char.charCodeAt(0));
-const compress=(files:Record<string,Uint8Array>)=>new Promise<Uint8Array>((resolve,reject)=>zip(files,{level:6},(error,data)=>error?reject(error):resolve(data)));
+export const base64ToBytes=(value:string)=>{const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes;};
+const compress=(files:Record<string,Uint8Array>)=>new Promise<Uint8Array>((resolve,reject)=>zip(files,{level:6,consume:true},(error,data)=>error?reject(error):resolve(data)));
 const decompress=(bytes:Uint8Array)=>new Promise<Record<string,Uint8Array>>((resolve,reject)=>{let total=0;unzip(bytes,{filter:file=>{total+=file.originalSize;if(total>1024*1024*1024)throw new Error('解压后的备份超过 1 GB');return true;}},(error,data)=>error?reject(new Error('备份 ZIP 损坏或无法解压')):resolve(data));});
 const ruleKeys=['replaceRules','txtTocRules','dictRules','speechSettings'];
 const sourceKeys=['sourceManager','sourceSubscriptions','sourceSubscriptionsVersion'];
@@ -43,7 +44,7 @@ function omitMedia(value:any,content:BackupContent):any {
   return value;
 }
 export function selectBackup(raw:any,content:BackupContent) {
-  const data=JSON.parse(JSON.stringify(raw));data.backupContent=content;
+  const data=copyBackupData(raw);data.backupContent=content;
   const prefs=data.managerPreferences||{};delete prefs.backupPassword;delete prefs.backupRuntime;delete prefs.backupLog;
   for(const book of data.books){for(const key of ['cover','coverUrl','customCoverUrl'])if(!content.covers){if(key in book)book[key]='';if(book.legacy&&key in book.legacy)book.legacy[key]='';}}
   omitMedia(data.records,content);
@@ -130,7 +131,7 @@ function legacyFiles(data:any,annotationBooks:Book[]):Record<string,Uint8Array> 
 }
 export async function createBackupArchive(content=defaultContent,password='',lanTransfer=false):Promise<Uint8Array> {
   if((content.cookies||content.sourceState)&&!password)throw new Error('备份 Cookie 或书源登录状态前，请先设置备份密码');
-  const snapshot=JSON.parse(await storage.backup()),data=selectBackup(snapshot,content);
+  const snapshot=await storage.backupData(),data=selectBackup(snapshot,content);
   if(data.managerPreferences.backupConfig){data.managerPreferences.backupConfig.localDirectory='';if(!password)data.managerPreferences.backupConfig.password='';}
   if(!password){
     const migration=data.managerPreferences.legacyMigration;
@@ -147,7 +148,7 @@ export async function createBackupArchive(content=defaultContent,password='',lan
     for(const book of data.books){delete book.variables;if(book.legacy)delete book.legacy.variable;}
     for(const name of Object.keys(data.managerPreferences.legacyBackupFiles||{}))if(/^(config.xml|servers.json|cookies.json|runtimeSourceCache.json|directLink)/.test(name))delete data.managerPreferences.legacyBackupFiles[name];
   }
-  const files={...legacyFiles(data,snapshot.books),'legado-tauri.json':strToU8(JSON.stringify(data))};
+  const files={...legacyFiles(data,snapshot.books),'legado-tauri.json':backupJsonBytes(data)};
   const bytes=await compress(files);
   if(!password)return bytes;
   const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));

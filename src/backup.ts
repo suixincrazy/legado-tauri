@@ -76,7 +76,7 @@ export async function restoreBackup(data:any,config:BackupConfig,password='') {
         data.managerPreferences.legacyBackupFiles={...await storage.preference('legacyBackupFiles',{}),...data.managerPreferences.legacyBackupFiles};
       }
     }
-    await storage.restore(JSON.stringify(data),config.ignore);
+    await storage.restoreData(data,config.ignore);
     await storage.put('settings','backupRuntime',{...await storage.preference<BackupRuntime>('backupRuntime',{}),lastRestore:Date.now()});
   });
 }

@@ -18,6 +18,7 @@ import { parseDictRules } from './dictionary';
 import { parseHighlightRules } from './highlight-engine';
 import { parseTxtRules } from './txt-rules-engine';
 import {strFromU8,unzipSync} from 'fflate';
+import {copyBackupData} from './backup-json';
 import {migrateSourceSubscriptions,mergeSubscriptions,recordSubscriptionImport,type SourceSubscription} from './source-subscriptions';
 import {rssFeed,type RuleSubscriptionImport} from './rule-subscription-import';
 import {validBookmark,detachedMark,detachBookmark,reconcileBookmarks,recordIdentity,type DetachedBookmark,type LegadoBookmark} from './bookmarks';
@@ -412,15 +413,16 @@ export async function saveSourceState(key: string, changes: Record<string, { val
   const old = await tx.store.get(key) || {}; await tx.store.put({ ...old, ...changes }, key); await tx.done;
 }
 export async function settings(): Promise<Settings> { return { ...DEFAULT_SETTINGS, ...await (await db).get('settings', 'reader') }; }
-export async function backup(): Promise<string> {
+export async function backupData() {
   const transaction = (await db).transaction(['books', 'sources', 'records', 'feeds', 'settings', 'sourceState','rssFavorites','rssHistory']);
   const entries = async (name:string) => Object.fromEntries(await Promise.all((await transaction.objectStore(name).getAllKeys()).map(async key => [key, await transaction.objectStore(name).get(key)])));
   const [books,sources,records,feeds,preferences,sourceState,rssFavorites,rssHistory] = await Promise.all([transaction.objectStore('books').getAll(),transaction.objectStore('sources').getAll(),transaction.objectStore('records').getAll(),transaction.objectStore('feeds').getAll(),entries('settings'),entries('sourceState'),transaction.objectStore('rssFavorites').getAll(),transaction.objectStore('rssHistory').getAll()]);
   await transaction.done;
   const {reader,...managerPreferences}=preferences;
   migrateSourceSubscriptions(managerPreferences);
-  return JSON.stringify({ format: 'legado-tauri', version: 1, created: new Date().toISOString(), books, sources, records, feeds, rssFavorites, rssHistory, settings: {...DEFAULT_SETTINGS,...reader}, sourceState, managerPreferences });
+  return { format: 'legado-tauri', version: 1, created: new Date().toISOString(), books, sources, records, feeds, rssFavorites, rssHistory, settings: {...DEFAULT_SETTINGS,...reader}, sourceState, managerPreferences };
 }
+export async function backup(): Promise<string> { return JSON.stringify(await backupData()); }
 export function validateBackup(value: unknown): { books: Book[]; sources: Source[]; records: ReadingRecord[]; feeds: Feed[]; settings: Settings; sourceState: Record<string, unknown> } {
   const data = value as Record<string, unknown>;
   if (!data || data.format !== 'legado-tauri' || data.version !== 1) throw new Error('不是此应用的有效备份');
@@ -476,7 +478,10 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   return { books: data.books, sources: data.sources, records: data.records, feeds: data.feeds, settings: prefs, sourceState: (data.sourceState || {}) as Record<string, unknown> };
 }
 export async function restore(text: string, ignore: string[] = []) {
-  const raw = JSON.parse(text), data = validateBackup(raw);
+  return restoreData(JSON.parse(text),ignore);
+}
+export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
+  const raw = copyBackupData(snapshot), data = validateBackup(raw);
   const preferences = raw.managerPreferences || {};
   if (typeof preferences !== 'object' || Array.isArray(preferences)) throw new Error('备份应用设置损坏');
   if (preferences.replaceRules) preferences.replaceRules = parseReplaceRules(JSON.stringify(preferences.replaceRules),!preferences.legacyMigration);

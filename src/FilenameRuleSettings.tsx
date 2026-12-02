@@ -25,7 +25,7 @@ export function FilenameRuleSettings({close,notify}:{close:()=>void;notify:(text
   };
   return <Modal title="文件名解析规则" close={leave} bodyClassName="filename-rule-body">
     <div className="filename-rule-scroll">
-      <p>用于新导入的 TXT 和文字 EPUB，支持单文件、目录与远程导入。已有书籍不会改名，原文件保持不变。</p>
+      <p>用于新导入的 TXT 和文字 EPUB，支持单文件、目录、ZIP 成员与远程导入。已有书籍不会改名，原文件保持不变。</p>
       <p>脚本接收去掉扩展名的 <code>src</code>，将书名与作者赋给 <code>name</code>、<code>author</code>。留空使用默认解析。异常、超时或空书名回退默认结果。</p>
       <label>文件名脚本<textarea aria-label="文件名脚本" disabled={loading||saving} spellCheck={false} maxLength={FILENAME_RULE_LIMIT} value={script} placeholder={'var name = src;\nvar author = "";'} onChange={event=>{invalidate();setScript(event.target.value);}}/></label>
       <div className="filename-rule-tools"><button disabled={loading||saving} onClick={()=>{invalidate();setScript('');}}>清空规则</button><button disabled={loading||saving} onClick={()=>{invalidate();setScript('var parts = src.split(" - ");\nvar name = parts[0];\nvar author = parts.slice(1).join(" - ");');setFilename('公开样例 - 示例作者.txt');}}>填入示例</button></div>
