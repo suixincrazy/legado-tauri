@@ -133,7 +133,7 @@ legado,app/src/main/res/layout/fragment_web_view_login.xml,androidx.constraintla
 legado,app/src/main/res/layout/item_1line_text.xml,LinearLayout,2,未逐页验收
 legado,app/src/main/res/layout/item_1line_text_and_close.xml,LinearLayout,3,未逐页验收
 legado,app/src/main/res/layout/item_1line_text_and_del.xml,LinearLayout,3,未逐页验收
-legado,app/src/main/res/layout/item_app_log.xml,LinearLayout,3,未逐页验收
+legado,app/src/main/res/layout/item_app_log.xml,LinearLayout,3,26120204远程操作日志行及详情子范围：1086项测试/浏览器五视口/ARMv7通过；仅时间/操作/结果/脱敏标签；未标全局日志或整页等价
 legado,app/src/main/res/layout/item_arrange_book.xml,androidx.constraintlayout.widget.ConstraintLayout,8,未逐页验收
 legado,app/src/main/res/layout/item_auto_task.xml,androidx.constraintlayout.widget.ConstraintLayout,8,未逐页验收
 legado,app/src/main/res/layout/item_bg_image.xml,LinearLayout,3,未逐页验收

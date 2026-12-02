@@ -2,9 +2,13 @@
 
 ## 最新迁移与全域复核
 
+构建 26120204 对照固定官方 `RemoteBookActivity` 的 `menu_help/menu_log`、`webDavBookHelp.md`、`AppLog` 和 `AppLogDialog`。官方对话框提供实时列表、详情、确认清空和导出，远程帮助具有首次显示记忆。固定 MD3 `RemoteBookViewModel` 写入共享 `AppLog`；`AppLogSheet` 只在打开时加载列表，提供详情和直接清空，没有清空确认、导出或实时订阅，固定 `RemoteBookScreen` 也没有相同的帮助/日志菜单。这些差异已按固定源码核对，不把 MD3 功能扩大描述。
+
+新版在远程书籍顶部提供独立帮助和日志，按本机最近 200 条保存并实时更新，支持筛选、详情、确认清空和当前筛选导出。日志只含脱敏标签和分类结果，上传/删除的请求停止与最终复核分开；日志和帮助记忆不随书库备份/恢复。1086 项本地测试、五种浏览器视口以及 ARMv7 系统日志保存、升级/重启/六份自身 ZIP 已验。浏览器仅确认 Blob 内容，实际文件保存未通过；页面已明确要求在下载列表确认。CSV 仅更新官方远程帮助/日志、共享清空/导出及日志行子范围，以及 MD3 日志列表/详情子范围，未标全局日志或整页等价。[验收](VALIDATION.md#远程书籍帮助与操作日志)。下一完整流程为书架分组封面选择/预览/确认/移除、文件夹显示及自身持久化。
+
 构建 26120203 对照固定官方 `RemoteBookActivity.startRead`、`RemoteBookViewModel`、`RemoteBookWebDav`，以及 MD3 `RemoteBookRouteScreen` 的下载确认、`ShowArchiveEntries`、`ImportArchiveConfirmed` 和对应 ViewModel。上游下载缺失包后按成员选择，新版先独立确认并有界下载，再复用成员多选、新副本确认和结果；保留已有书库、原始成员与归档来源，凭据不进入书籍来源。
 
-50 MiB 下载限额、请求级进度/取消/重试和迟到隔离贯通浏览器流与原生 Rust；下载后复用有界 ZIP 解压及自身备份。1067 项本地测试、5 项 Rust 网络测试、五种浏览器视口和 ARMv7 实际网络/解压取消/升级/重启/六份系统 ZIP 已验。CSV 只补官方共用 `activity_import_book.xml`，以及 MD3 `RemoteBookRouteScreen` 和 `RemoteBookItem` 的远程 ZIP 子范围，整页及其他平台未标等价。[验收](VALIDATION.md#远程-zip-下载与成员导入)。下一完整流程为远程书籍使用帮助、操作日志查看/筛选/清空/导出及持久化；后台队列和其他格式独立保留。
+50 MiB 下载限额、请求级进度/取消/重试和迟到隔离贯通浏览器流与原生 Rust；下载后复用有界 ZIP 解压及自身备份。1067 项本地测试、5 项 Rust 网络测试、五种浏览器视口和 ARMv7 实际网络/解压取消/升级/重启/六份系统 ZIP 已验。CSV 只补官方共用 `activity_import_book.xml`，以及 MD3 `RemoteBookRouteScreen` 和 `RemoteBookItem` 的远程 ZIP 子范围，整页及其他平台未标等价。[验收](VALIDATION.md#远程-zip-下载与成员导入)。远程帮助与操作日志已由后续 26120204 补齐；后台队列和其他格式独立保留。
 
 构建 26120202 对照固定官方 `BaseImportBookActivity.onArchiveFileClick`、`ArchiveUtils`、`LocalBook.importArchiveFile`，以及 MD3 `ImportBookRouteScreen` 的成员列表/确认效果与 ViewModel 对应处理。上游按文件名寻找已有书并选择单成员，新版使用筛选、多选、独立确认及新的书架副本，已有书、进度和源 ZIP 保持；成功副本保存原始成员和归档来源。路径、大小、结构与 CRC 在有界 Worker 中校验，取消终止解压，失败重试和继续不重复已完成项。
 
@@ -26,7 +30,7 @@
 
 26120102 对照固定官方 RemoteBookWebDav.upload/hasRemoteBook/delete、BookInfoActivity 的目标检查与覆盖确认，以及 MD3 BookInfoViewModel.uploadBook 和 RemoteBookWebDav。新版独立服务器与本地副本模型保存可校验原始 TXT/EPUB；详情选择目录/文件名，检查后确认创建或覆盖。创建与覆盖分别使用 If-None-Match 和强 ETag/If-Match，避免确认后发生竞争仍静默覆盖。无可靠版本的服务器拒绝覆盖和删除，不将编辑正文转换成伪原始 EPUB。
 
-远程删除在目录内独立确认，逐项结果、未完成项重新检查、真实取消与读取复核保持本地副本/原文/进度/书签/记录。取消不表示回滚远端写入，未知结果明确展示。25 项新增回归、五视口/键盘/辅助树及 ARMv7 升级、实际读写、冲突/取消/重试、重启和自身系统 ZIP 已验。精确库存只补官方上传菜单与 MD3 远程页面的删除子范围，整页仍未等价。后台持久队列、帮助/日志和其他格式保留。见[上传与删除验收](VALIDATION.md#远程书籍上传与删除)。
+远程删除在目录内独立确认，逐项结果、未完成项重新检查、真实取消与读取复核保持本地副本/原文/进度/书签/记录。取消不表示回滚远端写入，未知结果明确展示。25 项新增回归、五视口/键盘/辅助树及 ARMv7 升级、实际读写、冲突/取消/重试、重启和自身系统 ZIP 已验。精确库存只补官方上传菜单与 MD3 远程页面的删除子范围，整页仍未等价。帮助/日志已由后续 26120204 补齐；后台持久队列和其他格式保留。见[上传与删除验收](VALIDATION.md#远程书籍上传与删除)。
 
 26113008 的目录/配置/单书导入和 26120101 的多选/批量前台导入继续保留已有验收。没有新增上游旧来源字段、旧 Server 表映射或旧备份格式要求。
 

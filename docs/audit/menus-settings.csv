@@ -1,8 +1,8 @@
 upstream,kind,file,key,title,summary,default,action,status,implementation,evidence
 legado,menu,app/src/main/res/menu/about.xml,menu_share_it,分享,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/about.xml,menu_scoring,评分,,,always,未逐项验收,,
-legado,menu,app/src/main/res/menu/app_log.xml,menu_clear,清除,,,always,未逐项验收,,
-legado,menu,app/src/main/res/menu/app_log.xml,menu_export,导出,,,never,未逐项验收,,
+legado,menu,app/src/main/res/menu/app_log.xml,menu_clear,清除,,,always,远程日志子范围已验收,RemoteBookLog：确认清空与取消；仅远程书籍日志，不标全局等价,docs/VALIDATION.md#远程书籍帮助与操作日志；26120204；1086项测试；浏览器五视口；ARMv7日志系统保存/升级重启/六份自身ZIP；浏览器Blob保存未验成功
+legado,menu,app/src/main/res/menu/app_log.xml,menu_export,导出,,,never,远程日志子范围已验收,RemoteBookLog：导出当前筛选；ARMv7系统保存及取消读回；浏览器只确认Blob内容,docs/VALIDATION.md#远程书籍帮助与操作日志；26120204；1086项测试；浏览器五视口；ARMv7日志系统保存/升级重启/六份自身ZIP；浏览器Blob保存未验成功
 legado,menu,app/src/main/res/menu/app_update.xml,menu_download,下载,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/app_update.xml,menu_open_in_browser,浏览器打开,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/app_update.xml,menu_download_backup,GitHub 直链下载,,,never,未逐项验收,,
@@ -147,8 +147,8 @@ legado,menu,app/src/main/res/menu/book_remote.xml,menu_group_sort,,,,,已实现�
 legado,menu,app/src/main/res/menu/book_remote.xml,menu_sort_name,名称排序,,,,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
 legado,menu,app/src/main/res/menu/book_remote.xml,menu_sort_time,更新时间排序,,,,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
 legado,menu,app/src/main/res/menu/book_remote.xml,menu_server_config,服务器配置,,,never,已实现；浏览器五视口与 ARMv7 已验；ARM64/iOS 待验,src/RemoteBooks.tsx; src/remote-books.ts,26113008; docs/VALIDATION.md#远程书籍浏览与导入; src/remote-books.test.ts; src/remote-books-ui.test.tsx
-legado,menu,app/src/main/res/menu/book_remote.xml,menu_help,帮助,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/book_remote.xml,menu_log,日志,,,never,未逐项验收,,
+legado,menu,app/src/main/res/menu/book_remote.xml,menu_help,帮助,,,never,远程帮助子范围已验收,RemoteBookHelp：首次帮助记忆/手动重开；独立服务器教程和当前支持范围；不随备份恢复,docs/VALIDATION.md#远程书籍帮助与操作日志；26120204；1086项测试；浏览器五视口；ARMv7日志系统保存/升级重启/六份自身ZIP；浏览器Blob保存未验成功
+legado,menu,app/src/main/res/menu/book_remote.xml,menu_log,日志,,,never,远程日志子范围已验收,RemoteBookLog：200条本机脱敏日志；实时列表/筛选/详情/清空/导出与重启；不标全局日志等价,docs/VALIDATION.md#远程书籍帮助与操作日志；26120204；1086项测试；浏览器五视口；ARMv7日志系统保存/升级重启/六份自身ZIP；浏览器Blob保存未验成功
 legado,menu,app/src/main/res/menu/book_search.xml,menu_precision_search,精准搜索,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_search.xml,menu_show_read_record,标识读过的书籍,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/book_search.xml,menu_search_result_filter,搜索结果屏蔽词,,,never,未逐项验收,,

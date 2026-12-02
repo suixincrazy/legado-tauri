@@ -1137,8 +1137,8 @@ md3,app/src/main/java/io/legado/app/ui/widget/components/lazylist/VerticalFastSc
 md3,app/src/main/java/io/legado/app/ui/widget/components/lazylist/VerticalFastScroller.kt,270,rememberColumnWidthSums,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/lazylist/VerticalFastScroller.kt,305,VerticalGridFastScroller,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/LoadMoreFooter.kt,42,LoadMoreFooter,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/widget/components/log/AppLogSheet.kt,33,AppLogSheet,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/widget/components/log/AppLogSheet.kt,108,LogItem,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/widget/components/log/AppLogSheet.kt,33,AppLogSheet,26120204远程日志列表/详情子范围已验：1086项测试/浏览器五视口/ARMv7；固定MD3只在打开时加载并直接清空，无确认/导出或实时订阅；新版独立持久化；不标整页等价
+md3,app/src/main/java/io/legado/app/ui/widget/components/log/AppLogSheet.kt,108,LogItem,26120204远程日志行/详情子范围已验：1086项测试/浏览器五视口/ARMv7；脱敏标签及分类结果；固定MD3无确认/导出；不标全局日志等价
 md3,app/src/main/java/io/legado/app/ui/widget/components/log/CrashLogSheet.kt,27,CrashLogSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/log/LogDetailSheet.kt,16,LogDetailSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/menu/AppActionMenu.kt,100,AppActionMenu,未逐页验收
