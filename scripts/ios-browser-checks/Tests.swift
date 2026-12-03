@@ -1,0 +1,106 @@
+import XCTest
+import WebKit
+@testable import SourceBrowserHost
+
+@MainActor
+final class SourceBrowserTests: XCTestCase {
+  private var host: UIViewController!
+  private var window: UIWindow!
+
+  override func setUp() {
+    super.setUp()
+    UIView.setAnimationsEnabled(false)
+    window = UIWindow(frame: UIScreen.main.bounds)
+    host = UIViewController()
+    window.rootViewController = host
+    window.makeKeyAndVisible()
+  }
+
+  override func tearDown() {
+    window.isHidden = true
+    window = nil; host = nil
+    UIView.setAnimationsEnabled(true)
+    super.tearDown()
+  }
+
+  private func buttons(_ view: UIView) -> [UIButton] {
+    (view as? UIButton).map { [$0] } ?? view.subviews.flatMap { buttons($0) }
+  }
+
+  func testBackgroundRenderReturnsHTMLWithoutPresentingOrTakingTouches() {
+    let done = expectation(description: "render completes")
+    var output: [String: Any] = [:]
+    let browser = SourceBrowserController(request: ["mode":"render", "url":"https://example.com/chapter", "html":"<html><body><p>Public chapter</p></body></html>"]) { result in output = result; done.fulfill() }
+    browser.show(in: host)
+    XCTAssertNil(host.presentedViewController)
+    XCTAssertTrue(browser.parent === host)
+    XCTAssertEqual(browser.view.alpha, 0)
+    XCTAssertFalse(browser.view.isUserInteractionEnabled)
+    XCTAssertTrue(browser.view.accessibilityElementsHidden)
+    XCTAssertTrue(browser.view.window === window)
+    XCTAssertFalse(host.view.hitTest(CGPoint(x:100,y:100),with:nil)?.isDescendant(of:browser.view) ?? false)
+    wait(for:[done],timeout:10)
+    XCTAssertTrue(((output["value"] as? [String:Any])?["body"] as? String)?.contains("Public chapter") == true)
+    XCTAssertNil(browser.parent)
+    XCTAssertNil(browser.view.superview)
+    XCTAssertNil(host.presentedViewController)
+  }
+
+  func testBackgroundRenderUsesSharedCookies() {
+    let ready = expectation(description:"seed shared cookie")
+    let store = WKWebsiteDataStore.default().httpCookieStore
+    let cookie = HTTPCookie(properties:[.domain:"example.com",.path:"/",.name:"reader_check",.value:"shared"])!
+    store.setCookie(cookie) { ready.fulfill() }
+    wait(for:[ready],timeout:5)
+    let done = expectation(description:"read shared cookie")
+    var output: [String:Any] = [:]
+    let browser = SourceBrowserController(request:["mode":"render","url":"https://example.com/chapter","html":"<html><body>Cookies</body></html>","js":"document.cookie"]) { output = $0; done.fulfill() }
+    browser.show(in:host)
+    wait(for:[done],timeout:10)
+    let value = output["value"] as? [String:Any]
+    XCTAssertTrue((value?["body"] as? String)?.contains("reader_check=shared") == true)
+    XCTAssertTrue((value?["cookie"] as? String)?.contains("reader_check=shared") == true)
+    let cleaned = expectation(description:"remove test cookie")
+    store.delete(cookie) { cleaned.fulfill() }
+    wait(for:[cleaned],timeout:5)
+  }
+
+  func testScriptFailureRemovesBackgroundViewAndCompletesOnce() {
+    let done = expectation(description:"script error")
+    done.assertForOverFulfill = true
+    var output: [String:Any] = [:]
+    let browser = SourceBrowserController(request:["mode":"render","url":"https://example.com/chapter","html":"<html><body>Fixture</body></html>","js":"throw new Error('fixture')"]) { output = $0; done.fulfill() }
+    browser.show(in:host)
+    wait(for:[done],timeout:10)
+    XCTAssertNotNil(output["error"])
+    XCTAssertNil(browser.parent)
+    XCTAssertNil(browser.view.superview)
+  }
+
+  func testInvalidAddressCleansUpBackgroundController() {
+    let done = expectation(description:"invalid address")
+    var output: [String:Any] = [:]
+    let browser = SourceBrowserController(request:["mode":"render","url":"file:///fixture"]) { output = $0; done.fulfill() }
+    browser.show(in:host)
+    wait(for:[done],timeout:5)
+    XCTAssertNotNil(output["error"])
+    XCTAssertNil(browser.parent)
+    XCTAssertNil(browser.view.superview)
+  }
+
+  func testInteractiveLoginStillPresentsAndCancels() {
+    let done = expectation(description:"user cancels login")
+    var output: [String:Any] = [:]
+    let browser = SourceBrowserController(request:["mode":"login","url":"https://example.com/login","html":"<html><body>Login fixture</body></html>"]) { output = $0; done.fulfill() }
+    browser.show(in:host)
+    XCTAssertTrue(host.presentedViewController === browser)
+    XCTAssertEqual(browser.view.alpha,1)
+    XCTAssertTrue(browser.view.isUserInteractionEnabled)
+    let close = buttons(browser.view).first { $0.title(for:.normal) == "关闭" }
+    XCTAssertNotNil(close)
+    close?.sendActions(for:.touchUpInside)
+    wait(for:[done],timeout:5)
+    XCTAssertNotNil(output["error"])
+    XCTAssertNil(host.presentedViewController)
+  }
+}

@@ -8,6 +8,8 @@
 
 ## 审查边界
 
+构建 26120401 补 iPad 阅读兼容性：明确分页尺寸及 iOS 非交互网页解析后台视图。WebKit 18/Chromium 共 18 组公开文本回归及本地 1470 项测试通过，原生 CI 与设备验证单独记录；不据此声明完整 iOS 迁移。后续每轮迁移均须检查 iOS/WebKit 和平板界面。[验证详情](../VALIDATION.md#ipad-阅读兼容性)
+
 `scripts/audit-upstream.py` 生成两个上游的菜单、设置 XML、布局、Compose 函数、设置键使用、脚本接口签名及 release 正文行。MD3 的 Compose 页面不能用 XML 数量代表。自动发现的同名接口不能证明参数、返回值、异常、线程和平台语义等价。
 
 | 清单 | 内容 |

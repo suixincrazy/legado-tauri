@@ -1,0 +1,39 @@
+name: SourceBrowserChecks
+options:
+  deploymentTarget:
+    iOS: '15.0'
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGNING_ALLOWED: NO
+    SWIFT_VERSION: '5.0'
+    TARGETED_DEVICE_FAMILY: '1,2'
+targets:
+  SourceBrowserHost:
+    type: application
+    platform: iOS
+    sources:
+      - App.swift
+      - ../../src-tauri/tauri-plugin-source-browser/ios/Sources/SourceBrowserController.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.legado.browser-checks
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  SourceBrowserTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests.swift
+    dependencies:
+      - target: SourceBrowserHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.legado.browser-checks.tests
+schemes:
+  SourceBrowserChecks:
+    build:
+      targets:
+        SourceBrowserHost: all
+        SourceBrowserTests: [test]
+    test:
+      targets: [SourceBrowserTests]

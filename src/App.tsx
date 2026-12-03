@@ -52,7 +52,7 @@ import type { BookHighlight, Bookmark } from './model';
 import { BookmarkList, BookmarkEditor } from './BookmarkManager';
 import { atBookmark, createBookmark, bookmarksOnPage, type DetachedBookmark } from './bookmarks';
 import { defaultTxtRules, type TxtTocRule } from './txt-rules';
-import { pagination } from './pagination';
+import { layoutPages, pagination } from './pagination';
 import { SourceSettings } from './SourceSettings';
 import { SourceManager } from './SourceManager';
 import { ExplorePage } from './ExplorePage';
@@ -472,6 +472,8 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
     if (!content) return;
     const node = viewport.current; if (!node) return;
     const restore = () => {
+      const article=node.querySelector<HTMLElement>('.chapter-body');if(!article)return;
+      layoutPages(node,article,prefs.pageMode==='pages');
       const legacy=legacyTextPosition(bookRef.current,renderedTitle,paragraphs);
       if(legacy!==null&&!pendingPosition.current)pendingPosition.current={chapter:book.chapter,position:legacy};
       if(pendingPosition.current?.chapter===book.chapter&&revealTextPosition(node,pendingPosition.current.position,prefs.pageMode==='pages')){
@@ -484,7 +486,7 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
       else {node.scrollTop=offset.current*Math.max(0,node.scrollHeight-node.clientHeight);setPageInfo({current:Math.floor(node.scrollTop/Math.max(1,node.clientHeight))+1,total:Math.max(1,Math.ceil(node.scrollHeight/Math.max(1,node.clientHeight)))});}
       restorePending.current = false;
     };
-    restorePending.current = true; const frame = requestAnimationFrame(restore); const observer = new ResizeObserver(() => { restorePending.current = true; requestAnimationFrame(restore); }); observer.observe(node);
+    restorePending.current = true; let frame = requestAnimationFrame(restore); const observer = new ResizeObserver(() => { restorePending.current = true; cancelAnimationFrame(frame); frame=requestAnimationFrame(restore); }); observer.observe(node);
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [content, displayTitle, prefs.fontSize, prefs.lineHeight, prefs.paragraphSpace, prefs.font, prefs.pageMode, prefs.twoPage,prefs.letterSpacing,prefs.titleSize,prefs.titleAlign,prefs.readerPaddingTop,prefs.readerPaddingBottom,prefs.readerPaddingLeft,prefs.readerPaddingRight,prefs.fontData,prefs.readBold,prefs.readThin]);
   useEffect(() => {
