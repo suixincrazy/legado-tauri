@@ -2,6 +2,10 @@
 
 ## 最新迁移与全域复核
 
+构建 26120314 对照固定官方 RssSourceEditActivity/ViewModel 和 MD3 RssSourceEditScreen/ViewModel，新增独立源模型的新建/分栏编辑/校验/保存。更改地址需要确认并保留稳定标识、未知字段、顺序及原来源文章快照；单事务处理重复地址、并发字段冲突和删除，取消不写入。保存只校验配置，网络执行沿用现有 RSS 运行时。
+
+34 项新增回归、1471 项前端/JVM、另 2 项原生取消测试、五视口四栏目/真实键盘和 ARMv7 六份 ZIP/恢复重启通过。Compose 仅为 RssSourceEditScreen 增加行为子范围；新版四栏目、直接字段和顶部保存不代表原版卡片/底部编辑面板或整页视觉等价。登录、Cookie、媒体、完整调试及其他源编辑工具仍保留。[验收及平台边界](VALIDATION.md#rss-源新建与规则编辑器)。
+
 构建 26120313 对照固定官方 BaseSource、AnalyzeUrl、Rss/RssSource 与 MD3 AnalyzeUrl，复用已有沙箱与 HTTP 桥接，贯通源请求头、URL method/body/header 及脚本显式头。完整请求用于浏览/搜索/分页/正文，按请求摘要区分相同地址的 POST 页；浏览器受限头和未知选项明确报错，原生 Referer 实际传输通过。
 
 33 项新增回归、1437 项前端/JVM、另 2 项原生取消测试、浏览器五视口/真实键盘/请求读回与 ARMv7 六份 ZIP/恢复重启通过。Compose 只为文章列表与正文两行补充请求行为子范围，不宣称整页视觉等价。Cookie/session、登录、代理、媒体、完整编辑调试继续保留。[验收及平台边界](VALIDATION.md#rss-请求选项与请求头)。
