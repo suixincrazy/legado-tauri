@@ -26,7 +26,7 @@ export function RssArticleReader({article,title,actions,contentControls,close,no
     catch{if(mounted.current)setError('复制失败，请选中下方链接手动复制。');}
     finally{pending.current=false;if(mounted.current)setBusy(false);}
   }
-  return <>
+  return <div className="rss-reader">
     <Modal title={title} close={close} wide bodyClassName="rss-article" actions={<>
       <IconButton label="分享文章链接" disabled={!link||busy} onClick={()=>void share()}><Share2/></IconButton>{actions}
     </>}>
@@ -43,5 +43,5 @@ export function RssArticleReader({article,title,actions,contentControls,close,no
       {error&&<p role="alert">{error}</p>}
       <div className="favorite-controls"><button onClick={()=>setPreview(false)}>取消</button><button className="primary" disabled={busy} onClick={()=>void copy()}>复制链接</button></div>
     </Modal>}
-  </>;
+  </div>;
 }
