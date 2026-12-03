@@ -7,6 +7,7 @@ import {checkSourceCancelled,type SourceExecution,type SourcePhase} from './sour
 import bootstrap from './rss-request-vm.js?raw';
 import {rssHttpAddress} from './rss-url';
 import {rssLibraryScripts,RSS_LIBRARY_BODY_LIMIT} from './rss-library';
+import {rssSessionKey} from './rss-session';
 
 export type RssExecution=Pick<SourceExecution,'onEvent'>&{ephemeral?:RuntimeSession};
 export function rssTrace(phase:SourcePhase,signal?:AbortSignal,execution?:RssExecution){
@@ -18,7 +19,8 @@ export async function fetchRssText(value:TextRequest,signal?:AbortSignal,phase:S
 }
 
 export function rssRuntimeSource(feed:Feed):Source{
-  return {bookSourceUrl:'rss:'+feed.url,bookSourceName:feed.name,enabledCookieJar:false,header:typeof feed.legacy?.header==='string'?feed.legacy.header:undefined};
+  const text=(key:string)=>typeof feed.legacy?.[key]==='string'?feed.legacy[key] as string:undefined;
+  return {bookSourceUrl:rssSessionKey(feed),bookSourceName:feed.name,enabledCookieJar:feed.legacy?.enabledCookieJar===true,header:text('header'),loginUrl:text('loginUrl'),loginUi:text('loginUi'),loginCheckJs:text('loginCheckJs')};
 }
 export async function initializeRssRuntime(vm:SourceRuntime,library?:unknown){
   const scripts=rssLibraryScripts(library);

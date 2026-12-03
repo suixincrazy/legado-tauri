@@ -20,7 +20,11 @@ fn text_request_control(operation:String,id:String,requests:tauri::State<'_,Text
     Ok(())
 }
 fn http_client(cookies: bool) -> Result<reqwest::Client, String> {
+    configured_http_client(cookies,false)
+}
+fn configured_http_client(cookies:bool,manual_redirect:bool)->Result<reqwest::Client,String>{
     reqwest::Client::builder().timeout(Duration::from_secs(30)).connect_timeout(Duration::from_secs(10))
+        .redirect(if manual_redirect{reqwest::redirect::Policy::none()}else{reqwest::redirect::Policy::default()})
         .cookie_store(cookies).user_agent("LegadoTauri/3.26.1130").build().map_err(|e| e.to_string())
 }
 #[tauri::command]
@@ -70,6 +74,7 @@ struct Request {
     cookie_jar: Option<bool>,
     response_hex: Option<bool>,
     request_id: Option<String>,
+    redirect: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -78,6 +83,8 @@ struct Response {
     body: String,
     status: u16,
     headers: HashMap<String, String>,
+    #[serde(rename="setCookies")]
+    set_cookies: Vec<String>,
 }
 
 #[tauri::command]
@@ -86,7 +93,7 @@ async fn fetch_text(request: Request, clients: tauri::State<'_, HttpClients>,req
         Some(id)=>requests.0.lock().map_err(|e|e.to_string())?.get(id).cloned().ok_or("Request is no longer available")?,
         None=>CancellationToken::new(),
     };
-    let client = if request.cookie_jar == Some(false) { http_client(false)? } else {
+    let client = if request.cookie_jar == Some(false) { configured_http_client(false,request.redirect.as_deref()==Some("manual"))? } else {
         let mut stored = clients.0.lock().map_err(|e| e.to_string())?;
         let key = request.source_key.clone().unwrap_or_default();
         if !stored.contains_key(&key) { stored.insert(key.clone(), http_client(true)?); }
@@ -118,6 +125,7 @@ async fn text_response(request:Request,client:reqwest::Client)->Result<Response,
     let mut response = builder.send().await.map_err(|e| e.to_string())?;
     let status = response.status().as_u16();
     let headers = response.headers().iter().filter_map(|(key, value)| value.to_str().ok().map(|value| (key.to_string(), value.to_string()))).collect();
+    let set_cookies=response.headers().get_all(reqwest::header::SET_COOKIE).iter().filter_map(|value|value.to_str().ok().map(str::to_owned)).collect();
     let final_url = response.url().to_string();
     let content_type = response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     let charset = request.charset.as_deref().unwrap_or_else(|| content_type.split(';').find_map(|p| p.trim().strip_prefix("charset=")).unwrap_or("utf-8")).trim_matches('"');
@@ -132,7 +140,7 @@ async fn text_response(request:Request,client:reqwest::Client)->Result<Response,
         let encoding = encoding_rs::Encoding::for_label(charset.as_bytes()).unwrap_or(encoding_rs::UTF_8);
         encoding.decode(&bytes).0.into_owned()
     };
-    Ok(Response { url: final_url, body, status, headers })
+    Ok(Response { url: final_url, body, status, headers, set_cookies })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -184,4 +192,11 @@ mod text_tests {
     }
     #[test]fn cancels_text_before_headers(){cancel_fixture(false);}
     #[test]fn cancels_text_during_body(){cancel_fixture(true);}
+    #[test]fn preserves_redirect_response_and_multiple_cookies(){
+        let listener=TcpListener::bind("127.0.0.1:0").unwrap();let address=listener.local_addr().unwrap();
+        let server=std::thread::spawn(move||{let(mut socket,_)=listener.accept().unwrap();socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();let mut buffer=[0u8;4096];socket.read(&mut buffer).unwrap();socket.write_all(b"HTTP/1.1 302 Found\r\nLocation: /finish\r\nSet-Cookie: first=one; Path=/\r\nSet-Cookie: second=two; Path=/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();});
+        let request:Request=serde_json::from_value(serde_json::json!({"url":format!("http://{address}/login"),"cookieJar":false,"redirect":"manual"})).unwrap();
+        let runtime=tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();let client=configured_http_client(false,true).unwrap();
+        let response=runtime.block_on(text_response(request,client)).unwrap();assert_eq!(response.status,302);assert_eq!(response.headers.get("location").unwrap(),"/finish");assert_eq!(response.set_cookies,vec!["first=one; Path=/","second=two; Path=/"]);server.join().unwrap();
+    }
 }

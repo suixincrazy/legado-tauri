@@ -9,6 +9,9 @@ it('decodes streamed text and binary responses with final URL, status and header
   expect(await fetchText({url:'https://rss.test/text'})).toMatchObject({url:'https://rss.test/text',status:201,body:'Aé'});
   expect((await fetchText({url:'https://rss.test/text',responseHex:true})).body).toBe('41e9');
 });
+it('omits ambient browser credentials when source cookie isolation is requested',async()=>{
+ const request=vi.fn(async()=>new Response('Public'));vi.stubGlobal('fetch',request);await fetchText({url:'https://rss.test/text',cookieJar:false});expect(request.mock.calls[0]).toEqual(['https://rss.test/text',expect.objectContaining({credentials:'omit'})]);
+});
 it('aborts a browser request and rejects even when a late response ignores the abort',async()=>{
   const controller=new AbortController();let signal:AbortSignal|undefined,complete!:(response:Response)=>void;
   vi.stubGlobal('fetch',vi.fn((_url,options)=>{signal=options.signal;return new Promise(resolve=>{complete=resolve;});}));

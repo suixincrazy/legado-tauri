@@ -28,7 +28,7 @@ export function RssSourceEditor({feed,changed,close,notify}:{feed:Feed|null;chan
   const invalidTypes=rssEditorFields.filter(([key])=>feed?.legacy?.[key]!=null&&typeof feed.legacy[key]!=='string');
   return <>
     <Modal title={feed?'编辑订阅源':'新建订阅源'} close={leave} wide bodyClassName="rss-source-editor" actions={<button className="rss-editor-save" disabled={busy} onClick={()=>void persist()}>保存</button>}>
-      <nav className="rss-editor-tabs" aria-label="订阅编辑栏目">{['基本','请求','列表','正文'].map(name=><button key={name} aria-pressed={section===name} disabled={busy} onClick={()=>setSection(name)}>{name}</button>)}</nav>
+      <nav className="rss-editor-tabs" aria-label="订阅编辑栏目">{['基本','请求','列表','正文','登录'].map(name=><button key={name} aria-pressed={section===name} disabled={busy} onClick={()=>setSection(name)}>{name}</button>)}</nav>
       {error&&<p role="alert">{error}</p>}
       <form onSubmit={e=>{e.preventDefault();void persist();}}>
         {section==='基本'?<>
@@ -37,11 +37,12 @@ export function RssSourceEditor({feed,changed,close,notify}:{feed:Feed|null;chan
           <label className="rss-editor-enabled"><input type="checkbox" aria-label="订阅源启用" checked={draft.enabled} disabled={busy} onChange={e=>setDraft({...draft,enabled:e.target.checked})}/>主页启用</label>
           <label className="field">分组（每行一个）<textarea aria-label="订阅源分组" rows={3} value={draft.groups} disabled={busy} onChange={e=>setDraft({...draft,groups:e.target.value})}/></label><p className="subtle">分组留空表示未分组。</p>
         </>:<>
-          <p className="subtle">{section==='请求'?'分类使用“名称::地址”，多个分类用 && 或换行分隔；搜索地址可使用 {{key}} 和 {{page}}。请求头支持 JSON 或 @js: 脚本。':section==='列表'?'标准 RSS/Atom 可留空；自定义列表需同时填写文章列表、标题和链接规则。下一页可填 PAGE。':'正文规则留空时显示摘要；正文下一页需要正文规则。'}</p>
+          <p className="subtle">{section==='请求'?'分类使用“名称::地址”，多个分类用 && 或换行分隔；搜索地址可使用 {{key}} 和 {{page}}。请求头支持 JSON 或 @js: 脚本。':section==='列表'?'标准 RSS/Atom 可留空；自定义列表需同时填写文章列表、标题和链接规则。下一页可填 PAGE。':section==='登录'?'保存后在管理页选择登录。网页登录和 Cookie 请求请使用 Android 或 iOS 安装版；登录检查在列表和正文响应后运行。':'正文规则留空时显示摘要；正文下一页需要正文规则。'}</p>
+          {section==='登录'&&<label className="rss-editor-enabled"><input type="checkbox" aria-label="启用订阅 Cookie" checked={draft.enabledCookieJar} disabled={busy} onChange={e=>setDraft({...draft,enabledCookieJar:e.target.checked})}/>保存和使用本订阅的 Cookie</label>}
           {rssEditorFields.filter(([, ,tab])=>tab===section).map(([key,label])=><label className="field" key={key}>{label}<textarea aria-label={label} rows={3} spellCheck={false} value={draft.rules[key]} disabled={busy} onChange={e=>setDraft({...draft,rules:{...draft.rules,[key]:e.target.value}})}/>{key==='jsLib'&&<small>填写 JavaScript，或名称到脚本/绝对 HTTP(S) 地址的 JSON 对象；最多 16 项。规则运行前按对象键顺序执行，下载不附加源请求头，每次运行重新加载。</small>}{invalidTypes.some(([name])=>name===key)&&<small>原配置不是文本，未修改时原样保留。</small>}</label>)}
         </>}
         {support&&<p className="subtle">当前源包含未支持的配置，保存编辑后仍会保留。{support}</p>}
-        <p className="subtle">保存仅检查配置格式，不会请求网络或执行脚本；登录、媒体及其他未支持字段原样保留。</p>
+        <p className="subtle">保存仅检查配置格式，不会请求网络或执行脚本；媒体及其他未支持字段原样保留。</p>
         <button type="button" className="outlined" disabled={busy} onClick={()=>close()}>取消</button>
       </form>
     </Modal>

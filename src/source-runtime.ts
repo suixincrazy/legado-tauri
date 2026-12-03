@@ -15,9 +15,9 @@ import { cookieStorageKey } from './source-cookie';
 import { JSONPath } from 'jsonpath-plus';
 import { checkSourceCancelled, traceValue, type RuntimeTrace } from './source-trace';
 
-export type RuntimeContext = { key?: string; page?: number; baseUrl?: string; book?: Partial<Book>; chapter?: Chapter; timeoutMs?: number; loginData?: Record<string, string>; isLongClick?: boolean; trace?: RuntimeTrace; ephemeral?: RuntimeSession };
+export type RuntimeContext = { key?: string; page?: number; baseUrl?: string; book?: Partial<Book>; chapter?: Chapter; timeoutMs?: number; loginData?: Record<string, string>; isLongClick?: boolean; trace?: RuntimeTrace; ephemeral?: RuntimeSession; allowBrowser?:boolean; rssCookie?:(operation:string,url:string,value?:string)=>string };
 type State = Record<string, { value: unknown; expires?: number }>;
-export type RuntimeSession={state?:State};
+export type RuntimeSession={state?:State;rssKey?:string};
 const toSimple = Converter({ from: 'tw', to: 'cn' }), toTraditional = Converter({ from: 'cn', to: 'tw' });
 const encoder = new TextEncoder();
 function bytes(value: unknown): Uint8Array { return Array.isArray(value) ? new Uint8Array(value) : encoder.encode(String(value ?? '')); }
@@ -37,9 +37,9 @@ export class SourceRuntime {
   readonly logs: string[] = [];
   readonly loginEvents: { type: string; data: unknown }[] = [];
   constructor(readonly source: Source, readonly context: RuntimeContext = {}, private rawRequest = fetchText) {}
-  private request = async (request: TextRequest) => {
+  private request = async (request: TextRequest,credentials=true) => {
     checkSourceCancelled(this.context.trace?.signal);
-    const response = await this.rawRequest({ ...request, sourceKey: this.source.bookSourceUrl, cookieJar: this.source.enabledCookieJar !== false });
+    const response = await this.rawRequest({ ...request, ...(credentials?{sourceKey:this.source.bookSourceUrl}:{}), cookieJar: credentials&&request.cookieJar!==false&&this.source.enabledCookieJar !== false });
     checkSourceCancelled(this.context.trace?.signal);
     const trace = this.context.trace;
     trace?.onEvent?.({ phase: trace.phase, time: Date.now(), type: 'response', origin: 'request', url: response.url, body: response.body, status: response.status });
@@ -48,7 +48,7 @@ export class SourceRuntime {
   async initialize(prepare?:()=>Promise<void>) {
     this.state = this.context.ephemeral?.state??await storage.sourceState(this.source.bookSourceUrl);
     if(this.context.ephemeral)this.context.ephemeral.state=this.state;
-    for (const key of Object.keys(this.state).filter(k => k.startsWith('cookie:'))) {
+    for (const key of Object.keys(this.state).filter(k => k.startsWith('cookie:')&&k!=='cookie:rss')) {
       try { const canonical = `cookie:${cookieStorageKey(key.slice(7))}`; if (!this.state[canonical]) { this.state[canonical] = this.state[key]; this.dirty.add(canonical); } } catch { /* Keep legacy invalid keys isolated. */ }
     }
     const { default: variant } = await import('@jitl/quickjs-singlefile-cjs-release-asyncify');
@@ -77,7 +77,12 @@ export class SourceRuntime {
     this.vm.setProp(this.vm.global, '__request', network); network.dispose();
     const browser = this.vm.newAsyncifiedFunction('__browser', async handle => {
       const pausedAt = Date.now();
-      try { if(this.context.ephemeral)throw new Error('调试中不打开登录或网页窗口');return this.vm.newString(JSON.stringify({ value: await openSourceBrowser(JSON.parse(this.vm.getString(handle))) })); }
+      try {
+        checkSourceCancelled(this.context.trace?.signal);if(this.context.ephemeral&&!this.context.allowBrowser)throw new Error('调试中不打开登录或网页窗口；请使用订阅登录');
+        const request=JSON.parse(this.vm.getString(handle)),cookie=this.context.rssCookie?.('get',request.url);
+        if(cookie&&!Object.keys(request.headers||{}).some(name=>name.toLowerCase()==='cookie'))request.headers={...request.headers,Cookie:cookie};
+        const value=await openSourceBrowser(request);checkSourceCancelled(this.context.trace?.signal);return this.vm.newString(JSON.stringify({value}));
+      }
       catch (error) { return this.vm.newString(JSON.stringify({ error: String(error) })); }
       finally { this.deadline += Date.now() - pausedAt; }
     });
@@ -177,13 +182,16 @@ export class SourceRuntime {
     this.set('__templateText', template); return this.evaluate('__makeRequest(__templateText)');
   }
   async loadLibraryScript(url:string,maxLength:number):Promise<string> {
-    const response=await this.request({url,cookieJar:false});
+    const response=await this.request({url,cookieJar:false},false);
     if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`脚本库获取失败（HTTP ${response.status}）`);
     if(response.body.length>maxLength)throw new Error('脚本库下载内容超过 1 Mi 字符上限');
     return response.body;
   }
   async fetch(template: string, base?: string): ReturnType<typeof fetchText> {
-    let response = await this.request(await this.makeRequest(template, base));
+    return this.checkResponse(await this.request(await this.makeRequest(template, base)));
+  }
+  async checkResponse(input:Awaited<ReturnType<typeof fetchText>>):ReturnType<typeof fetchText> {
+    let response=input;
     await this.setPage(response.url, response.body);
     if (this.source.loginCheckJs?.trim()) {
       this.set('__response', response); this.set('__checkCode', this.source.loginCheckJs.replace(/^@js:|^<js>|<\/js>$/g, ''));
@@ -203,6 +211,7 @@ export class SourceRuntime {
   }
   private host(kind: string, args: any[]): any {
     const [a, b, c, d, e, f] = args;
+    if(kind==='rssCookie')return this.context.rssCookie?.(a,b,c)??'';
     if (kind === 'loginUi') { this.loginEvents.push({ type: a, data: b }); return null; }
     if (kind === 'cookieKey') return cookieStorageKey(String(a));
     if (kind === 'select') return select(a, b);

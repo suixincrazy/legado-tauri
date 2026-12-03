@@ -3,6 +3,7 @@ import {fetchText} from './network';
 import {parseReplaceRules,type ReplaceRule} from './replacement-engine';
 import {canUpdateSubscription,type SourceSubscription} from './source-subscriptions';
 import {rssLibraryScripts} from './rss-library';
+import {validateRssLogin} from './rss-login-schema';
 
 export type RssSource={sourceUrl:string;sourceName?:string;lastUpdateTime?:number;customOrder?:number;enabled?:boolean;sourceGroup?:string|null;[key:string]:unknown};
 export type RuleSubscriptionImport={type:1;items:RssSource[]}|{type:2;items:ReplaceRule[]};
@@ -38,8 +39,8 @@ export function rssSourceSupport(feed:Feed) {
   if(feed.enabled===false)return '订阅源已停用';
   if(feed.enabled===undefined&&source?.enabled===false)return '导入的规则已停用';
   const rules=['ruleArticles','ruleNextPage','ruleTitle','rulePubDate','ruleDescription','ruleLink'];
-  if(!/^https?:\/\//i.test(feed.url)||/@js:|<js>/i.test(feed.url)||source?.singleUrl||(source?.type!=null&&source.type!==0)||[...rules,'ruleContent','nextContentUrl','sortUrl','header'].some(key=>source?.[key]!=null&&typeof source[key]!=='string')||['loginUrl','loginUi','loginCheckJs','coverDecodeJs','ruleImage','contentWhitelist','contentBlacklist','shouldOverrideUrlLoading','injectJs','preloadJs','startHtml','startStyle','startJs'].some(key=>source?.[key]))return '规则已保存，暂不支持此订阅源的解析方式';
-  try{rssLibraryScripts(source?.jsLib);}catch(error){return (error as Error).message;}
+  if(!/^https?:\/\//i.test(feed.url)||/@js:|<js>/i.test(feed.url)||source?.singleUrl||(source?.type!=null&&source.type!==0)||[...rules,'ruleContent','nextContentUrl','sortUrl','header'].some(key=>source?.[key]!=null&&typeof source[key]!=='string')||['coverDecodeJs','ruleImage','contentWhitelist','contentBlacklist','shouldOverrideUrlLoading','injectJs','preloadJs','startHtml','startStyle','startJs'].some(key=>source?.[key]))return '规则已保存，暂不支持此订阅源的解析方式';
+  try{rssLibraryScripts(source?.jsLib);validateRssLogin(feed);}catch(error){return (error as Error).message;}
   if(source?.nextContentUrl&&!String(source.ruleContent||'').trim())return '正文分页需要有效的正文规则';
   const pageMode=String(source?.ruleNextPage||'').trim().toUpperCase()==='PAGE';
   if(source?.ruleArticles){

@@ -15,7 +15,11 @@
     if(JSON.stringify(result).length>65536)throw new Error('请求头超过 64 Ki 字符上限');
     return result;
   }
-  source.getLoginHeaderMap=()=>({});
+  const loginHeaders=source.getLoginHeaderMap.bind(source);
+  source.getLoginHeaderMap=()=>headers(loginHeaders());
+  cookie.getCookie=function(url,name){const all=callHost('rssCookie','get',url);return name?this.cookieToMap(all)[name]||'':all;};
+  cookie.setCookie=(url,value)=>callHost('rssCookie','set',url,String(value||''));
+  cookie.removeCookie=url=>callHost('rssCookie','set',url,'');
   __makeRequest=function(template,extra){
     let value=String(template).trim();
     if(!value||value.length>65536)throw new Error('订阅地址为空或超过 64 Ki 字符上限');
@@ -40,13 +44,15 @@
     parsed.hash='';
     let configured=source.header||'{}';
     if(typeof configured==='string'&&configured.trim().startsWith('@js:'))configured=(0,eval)(configured.trim().slice(4));
-    const merged=Object.assign({},headers(configured),headers(options.header),headers(options.headers),headers(extra?.header),headers(extra?.headers));
+    const merged=Object.assign({},headers(configured),source.getLoginHeaderMap(),headers(options.header),headers(options.headers),headers(extra?.header),headers(extra?.headers));
     const body=all.body==null?undefined:typeof all.body==='string'?all.body:JSON.stringify(all.body);
     if(body&&body.length>65536)throw new Error('请求正文超过 64 Ki 字符上限');
     if(body!==undefined&&!merged['content-type'])merged['content-type']=typeof all.body==='object'?'application/json':'application/x-www-form-urlencoded; charset=UTF-8';
     const saved=source.header;
     let request;
     try{source.header={};request=original(parsed.href,{method,headers:merged,...body!==undefined?{body}:{},...all.charset?{charset:'utf-8'}:{}});}finally{source.header=saved;}
+    request.headers=headers(request.headers);
+    if(!Object.prototype.hasOwnProperty.call(merged,'cookie'))delete request.headers.cookie;
     // Keep plain GET requests on the same transport path as existing RSS sources.
     if(request.method==='GET')delete request.method;
     if(!Object.keys(request.headers).length)delete request.headers;

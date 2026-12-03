@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {Bug,ChevronsUp,ChevronsDown,Pencil,Rss,Search,Trash2} from 'lucide-react';
+import {Bug,ChevronsUp,ChevronsDown,LogIn,Pencil,Rss,Search,Trash2} from 'lucide-react';
 import type {Feed} from './model';
 import {Modal,IconButton} from './ui';
 import {saveFeedSettings,remove,moveFeedSources} from './storage';
@@ -10,6 +10,7 @@ import {RssGroupManager} from './RssGroupManager';
 import {RssSourceImport} from './RssSourceImport';
 import {RssSourceEditor} from './RssSourceEditor';
 import {RssSourceDebugger} from './RssSourceDebugger';
+import {RssSourceLogin} from './RssSourceLogin';
 import './rss-management.css';
 import {hasRssSearch} from './rss-remote-search';
 
@@ -25,6 +26,7 @@ export function RssSourceManager({feeds,changed,close,notify}:{feeds:Feed[];chan
   const [batch,setBatch]=useState(false),[groupManager,setGroupManager]=useState(false);
   const [importing,setImporting]=useState(false);
   const [debug,setDebug]=useState<Feed|null>(null);
+  const [login,setLogin]=useState<Feed|null>(null);
   const [query,setQuery]=useState('');
   const rows=sortFeeds(feeds).filter(feed=>inFeedScope(feed,'all',query));
   const [edit,setEdit]=useState<{feed:Feed|null}|null>(null),[deleting,setDeleting]=useState<Feed|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -56,6 +58,7 @@ export function RssSourceManager({feeds,changed,close,notify}:{feeds:Feed[];chan
           <IconButton label={'置底订阅 '+feed.name+' '+feed.url} disabled={busy} onClick={()=>void move(feed.id,'bottom')}><ChevronsDown/></IconButton>
           <IconButton label={'编辑订阅 '+feed.name} disabled={busy} onClick={()=>{setError('');setEdit({feed});}}><Pencil/></IconButton>
           <IconButton label={'调试订阅 '+feed.name} disabled={busy} onClick={()=>setDebug(feed)}><Bug/></IconButton>
+          <IconButton label={'登录订阅 '+feed.name} disabled={busy} onClick={()=>setLogin(feed)}><LogIn/></IconButton>
           <IconButton label={'删除订阅 '+feed.name} disabled={busy} onClick={()=>{setError('');setDeleting(feed);}}><Trash2/></IconButton>
         </div>
       </div>)}
@@ -65,6 +68,7 @@ export function RssSourceManager({feeds,changed,close,notify}:{feeds:Feed[];chan
     {importing&&<RssSourceImport feeds={feeds} changed={changed} close={()=>setImporting(false)}/>}
     {edit&&<RssSourceEditor feed={edit.feed} changed={changed} close={()=>setEdit(null)} notify={notify}/>}
     {debug&&<RssSourceDebugger feed={debug} close={()=>setDebug(null)}/>}
+    {login&&<RssSourceLogin feed={login} close={()=>setLogin(null)}/>}
     {deleting&&<Modal title="删除订阅源" page={false} centered close={()=>{if(!writing.current)setDeleting(null);}}><p>删除「{deleting.name}」？已保存的文章收藏和阅读历史会保留。</p>{error&&<p role="alert">{error}</p>}<div className="favorite-controls"><button disabled={busy} onClick={()=>setDeleting(null)}>保留</button><button className="danger-button" disabled={busy} onClick={()=>void change(deleting.id,()=>remove('feeds',deleting.id),()=>{setDeleting(null);notify('已删除订阅源');})}>确认删除</button></div></Modal>}
   </>;
 }

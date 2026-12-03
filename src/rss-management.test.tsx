@@ -101,7 +101,7 @@ it('ignores an earlier feed response after entering management and disabling tha
   await act(async()=>complete({url:a.url,body:articleXml,status:200}));expect(f.list()).toEqual([b.name]);expect(f.host.textContent).not.toContain('Public online');
   await f.manager();await f.click('启用订阅 Public A');await f.wait(()=>expect((f.host.querySelector('[aria-label="启用订阅 Public A"]') as HTMLInputElement).checked).toBe(true));await f.close();expect(f.host.textContent).not.toContain('Public online');
   vi.mocked(fetchText).mockResolvedValueOnce({url:a.url,body:articleXml,status:200} as any);await act(async()=>(f.host.querySelector('.rss-page .source-row button') as HTMLButtonElement).click());
-  expect(f.host.textContent).toContain('Public online');await f.choose('group:News');expect(f.host.textContent).not.toContain('Public online');
+  await f.wait(()=>expect(f.host.textContent).toContain('Public online'));await f.choose('group:News');expect(f.host.textContent).not.toContain('Public online');
 });
 it('opens global group management and falls back from renamed or removed home filters',async()=>{
   const f=await app();await f.choose('group:News');expect(f.list()).toEqual([b.name]);
@@ -124,8 +124,8 @@ it('switches groups during a pending request and ignores both its failure and it
   const f=await app();let reject!:(reason:Error)=>void;
   vi.mocked(fetchText).mockImplementationOnce(()=>new Promise((_ok,fail)=>{reject=fail;}));
   await act(async()=>(f.host.querySelector('.rss-page .source-row button') as HTMLButtonElement).click());
-  await f.choose('group:News');expect(f.list()).toEqual([b.name]);expect(f.host.querySelector('.busy')).toBeNull();
+  await f.wait(()=>expect(reject).toBeTypeOf('function'));await f.choose('group:News');expect(f.list()).toEqual([b.name]);expect(f.host.querySelector('.busy')).toBeNull();
   vi.mocked(fetchText).mockResolvedValueOnce({url:b.url,body:articleXml,status:200} as any);
   await act(async()=>(f.host.querySelector('.rss-page .source-row button') as HTMLButtonElement).click());
-  await act(async()=>reject(new Error('obsolete request')));expect(f.host.textContent).toContain('Public online');expect(f.host.textContent).not.toContain('obsolete request');
+  await act(async()=>reject(new Error('obsolete request')));await f.wait(()=>expect(f.host.textContent).toContain('Public online'));expect(f.host.textContent).not.toContain('obsolete request');
 });

@@ -4,6 +4,7 @@ import type {TextRequest} from './network';
 import {rssHttpAddress,rssUrlTemplate} from './rss-url';
 import {htmlText} from './import';
 import {initializeRssRuntime,rssRuntimeSource,fetchRssText,rssTrace,type RssExecution} from './rss-request';
+import {createRssSession} from './rss-session';
 
 export type RssCategory={name:string;url:string};
 export const RSS_CATEGORY_LIMIT=100,RSS_CATEGORY_TEXT_LIMIT=64*1024;
@@ -30,16 +31,16 @@ export async function loadRssCategories(feed:Feed,signal?:AbortSignal,execution?
   if(value.startsWith('<js>')&&!value.endsWith('</js>'))throw new Error('分类脚本缺少结束标记');
   const script=value.startsWith('@js:')?value.slice(4):value.slice(4,-5);if(!script.trim())throw new Error('分类脚本为空');
   const source=rssRuntimeSource(feed);
-  const request=async(value:TextRequest)=>{
+  const session=await createRssSession(feed,async(value:TextRequest)=>{
     stopped(signal);const response=await fetchRssText({...value,url:rssHttpAddress(value.url,feed.url)},signal,'explore',execution);stopped(signal);
     if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`分类获取失败（HTTP ${response.status}）`);
     return response;
-  };
+  },signal,execution?.ephemeral),request=session.request;
   const {SourceRuntime}=await import('./source-runtime');
-  const vm=new SourceRuntime(source,{baseUrl:feed.url,trace:rssTrace('explore',signal,execution),ephemeral:execution?.ephemeral},request);
+  const vm=new SourceRuntime(source,{baseUrl:feed.url,trace:rssTrace('explore',signal,execution),ephemeral:session.session,rssCookie:session.cookie},request);
   try{
     await initializeRssRuntime(vm,feed.legacy?.jsLib);stopped(signal);const result=await vm.evaluate(script);stopped(signal);
     if(typeof result!=='string')throw new Error('分类脚本需要返回文本');
-    return parseRssCategories(result,feed.url);
+    const categories=parseRssCategories(result,feed.url);await session.commit();return categories;
   }finally{await vm.close();}
 }

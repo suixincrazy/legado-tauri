@@ -1,8 +1,8 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import {createId} from './model';
-export type TextRequest = { url: string; method?: string; headers?: Record<string, string>; body?: string; charset?: string; sourceKey?: string; cookieJar?: boolean; responseHex?: boolean };
+export type TextRequest = { url: string; method?: string; headers?: Record<string, string>; body?: string; charset?: string; sourceKey?: string; cookieJar?: boolean; responseHex?: boolean; redirect?: 'manual' };
 const responseBody = (bytes: Uint8Array, request: TextRequest, charset = 'utf-8') => request.responseHex ? Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('') : new TextDecoder(request.charset || charset).decode(bytes);
-export async function fetchText(request: TextRequest,signal?:AbortSignal): Promise<{ url: string; body: string; status?: number; headers?: Record<string, string> }> {
+export async function fetchText(request: TextRequest,signal?:AbortSignal): Promise<{ url: string; body: string; status?: number; headers?: Record<string, string>; setCookies?:string[] }> {
   const cancelled=()=>{if(signal?.aborted)throw new DOMException('加载已停止','AbortError');};cancelled();
   const url = new URL(request.url);
   if (url.protocol === 'data:') {
@@ -28,7 +28,8 @@ export async function fetchText(request: TextRequest,signal?:AbortSignal): Promi
   let reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
   try {
     cancelled();
-    const response = await fetch(request.url, { method: request.method || 'GET', headers: request.headers, body: request.body, signal: controller.signal });
+    const response = await fetch(request.url, { method: request.method || 'GET', headers: request.headers, body: request.body, signal: controller.signal, ...(request.cookieJar===false?{credentials:'omit' as const}:{}), ...(request.redirect?{redirect:request.redirect}:{}) });
+    if(response.type==='opaqueredirect')throw new Error('浏览器无法读取此重定向，请使用安装版');
     const charset = /charset=["']?([^;"']+)/i.exec(response.headers.get('content-type') || '')?.[1];
     reader=response.body?.getReader();const chunks:Uint8Array[]=[];let size=0;
     if(reader)while(true){cancelled();const next=await reader.read();if(next.done)break;size+=next.value.length;if(size>20*1024*1024)throw new Error('Response exceeds 20 MiB');chunks.push(next.value);}

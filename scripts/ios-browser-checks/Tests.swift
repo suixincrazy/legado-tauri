@@ -50,6 +50,8 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   func testRssLibrariesExecuteBeforeHeadersAndRules() throws { try checkRuntime("rss-library") }
   func testRssLibraryTimeoutRetainsInterruptProtection() throws { try checkRuntime("rss-library-timeout") }
   func testRssLibraryDownloadCancellation() throws { try checkRuntime("rss-library-cancel") }
+  func testRssSessionCookiesAndLoginCheck() throws { try checkRuntime("rss-session") }
+  func testRssSessionRequestCancellation() throws { try checkRuntime("rss-session-cancel") }
 
   override func setUp() {
     super.setUp()
@@ -146,5 +148,33 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
     wait(for:[done],timeout:5)
     XCTAssertNotNil(output["error"])
     XCTAssertNil(host.presentedViewController)
+  }
+
+  func testInteractiveLoginCompletesWithCookiesAndRemovesPresentation() {
+    let done = expectation(description:"login completes")
+    done.assertForOverFulfill = true
+    var output: [String:Any] = [:]
+    let browser = SourceBrowserController(request:["mode":"login","url":"https://example.com/login","html":"<html><body>Public login</body></html>","headers":["Cookie":"rss_session=public"]]) { output = $0; done.fulfill() }
+    browser.show(in:host)
+    host.view.layoutIfNeeded(); browser.view.layoutIfNeeded()
+    let finish = buttons(browser.view).first { $0.title(for:.normal) == "完成" }
+    XCTAssertNotNil(finish)
+    XCTAssertGreaterThanOrEqual(finish?.bounds.height ?? 0,44)
+    func labels(_ view:UIView)->[UILabel] { (view as? UILabel).map { [$0] } ?? view.subviews.flatMap { labels($0) } }
+    let loaded = expectation(for:NSPredicate { _,_ in labels(browser.view).contains { $0.text?.contains("页面已加载") == true } }, evaluatedWith:browser)
+    wait(for:[loaded],timeout:10)
+    finish?.sendActions(for:.touchUpInside)
+    wait(for:[done],timeout:10)
+    let result = output["value"] as? [String:Any]
+    XCTAssertTrue((result?["cookie"] as? String)?.contains("rss_session=public") == true)
+    XCTAssertNil(host.presentedViewController)
+    let cleared = expectation(description:"clear public cookie")
+    let store = WKWebsiteDataStore.default().httpCookieStore
+    store.getAllCookies { cookies in
+      let group = DispatchGroup()
+      for cookie in cookies where cookie.name == "rss_session" { group.enter(); store.delete(cookie) { group.leave() } }
+      group.notify(queue:.main) { cleared.fulfill() }
+    }
+    wait(for:[cleared],timeout:5)
   }
 }

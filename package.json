@@ -29,7 +29,8 @@
     "quickjs-emscripten-core": "^0.32.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "tldts": "^7.5.5"
+    "tldts": "^7.5.5",
+    "tough-cookie": "^6.1.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.9.4",

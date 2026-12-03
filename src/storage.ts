@@ -127,7 +127,7 @@ export async function saveFeedSource(original:Feed|null,draft:RssSourceDraft,add
     const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
     if(original&&current){
       for(const key of Object.keys(native) as (keyof typeof native)[])if(!equal(current[key],original[key])&&!equal(current[key],native[key]))throw new Error('订阅源已在其他位置修改，请重新打开编辑');
-      for(const key of Object.keys(rules) as (keyof typeof rules)[])if(!equal(current.legacy?.[key],original.legacy?.[key])&&!equal(current.legacy?.[key],rules[key]||undefined))throw new Error('订阅规则已在其他位置修改，请重新打开编辑');
+      for(const key of Object.keys(rules) as (keyof typeof rules)[])if(!equal(current.legacy?.[key],original.legacy?.[key])&&!equal(current.legacy?.[key],rules[key]===''?undefined:rules[key]))throw new Error('订阅规则已在其他位置修改，请重新打开编辑');
     }
     const next:Feed=current?{...current,...native}:{id:native.url!,url:native.url!,name:native.name!,groups:native.groups,enabled:native.enabled};
     if(!original||next.url!==current!.url){
@@ -136,7 +136,7 @@ export async function saveFeedSource(original:Feed|null,draft:RssSourceDraft,add
     }
     if(Object.keys(rules).length||next.legacy&&next.url!==current?.url){
       next.legacy={...next.legacy,sourceUrl:next.url};
-      for(const [key,value] of Object.entries(rules)){if(value)next.legacy[key]=value;else delete next.legacy[key];}
+      for(const [key,value] of Object.entries(rules)){if(value!=='')next.legacy[key]=value;else delete next.legacy[key];}
     }
     if(Object.keys(rules).length||native.url!==undefined)validateRssEditorRules(next);
     validateFeedDocument({format:'legado-feeds',version:1,feeds:[next]});
@@ -296,6 +296,7 @@ export async function removeRssFavorites(target:FavoriteRemoval){
   await tx.done;
 }
 export async function all<T>(store: string): Promise<T[]> { return (await db).getAll(store); }
+export async function get<T>(store:string,key:string):Promise<T|undefined>{return (await db).get(store,key);}
 export async function put(store: string, key: string, value: unknown) { return (await db).put(store, value, key); }
 export async function remove(store: string, key: string) { return (await db).delete(store, key); }
 export async function saveShelfOrder(orderedIds:string[],direction?:Settings['shelfSortDirection']) {
@@ -462,6 +463,19 @@ export async function saveSourceState(key: string, changes: Record<string, { val
   if (!Object.keys(changes).length) return;
   const tx = (await db).transaction('sourceState', 'readwrite');
   const old = await tx.store.get(key) || {}; await tx.store.put({ ...old, ...changes }, key); await tx.done;
+}
+export async function commitRssSession(key:string,baselineFeed:Feed|undefined,feedId:string,original:Record<string,unknown>,changes:Record<string,unknown>,valid:()=>boolean,signal?:AbortSignal){
+  const tx=(await db).transaction(['feeds','sourceState'],'readwrite');
+  const abort=()=>{try{tx.abort();}catch{/* The transaction may already have completed. */}};
+  signal?.addEventListener('abort',abort,{once:true});
+  try{
+    if(signal?.aborted)throw new DOMException('登录已取消','AbortError');
+    const latest=await tx.objectStore('feeds').get(feedId),state=await tx.objectStore('sourceState').get(key)||{};
+    if(!valid()||JSON.stringify(latest)!==JSON.stringify(baselineFeed)||JSON.stringify(state)!==JSON.stringify(original))throw new Error('订阅源或登录状态已变化，请重新登录');
+    if(Object.keys(changes).length)await tx.objectStore('sourceState').put({...state,...changes},key);
+    await tx.done;
+  }catch(error){abort();await tx.done.catch(()=>{});if(signal?.aborted)throw new DOMException('登录已取消','AbortError');throw error;}
+  finally{signal?.removeEventListener('abort',abort);}
 }
 export async function settings(): Promise<Settings> { return { ...DEFAULT_SETTINGS, ...await (await db).get('settings', 'reader') }; }
 export async function backupData() {

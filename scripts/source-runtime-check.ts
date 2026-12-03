@@ -1,11 +1,13 @@
 import {SourceRuntime} from '../src/source-runtime';
 import {initializeRssRuntime,rssRuntimeSource} from '../src/rss-request';
+import {createRssSession} from '../src/rss-session';
 
 function equal(actual:unknown,expected:unknown){
   if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario.startsWith('rss-session'))return runRssSessionCheck(scenario);
   if(scenario.startsWith('rss-library'))return runRssLibraryCheck(scenario);
   const controller=new AbortController(),requests:string[]=[],events:string[]=[];
   const vm=new SourceRuntime({bookSourceUrl:'https://example.com',bookSourceName:'Public fixture'},
@@ -37,6 +39,29 @@ async function runSourceRuntimeCheck(scenario:string){
       equal(requests,['https://example.com/public']);
       equal(events,[]);
     }else throw new Error('Unknown runtime check');
+    return {scenario,passed:true};
+  }finally{await vm.close();}
+}
+
+async function runRssSessionCheck(scenario:string){
+  const feed={id:'public-session',url:'https://example.com/source',name:'Public session',legacy:{sourceUrl:'https://example.com/source',enabledCookieJar:true,loginCheckJs:'if(result.code()===401)throw Error("Login required");result'}};
+  const controller=new AbortController(),temporary={state:{}},requests:any[]=[];
+  const session=await createRssSession(feed,async request=>{
+    requests.push(request);
+    if(scenario==='rss-session-cancel')controller.abort();
+    return {url:request.url,body:'<main>Protected</main>',status:request.url.endsWith('/denied')?401:200,setCookies:request.url.endsWith('/login')?['sid=public; Path=/; Secure']:[]};
+  },controller.signal,temporary);
+  const vm=new SourceRuntime(rssRuntimeSource(feed),{baseUrl:feed.url,ephemeral:session.session,rssCookie:session.cookie,trace:{phase:'explore',signal:controller.signal}},session.request);
+  try{
+    await initializeRssRuntime(vm,'function auth(){source.putLoginHeader({Authorization:"Bearer public"})}');
+    if(scenario==='rss-session-cancel'){
+      let cancelled=false;try{await vm.evaluate('java.post("/login","public")');}catch(cause){cancelled=cause instanceof Error&&cause.name==='AbortError';}if(!cancelled)throw Error('Session request did not cancel');equal(Object.keys(temporary.state),[]);
+    }else{
+      await vm.evaluate('auth();java.post("/login","public");java.get("/protected",{})');equal(requests[1].headers.authorization,'Bearer public');equal(requests[1].headers.cookie,'sid=public');equal(requests[1].cookieJar,false);
+      let denied=false;try{await vm.fetch('/denied');}catch(cause){denied=String(cause).includes('Login required');}if(!denied)throw Error('Login check did not reject HTTP error');
+      equal(await vm.evaluate('java.ajax("http://example.com/public")'),'<main>Protected</main>');equal(requests.at(-1).headers.cookie,undefined);
+      const next=await createRssSession(feed,async r=>({url:r.url,body:'',status:200}),undefined,temporary);equal(next.cookie('get','https://example.com/next'),'sid=public');
+    }
     return {scenario,passed:true};
   }finally{await vm.close();}
 }

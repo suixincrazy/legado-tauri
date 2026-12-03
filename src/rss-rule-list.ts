@@ -7,6 +7,7 @@ import {dynamicRssUrl,resolveRssRequest,rssHttpAddress,rssUrlTemplate} from './r
 import {initializeRssRuntime,rssRuntimeSource,fetchRssText,rssTrace,type RssExecution,rssRequestKey} from './rss-request';
 import type {SourceRuntime} from './source-runtime';
 import {rssSearchQuery,rssSearchTemplate} from './rss-remote-search';
+import {createRssSession} from './rss-session';
 
 export const RSS_PAGE_LIMIT=20,RSS_ARTICLE_LIMIT=1000;
 export type RssListCursor={url:string;page:number;visited:string[];requestKeys?:string[];baseUrl?:string;template?:string;articleKeys?:string[];search?:{sourceUrl:string;key:string;template:string}};
@@ -25,17 +26,19 @@ export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signa
   const requestBase=cursor?.baseUrl??feed.url,template=rssUrlTemplate(cursor?.template??cursor?.url??search?.template??categoryUrl??feed.url,requestBase),page=cursor?.page??1,visited=cursor?.visited??[];
   if(!Number.isInteger(page)||page<1||page>RSS_PAGE_LIMIT)throw new Error('订阅分页已到上限');
   const phase=search?'search':'explore';
-  const request=async(value:TextRequest)=>{stopped(signal);const response=await fetchRssText(value,signal,phase,execution);stopped(signal);if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`订阅获取失败（HTTP ${response.status}）`);return response;};
+  const session=await createRssSession(feed,(value,s)=>fetchRssText(value,s,phase,execution),signal,execution?.ephemeral),request=session.request;
   const rules=feed.legacy,sourceName=feed.name||String(rules?.sourceName||'订阅'),pageMode=String(rules?.ruleNextPage||'').trim().toUpperCase()==='PAGE';
   const source=rssRuntimeSource(feed);
   let vm:SourceRuntime|undefined;
-  const runtime=async()=>{if(!vm){const {SourceRuntime}=await import('./source-runtime');vm=new SourceRuntime(source,{baseUrl:feed.url,page,key:search?.key,trace:rssTrace(phase,signal,execution),ephemeral:execution?.ephemeral},request);await initializeRssRuntime(vm,rules?.jsLib);stopped(signal);}return vm;};
+  const scriptRequest=async(value:TextRequest)=>{const response=await request(value);if(!source.loginCheckJs&&response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`订阅获取失败（HTTP ${response.status}）`);return response;};
+  const runtime=async()=>{if(!vm){const {SourceRuntime}=await import('./source-runtime');vm=new SourceRuntime(source,{baseUrl:feed.url,page,key:search?.key,trace:rssTrace(phase,signal,execution),ephemeral:session.session,rssCookie:session.cookie},scriptRequest);await initializeRssRuntime(vm,rules?.jsLib);stopped(signal);}return vm;};
   const stop=(notice:string):RssListPage=>({sourceName,articles:[],next:null,notice});
   try{
-    const configured=!!source.header||!!rules?.jsLib||dynamicRssUrl(template)||/,\s*\{/.test(template);
+    const configured=!!source.header||!!rules?.jsLib||!!source.loginUrl||!!source.loginCheckJs||!!source.enabledCookieJar||!!session.session.state?.['source:loginHeader']||dynamicRssUrl(template)||/,\s*\{/.test(template);
     const outgoing=configured?await resolveRssRequest(await runtime(),template,requestBase):{url:address(template,requestBase)},url=outgoing.url,key=rssRequestKey(outgoing),requestKeys=cursor?.requestKeys??[];
     stopped(signal);if(requestKeys.includes(key)||!cursor?.requestKeys&&visited.includes(url))return stop('已停止重复地址的分页');
-    const response=await request(outgoing),responseUrl=address(response.url||url),responseKey=rssRequestKey(outgoing,responseUrl);stopped(signal);
+    const received=await request({...outgoing,sourceKey:source.bookSourceUrl}),response=source.loginCheckJs?await(await runtime()).checkResponse(received):received,responseUrl=address(response.url||url),responseKey=rssRequestKey(outgoing,responseUrl);stopped(signal);
+    if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`订阅获取失败（HTTP ${response.status}）`);
     if(requestKeys.includes(responseKey)||!cursor?.requestKeys&&visited.includes(responseUrl))return stop('已停止重定向到已读取地址的分页');
     let articles:FeedArticle[]=[],notice='',name=sourceName;
     if(!rules?.ruleArticles){
@@ -57,7 +60,7 @@ export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signa
       }
       if(reverse)articles.reverse();
     }
-    if(!articles.length)return {...stop(page>1?'已停止没有文章的分页':notice),sourceName:name};
+    if(!articles.length){await session.commit();return {...stop(page>1?'已停止没有文章的分页':notice),sourceName:name};}
     const keys=new Set(cursor?.articleKeys??[]),fresh:FeedArticle[]=[];
     for(const article of articles){const key=article.url||JSON.stringify([article.title,article.content]);if(keys.has(key))continue;if(keys.size>=RSS_ARTICLE_LIMIT)break;keys.add(key);fresh.push(article);}
     if(!fresh.length)return {...stop(keys.size>=RSS_ARTICLE_LIMIT?`已达到 ${RSS_ARTICLE_LIMIT} 篇文章上限`:'已停止没有新增文章的分页'),sourceName:name};
@@ -74,6 +77,6 @@ export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signa
         else next={url:pageMode?url:nextUrl,page:page+1,visited:seen,requestKeys:seenRequests,articleKeys:[...keys],...pageMode?{template}:{baseUrl:responseUrl},...search?{search}:{}};
       }
     }
-    stopped(signal);return {sourceName:name,articles:fresh,next,notice};
+    stopped(signal);await session.commit();return {sourceName:name,articles:fresh,next,notice};
   }finally{await vm?.close();}
 }

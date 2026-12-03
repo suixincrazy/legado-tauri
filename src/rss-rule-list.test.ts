@@ -19,7 +19,7 @@ it('executes HTML list fields against the final response address with dates and 
   const page=await loadRssPage(feed,null,signal);
   expect(page.articles).toEqual([{sourceUrl:feed.url,sourceName:feed.name,url:'https://rss.test/list/one',title:'First',content:'Public & body',pubDate:'2026-12-03'}]);
   expect(page.next).toMatchObject({url:'https://rss.test/list/?page=2',page:2,visited:[feed.url,'https://rss.test/list/'],articleKeys:['https://rss.test/list/one']});
-  expect(fetchText).toHaveBeenCalledExactlyOnceWith({url:feed.url,cookieJar:false},signal);
+  expect(fetchText).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({url:feed.url,cookieJar:false}),signal);
 });
 it('executes JSONPath, JavaScript and XPath fields using the existing runtime',async()=>{
   reply(JSON.stringify({items:[{name:'JSON <b>title</b>',link:'/one',date:'Today',text:'<p>Summary</p>'}]}));
@@ -68,7 +68,7 @@ it('rejects unsupported settings before making requests',async()=>{
 it('rejects HTTP failures and a response arriving after cancellation',async()=>{
   vi.mocked(fetchText).mockResolvedValue({url:feed.url,body:'error',status:503});await expect(loadRssPage(feed)).rejects.toThrow('503');
   const controller=new AbortController();let finish!:(value:any)=>void;vi.mocked(fetchText).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
-  const result=loadRssPage(feed,null,controller.signal);const rejected=expect(result).rejects.toMatchObject({name:'AbortError'});controller.abort();finish({url:feed.url,body:article('one'),status:200});await rejected;
+  const result=loadRssPage(feed,null,controller.signal);const rejected=expect(result).rejects.toMatchObject({name:'AbortError'});await vi.waitFor(()=>expect(finish).toBeTypeOf('function'));controller.abort();finish({url:feed.url,body:article('one'),status:200});await rejected;
   const calls=vi.mocked(fetchText).mock.calls.length;await expect(loadRssPage(feed,null,controller.signal)).rejects.toMatchObject({name:'AbortError'});expect(fetchText).toHaveBeenCalledTimes(calls);
 });
 it('passes cancellation into script-issued requests',async()=>{

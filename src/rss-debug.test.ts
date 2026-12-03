@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import {rssRuntimeSource} from './rss-request';
 import {beforeEach,expect,it,vi} from 'vitest';
 import {openDB} from 'idb';
 import type {Feed} from './model';
@@ -54,10 +55,10 @@ it('loads content and next pages without saving an article',async()=>{
 });
 it('preserves explicit content POST options',async()=>{reply('<main>Posted</main>');expect((await debugRssSource(feed,'content','/body,{"method":"POST","body":"x=1"}')).content?.body).toBe('Posted');expect(fetchText).toHaveBeenCalledWith(expect.objectContaining({url:'https://rss.test/body',method:'POST',body:'x=1'}),undefined);});
 it.each([['search',''],['content',''],['content','file:///private'],['search','x'.repeat(257)]] as const)('rejects invalid %s input without fetching',async(target,input)=>{await expect(debugRssSource(feed,target,input)).rejects.toThrow();expect(fetchText).not.toHaveBeenCalled();});
-it.each([{enabled:false},{legacy:{...feed.legacy!,loginUrl:'https://login.test'}},{legacy:{...feed.legacy!,header:{opaque:true}}}])('rejects disabled or unsupported sources before networking %#',async patch=>{await expect(debugRssSource({...feed,...patch},'list','')).rejects.toThrow();expect(fetchText).not.toHaveBeenCalled();});
+it.each([{enabled:false},{legacy:{...feed.legacy!,loginUrl:{opaque:true}}},{legacy:{...feed.legacy!,header:{opaque:true}}}])('rejects disabled or unsupported sources before networking %#',async patch=>{await expect(debugRssSource({...feed,...patch},'list','')).rejects.toThrow();expect(fetchText).not.toHaveBeenCalled();});
 it('rejects missing search and content rules without a request',async()=>{await expect(debugRssSource(feed,'search','key')).rejects.toThrow('搜索地址');await expect(debugRssSource({...feed,legacy:undefined},'content','/body')).rejects.toThrow('正文规则');expect(fetchText).not.toHaveBeenCalled();});
 it('does not persist source variables, cache, cookies, or login info on success',async()=>{
- const key='rss:'+feed.url;await storage.saveSourceState(key,{'java:keep':{value:'original'}});
+ const key=rssRuntimeSource(feed).bookSourceUrl;await storage.saveSourceState(key,{'java:keep':{value:'original'}});
  const source={...feed,legacy:{...feed.legacy!,ruleTitle:'@js:java.put("keep","changed");cache.put("token","temporary");source.setVariable("temporary");source.putLoginInfo({name:"temporary"});cookie.setCookie(baseUrl,"test=temporary");"One"'}};
  const before=await storage.backupData();reply(article());await debugRssSource(source,'list','');const after=await storage.backupData();expect({...after,created:before.created}).toEqual(before);
  await loadRssPage(source);expect(await storage.sourceState(key)).not.toEqual(before.sourceState[key]);
