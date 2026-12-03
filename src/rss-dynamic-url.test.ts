@@ -49,7 +49,7 @@ it('uses the source base on every PAGE evaluation and final response base for ar
   const a=await loadRssPage(feed,null,undefined,'list?p={{page}}');expect(a.articles[0].url).toBe('https://rss.test/redirect/child');
   await loadRssPage(feed,a.next);expect(vi.mocked(fetchText).mock.calls.map(v=>v[0].url)).toEqual(['https://rss.test/list?p=1','https://rss.test/list?p=2']);
 });
-it.each(['@js:3','@js:"javascript:bad()"','@js:"file:///tmp/one"','@js:"https://user:pass@rss.test/one"','@js:"/list,{\\"method\\":\\"POST\\"}"','<js>"/list"','/list?page={{missing}}','@js:throw new Error("URL failure")'])('rejects invalid dynamic output before the list request: %s',async template=>{
+it.each(['@js:3','@js:"javascript:bad()"','@js:"file:///tmp/one"','@js:"https://user:pass@rss.test/one"','@js:"/list,{\\"method\\":\\"DELETE\\"}"','<js>"/list"','/list?page={{missing}}','@js:throw new Error("URL failure")'])('rejects invalid dynamic output before the list request: %s',async template=>{
   await expect(loadRssPage(feed,null,undefined,template)).rejects.toThrow();expect(fetchText).not.toHaveBeenCalled();
 });
 it('bounds URL input and generated output length',async()=>{

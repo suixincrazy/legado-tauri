@@ -38,7 +38,7 @@ it('rejects blank or oversized queries before requesting anything',async()=>{
   reply(html('one'));for(const key of ['', ' \n ', 'a'.repeat(RSS_SEARCH_LIMIT+1)])await expect(search(key)).rejects.toThrow();expect(fetchText).not.toHaveBeenCalled();
   await search('a'.repeat(RSS_SEARCH_LIMIT));expect(fetchText).toHaveBeenCalledOnce();
 });
-it.each([undefined,42,'','  ','javascript:alert(1)','/search,{"method":"POST"}'])('rejects absent or invalid searchUrl: %s',async searchUrl=>{
+it.each([undefined,42,'','  ','javascript:alert(1)','/search,{"method":"DELETE"}'])('rejects absent or invalid searchUrl: %s',async searchUrl=>{
   await expect(search('word',{...feed,legacy:{...feed.legacy!,searchUrl}})).rejects.toThrow();expect(fetchText).not.toHaveBeenCalled();
 });
 it('requires restarting when source, key or search configuration differs from the cursor',async()=>{

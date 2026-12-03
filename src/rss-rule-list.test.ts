@@ -18,7 +18,7 @@ it('executes HTML list fields against the final response address with dates and 
   reply(article('one','First')+'<a class="next" href="?page=2">Next</a>');const signal=new AbortController().signal;
   const page=await loadRssPage(feed,null,signal);
   expect(page.articles).toEqual([{sourceUrl:feed.url,sourceName:feed.name,url:'https://rss.test/list/one',title:'First',content:'Public & body',pubDate:'2026-12-03'}]);
-  expect(page.next).toEqual({url:'https://rss.test/list/?page=2',page:2,visited:[feed.url,'https://rss.test/list/'],articleKeys:['https://rss.test/list/one']});
+  expect(page.next).toMatchObject({url:'https://rss.test/list/?page=2',page:2,visited:[feed.url,'https://rss.test/list/'],articleKeys:['https://rss.test/list/one']});
   expect(fetchText).toHaveBeenCalledExactlyOnceWith({url:feed.url,cookieJar:false},signal);
 });
 it('executes JSONPath, JavaScript and XPath fields using the existing runtime',async()=>{
@@ -59,10 +59,10 @@ it('bounds per-page extraction and the total merged list',async()=>{
   expect(mergeRssArticles(page.articles,[{...page.articles[0],url:'https://rss.test/extra'}])).toHaveLength(RSS_ARTICLE_LIMIT);
 },20000);
 it('rejects unsupported settings before making requests',async()=>{
-  for(const extension of [{header:'{}'},{ruleContent:4},{sortUrl:4},{singleUrl:true},{type:1},{ruleTitle:4},{ruleArticles:' '},{ruleLink:''}]){
+  for(const extension of [{header:4},{ruleContent:4},{sortUrl:4},{singleUrl:true},{type:1},{ruleTitle:4},{ruleArticles:' '},{ruleLink:''}]){
     const value={...feed,legacy:{...feed.legacy!,...extension}};expect(rssSourceSupport(value)).not.toBe('');await expect(loadRssPage(value)).rejects.toThrow();
   }
-  await expect(loadRssPage({...feed,url:'https://rss.test/a,{"method":"POST"}'})).rejects.toThrow('暂不支持');
+  await expect(loadRssPage({...feed,url:'ftp://rss.test/a'})).rejects.toThrow('暂不支持');
   expect(fetchText).not.toHaveBeenCalled();
 });
 it('rejects HTTP failures and a response arriving after cancellation',async()=>{

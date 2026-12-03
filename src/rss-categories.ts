@@ -1,8 +1,9 @@
-import type {Feed,Source} from './model';
+import type {Feed} from './model';
 import {rssSourceSupport} from './rule-subscription-import';
 import {fetchText,type TextRequest} from './network';
 import {rssHttpAddress,rssUrlTemplate} from './rss-url';
 import {htmlText} from './import';
+import {initializeRssRuntime,rssRuntimeSource,rssTransportRequest} from './rss-request';
 
 export type RssCategory={name:string;url:string};
 export const RSS_CATEGORY_LIMIT=100,RSS_CATEGORY_TEXT_LIMIT=64*1024;
@@ -28,16 +29,16 @@ export async function loadRssCategories(feed:Feed,signal?:AbortSignal):Promise<R
   if(!value.startsWith('@js:')&&!value.startsWith('<js>'))return parseRssCategories(value,feed.url);
   if(value.startsWith('<js>')&&!value.endsWith('</js>'))throw new Error('分类脚本缺少结束标记');
   const script=value.startsWith('@js:')?value.slice(4):value.slice(4,-5);if(!script.trim())throw new Error('分类脚本为空');
-  const source:Source={bookSourceUrl:'rss:'+feed.url,bookSourceName:feed.name,enabledCookieJar:false};
+  const source=rssRuntimeSource(feed);
   const request=async(value:TextRequest)=>{
-    stopped(signal);const response=await fetchText({...value,url:rssHttpAddress(value.url,feed.url),cookieJar:false},signal);stopped(signal);
+    stopped(signal);const response=await fetchText(rssTransportRequest({...value,url:rssHttpAddress(value.url,feed.url)}),signal);stopped(signal);
     if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`分类获取失败（HTTP ${response.status}）`);
     return response;
   };
   const {SourceRuntime}=await import('./source-runtime');
   const vm=new SourceRuntime(source,{baseUrl:feed.url,trace:{signal,phase:'explore'}},request);
   try{
-    await vm.initialize();stopped(signal);const result=await vm.evaluate(script);stopped(signal);
+    await initializeRssRuntime(vm);stopped(signal);const result=await vm.evaluate(script);stopped(signal);
     if(typeof result!=='string')throw new Error('分类脚本需要返回文本');
     return parseRssCategories(result,feed.url);
   }finally{await vm.close();}

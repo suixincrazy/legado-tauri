@@ -40,7 +40,7 @@ it('stops when a next page redirects to a previously processed page',async()=>{
   vi.mocked(fetchText).mockResolvedValueOnce(reply('<main>First</main><a class="next" href="/2">Next</a>')).mockResolvedValueOnce(reply('<main>Duplicate</main>'));
   expect(await loadRssContent(feed,article)).toEqual({body:'First',pages:1});expect(fetchText).toHaveBeenCalledTimes(2);
 });
-it.each(['javascript:bad()','file:///secret','https://user:password@rss.test/2','https://rss.test/{{page}}'])('rejects invalid next address %s before requesting it',async url=>{
+it.each(['javascript:bad()','file:///secret','https://user:password@rss.test/2','https://rss.test/{{missing}}'])('rejects invalid next address %s before requesting it',async url=>{
   vi.mocked(fetchText).mockResolvedValue(reply(`<main>First</main><a class="next" href="${url}">Next</a>`));
   await expect(loadRssContent(feed,article)).rejects.toThrow();expect(fetchText).toHaveBeenCalledTimes(1);
 });
@@ -61,7 +61,7 @@ it('accepts content-only configuration on standard RSS but still rejects unrelat
   const standard={...feed,legacy:{sourceUrl:feed.url,ruleContent:'main@html'}};
   expect(rssSourceSupport(standard)).toBe('');expect((await loadRssPage(standard)).articles[0].content).toBe('Summary');
   expect(fetchText).toHaveBeenCalledTimes(1);
-  for(const extra of [{nextContentUrl:42},{ruleContent:42},{header:'{}'},{loginUrl:'/login'},{injectJs:'x'},{ruleImage:'img@src'}])expect(rssSourceSupport({...feed,legacy:{...feed.legacy!,...extra}})).not.toBe('');
+  for(const extra of [{nextContentUrl:42},{ruleContent:42},{header:4},{loginUrl:'/login'},{injectJs:'x'},{ruleImage:'img@src'}])expect(rssSourceSupport({...feed,legacy:{...feed.legacy!,...extra}})).not.toBe('');
   expect(rssSourceSupport({...feed,legacy:{sourceUrl:feed.url,nextContentUrl:'a@href'}})).toContain('正文规则');
   await expect(loadRssContent(feed,{...article,sourceUrl:'https://other.test'})).rejects.toThrow('不一致');
 });

@@ -23,7 +23,7 @@ it('falls back only for empty configuration and preserves IPv6 and URL query del
   expect(parseRssCategories(' \n&& ',base)).toEqual([{name:'全部',url:base}]);
   expect(parseRssCategories('V6::http://[::1]:18886/news?key=a::b',base)[0].url).toBe('http://[::1]:18886/news?key=a::b');
 });
-it.each(['Missing separator','Name::','Name::javascript:alert(1)','Name::https://u:p@rss.test/a','Name::<js>bad()','Name::/a,{"method":"POST"}'])('rejects malformed or unsupported category %s',value=>{
+it.each(['Missing separator','Name::','Name::javascript:alert(1)','Name::https://u:p@rss.test/a','Name::<js>bad()','Name::/a,{"method":}'])('rejects malformed or unsupported category %s',value=>{
   expect(()=>parseRssCategories(value,base)).toThrow();
 });
 it('rejects oversized configuration and too many entries without partial categories',()=>{

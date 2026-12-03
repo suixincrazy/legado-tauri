@@ -1,14 +1,15 @@
-import type {Feed,Source} from './model';
+import type {Feed} from './model';
 import {rssSourceSupport} from './rule-subscription-import';
 import {fetchText,type TextRequest} from './network';
 import {httpUrl,parseFeedArticles,type FeedArticle} from './rss-favorites';
 import {htmlText} from './import';
-import {dynamicRssUrl,resolveRssUrl,rssHttpAddress,rssUrlTemplate} from './rss-url';
+import {dynamicRssUrl,resolveRssRequest,rssHttpAddress,rssUrlTemplate} from './rss-url';
+import {initializeRssRuntime,rssRuntimeSource,rssTransportRequest,rssRequestKey} from './rss-request';
 import type {SourceRuntime} from './source-runtime';
 import {rssSearchQuery,rssSearchTemplate} from './rss-remote-search';
 
 export const RSS_PAGE_LIMIT=20,RSS_ARTICLE_LIMIT=1000;
-export type RssListCursor={url:string;page:number;visited:string[];template?:string;articleKeys?:string[];search?:{sourceUrl:string;key:string;template:string}};
+export type RssListCursor={url:string;page:number;visited:string[];requestKeys?:string[];baseUrl?:string;template?:string;articleKeys?:string[];search?:{sourceUrl:string;key:string;template:string}};
 export type RssListPage={sourceName:string;articles:FeedArticle[];next:RssListCursor|null;notice:string};
 export function mergeRssArticles(current:FeedArticle[],incoming:FeedArticle[]){
   const result=current.slice(0,RSS_ARTICLE_LIMIT),keys=new Set(result.filter(a=>a.url).map(a=>JSON.stringify([a.sourceUrl,a.url])));
@@ -21,19 +22,20 @@ export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signa
   stopped(signal);const unsupported=rssSourceSupport(feed);if(unsupported)throw new Error(unsupported);
   const search=searchKey!==undefined||cursor?.search?{sourceUrl:feed.url,key:rssSearchQuery(searchKey??cursor!.search!.key),template:rssSearchTemplate(feed)}:undefined;
   if(cursor&&search&&(cursor.search?.sourceUrl!==search.sourceUrl||cursor.search.key!==search.key||cursor.search.template!==search.template))throw new Error('搜索条件已变化，请重新搜索');
-  const template=rssUrlTemplate(cursor?.template??cursor?.url??search?.template??categoryUrl??feed.url,feed.url),page=cursor?.page??1,visited=cursor?.visited??[];
+  const requestBase=cursor?.baseUrl??feed.url,template=rssUrlTemplate(cursor?.template??cursor?.url??search?.template??categoryUrl??feed.url,requestBase),page=cursor?.page??1,visited=cursor?.visited??[];
   if(!Number.isInteger(page)||page<1||page>RSS_PAGE_LIMIT)throw new Error('订阅分页已到上限');
-  const request=async(value:TextRequest)=>{stopped(signal);const response=await fetchText({...value,url:address(value.url),cookieJar:false},signal);stopped(signal);if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`订阅获取失败（HTTP ${response.status}）`);return response;};
+  const request=async(value:TextRequest)=>{stopped(signal);const response=await fetchText(rssTransportRequest(value),signal);stopped(signal);if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`订阅获取失败（HTTP ${response.status}）`);return response;};
   const rules=feed.legacy,sourceName=feed.name||String(rules?.sourceName||'订阅'),pageMode=String(rules?.ruleNextPage||'').trim().toUpperCase()==='PAGE';
-  const source:Source={bookSourceUrl:'rss:'+feed.url,bookSourceName:sourceName,enabledCookieJar:false};
+  const source=rssRuntimeSource(feed);
   let vm:SourceRuntime|undefined;
-  const runtime=async()=>{if(!vm){const {SourceRuntime}=await import('./source-runtime');vm=new SourceRuntime(source,{baseUrl:feed.url,page,key:search?.key,trace:{signal,phase:search?'search':'explore'}},request);await vm.initialize();stopped(signal);}return vm;};
+  const runtime=async()=>{if(!vm){const {SourceRuntime}=await import('./source-runtime');vm=new SourceRuntime(source,{baseUrl:feed.url,page,key:search?.key,trace:{signal,phase:search?'search':'explore'}},request);await initializeRssRuntime(vm);stopped(signal);}return vm;};
   const stop=(notice:string):RssListPage=>({sourceName,articles:[],next:null,notice});
   try{
-    const url=dynamicRssUrl(template)?await resolveRssUrl(await runtime(),template,feed.url):address(template,feed.url);
-    stopped(signal);if(visited.includes(url))return stop('已停止重复地址的分页');
-    const response=await request({url}),responseUrl=address(response.url||url);stopped(signal);
-    if(visited.includes(responseUrl))return stop('已停止重定向到已读取地址的分页');
+    const configured=!!source.header||dynamicRssUrl(template)||/,\s*\{/.test(template);
+    const outgoing=configured?await resolveRssRequest(await runtime(),template,requestBase):{url:address(template,requestBase)},url=outgoing.url,key=rssRequestKey(outgoing),requestKeys=cursor?.requestKeys??[];
+    stopped(signal);if(requestKeys.includes(key)||!cursor?.requestKeys&&visited.includes(url))return stop('已停止重复地址的分页');
+    const response=await request(outgoing),responseUrl=address(response.url||url),responseKey=rssRequestKey(outgoing,responseUrl);stopped(signal);
+    if(requestKeys.includes(responseKey)||!cursor?.requestKeys&&visited.includes(responseUrl))return stop('已停止重定向到已读取地址的分页');
     let articles:FeedArticle[]=[],notice='',name=sourceName;
     if(!rules?.ruleArticles){
       const result=parseFeedArticles(response.body,feed.url,responseUrl,feed.name);articles=result.articles;name=result.sourceName;
@@ -63,11 +65,12 @@ export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signa
     else if(rules?.ruleNextPage){
       const raw=pageMode?template:String(await vm!.rule(response.body,String(rules.ruleNextPage))||'').trim();
       if(raw){
-        const nextUrl=pageMode?template:httpUrl(raw,responseUrl),seen=[...new Set([...visited,url,responseUrl])];
+        let nextUrl:string|null=null;try{nextUrl=pageMode?template:rssUrlTemplate(raw,responseUrl);}catch{}
+        const seen=[...new Set([...visited,url,responseUrl])],seenRequests=[...new Set([...requestKeys,key,responseKey])];
         if(!nextUrl)notice='下一页不是有效的 HTTP 或 HTTPS 地址';
-        else if(!dynamicRssUrl(nextUrl)&&seen.includes(address(nextUrl)))notice='已停止重复地址的分页';
+        else if(!configured&&!dynamicRssUrl(nextUrl)&&!/,\s*\{/.test(nextUrl)&&seen.includes(address(nextUrl)))notice='已停止重复地址的分页';
         else if(page>=RSS_PAGE_LIMIT)notice=`已达到 ${RSS_PAGE_LIMIT} 页上限`;
-        else next={url:pageMode?url:address(nextUrl),page:page+1,visited:seen,articleKeys:[...keys],...pageMode?{template}:{},...search?{search}:{}};
+        else next={url:pageMode?url:nextUrl,page:page+1,visited:seen,requestKeys:seenRequests,articleKeys:[...keys],...pageMode?{template}:{baseUrl:responseUrl},...search?{search}:{}};
       }
     }
     stopped(signal);return {sourceName:name,articles:fresh,next,notice};

@@ -37,7 +37,7 @@ export function rssSourceSupport(feed:Feed) {
   if(feed.enabled===false)return '订阅源已停用';
   if(feed.enabled===undefined&&source?.enabled===false)return '导入的规则已停用';
   const rules=['ruleArticles','ruleNextPage','ruleTitle','rulePubDate','ruleDescription','ruleLink'];
-  if(!/^https?:\/\//i.test(feed.url)||/@js:|<js>|,\s*\{/i.test(feed.url)||source?.singleUrl||(source?.type!=null&&source.type!==0)||[...rules,'ruleContent','nextContentUrl','sortUrl'].some(key=>source?.[key]!=null&&typeof source[key]!=='string')||['jsLib','header','loginUrl','loginUi','loginCheckJs','coverDecodeJs','ruleImage','contentWhitelist','contentBlacklist','shouldOverrideUrlLoading','injectJs','preloadJs','startHtml','startStyle','startJs'].some(key=>source?.[key]))return '规则已保存，暂不支持此订阅源的解析方式';
+  if(!/^https?:\/\//i.test(feed.url)||/@js:|<js>/i.test(feed.url)||source?.singleUrl||(source?.type!=null&&source.type!==0)||[...rules,'ruleContent','nextContentUrl','sortUrl','header'].some(key=>source?.[key]!=null&&typeof source[key]!=='string')||['jsLib','loginUrl','loginUi','loginCheckJs','coverDecodeJs','ruleImage','contentWhitelist','contentBlacklist','shouldOverrideUrlLoading','injectJs','preloadJs','startHtml','startStyle','startJs'].some(key=>source?.[key]))return '规则已保存，暂不支持此订阅源的解析方式';
   if(source?.nextContentUrl&&!String(source.ruleContent||'').trim())return '正文分页需要有效的正文规则';
   const pageMode=String(source?.ruleNextPage||'').trim().toUpperCase()==='PAGE';
   if(source?.ruleArticles){
