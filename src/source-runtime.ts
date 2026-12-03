@@ -1,3 +1,4 @@
+import 'core-js/actual/object/has-own';
 import { newQuickJSAsyncWASMModuleFromVariant, type QuickJSAsyncContext, type QuickJSHandle } from 'quickjs-emscripten-core';
 import CryptoJS from 'crypto-js';
 import { Converter } from 'opencc-js';
