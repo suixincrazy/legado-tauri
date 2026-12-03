@@ -38,7 +38,7 @@ export async function loadRssCategories(feed:Feed,signal?:AbortSignal,execution?
   const {SourceRuntime}=await import('./source-runtime');
   const vm=new SourceRuntime(source,{baseUrl:feed.url,trace:rssTrace('explore',signal,execution),ephemeral:execution?.ephemeral},request);
   try{
-    await initializeRssRuntime(vm);stopped(signal);const result=await vm.evaluate(script);stopped(signal);
+    await initializeRssRuntime(vm,feed.legacy?.jsLib);stopped(signal);const result=await vm.evaluate(script);stopped(signal);
     if(typeof result!=='string')throw new Error('分类脚本需要返回文本');
     return parseRssCategories(result,feed.url);
   }finally{await vm.close();}

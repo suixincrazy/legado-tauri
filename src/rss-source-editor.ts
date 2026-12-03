@@ -2,9 +2,11 @@ import type {Feed} from './model';
 import {parseFeedGroups} from './rss-management';
 import {rssUrlTemplate,dynamicRssUrl,RSS_URL_LIMIT} from './rss-url';
 import {parseRssCategories} from './rss-categories';
+import {rssLibraryScripts} from './rss-library';
 
 export const rssEditorFields=[
   ['header','请求头','请求'],['sortUrl','分类规则','请求'],['searchUrl','搜索地址','请求'],
+  ['jsLib','脚本库','请求'],
   ['ruleArticles','文章列表规则','列表'],['ruleTitle','文章标题规则','列表'],['ruleLink','文章链接规则','列表'],
   ['rulePubDate','文章日期规则','列表'],['ruleDescription','文章摘要规则','列表'],['ruleNextPage','列表下一页规则','列表'],
   ['ruleContent','正文规则','正文'],['nextContentUrl','正文下一页规则','正文'],
@@ -35,6 +37,7 @@ export function rssEditorChanges(original:Feed|null,draft:RssSourceDraft){
 }
 export function validateRssEditorRules(feed:Feed){
   const rule=feed.legacy||{sourceUrl:feed.url};
+  if(typeof rule.jsLib==='string')rssLibraryScripts(rule.jsLib);
   if(rule.ruleArticles&&(!String(rule.ruleTitle||'').trim()||!String(rule.ruleLink||'').trim()))throw new Error('文章列表需要标题和链接规则');
   if(!rule.ruleArticles&&['ruleTitle','ruleLink','rulePubDate','ruleDescription','ruleNextPage'].some(key=>rule[key]&&!(key==='ruleNextPage'&&String(rule[key]).trim().toUpperCase()==='PAGE')))throw new Error('请填写文章列表规则，或清除列表字段规则以使用标准 RSS');
   if(rule.nextContentUrl&&!String(rule.ruleContent||'').trim())throw new Error('正文下一页需要正文规则');

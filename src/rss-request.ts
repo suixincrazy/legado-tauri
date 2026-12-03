@@ -6,6 +6,7 @@ import type {SourceRuntime,RuntimeSession} from './source-runtime';
 import {checkSourceCancelled,type SourceExecution,type SourcePhase} from './source-trace';
 import bootstrap from './rss-request-vm.js?raw';
 import {rssHttpAddress} from './rss-url';
+import {rssLibraryScripts,RSS_LIBRARY_BODY_LIMIT} from './rss-library';
 
 export type RssExecution=Pick<SourceExecution,'onEvent'>&{ephemeral?:RuntimeSession};
 export function rssTrace(phase:SourcePhase,signal?:AbortSignal,execution?:RssExecution){
@@ -19,7 +20,19 @@ export async function fetchRssText(value:TextRequest,signal?:AbortSignal,phase:S
 export function rssRuntimeSource(feed:Feed):Source{
   return {bookSourceUrl:'rss:'+feed.url,bookSourceName:feed.name,enabledCookieJar:false,header:typeof feed.legacy?.header==='string'?feed.legacy.header:undefined};
 }
-export async function initializeRssRuntime(vm:SourceRuntime){await vm.initialize();await vm.evaluate(bootstrap);return vm;}
+export async function initializeRssRuntime(vm:SourceRuntime,library?:unknown){
+  const scripts=rssLibraryScripts(library);
+  await vm.initialize(async()=>{
+    await vm.evaluate(bootstrap);
+    let remaining=RSS_LIBRARY_BODY_LIMIT;
+    for(const script of scripts){
+      const code=script.url?await vm.loadLibraryScript(script.url,remaining):script.code!;
+      if(code.length>remaining)throw new Error('脚本库内容总计超过 1 Mi 字符上限');
+      remaining-=code.length;await vm.evaluate(code);
+    }
+  });
+  return vm;
+}
 export function rssTransportRequest(value:TextRequest):TextRequest{
   const request={...value,url:rssHttpAddress(value.url),cookieJar:false};
   if(!isTauri())for(const name of Object.keys(value.headers||{})){

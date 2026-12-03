@@ -27,7 +27,7 @@ export async function loadRssContent(feed:Feed,article:FeedArticle,signal?:Abort
     stopped(signal);const item=pending.shift()!;
     const vm=new SourceRuntime(source,{baseUrl:item.base,page:requests+1,trace:rssTrace('content',signal,execution),ephemeral:execution?.ephemeral},request);
     try{
-      await initializeRssRuntime(vm);stopped(signal);
+      await initializeRssRuntime(vm,feed.legacy?.jsLib);stopped(signal);
       const outgoing=await resolveRssRequest(vm,item.template,item.base),key=rssRequestKey(outgoing);if(seen.has(key))continue;
       if(requests===RSS_CONTENT_PAGE_LIMIT)throw new Error(`正文超过 ${RSS_CONTENT_PAGE_LIMIT} 页上限，未替换已保存正文`);
       seen.add(key);requests++;

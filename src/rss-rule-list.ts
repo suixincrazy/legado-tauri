@@ -29,10 +29,10 @@ export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signa
   const rules=feed.legacy,sourceName=feed.name||String(rules?.sourceName||'订阅'),pageMode=String(rules?.ruleNextPage||'').trim().toUpperCase()==='PAGE';
   const source=rssRuntimeSource(feed);
   let vm:SourceRuntime|undefined;
-  const runtime=async()=>{if(!vm){const {SourceRuntime}=await import('./source-runtime');vm=new SourceRuntime(source,{baseUrl:feed.url,page,key:search?.key,trace:rssTrace(phase,signal,execution),ephemeral:execution?.ephemeral},request);await initializeRssRuntime(vm);stopped(signal);}return vm;};
+  const runtime=async()=>{if(!vm){const {SourceRuntime}=await import('./source-runtime');vm=new SourceRuntime(source,{baseUrl:feed.url,page,key:search?.key,trace:rssTrace(phase,signal,execution),ephemeral:execution?.ephemeral},request);await initializeRssRuntime(vm,rules?.jsLib);stopped(signal);}return vm;};
   const stop=(notice:string):RssListPage=>({sourceName,articles:[],next:null,notice});
   try{
-    const configured=!!source.header||dynamicRssUrl(template)||/,\s*\{/.test(template);
+    const configured=!!source.header||!!rules?.jsLib||dynamicRssUrl(template)||/,\s*\{/.test(template);
     const outgoing=configured?await resolveRssRequest(await runtime(),template,requestBase):{url:address(template,requestBase)},url=outgoing.url,key=rssRequestKey(outgoing),requestKeys=cursor?.requestKeys??[];
     stopped(signal);if(requestKeys.includes(key)||!cursor?.requestKeys&&visited.includes(url))return stop('已停止重复地址的分页');
     const response=await request(outgoing),responseUrl=address(response.url||url),responseKey=rssRequestKey(outgoing,responseUrl);stopped(signal);

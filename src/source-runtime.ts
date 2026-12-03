@@ -45,7 +45,7 @@ export class SourceRuntime {
     trace?.onEvent?.({ phase: trace.phase, time: Date.now(), type: 'response', origin: 'request', url: response.url, body: response.body, status: response.status });
     return response;
   };
-  async initialize() {
+  async initialize(prepare?:()=>Promise<void>) {
     this.state = this.context.ephemeral?.state??await storage.sourceState(this.source.bookSourceUrl);
     if(this.context.ephemeral)this.context.ephemeral.state=this.state;
     for (const key of Object.keys(this.state).filter(k => k.startsWith('cookie:'))) {
@@ -100,6 +100,7 @@ export class SourceRuntime {
     });
     this.vm.setProp(this.vm.global, '__jvm', jvm); jvm.dispose();
     await this.evaluate(bootstrap);
+    await prepare?.();
     const library = this.source.jsLib;
     if (library) {
       if (library.trim().startsWith('{')) {
@@ -174,6 +175,12 @@ export class SourceRuntime {
   async makeRequest(template: string, base?: string): Promise<TextRequest> {
     if (base) this.set('baseUrl', base);
     this.set('__templateText', template); return this.evaluate('__makeRequest(__templateText)');
+  }
+  async loadLibraryScript(url:string,maxLength:number):Promise<string> {
+    const response=await this.request({url,cookieJar:false});
+    if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`脚本库获取失败（HTTP ${response.status}）`);
+    if(response.body.length>maxLength)throw new Error('脚本库下载内容超过 1 Mi 字符上限');
+    return response.body;
   }
   async fetch(template: string, base?: string): ReturnType<typeof fetchText> {
     let response = await this.request(await this.makeRequest(template, base));

@@ -47,6 +47,9 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   func testScriptRuntimeExecutesRulesAndAsyncHostRequests() throws { try checkRuntime("execution") }
   func testScriptRuntimeInterruptsUnboundedScripts() throws { try checkRuntime("timeout") }
   func testScriptRuntimeCancelsAsyncHostRequests() throws { try checkRuntime("cancel") }
+  func testRssLibrariesExecuteBeforeHeadersAndRules() throws { try checkRuntime("rss-library") }
+  func testRssLibraryTimeoutRetainsInterruptProtection() throws { try checkRuntime("rss-library-timeout") }
+  func testRssLibraryDownloadCancellation() throws { try checkRuntime("rss-library-cancel") }
 
   override func setUp() {
     super.setUp()
