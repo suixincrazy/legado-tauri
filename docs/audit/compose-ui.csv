@@ -910,9 +910,9 @@ md3,app/src/main/java/io/legado/app/ui/rss/read/RssReadRouteScreen.kt,400,onMenu
 md3,app/src/main/java/io/legado/app/ui/rss/read/RssReadRouteScreen.kt,694,FavoriteEditSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/read/VisibleWebView.kt,131,VisibleWebViewCompose,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/debug/RssSourceDebugRoute.kt,12,RssSourceDebugRoute,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/rss/source/debug/RssSourceDebugScreen.kt,44,RssSourceDebugScreen,26120402主动分类/列表/搜索/正文调试及日志/取消/临时状态子范围已验；原版整页视觉和剩余调试工具未验
+md3,app/src/main/java/io/legado/app/ui/rss/source/debug/RssSourceDebugScreen.kt,44,RssSourceDebugScreen,26120403有序脚本库及失败/取消子范围已验；26120402主动分类/列表/搜索/正文调试及日志/取消/临时状态子范围已验；原版整页视觉和剩余调试工具未验
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditRoute.kt,17,RssSourceEditRoute,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,52,RssSourceEditScreen,26120314新建及四栏目字段编辑/校验/取消/地址确认/保存与快照保护子范围已验；原版卡片编辑面板和整页视觉等价未验
+md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,52,RssSourceEditScreen,26120403脚本库字段编辑/有界校验/保存不联网子范围已验；26120314新建及四栏目字段编辑/校验/取消/地址确认/保存与快照保护子范围已验；原版卡片编辑面板和整页视觉等价未验
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,104,RssEditOptions,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,208,RssEditMenu,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/manage/RssSourceScreen.kt,59,RssSourceRouteScreen,未逐页验收
