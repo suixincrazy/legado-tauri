@@ -7,6 +7,7 @@ import {directoryGroupName,type DirectoryImportGroup} from './directory-group';
 import {validateRssHistory} from './rss-history';
 import {inFeedScope,sortFeeds,type FeedScope,type FeedBatchAction} from './rss-management';
 import {validateFeedDocument} from './rss-transfer';
+import {rssEditorChanges,rssEditorAddress,validateRssEditorRules,type RssSourceDraft} from './rss-source-editor';
 import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type FeedArticle,type RssFavorite} from './rss-favorites';
 import {sortBooks,shelfSortDirection} from './bookshelf-model';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
@@ -115,6 +116,33 @@ export async function saveFeedSettings(id:string,changes:Partial<Pick<Feed,'name
   const tx=(await db).transaction('feeds','readwrite'),feed:Feed|undefined=await tx.store.get(id);
   if(!feed){await tx.done;throw new Error('订阅源已移除');}
   await tx.store.put({...feed,...patch},id);await tx.done;
+}
+export async function saveFeedSource(original:Feed|null,draft:RssSourceDraft,addressConfirmed=false){
+  const {native,rules}=rssEditorChanges(original,draft);
+  if(original&&native.url!==undefined&&native.url!==original.url&&!addressConfirmed)throw new Error('请确认更改订阅地址');
+  const tx=(await db).transaction('feeds','readwrite');
+  try{
+    const current:Feed|undefined=original?await tx.store.get(original.id):undefined;
+    if(original&&!current)throw new Error('订阅源已移除，请重新打开管理页');
+    const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+    if(original&&current){
+      for(const key of Object.keys(native) as (keyof typeof native)[])if(!equal(current[key],original[key])&&!equal(current[key],native[key]))throw new Error('订阅源已在其他位置修改，请重新打开编辑');
+      for(const key of Object.keys(rules) as (keyof typeof rules)[])if(!equal(current.legacy?.[key],original.legacy?.[key])&&!equal(current.legacy?.[key],rules[key]||undefined))throw new Error('订阅规则已在其他位置修改，请重新打开编辑');
+    }
+    const next:Feed=current?{...current,...native}:{id:native.url!,url:native.url!,name:native.name!,groups:native.groups,enabled:native.enabled};
+    if(!original||next.url!==current!.url){
+      const identity=(url:string)=>{try{return rssEditorAddress(url.trim());}catch{return url.trim();}};
+      if((await tx.store.getAll() as Feed[]).some(feed=>feed.id!==current?.id&&(feed.id===next.id||identity(feed.url)===identity(next.url))))throw new Error('此地址已存在订阅源，请编辑已有源');
+    }
+    if(Object.keys(rules).length||next.legacy&&next.url!==current?.url){
+      next.legacy={...next.legacy,sourceUrl:next.url};
+      for(const [key,value] of Object.entries(rules)){if(value)next.legacy[key]=value;else delete next.legacy[key];}
+    }
+    if(Object.keys(rules).length||native.url!==undefined)validateRssEditorRules(next);
+    validateFeedDocument({format:'legado-feeds',version:1,feeds:[next]});
+    const changed=!equal(next,current);if(changed)await tx.store.put(next,next.id);
+    await tx.done;return {feed:next,changedIds:changed?[next.id]:[]};
+  }catch(error){try{tx.abort();}catch{/* The transaction may already have aborted. */}await tx.done.catch(()=>{});throw error;}
 }
 export async function applyFeedBatch(ids:readonly string[],scope:FeedScope,action:FeedBatchAction,query=''){
   const group='group' in action?action.group.trim():'';
