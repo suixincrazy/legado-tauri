@@ -7,16 +7,18 @@ import App from './App';
 import {DEFAULT_SETTINGS,type Feed} from './model';
 import * as storage from './storage';
 import {loadRssPage,RSS_ARTICLE_LIMIT,type RssListPage} from './rss-rule-list';
+import {loadRssContent} from './rss-rule-content';
 
 vi.mock('./rss-rule-list',async original=>({...await original<typeof import('./rss-rule-list')>(),loadRssPage:vi.fn()}));
+vi.mock('./rss-rule-content',()=>({loadRssContent:vi.fn()}));
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
 const a:Feed={id:'a',name:'Public A',url:'https://rss.test/a'},b:Feed={id:'b',name:'Public B',url:'https://rss.test/b',groups:['News']};
 const first={sourceName:a.name,articles:[{sourceUrl:a.url,sourceName:a.name,url:'https://rss.test/one',title:'Article one',content:'Public summary',pubDate:'2026-12-03'}],next:{url:'https://rss.test/2',page:2,visited:[a.url]},notice:''};
 let dispose:(()=>Promise<void>)|undefined;
-beforeEach(async()=>{await storage.all('feeds');const db=await openDB('legado-reader');for(const name of db.objectStoreNames)await db.clear(name);db.close();vi.mocked(loadRssPage).mockReset();});
+beforeEach(async()=>{await storage.all('feeds');const db=await openDB('legado-reader');for(const name of db.objectStoreNames)await db.clear(name);db.close();vi.mocked(loadRssPage).mockReset();vi.mocked(loadRssContent).mockReset();});
 afterEach(async()=>{await dispose?.();dispose=undefined;});
-async function view(){
-  for(const feed of [a,b])await storage.put('feeds',feed.id,feed);
+async function view(initialFeeds=[a,b]){
+  for(const feed of initialFeeds)await storage.put('feeds',feed.id,feed);
   await storage.put('settings','reader',{...DEFAULT_SETTINGS,startPage:'subscriptions',welcomeShowTime:0,themeMode:'light'});
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host);await act(async()=>root.render(<App/>));
   dispose=async()=>{await act(async()=>root.unmount());host.remove();};
@@ -64,4 +66,15 @@ it('opens an empty summary with date and original link and records the same snap
   const f=await view();await f.source(a.name);expect(f.host.textContent).toContain('暂无摘要');await act(async()=>(f.host.querySelector('.article-row') as HTMLElement).click());
   await f.wait(()=>expect(f.host.querySelector('.rss-article')).not.toBeNull());expect(f.host.querySelector('.rss-article')?.textContent).toContain('2026-12-03');
   expect(f.host.querySelector('.rss-article a')?.getAttribute('href')).toBe(first.articles[0].url);expect((await storage.all<any>('rssHistory'))[0]).toMatchObject({...first.articles[0],content:''});
+});
+it('keeps loaded content when returning through source history and reopening the current list',async()=>{
+  vi.mocked(loadRssPage).mockResolvedValueOnce({...first,next:null});vi.mocked(loadRssContent).mockResolvedValueOnce({body:'Complete article body',pages:2});
+  const f=await view([{...a,legacy:{sourceUrl:a.url,ruleContent:'main@html'}},b]);await f.source(a.name);
+  await act(async()=>(f.host.querySelector('.article-row') as HTMLElement).click());await f.wait(()=>expect(f.host.querySelector('.rss-content')?.textContent).toContain('Complete article body'));
+  await f.click('本来源历史');await f.wait(()=>expect(f.host.querySelector('.rss-history')).not.toBeNull());
+  await act(async()=>f.host.querySelector<HTMLButtonElement>('.rss-history')!.closest('.modal')!.querySelector<HTMLButtonElement>('[aria-label="关闭"]')!.click());
+  await f.wait(()=>expect(f.host.querySelector('.rss-content')?.textContent).toContain('Complete article body'));expect(loadRssContent).toHaveBeenCalledOnce();
+  await act(async()=>f.host.querySelector('.rss-article')!.closest('.modal')!.querySelector<HTMLButtonElement>('[aria-label="关闭"]')!.click());
+  await act(async()=>(f.host.querySelector('.article-row') as HTMLElement).click());expect(f.host.querySelector('.rss-content')?.textContent).toContain('Complete article body');expect(loadRssContent).toHaveBeenCalledOnce();
+  expect((await storage.all<any>('rssHistory'))[0]).toMatchObject({...first.articles[0],body:'Complete article body'});
 });

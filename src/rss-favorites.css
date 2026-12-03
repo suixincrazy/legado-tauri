@@ -6,4 +6,5 @@
 .favorite-form input{display:block;width:100%;margin-top:4px}
 .rss-article,.rss-favorites,.rss-history{overflow-wrap:anywhere}
 .rss-article a{color:var(--accent)}
+.rss-content-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}.rss-content-controls button{min-height:44px}.rss-content-controls p{flex-basis:100%;margin:0}
 .rss-share{overflow-wrap:anywhere}.rss-share textarea{width:100%;user-select:text;-webkit-user-select:text}

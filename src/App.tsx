@@ -9,7 +9,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type
 import { ArrowLeft, MoreVertical, Star, WifiOff } from 'lucide-react';
 import { DEFAULT_SETTINGS, VERSION, progress, type Book, type BookGroup, type Settings, type Source, type SearchResult, type ReadingRecord, type Feed } from './model';
 import * as storage from './storage';
-import type {FeedArticle} from './rss-favorites';
+import {sameArticle,type FeedArticle} from './rss-favorites';
 import {loadRssPage,mergeRssArticles,RSS_ARTICLE_LIMIT,type RssListCursor} from './rss-rule-list';
 import {RssArticleViews} from './RssFavorites';
 import {RssHistory} from './RssHistory';
@@ -241,6 +241,12 @@ export default function App() {
     setActiveArticle(article);
     if(article&&prefs.rssHistoryEnabled!==false)void storage.recordRssRead(article).then(()=>setHistoryRevision(value=>value+1)).catch(error=>notify('历史保存失败：'+error));
   }
+  function articleBodyLoaded(article:FeedArticle){
+    setActiveArticle(current=>current&&sameArticle(current,article)?{...current,body:article.body}:current);
+    setFeedArticles(rows=>rows.map(row=>sameArticle(row,article)?{...row,body:article.body}:row));
+    if(historyReturn.current.article&&sameArticle(historyReturn.current.article,article))historyReturn.current.article={...historyReturn.current.article,body:article.body};
+    setHistoryRevision(value=>value+1);
+  }
   function showHistory({sourceUrl='',sourceName=''}:Partial<HistorySource>={}){
     if(!historyScope)historyReturn.current={article:activeArticle,panel};
     setActiveArticle(null);setPanel(null);setMenu(false);setHistoryScope({sourceUrl,sourceName});
@@ -357,7 +363,7 @@ export default function App() {
     {sourceSettings && <Modal title={`书源设置 · ${sourceSettings.bookSourceName}`} close={() => setSourceSettings(null)}><SourceSettings source={sourceSettings} done={() => setSourceSettings(null)} notify={notify} /></Modal>}
     {panel==='rssSources'&&<RssSourceManager feeds={feeds} changed={async ids=>{if(loadedFeed&&feeds.some(f=>f.url===loadedFeed.sourceUrl&&ids.includes(f.id)))clearLoadedFeed();await refresh();}} close={closePanel} notify={notify}/>}
     {historyScope&&<RssHistory scope={historyScope} select={setHistoryScope} revision={historyRevision} enabled={prefs.rssHistoryEnabled!==false} toggle={rssHistoryEnabled=>savePrefs({...prefs,rssHistoryEnabled})} open={openArticle} close={closeHistory} notify={notify}/>}
-    {(panel==='rssFavorites'||activeArticle)&&<RssArticleViews fromHistory={!!historyScope} list={panel==='rssFavorites'} article={activeArticle} open={openArticle} closeList={closePanel} notify={notify} history={()=>activeArticle&&showHistory(activeArticle)}/>}
+    {(panel==='rssFavorites'||activeArticle)&&<RssArticleViews feeds={feeds} bodyLoaded={articleBodyLoaded} fromHistory={!!historyScope} list={panel==='rssFavorites'} article={activeArticle} open={openArticle} closeList={closePanel} notify={notify} history={()=>activeArticle&&showHistory(activeArticle)}/>}
     {readingBook && <Reader backLabel={recordReturn.current?'返回阅读记录':'返回书架'} book={readingBook} sources={sources} source={sources.find(s => s.bookSourceUrl === readingBook.sourceUrl)} prefs={prefs} savePrefs={savePrefs} saveCountWords={async value=>{const next={...await storage.settings(),tocCountWords:value};await storage.put('settings','reader',next);setPrefs(next);}} saveUseReplace={async value=>{const next={...await storage.settings(),tocUiUseReplace:value};await storage.put('settings','reader',next);setPrefs(next);}} save={saveBook} close={()=>void closeReader().catch(error=>notify(String(error)))} notify={notify} />}
     {pendingCloud&&<Modal title="发现云端阅读进度" close={()=>setPendingCloud(null)} page={false} centered><p>{pendingCloud.book.name} · {pendingCloud.progress.durChapterTitle||`第 ${pendingCloud.progress.durChapterIndex+1} 章`}</p><div className="source-actions">{[false,true].map(apply=><button key={String(apply)} onClick={()=>task('打开书籍',async()=>{const book=apply?applyBookProgress(pendingCloud.book,pendingCloud.progress):pendingCloud.book;await storage.put('settings','webdavProgressSynced:'+book.id,pendingCloud.progress.durChapterTime);await saveBook({...book,lastRead:Date.now()});setPendingCloud(null);setReader(book.id);setDetail(null);setPreviewBook(null);setPanel(null);})}>{apply?'同步云端进度':'保留本地进度'}</button>)}</div></Modal>}
     {busy && <div className="busy" role="status"><span className="spinner" />{busy}</div>}{toast && <div className="toast" role="alert" onClick={() => setToast('')}>{toast}</div>}

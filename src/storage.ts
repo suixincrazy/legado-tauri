@@ -217,7 +217,8 @@ export async function recordRssRead(article:FeedArticle){
   const tx=(await db).transaction(['settings','rssHistory'],'readwrite');
   if((await tx.objectStore('settings').get('reader'))?.rssHistoryEnabled!==false){
     const store=tx.objectStore('rssHistory'),latest=await store.index('readAt').openKeyCursor(null,'prev');
-    const row={...articleSnapshot(article),readAt:Math.min(8640000000000000,Math.max(Date.now(),Number(latest?.key??-1)+1))};
+    const existing=await store.get(articleKey(article));
+    const row={...articleSnapshot(article),...article.body===undefined&&existing?.body!==undefined?{body:existing.body}:{},readAt:Math.min(8640000000000000,Math.max(Date.now(),Number(latest?.key??-1)+1))};
     validateRssHistory([row]);await store.put(row,articleKey(row));
   }
   await tx.done;
@@ -227,6 +228,26 @@ export async function clearRssHistory(sourceUrl=''){
   if(!sourceUrl)await tx.store.clear();
   else await tx.store.delete(IDBKeyRange.bound([sourceUrl],[sourceUrl,[]],false,true));
   await tx.done;
+}
+export async function saveRssArticleBody(article:FeedArticle,body:string,signal?:AbortSignal){
+  if(signal?.aborted)throw new DOMException('正文加载已停止','AbortError');
+  const tx=(await db).transaction(['rssFavorites','rssHistory','settings'],'readwrite');
+  const abort=()=>{try{tx.abort();}catch{/* The transaction may already have committed. */}};
+  signal?.addEventListener('abort',abort,{once:true});
+  try{
+    const key=articleKey(article),enabled=(await tx.objectStore('settings').get('reader'))?.rssHistoryEnabled!==false;
+    for(const name of ['rssFavorites','rssHistory'] as const){
+      const store=tx.objectStore(name),row=await store.get(key);
+      if(signal?.aborted)throw new DOMException('正文加载已停止','AbortError');
+      if(row&&(name!=='rssHistory'||enabled)){
+        const updated={...row,body};
+        if(name==='rssFavorites')validateFavorites([updated]);else validateRssHistory([updated]);
+        await store.put(updated,key);
+      }
+    }
+    await tx.done;
+  }catch(error){abort();await tx.done.catch(()=>{});throw error;}
+  finally{signal?.removeEventListener('abort',abort);}
 }
 export async function saveRssFavorite(article:FeedArticle,edit?:{title:string;group:string}){
   const key=articleKey(article);

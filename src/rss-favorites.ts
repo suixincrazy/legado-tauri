@@ -1,9 +1,9 @@
 import {htmlText} from './import';
 
-export type FeedArticle={sourceUrl:string;sourceName:string;url:string;title:string;content:string;pubDate?:string};
+export type FeedArticle={sourceUrl:string;sourceName:string;url:string;title:string;content:string;pubDate?:string;body?:string};
 export type RssFavorite=FeedArticle&{group:string;savedAt:number};
 export const defaultFavoriteGroup='默认分组';
-export function articleSnapshot({sourceUrl,sourceName,url,title,content,pubDate}:FeedArticle):FeedArticle{return {sourceUrl,sourceName,url,title,content,...pubDate?{pubDate}:{}};}
+export function articleSnapshot({sourceUrl,sourceName,url,title,content,pubDate,body}:FeedArticle):FeedArticle{return {sourceUrl,sourceName,url,title,content,...pubDate?{pubDate}:{},...body!==undefined?{body}:{}};}
 export function articleKey(article:Pick<FeedArticle,'sourceUrl'|'url'>):[string,string] {return [article.sourceUrl,article.url];}
 export function sameArticle(a:FeedArticle,b:FeedArticle){return a.sourceUrl===b.sourceUrl&&a.url===b.url;}
 export function httpUrl(value:string,base?:string){
@@ -30,7 +30,7 @@ export function parseFeedArticles(xml:string,sourceUrl:string,responseUrl:string
   });
   return {sourceName,articles};
 }
-export function validArticle(row:any){return !!row&&['sourceUrl','sourceName','title'].every(k=>typeof row[k]==='string'&&row[k].trim())&&typeof row.url==='string'&&!!httpUrl(row.url)&&typeof row.content==='string'&&(row.pubDate===undefined||typeof row.pubDate==='string');}
+export function validArticle(row:any){return !!row&&['sourceUrl','sourceName','title'].every(k=>typeof row[k]==='string'&&row[k].trim())&&typeof row.url==='string'&&!!httpUrl(row.url)&&typeof row.content==='string'&&(row.pubDate===undefined||typeof row.pubDate==='string')&&(row.body===undefined||typeof row.body==='string');}
 export function validateFavorites(value:unknown):asserts value is RssFavorite[] {
   if(!Array.isArray(value))throw new Error('备份文章收藏损坏');
   const seen=new Set<string>();

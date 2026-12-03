@@ -6,7 +6,7 @@ import {shareText} from './sharing';
 import {writeClipboardText} from './clipboard';
 import {httpUrl,type FeedArticle} from './rss-favorites';
 
-export function RssArticleReader({article,title,actions,close,notify,loadError}:{article:FeedArticle;title:string;actions:ReactNode;close:()=>void;notify:(text:string)=>void;loadError:string}){
+export function RssArticleReader({article,title,actions,contentControls,close,notify,loadError}:{article:FeedArticle;title:string;actions:ReactNode;contentControls?:ReactNode;close:()=>void;notify:(text:string)=>void;loadError:string}){
   const link=httpUrl(article.url);
   const [preview,setPreview]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const pending=useRef(false),mounted=useRef(true);
@@ -32,7 +32,8 @@ export function RssArticleReader({article,title,actions,close,notify,loadError}:
     </>}>
       <small className="subtle">{article.sourceName}</small>
       {article.pubDate&&<p className="subtle">{article.pubDate}</p>}
-      <article className="rss-content">{article.content?article.content.split('\n').filter(Boolean).map((line,i)=><p key={i}>{line}</p>):<p className="subtle">暂无摘要，可查看原文</p>}</article>
+      {contentControls}
+      <article className="rss-content">{(article.body??article.content)?(article.body??article.content).split('\n').filter(Boolean).map((line,i)=><p key={i}>{line}</p>):<p className="subtle">暂无摘要，可查看原文</p>}</article>
       {link?<a href={link} target="_blank" rel="noreferrer">查看原文 <ExternalLink size={15}/></a>:<p className="subtle">没有可收藏或分享的文章地址</p>}
       {loadError&&<p role="alert">{loadError}</p>}
     </Modal>
