@@ -8,3 +8,5 @@ src-tauri/gen/
 *.jks
 *.keystore
 test-results/
+scripts/ios-browser-checks/Fixtures/
+scripts/ios-browser-checks/*.xcodeproj/

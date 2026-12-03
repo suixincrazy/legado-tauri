@@ -3,9 +3,42 @@ import WebKit
 @testable import SourceBrowserHost
 
 @MainActor
-final class SourceBrowserTests: XCTestCase {
+final class SourceBrowserTests: XCTestCase, WKNavigationDelegate {
   private var host: UIViewController!
   private var window: UIWindow!
+  private var runtimeLoaded: XCTestExpectation?
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    runtimeLoaded?.fulfill()
+    runtimeLoaded = nil
+  }
+
+  private func checkRuntime(_ scenario: String) throws {
+    let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "runtime", withExtension: "html"))
+    let webView = WKWebView(frame: host.view.bounds)
+    host.view.addSubview(webView)
+    defer { webView.navigationDelegate = nil; webView.removeFromSuperview(); runtimeLoaded = nil }
+    let loaded = expectation(description: "runtime fixture loads")
+    runtimeLoaded = loaded
+    webView.navigationDelegate = self
+    webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+    wait(for: [loaded], timeout: 15)
+    let done = expectation(description: "runtime \(scenario)")
+    webView.callAsyncJavaScript("return await window.runSourceRuntimeCheck(scenario)", arguments: ["scenario": scenario], in: nil, contentWorld: .page) { result in
+      switch result {
+      case .success(let value):
+        XCTAssertEqual((value as? [String: Any])?["passed"] as? Bool, true)
+      case .failure(let error):
+        XCTFail("Runtime \(scenario): \(error)")
+      }
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 20)
+  }
+
+  func testScriptRuntimeExecutesRulesAndAsyncHostRequests() throws { try checkRuntime("execution") }
+  func testScriptRuntimeInterruptsUnboundedScripts() throws { try checkRuntime("timeout") }
+  func testScriptRuntimeCancelsAsyncHostRequests() throws { try checkRuntime("cancel") }
 
   override func setUp() {
     super.setUp()

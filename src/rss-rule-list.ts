@@ -1,10 +1,10 @@
 import type {Feed} from './model';
 import {rssSourceSupport} from './rule-subscription-import';
-import {fetchText,type TextRequest} from './network';
+import type {TextRequest} from './network';
 import {httpUrl,parseFeedArticles,type FeedArticle} from './rss-favorites';
 import {htmlText} from './import';
 import {dynamicRssUrl,resolveRssRequest,rssHttpAddress,rssUrlTemplate} from './rss-url';
-import {initializeRssRuntime,rssRuntimeSource,rssTransportRequest,rssRequestKey} from './rss-request';
+import {initializeRssRuntime,rssRuntimeSource,fetchRssText,rssTrace,type RssExecution,rssRequestKey} from './rss-request';
 import type {SourceRuntime} from './source-runtime';
 import {rssSearchQuery,rssSearchTemplate} from './rss-remote-search';
 
@@ -18,17 +18,18 @@ export function mergeRssArticles(current:FeedArticle[],incoming:FeedArticle[]){
 }
 const stopped=(signal?:AbortSignal)=>{if(signal?.aborted)throw new DOMException('加载已停止','AbortError');};
 const address=rssHttpAddress;
-export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signal?:AbortSignal,categoryUrl?:string,searchKey?:string):Promise<RssListPage>{
+export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signal?:AbortSignal,categoryUrl?:string,searchKey?:string,execution?:RssExecution):Promise<RssListPage>{
   stopped(signal);const unsupported=rssSourceSupport(feed);if(unsupported)throw new Error(unsupported);
   const search=searchKey!==undefined||cursor?.search?{sourceUrl:feed.url,key:rssSearchQuery(searchKey??cursor!.search!.key),template:rssSearchTemplate(feed)}:undefined;
   if(cursor&&search&&(cursor.search?.sourceUrl!==search.sourceUrl||cursor.search.key!==search.key||cursor.search.template!==search.template))throw new Error('搜索条件已变化，请重新搜索');
   const requestBase=cursor?.baseUrl??feed.url,template=rssUrlTemplate(cursor?.template??cursor?.url??search?.template??categoryUrl??feed.url,requestBase),page=cursor?.page??1,visited=cursor?.visited??[];
   if(!Number.isInteger(page)||page<1||page>RSS_PAGE_LIMIT)throw new Error('订阅分页已到上限');
-  const request=async(value:TextRequest)=>{stopped(signal);const response=await fetchText(rssTransportRequest(value),signal);stopped(signal);if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`订阅获取失败（HTTP ${response.status}）`);return response;};
+  const phase=search?'search':'explore';
+  const request=async(value:TextRequest)=>{stopped(signal);const response=await fetchRssText(value,signal,phase,execution);stopped(signal);if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`订阅获取失败（HTTP ${response.status}）`);return response;};
   const rules=feed.legacy,sourceName=feed.name||String(rules?.sourceName||'订阅'),pageMode=String(rules?.ruleNextPage||'').trim().toUpperCase()==='PAGE';
   const source=rssRuntimeSource(feed);
   let vm:SourceRuntime|undefined;
-  const runtime=async()=>{if(!vm){const {SourceRuntime}=await import('./source-runtime');vm=new SourceRuntime(source,{baseUrl:feed.url,page,key:search?.key,trace:{signal,phase:search?'search':'explore'}},request);await initializeRssRuntime(vm);stopped(signal);}return vm;};
+  const runtime=async()=>{if(!vm){const {SourceRuntime}=await import('./source-runtime');vm=new SourceRuntime(source,{baseUrl:feed.url,page,key:search?.key,trace:rssTrace(phase,signal,execution),ephemeral:execution?.ephemeral},request);await initializeRssRuntime(vm);stopped(signal);}return vm;};
   const stop=(notice:string):RssListPage=>({sourceName,articles:[],next:null,notice});
   try{
     const configured=!!source.header||dynamicRssUrl(template)||/,\s*\{/.test(template);

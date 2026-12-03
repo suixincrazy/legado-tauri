@@ -24,6 +24,8 @@ targets:
     platform: iOS
     sources:
       - Tests.swift
+      - path: Fixtures
+        buildPhase: resources
     dependencies:
       - target: SourceBrowserHost
     settings:

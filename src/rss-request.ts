@@ -1,10 +1,20 @@
 import CryptoJS from 'crypto-js';
 import {isTauri} from '@tauri-apps/api/core';
 import type {Feed,Source} from './model';
-import type {TextRequest} from './network';
-import type {SourceRuntime} from './source-runtime';
+import {fetchText,type TextRequest} from './network';
+import type {SourceRuntime,RuntimeSession} from './source-runtime';
+import {checkSourceCancelled,type SourceExecution,type SourcePhase} from './source-trace';
 import bootstrap from './rss-request-vm.js?raw';
 import {rssHttpAddress} from './rss-url';
+
+export type RssExecution=Pick<SourceExecution,'onEvent'>&{ephemeral?:RuntimeSession};
+export function rssTrace(phase:SourcePhase,signal?:AbortSignal,execution?:RssExecution){
+  return {phase,signal,onEvent:execution?.onEvent?(event:Parameters<NonNullable<SourceExecution['onEvent']>>[0])=>{if(event.type!=='response'&&!signal?.aborted)execution.onEvent?.(event);}:undefined};
+}
+export async function fetchRssText(value:TextRequest,signal?:AbortSignal,phase:SourcePhase='explore',execution?:RssExecution){
+  checkSourceCancelled(signal);const response=await fetchText(rssTransportRequest(value),signal);checkSourceCancelled(signal);
+  execution?.onEvent?.({type:'response',phase,time:Date.now(),url:response.url||value.url,body:response.body,status:response.status});return response;
+}
 
 export function rssRuntimeSource(feed:Feed):Source{
   return {bookSourceUrl:'rss:'+feed.url,bookSourceName:feed.name,enabledCookieJar:false,header:typeof feed.legacy?.header==='string'?feed.legacy.header:undefined};

@@ -1,9 +1,9 @@
 import type {Feed} from './model';
 import {rssSourceSupport} from './rule-subscription-import';
-import {fetchText,type TextRequest} from './network';
+import type {TextRequest} from './network';
 import {rssHttpAddress,rssUrlTemplate} from './rss-url';
 import {htmlText} from './import';
-import {initializeRssRuntime,rssRuntimeSource,rssTransportRequest} from './rss-request';
+import {initializeRssRuntime,rssRuntimeSource,fetchRssText,rssTrace,type RssExecution} from './rss-request';
 
 export type RssCategory={name:string;url:string};
 export const RSS_CATEGORY_LIMIT=100,RSS_CATEGORY_TEXT_LIMIT=64*1024;
@@ -22,7 +22,7 @@ export function parseRssCategories(value:string,base:string):RssCategory[]{
   }
   return result.length?result:[{name:'全部',url:rssCategoryAddress(base)}];
 }
-export async function loadRssCategories(feed:Feed,signal?:AbortSignal):Promise<RssCategory[]>{
+export async function loadRssCategories(feed:Feed,signal?:AbortSignal,execution?:RssExecution):Promise<RssCategory[]>{
   stopped(signal);const unsupported=rssSourceSupport(feed);if(unsupported)throw new Error(unsupported);
   const value=String(feed.legacy?.sortUrl||'').trim();
   if(value.length>RSS_CATEGORY_TEXT_LIMIT)throw new Error('分类配置超过 64 Ki 字符上限');
@@ -31,12 +31,12 @@ export async function loadRssCategories(feed:Feed,signal?:AbortSignal):Promise<R
   const script=value.startsWith('@js:')?value.slice(4):value.slice(4,-5);if(!script.trim())throw new Error('分类脚本为空');
   const source=rssRuntimeSource(feed);
   const request=async(value:TextRequest)=>{
-    stopped(signal);const response=await fetchText(rssTransportRequest({...value,url:rssHttpAddress(value.url,feed.url)}),signal);stopped(signal);
+    stopped(signal);const response=await fetchRssText({...value,url:rssHttpAddress(value.url,feed.url)},signal,'explore',execution);stopped(signal);
     if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`分类获取失败（HTTP ${response.status}）`);
     return response;
   };
   const {SourceRuntime}=await import('./source-runtime');
-  const vm=new SourceRuntime(source,{baseUrl:feed.url,trace:{signal,phase:'explore'}},request);
+  const vm=new SourceRuntime(source,{baseUrl:feed.url,trace:rssTrace('explore',signal,execution),ephemeral:execution?.ephemeral},request);
   try{
     await initializeRssRuntime(vm);stopped(signal);const result=await vm.evaluate(script);stopped(signal);
     if(typeof result!=='string')throw new Error('分类脚本需要返回文本');

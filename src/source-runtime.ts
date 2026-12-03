@@ -15,8 +15,9 @@ import { cookieStorageKey } from './source-cookie';
 import { JSONPath } from 'jsonpath-plus';
 import { checkSourceCancelled, traceValue, type RuntimeTrace } from './source-trace';
 
-export type RuntimeContext = { key?: string; page?: number; baseUrl?: string; book?: Partial<Book>; chapter?: Chapter; timeoutMs?: number; loginData?: Record<string, string>; isLongClick?: boolean; trace?: RuntimeTrace };
+export type RuntimeContext = { key?: string; page?: number; baseUrl?: string; book?: Partial<Book>; chapter?: Chapter; timeoutMs?: number; loginData?: Record<string, string>; isLongClick?: boolean; trace?: RuntimeTrace; ephemeral?: RuntimeSession };
 type State = Record<string, { value: unknown; expires?: number }>;
+export type RuntimeSession={state?:State};
 const toSimple = Converter({ from: 'tw', to: 'cn' }), toTraditional = Converter({ from: 'cn', to: 'tw' });
 const encoder = new TextEncoder();
 function bytes(value: unknown): Uint8Array { return Array.isArray(value) ? new Uint8Array(value) : encoder.encode(String(value ?? '')); }
@@ -45,7 +46,8 @@ export class SourceRuntime {
     return response;
   };
   async initialize() {
-    this.state = await storage.sourceState(this.source.bookSourceUrl);
+    this.state = this.context.ephemeral?.state??await storage.sourceState(this.source.bookSourceUrl);
+    if(this.context.ephemeral)this.context.ephemeral.state=this.state;
     for (const key of Object.keys(this.state).filter(k => k.startsWith('cookie:'))) {
       try { const canonical = `cookie:${cookieStorageKey(key.slice(7))}`; if (!this.state[canonical]) { this.state[canonical] = this.state[key]; this.dirty.add(canonical); } } catch { /* Keep legacy invalid keys isolated. */ }
     }
@@ -75,14 +77,14 @@ export class SourceRuntime {
     this.vm.setProp(this.vm.global, '__request', network); network.dispose();
     const browser = this.vm.newAsyncifiedFunction('__browser', async handle => {
       const pausedAt = Date.now();
-      try { return this.vm.newString(JSON.stringify({ value: await openSourceBrowser(JSON.parse(this.vm.getString(handle))) })); }
+      try { if(this.context.ephemeral)throw new Error('调试中不打开登录或网页窗口');return this.vm.newString(JSON.stringify({ value: await openSourceBrowser(JSON.parse(this.vm.getString(handle))) })); }
       catch (error) { return this.vm.newString(JSON.stringify({ error: String(error) })); }
       finally { this.deadline += Date.now() - pausedAt; }
     });
     this.vm.setProp(this.vm.global, '__browser', browser); browser.dispose();
     const clearCookies = this.vm.newAsyncifiedFunction('__clearCookies', async handle => {
       const pausedAt = Date.now();
-      try { await clearBrowserCookies([this.vm.getString(handle)], this.source.bookSourceUrl); return this.vm.newString('{}'); }
+      try { if(this.context.ephemeral)throw new Error('调试中不清除浏览器 Cookie');await clearBrowserCookies([this.vm.getString(handle)], this.source.bookSourceUrl); return this.vm.newString('{}'); }
       catch (error) { return this.vm.newString(JSON.stringify({ error: String(error) })); }
       finally { this.deadline += Date.now() - pausedAt; }
     });
@@ -190,7 +192,7 @@ export class SourceRuntime {
     try {
       if (this.vm) this.vm.dispose();
       if (this.nativeJava) await invoke('java_bridge', { payload: JSON.stringify({ session: this.sessionId, operation: 'release' }) });
-    } finally { await storage.saveSourceState(this.source.bookSourceUrl, Object.fromEntries([...this.dirty].map(k => [k, this.state[k]]))); }
+    } finally { if(!this.context.ephemeral)await storage.saveSourceState(this.source.bookSourceUrl, Object.fromEntries([...this.dirty].map(k => [k, this.state[k]]))); }
   }
   private host(kind: string, args: any[]): any {
     const [a, b, c, d, e, f] = args;

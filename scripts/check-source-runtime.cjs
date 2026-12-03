@@ -1,0 +1,17 @@
+const http=require('node:http'),assert=require('node:assert/strict');
+const {webkit}=require(process.env.READER_PLAYWRIGHT||'playwright');
+(async()=>{
+  const html=await require('./build-source-runtime-check.cjs')();
+  const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(html);});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  let browser;
+  try{
+    browser=await webkit.launch({headless:true});
+    const page=await browser.newPage();
+    await page.goto('http://127.0.0.1:'+server.address().port);
+    for(const scenario of ['execution','timeout','cancel']){
+      const result=await page.evaluate(scenario=>window.runSourceRuntimeCheck(scenario),scenario);
+      assert.deepEqual(result,{scenario,passed:true});console.log('Source runtime:',scenario,'passed');
+    }
+  }finally{await browser?.close();server.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
