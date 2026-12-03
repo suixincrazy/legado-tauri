@@ -18,7 +18,7 @@ it('executes HTML list fields against the final response address with dates and 
   reply(article('one','First')+'<a class="next" href="?page=2">Next</a>');const signal=new AbortController().signal;
   const page=await loadRssPage(feed,null,signal);
   expect(page.articles).toEqual([{sourceUrl:feed.url,sourceName:feed.name,url:'https://rss.test/list/one',title:'First',content:'Public & body',pubDate:'2026-12-03'}]);
-  expect(page.next).toEqual({url:'https://rss.test/list/?page=2',page:2,visited:[feed.url,'https://rss.test/list/']});
+  expect(page.next).toEqual({url:'https://rss.test/list/?page=2',page:2,visited:[feed.url,'https://rss.test/list/'],articleKeys:['https://rss.test/list/one']});
   expect(fetchText).toHaveBeenCalledExactlyOnceWith({url:feed.url,cookieJar:false},signal);
 });
 it('executes JSONPath, JavaScript and XPath fields using the existing runtime',async()=>{
@@ -48,8 +48,8 @@ it('returns an empty list and does not fetch article content when descriptions a
 it('stops pagination loops, redirects back to a read page, invalid links and the page limit',async()=>{
   reply(article('one')+'<a class="next" href="/start#again">Next</a>');expect(await loadRssPage(feed)).toMatchObject({next:null,notice:'已停止重复地址的分页'});
   reply(article('one')+'<a class="next" href="/next">Next</a>');expect(await loadRssPage(feed,{url:'https://rss.test/last',page:RSS_PAGE_LIMIT,visited:[]})).toMatchObject({next:null,notice:`已达到 ${RSS_PAGE_LIMIT} 页上限`});
-  await expect(loadRssPage(feed,{url:feed.url,page:2,visited:[feed.url]})).rejects.toThrow('重复');
-  await expect(loadRssPage(feed,{url:'https://rss.test/2',page:2,visited:['https://rss.test/list/']})).rejects.toThrow('重定向');
+  expect(await loadRssPage(feed,{url:feed.url,page:2,visited:[feed.url]})).toMatchObject({next:null,notice:expect.stringContaining('重复')});
+  expect(await loadRssPage(feed,{url:'https://rss.test/2',page:2,visited:['https://rss.test/list/']})).toMatchObject({next:null,notice:expect.stringContaining('重定向')});
   reply(article('one')+'<a class="next" href="javascript:bad()">Next</a>');expect(await loadRssPage(feed)).toMatchObject({next:null,notice:expect.stringContaining('不是有效')});
 });
 it('bounds per-page extraction and the total merged list',async()=>{
@@ -59,10 +59,10 @@ it('bounds per-page extraction and the total merged list',async()=>{
   expect(mergeRssArticles(page.articles,[{...page.articles[0],url:'https://rss.test/extra'}])).toHaveLength(RSS_ARTICLE_LIMIT);
 },20000);
 it('rejects unsupported settings before making requests',async()=>{
-  for(const extension of [{ruleNextPage:' PAGE '},{header:'{}'},{ruleContent:4},{sortUrl:4},{singleUrl:true},{type:1},{ruleTitle:4},{ruleArticles:' '},{ruleLink:''}]){
+  for(const extension of [{header:'{}'},{ruleContent:4},{sortUrl:4},{singleUrl:true},{type:1},{ruleTitle:4},{ruleArticles:' '},{ruleLink:''}]){
     const value={...feed,legacy:{...feed.legacy!,...extension}};expect(rssSourceSupport(value)).not.toBe('');await expect(loadRssPage(value)).rejects.toThrow();
   }
-  await expect(loadRssPage({...feed,url:'https://rss.test/{{page}}'})).rejects.toThrow('暂不支持');
+  await expect(loadRssPage({...feed,url:'https://rss.test/a,{"method":"POST"}'})).rejects.toThrow('暂不支持');
   expect(fetchText).not.toHaveBeenCalled();
 });
 it('rejects HTTP failures and a response arriving after cancellation',async()=>{

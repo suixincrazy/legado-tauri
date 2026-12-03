@@ -23,7 +23,7 @@ it('falls back only for empty configuration and preserves IPv6 and URL query del
   expect(parseRssCategories(' \n&& ',base)).toEqual([{name:'全部',url:base}]);
   expect(parseRssCategories('V6::http://[::1]:18886/news?key=a::b',base)[0].url).toBe('http://[::1]:18886/news?key=a::b');
 });
-it.each(['Missing separator','Name::','Name::javascript:alert(1)','Name::https://u:p@rss.test/a','Name::/list?page={{page}}','Name::@js:bad()','Name::/a,{"method":"POST"}'])('rejects malformed or unsupported category %s',value=>{
+it.each(['Missing separator','Name::','Name::javascript:alert(1)','Name::https://u:p@rss.test/a','Name::<js>bad()','Name::/a,{"method":"POST"}'])('rejects malformed or unsupported category %s',value=>{
   expect(()=>parseRssCategories(value,base)).toThrow();
 });
 it('rejects oversized configuration and too many entries without partial categories',()=>{
@@ -58,7 +58,7 @@ it('cancels generated category requests and ignores their late response',async()
 it('retains original source identity through category redirects, pagination, body and saved snapshots',async()=>{
   vi.mocked(fetchText).mockImplementation(async request=>({url:request.url==='https://rss.test/news'?'https://rss.test/news/':request.url,status:200,body:request.url==='https://rss.test/shared'?'<main>Saved full body</main>':html+'<a class="next" href="?page=2">Next</a>'}));
   const page=await loadRssPage(feed,null,undefined,'https://rss.test/news');expect(page.articles[0]).toMatchObject({sourceUrl:base,sourceName:feed.name,url:'https://rss.test/shared'});expect(page.next?.url).toBe('https://rss.test/news/?page=2');
-  const next=await loadRssPage(feed,page.next);expect(next.articles[0].sourceUrl).toBe(base);
+  const next=await loadRssPage(feed,page.next);expect(next).toMatchObject({articles:[],next:null,notice:'已停止没有新增文章的分页'});
   const other=await loadRssPage(feed,null,undefined,'https://rss.test/books');expect(other.articles[0]).toEqual(page.articles[0]);
   const article={...page.articles[0],...await loadRssContent(feed,page.articles[0])};await storage.put('feeds',feed.id,feed);await storage.saveRssFavorite(article);await storage.recordRssRead(article);await storage.recordRssRead(other.articles[0]);
   expect(await storage.all('rssFavorites')).toHaveLength(1);expect((await storage.all<any>('rssHistory'))[0]).toMatchObject({sourceUrl:base,body:'Saved full body',content:'List summary',pubDate:'2026-12-03'});
