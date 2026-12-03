@@ -27,7 +27,7 @@ export function RssSourceEditor({feed,changed,close,notify}:{feed:Feed|null;chan
   const support=feed?rssSourceSupport({...feed,enabled:true}):'';
   const invalidTypes=rssEditorFields.filter(([key])=>feed?.legacy?.[key]!=null&&typeof feed.legacy[key]!=='string');
   return <>
-    <Modal title={feed?'编辑订阅源':'新建订阅源'} close={leave} wide bodyClassName="rss-source-editor" actions={<button disabled={busy} onClick={()=>void persist()}>保存</button>}>
+    <Modal title={feed?'编辑订阅源':'新建订阅源'} close={leave} wide bodyClassName="rss-source-editor" actions={<button className="rss-editor-save" disabled={busy} onClick={()=>void persist()}>保存</button>}>
       <nav className="rss-editor-tabs" aria-label="订阅编辑栏目">{['基本','请求','列表','正文'].map(name=><button key={name} aria-pressed={section===name} disabled={busy} onClick={()=>setSection(name)}>{name}</button>)}</nav>
       {error&&<p role="alert">{error}</p>}
       <form onSubmit={e=>{e.preventDefault();void persist();}}>
@@ -45,7 +45,7 @@ export function RssSourceEditor({feed,changed,close,notify}:{feed:Feed|null;chan
         <button type="button" className="outlined" disabled={busy} onClick={()=>close()}>取消</button>
       </form>
     </Modal>
-    {discard&&<Modal title="放弃订阅编辑" page={false} centered close={()=>setDiscard(false)}><p>有尚未保存的更改。</p><div className="favorite-controls"><button onClick={()=>setDiscard(false)}>继续编辑</button><button onClick={close}>放弃更改</button></div></Modal>}
+    {discard&&<Modal title="放弃订阅编辑" page={false} centered close={()=>setDiscard(false)} bodyClassName="rss-editor-discard"><p>有尚未保存的更改。</p><div className="favorite-controls"><button onClick={()=>setDiscard(false)}>继续编辑</button><button onClick={close}>放弃更改</button></div></Modal>}
     {confirm&&<Modal title="更改订阅地址" page={false} centered close={()=>{if(!writing.current)setConfirm(false);}} bodyClassName="rss-editor-address-confirm"><p>新的请求将使用更改后的地址。已有文章收藏和阅读历史保留原来源与正文；后续收藏会按新来源单独保存。</p><div className="favorite-controls"><button disabled={busy} onClick={()=>setConfirm(false)}>返回编辑</button><button className="primary" disabled={busy} onClick={()=>void persist(true)}>确认更改并保存</button></div></Modal>}
   </>;
 }

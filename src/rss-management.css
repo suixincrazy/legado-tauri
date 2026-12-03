@@ -23,3 +23,4 @@
 .rss-source-editor{overflow-wrap:anywhere}.rss-source-editor form{min-width:0}.rss-source-editor textarea{min-height:72px}
 .rss-editor-tabs{display:flex;flex-wrap:wrap;gap:4px;position:sticky;top:0;background:var(--surface);z-index:1;border-bottom:1px solid var(--line);margin-bottom:14px}.rss-editor-tabs button{min-width:56px;min-height:44px;padding:8px 12px}.rss-editor-tabs button[aria-pressed=true]{color:var(--primary);border-bottom:2px solid var(--primary)}
 .rss-source-editor .rss-editor-enabled{display:flex;align-items:center;gap:8px;min-height:44px}.rss-source-editor .rss-editor-enabled input{width:20px;margin:0}.rss-editor-address-confirm{overflow-wrap:anywhere}
+.rss-editor-save,.rss-source-editor button,.rss-source-editor input:not([type=checkbox]),.rss-editor-address-confirm button,.rss-editor-discard button{min-width:44px;min-height:44px}
