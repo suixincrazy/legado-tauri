@@ -24,6 +24,7 @@ jobs:
           node "$RUNNER_TEMP/reader-webkit18/node_modules/playwright/cli.js" install --with-deps webkit
           READER_PLAYWRIGHT="$RUNNER_TEMP/reader-webkit18/node_modules/playwright" node scripts/check-reader-pagination.cjs
           READER_PLAYWRIGHT="$RUNNER_TEMP/reader-webkit18/node_modules/playwright" node scripts/check-source-runtime.cjs
+          READER_PLAYWRIGHT="$RUNNER_TEMP/reader-webkit18/node_modules/playwright" node scripts/check-rss-debugger.cjs
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:

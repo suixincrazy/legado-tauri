@@ -3,10 +3,15 @@ import WebKit
 @testable import SourceBrowserHost
 
 @MainActor
-final class SourceBrowserTests: XCTestCase, WKNavigationDelegate {
+final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHandler {
   private var host: UIViewController!
   private var window: UIWindow!
   private var runtimeLoaded: XCTestExpectation?
+  private var runtimeResult: (([String: Any]) -> Void)?
+
+  func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+    runtimeResult?(message.body as? [String: Any] ?? [:])
+  }
 
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     runtimeLoaded?.fulfill()
@@ -15,23 +20,26 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate {
 
   private func checkRuntime(_ scenario: String) throws {
     let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "runtime", withExtension: "html"))
-    let webView = WKWebView(frame: host.view.bounds)
+    let configuration = WKWebViewConfiguration()
+    configuration.userContentController.add(self, name: "runtimeCheck")
+    let webView = WKWebView(frame: host.view.bounds, configuration: configuration)
     host.view.addSubview(webView)
-    defer { webView.navigationDelegate = nil; webView.removeFromSuperview(); runtimeLoaded = nil }
+    defer {
+      configuration.userContentController.removeScriptMessageHandler(forName: "runtimeCheck")
+      webView.navigationDelegate = nil; webView.removeFromSuperview(); runtimeLoaded = nil; runtimeResult = nil
+    }
     let loaded = expectation(description: "runtime fixture loads")
     runtimeLoaded = loaded
     webView.navigationDelegate = self
     webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
     wait(for: [loaded], timeout: 15)
     let done = expectation(description: "runtime \(scenario)")
-    webView.callAsyncJavaScript("return await window.runSourceRuntimeCheck(scenario)", arguments: ["scenario": scenario], in: nil, contentWorld: .page) { result in
-      switch result {
-      case .success(let value):
-        XCTAssertEqual((value as? [String: Any])?["passed"] as? Bool, true)
-      case .failure(let error):
-        XCTFail("Runtime \(scenario): \(error)")
-      }
+    runtimeResult = { value in
+      XCTAssertEqual(value["passed"] as? Bool, true, "Runtime \(scenario): \(value)")
       done.fulfill()
+    }
+    webView.evaluateJavaScript("window.runSourceRuntimeCheck('\(scenario)').then(value => window.webkit.messageHandlers.runtimeCheck.postMessage(value), error => window.webkit.messageHandlers.runtimeCheck.postMessage({error: String(error)})); void 0") { _, error in
+      if let error = error { XCTFail("Runtime \(scenario): \(error)"); done.fulfill() }
     }
     wait(for: [done], timeout: 20)
   }
