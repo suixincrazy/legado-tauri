@@ -2,6 +2,10 @@
 
 ## 最新迁移与全域复核
 
+构建 26120313 对照固定官方 BaseSource、AnalyzeUrl、Rss/RssSource 与 MD3 AnalyzeUrl，复用已有沙箱与 HTTP 桥接，贯通源请求头、URL method/body/header 及脚本显式头。完整请求用于浏览/搜索/分页/正文，按请求摘要区分相同地址的 POST 页；浏览器受限头和未知选项明确报错，原生 Referer 实际传输通过。
+
+33 项新增回归、1437 项前端/JVM、另 2 项原生取消测试、浏览器五视口/真实键盘/请求读回与 ARMv7 六份 ZIP/恢复重启通过。Compose 只为文章列表与正文两行补充请求行为子范围，不宣称整页视觉等价。Cookie/session、登录、代理、媒体、完整编辑调试继续保留。[验收及平台边界](VALIDATION.md#rss-请求选项与请求头)。
+
 构建 26120312 对照固定官方 RssSortActivity/ViewModel、Rss、AnalyzeUrl 与 MD3 RssSortRouteScreen/Screen/ViewModel、RssArticlesViewModel。新版配置非空 searchUrl 的源进入独立搜索结果页；输入与已提交查询分离，编码关键词并绑定分页游标，保留浏览分类和源/文章身份。沿用已有沙箱、列表/正文及收藏历史流程，停止/新查询/换源/清除/关闭取消并隔离迟到结果。
 
 32 项新增回归、1404 项前端/JVM、另 2 项原生取消测试及最终 CI 四作业通过。浏览器五视口/键盘/中文和特殊字符端到端请求、ARMv7 搜索/分页/重试/取消、六份系统 ZIP/完整恢复重启及离线正文通过。Compose 仅在文章列表、分类路由与搜索输入三行追加行为子范围；独立结果页属于新版界面取舍，不标原底部面板或整页视觉等价。请求选项/请求头、登录、媒体、编辑调试继续保留。[验收与平台边界](VALIDATION.md#rss-源内远程文章搜索)。
