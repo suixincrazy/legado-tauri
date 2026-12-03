@@ -901,7 +901,7 @@ md3,app/src/main/java/io/legado/app/ui/rss/article/RssArticlesCompose.kt,356,Rss
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssArticlesCompose.kt,526,RssArticleImage,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssSortRouteScreen.kt,30,RssSortRouteScreen,静态/沙箱脚本分类入口和源身份保持已通过浏览器与ARMv7验收（26120310）；媒体跳转及其余分支未逐页验收；按searchUrl进入独立搜索结果与返回保留浏览分类已通过浏览器与ARMv7验收（26120312）
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssSortScreen.kt,79,RssSortScreen,分类选择/错误重试与切换取消已通过浏览器与ARMv7验收（26120310）；分类刷新经浏览器验收；布局/其余菜单未逐页验收；分类动态地址；列表停止/切分类及地址脚本换源取消已通过浏览器与ARMv7验收（26120311）；页选项和生成分类组合经浏览器验收
-md3,app/src/main/java/io/legado/app/ui/rss/article/RssSortScreen.kt,367,RssSearchSheet,搜索输入/显式提交/清除与关键词校验已通过浏览器及ARMv7验收（26120312）；新版采用独立结果页；原底部面板和整页视觉未等价验收
+md3,app/src/main/java/io/legado/app/ui/rss/article/RssSortScreen.kt,367,RssSearchSheet,搜索输入/显式提交/清除已通过浏览器及ARMv7验收（26120312）；关键词空值与长度校验经自动回归；新版采用独立结果页；原底部面板和整页视觉未等价验收
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssSortScreen.kt,395,RssReadRecordSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/favorites/RssFavoritesScreen.kt,48,RssFavoritesRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/favorites/RssFavoritesScreen.kt,64,RssFavoritesScreen,未逐页验收
