@@ -91,7 +91,7 @@ it('imports only selected RSS rule sources after confirmation and preserves sibl
   const feed={sourceUrl:'https://rss.example.test/one',sourceName:'RSS one',ruleArticles:'@js:result',future:{keep:true}},second={sourceUrl:'https://rss.example.test/two',sourceName:'RSS two'};
   await mount([book,other]);mocks.fetch.mockResolvedValue({url,status:200,body:JSON.stringify([feed,second])});
   const before=await storage.all('feeds');await click(button(`检查更新 ${other.name}`));expect(await storage.all('feeds')).toEqual(before);
-  expect(host.textContent).toContain('暂不支持此订阅源的解析方式');await click(button('取消导入'));expect(await storage.all('feeds')).toEqual(before);expect(await storage.sourceSubscriptions()).toEqual([book,other]);
+  expect(host.textContent).toContain('文章列表规则需要有效的标题和链接规则');await click(button('取消导入'));expect(await storage.all('feeds')).toEqual(before);expect(await storage.sourceSubscriptions()).toEqual([book,other]);
   await click(button(`检查更新 ${other.name}`));await click(field('选择 RSS two'));await click(button('导入选中 1 项'));
   const feeds=await storage.all<any>('feeds');expect(feeds.find(row=>row.id===feed.sourceUrl)).toEqual({id:feed.sourceUrl,url:feed.sourceUrl,name:feed.sourceName,legacy:feed});expect(feeds.some(row=>row.id===url||row.id===second.sourceUrl)).toBe(false);
   const subscriptions=await storage.sourceSubscriptions();expect(subscriptions[0]).toEqual(book);expect(subscriptions[1]).toMatchObject({...other,count:1,updated:expect.any(Number),update:expect.any(Number)});

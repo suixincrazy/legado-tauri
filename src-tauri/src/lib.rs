@@ -1,9 +1,24 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::Mutex, time::Duration};
+use tokio_util::sync::CancellationToken;
 mod backup_transport;
 
 #[derive(Default)]
 struct HttpClients(Mutex<HashMap<String, reqwest::Client>>);
+#[derive(Default)]
+struct TextRequests(Mutex<HashMap<String,CancellationToken>>);
+#[tauri::command]
+fn text_request_control(operation:String,id:String,requests:tauri::State<'_,TextRequests>)->Result<(),String>{
+    if id.len()!=32||!id.bytes().all(|b|b.is_ascii_hexdigit()){return Err("Invalid request id".into());}
+    let mut stored=requests.0.lock().map_err(|e|e.to_string())?;
+    match operation.as_str(){
+        "prepare"=>{if stored.contains_key(&id){return Err("Request already exists".into());}stored.insert(id,CancellationToken::new());},
+        "cancel"=>{if let Some(token)=stored.get(&id){token.cancel();}},
+        "discard"=>{if let Some(token)=stored.remove(&id){token.cancel();}},
+        _=>return Err("Unknown request operation".into()),
+    }
+    Ok(())
+}
 fn http_client(cookies: bool) -> Result<reqwest::Client, String> {
     reqwest::Client::builder().timeout(Duration::from_secs(30)).connect_timeout(Duration::from_secs(10))
         .cookie_store(cookies).user_agent("LegadoTauri/3.26.1130").build().map_err(|e| e.to_string())
@@ -54,6 +69,7 @@ struct Request {
     source_key: Option<String>,
     cookie_jar: Option<bool>,
     response_hex: Option<bool>,
+    request_id: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -65,13 +81,27 @@ struct Response {
 }
 
 #[tauri::command]
-async fn fetch_text(request: Request, clients: tauri::State<'_, HttpClients>) -> Result<Response, String> {
+async fn fetch_text(request: Request, clients: tauri::State<'_, HttpClients>,requests:tauri::State<'_,TextRequests>) -> Result<Response, String> {
+    let cancel=match &request.request_id{
+        Some(id)=>requests.0.lock().map_err(|e|e.to_string())?.get(id).cloned().ok_or("Request is no longer available")?,
+        None=>CancellationToken::new(),
+    };
     let client = if request.cookie_jar == Some(false) { http_client(false)? } else {
         let mut stored = clients.0.lock().map_err(|e| e.to_string())?;
         let key = request.source_key.clone().unwrap_or_default();
         if !stored.contains_key(&key) { stored.insert(key.clone(), http_client(true)?); }
         stored[&key].clone()
     };
+    cancellable_text(request,client,cancel).await
+}
+async fn cancellable_text(request:Request,client:reqwest::Client,cancel:CancellationToken)->Result<Response,String>{
+    tokio::select!{
+        biased;
+        _=cancel.cancelled()=>Err("Request cancelled".into()),
+        result=text_response(request,client)=>result,
+    }
+}
+async fn text_response(request:Request,client:reqwest::Client)->Result<Response,String>{
     let url = url::Url::parse(&request.url).map_err(|e| e.to_string())?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err("Only HTTP and HTTPS URLs are supported".into());
@@ -121,9 +151,37 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(HttpClients::default())
+        .manage(TextRequests::default())
         .manage(backup_transport::LanSessions::default())
         .manage(backup_transport::DavRequests::default())
-        .invoke_handler(tauri::generate_handler![fetch_text, java_bridge, source_browser, clear_source_cookies, backup_transport::backup_transfer])
+        .invoke_handler(tauri::generate_handler![fetch_text, text_request_control, java_bridge, source_browser, clear_source_cookies, backup_transport::backup_transfer])
         .run(tauri::generate_context!())
         .expect("failed to run reader");
+}
+
+#[cfg(test)]
+mod text_tests {
+    use super::*;
+    use std::{io::{Read,Write},net::TcpListener,sync::mpsc};
+    fn cancel_fixture(streaming:bool){
+        let listener=TcpListener::bind("127.0.0.1:0").unwrap();let address=listener.local_addr().unwrap();
+        let(started,ready)=mpsc::channel();let(closed,done)=mpsc::channel();
+        let server=std::thread::spawn(move||{
+            let(mut socket,_)=listener.accept().unwrap();socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut buffer=[0u8;4096];let mut header=Vec::new();
+            while !header.windows(4).any(|bytes|bytes==b"\r\n\r\n"){let count=socket.read(&mut buffer).unwrap();assert!(count>0);header.extend_from_slice(&buffer[..count]);}
+            if streaming{socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 1000\r\n\r\nFirst").unwrap();}
+            started.send(()).unwrap();
+            closed.send(match socket.read(&mut buffer){Ok(0)=>true,Err(error)=>error.kind()==std::io::ErrorKind::ConnectionReset,_=>false}).unwrap();
+        });
+        let cancel=CancellationToken::new();let token=cancel.clone();
+        let stop=std::thread::spawn(move||{ready.recv_timeout(Duration::from_secs(5)).unwrap();token.cancel();});
+        let request:Request=serde_json::from_value(serde_json::json!({"url":format!("http://{address}/articles")})).unwrap();
+        let runtime=tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let client=reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(5)).build().unwrap();
+        let result=runtime.block_on(cancellable_text(request,client,cancel));assert_eq!(result.err().as_deref(),Some("Request cancelled"));drop(runtime);
+        assert!(done.recv_timeout(Duration::from_secs(5)).unwrap());stop.join().unwrap();server.join().unwrap();
+    }
+    #[test]fn cancels_text_before_headers(){cancel_fixture(false);}
+    #[test]fn cancels_text_during_body(){cancel_fixture(true);}
 }

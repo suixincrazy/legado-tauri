@@ -1,4 +1,3 @@
-import {rssSourceSupport} from './rule-subscription-import';
 import { Modal, IconButton, CoverSettingsContext } from './ui';
 import {CoverNetworkContext,useCoverConnection} from './cover-network';
 import {ReadingRecords,type ReadingRecordView} from './ReadingRecords';
@@ -10,7 +9,8 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type
 import { ArrowLeft, MoreVertical, Star, WifiOff } from 'lucide-react';
 import { DEFAULT_SETTINGS, VERSION, progress, type Book, type BookGroup, type Settings, type Source, type SearchResult, type ReadingRecord, type Feed } from './model';
 import * as storage from './storage';
-import {parseFeedArticles,type FeedArticle} from './rss-favorites';
+import type {FeedArticle} from './rss-favorites';
+import {loadRssPage,mergeRssArticles,RSS_ARTICLE_LIMIT,type RssListCursor} from './rss-rule-list';
 import {RssArticleViews} from './RssFavorites';
 import {RssHistory} from './RssHistory';
 import {RssSourceManager,RssSourceList} from './RssSourceManager';
@@ -50,7 +50,6 @@ import type { BookHighlight, Bookmark } from './model';
 import { BookmarkList, BookmarkEditor } from './BookmarkManager';
 import { atBookmark, createBookmark, bookmarksOnPage, type DetachedBookmark } from './bookmarks';
 import { defaultTxtRules, type TxtTocRule } from './txt-rules';
-import { fetchText } from './network';
 import { pagination } from './pagination';
 import { SourceSettings } from './SourceSettings';
 import { SourceManager } from './SourceManager';
@@ -108,6 +107,9 @@ export default function App() {
   const [editSource,setEditSource]=useState<Source|null>(null);
   const [rssAdd, setRssAdd] = useState(false),[rssGroup,setRssGroup]=useState('all');
   const feedRequest=useRef(0),[feedLoading,setFeedLoading]=useState(false);
+  const feedController=useRef<AbortController|null>(null);
+  const [feedNext,setFeedNext]=useState<RssListCursor|null>(null),[feedNotice,setFeedNotice]=useState(''),[feedError,setFeedError]=useState('');
+  const [feedRetry,setFeedRetry]=useState<{url:string;add:boolean;next:boolean}|null>(null);
   const [feedUrl, setFeedUrl] = useState(''); const [feedArticles, setFeedArticles] = useState<FeedArticle[]>([]);
   const [activeArticle, setActiveArticle] = useState<FeedArticle | null>(null);
   const [historyScope,setHistoryScope]=useState<HistorySource|null>(null),[historyRevision,setHistoryRevision]=useState(0);
@@ -204,29 +206,36 @@ export default function App() {
     if(updated)await refresh();
     notify(`已更新 ${updated} 本${errors.length ? `；${errors.join('；')}` : ''}`);
   });
-  function clearLoadedFeed(){++feedRequest.current;setFeedLoading(false);setFeedArticles([]);setLoadedFeed(null);}
+  function stopFeed(){++feedRequest.current;if(feedController.current){feedController.current.abort();feedController.current=null;setFeedNotice('加载已停止');}setFeedLoading(false);}
+  function clearLoadedFeed(){stopFeed();setFeedArticles([]);setLoadedFeed(null);setFeedNext(null);setFeedNotice('');setFeedError('');setFeedRetry(null);}
   function chooseRssGroup(group:string){clearLoadedFeed();setRssGroup(group);}
-  function openRssManager(){++feedRequest.current;setFeedLoading(false);setMenu(false);setPanel('rssSources');}
+  function openRssManager(){stopFeed();setMenu(false);setPanel('rssSources');}
+  useEffect(()=>{if(tab!=='订阅'||panel||activeArticle||historyScope)stopFeed();},[tab,panel,activeArticle,historyScope]);
+  useEffect(()=>()=>{++feedRequest.current;feedController.current?.abort();},[]);
   const enabledFeedGroups=useMemo(()=>feedGroups(visibleFeeds(feeds)),[feeds]);
   const currentRssGroup=rssGroup.startsWith('group:')&&!enabledFeedGroups.includes(rssGroup.slice(6))?'all':rssGroup;
   useEffect(()=>{if(rssGroup!==currentRssGroup)setRssGroup(currentRssGroup);},[rssGroup,currentRssGroup]);
   const loadedVisible=!!loadedFeed&&visibleFeeds(feeds,currentRssGroup).some(feed=>feed.url===loadedFeed.sourceUrl);
-  async function loadFeed(url:string,add=false){
-    const request=++feedRequest.current;setFeedLoading(true);
+  async function loadFeed(url:string,add=false,next=false){
+    if(next&&(!feedNext||feedController.current))return;
+    feedController.current?.abort();const controller=new AbortController();feedController.current=controller;
+    const request=++feedRequest.current;setFeedLoading(true);setFeedError('');setFeedNotice('');setFeedRetry({url,add,next});
+    if(!next){setFeedArticles([]);setLoadedFeed(null);setFeedNext(null);}
     try{
-      const feed=feeds.find(row=>row.url===url),unsupported=feed&&rssSourceSupport(feed);if(unsupported)throw new Error(unsupported);
-      const response=await fetchText({url});
+      const feed=feeds.find(row=>row.url===url);
+      const result=await loadRssPage(feed||{id:url,url,name:''},next?feedNext:null,controller.signal);
       if(request!==feedRequest.current)return;
-      const {sourceName,articles}=parseFeedArticles(response.body,url,response.url,feed?.name);
+      const {sourceName}=result;
       if(add){
         if(!feed){await storage.put('feeds',url,{id:url,url,name:sourceName});await refresh();}
         if(request!==feedRequest.current)return;
         setFeedUrl('');setRssAdd(false);setRssGroup('all');
       }
-      setFeedArticles(articles);setLoadedFeed({sourceUrl:url,sourceName});
-      if(!articles.length)notify('订阅没有文章');
-    }catch(error){if(request===feedRequest.current)notify(error instanceof Error?error.message:String(error));}
-    finally{if(request===feedRequest.current)setFeedLoading(false);}
+      const articles=mergeRssArticles(next?feedArticles:[],result.articles),limit=articles.length>=RSS_ARTICLE_LIMIT;
+      setFeedArticles(articles);setLoadedFeed({sourceUrl:url,sourceName});setFeedNext(limit?null:result.next);setFeedRetry(null);
+      setFeedNotice(limit?`已达到 ${RSS_ARTICLE_LIMIT} 篇文章上限`:result.notice||(!articles.length?'订阅没有文章':''));
+    }catch(error){if(request===feedRequest.current)setFeedError(error instanceof Error?error.message:String(error));}
+    finally{if(request===feedRequest.current){feedController.current=null;setFeedLoading(false);}}
   }
   function openArticle(article:FeedArticle|null){
     setActiveArticle(article);
@@ -293,7 +302,16 @@ export default function App() {
         {visible.length ? <Bookshelf books={visible} prefs={prefs} sort={groupSort} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">{filter?'没有匹配的书籍':currentGroup!=='全部'?'此分组暂无书籍':'书架还空着，先去搜索书籍或从发现里添加吧!'}</div>}
       </>}
       {tab === '发现' && <ExplorePage sources={sources} query={exploreQuery} group={exploreGroup} browse={(source,url)=>{setSearchTarget(source);setExploreUrl(url);setPanel('search');}} login={setSourceSettings} search={source=>{setSearchTarget(source);setExploreUrl(undefined);setPanel('search');}} edit={source=>{setEditSource(source);setPanel('sources');}} save={async source=>{await storage.saveSources([source]);await refresh();}} notify={notify}/>}
-      {tab === '订阅' && <div className="rss-page">{rssAdd && <form className="input-row" onSubmit={e => { e.preventDefault(); loadFeed(feedUrl, true); }}><input required type="url" aria-label="订阅地址" placeholder="输入 RSS / Atom 地址" value={feedUrl} onChange={e => setFeedUrl(e.target.value)} /><button className="primary" disabled={!!busy||feedLoading}>添加</button><button type="button" onClick={() => setRssAdd(false)}>取消</button></form>}<RssSourceList feeds={feeds} group={currentRssGroup} groups={enabledFeedGroups} choose={chooseRssGroup} open={loadFeed} busy={!!busy||feedLoading}/>{loadedVisible&&loadedFeed&&<div className="favorite-controls"><strong>{loadedFeed.sourceName}</strong><button onClick={()=>showHistory(loadedFeed)}>本来源历史</button></div>}{loadedVisible&&feedArticles.map((article, index) => <button className="article-row" key={index} onClick={() => openArticle(article)}><h3>{article.title}</h3><p>{article.content.slice(0, 140)}</p></button>)}</div>}
+      {tab === '订阅' && <div className="rss-page">{rssAdd && <form className="input-row" onSubmit={e => { e.preventDefault(); void loadFeed(feedUrl, true); }}><input required type="url" aria-label="订阅地址" placeholder="输入 RSS / Atom 地址" value={feedUrl} onChange={e => setFeedUrl(e.target.value)} /><button className="primary" disabled={!!busy||feedLoading}>添加</button><button type="button" onClick={() => {stopFeed();setRssAdd(false);}}>取消</button></form>}
+        <RssSourceList feeds={feeds} group={currentRssGroup} groups={enabledFeedGroups} choose={chooseRssGroup} open={loadFeed} busy={!!busy}/>
+        {feedLoading&&<div className="favorite-controls"><span role="status">正在获取订阅</span><button className="outlined" onClick={stopFeed}>停止加载</button></div>}
+        {feedError&&<p className="page-pad" role="alert">{feedError}</p>}
+        {feedNotice&&<p className="page-pad" role="status">{feedNotice}</p>}
+        {!feedLoading&&feedRetry&&<div className="favorite-controls"><button className="outlined" onClick={()=>void loadFeed(feedRetry.url,feedRetry.add,feedRetry.next)}>重新加载{feedRetry.next?'下一页':''}</button></div>}
+        {loadedVisible&&loadedFeed&&<div className="favorite-controls"><strong>{loadedFeed.sourceName}</strong><span>{feedArticles.length} 篇文章</span><button onClick={()=>showHistory(loadedFeed)}>本来源历史</button></div>}
+        {loadedVisible&&feedArticles.map((article, index) => <button className="article-row" key={index} onClick={() => openArticle(article)}><h3>{article.title}</h3>{article.pubDate&&<small className="subtle">{article.pubDate}</small>}<p>{article.content.slice(0,140)||'暂无摘要，可查看原文'}</p></button>)}
+        {loadedVisible&&loadedFeed&&feedNext&&!feedRetry&&<div className="favorite-controls"><button className="outlined" disabled={feedLoading} onClick={()=>void loadFeed(loadedFeed.sourceUrl,false,true)}>加载下一页</button></div>}
+      </div>}
       {tab === '我的' && <div className="my-page preference-list">
         <button className="setting-row" onClick={() => setPanel('sources')}><LegadoIcon name="ic_cfg_source" /><span>书源管理<small>新建、编辑、导入、导出书源</small></span></button>
         <button className="setting-row" onClick={() => setPanel('txtRules')}><LegadoIcon name="ic_cfg_source" /><span>TXT目录规则<small>配置TXT目录规则</small></span></button>
@@ -342,7 +360,7 @@ export default function App() {
     {(panel==='rssFavorites'||activeArticle)&&<RssArticleViews fromHistory={!!historyScope} list={panel==='rssFavorites'} article={activeArticle} open={openArticle} closeList={closePanel} notify={notify} history={()=>activeArticle&&showHistory(activeArticle)}/>}
     {readingBook && <Reader backLabel={recordReturn.current?'返回阅读记录':'返回书架'} book={readingBook} sources={sources} source={sources.find(s => s.bookSourceUrl === readingBook.sourceUrl)} prefs={prefs} savePrefs={savePrefs} saveCountWords={async value=>{const next={...await storage.settings(),tocCountWords:value};await storage.put('settings','reader',next);setPrefs(next);}} saveUseReplace={async value=>{const next={...await storage.settings(),tocUiUseReplace:value};await storage.put('settings','reader',next);setPrefs(next);}} save={saveBook} close={()=>void closeReader().catch(error=>notify(String(error)))} notify={notify} />}
     {pendingCloud&&<Modal title="发现云端阅读进度" close={()=>setPendingCloud(null)} page={false} centered><p>{pendingCloud.book.name} · {pendingCloud.progress.durChapterTitle||`第 ${pendingCloud.progress.durChapterIndex+1} 章`}</p><div className="source-actions">{[false,true].map(apply=><button key={String(apply)} onClick={()=>task('打开书籍',async()=>{const book=apply?applyBookProgress(pendingCloud.book,pendingCloud.progress):pendingCloud.book;await storage.put('settings','webdavProgressSynced:'+book.id,pendingCloud.progress.durChapterTime);await saveBook({...book,lastRead:Date.now()});setPendingCloud(null);setReader(book.id);setDetail(null);setPreviewBook(null);setPanel(null);})}>{apply?'同步云端进度':'保留本地进度'}</button>)}</div></Modal>}
-    {(busy||feedLoading) && <div className="busy" role="status"><span className="spinner" />{busy||'正在获取订阅'}</div>}{toast && <div className="toast" role="alert" onClick={() => setToast('')}>{toast}</div>}
+    {busy && <div className="busy" role="status"><span className="spinner" />{busy}</div>}{toast && <div className="toast" role="alert" onClick={() => setToast('')}>{toast}</div>}
   </div></CoverSettingsContext.Provider></CoverNetworkContext.Provider>;
 }
 

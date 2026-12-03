@@ -17,12 +17,12 @@ it('rejects unsafe replacement IDs and wrong rule formats without silently round
   expect(()=>parseRuleSubscriptionImport('[{"sourceUrl":"https://fixture.example.test/rss","enabled":"false"}]',1)).toThrow('sourceUrl');
   expect(()=>parseRuleSubscriptionImport('[]',19)).toThrow('暂不支持');
 });
-it('keeps plain RSS readable and marks disabled, dynamic and custom-rule feeds as unavailable for execution',()=>{
+it('keeps plain RSS readable and rejects disabled, dynamic and incomplete rules',()=>{
   const plain={id:'plain',url:'https://fixture.example.test/rss',name:'Plain'};
   expect(rssSourceSupport(plain)).toBe('');
   expect(rssSourceSupport({...plain,enabled:false})).toContain('停用');
   expect(rssSourceSupport({...plain,legacy:{sourceUrl:plain.url,enabled:false}})).toContain('停用');
   expect(rssSourceSupport({...plain,enabled:true,legacy:{sourceUrl:plain.url,enabled:false}})).toBe('');
-  expect(rssSourceSupport({...plain,legacy:{sourceUrl:plain.url,ruleArticles:'@js:result'}})).toContain('暂不支持');
+  expect(rssSourceSupport({...plain,legacy:{sourceUrl:plain.url,ruleArticles:'@js:result'}})).toContain('标题和链接');
   expect(rssSourceSupport({...plain,url:'@js:result'})).toContain('暂不支持');
 });

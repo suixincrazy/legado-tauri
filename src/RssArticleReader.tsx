@@ -31,7 +31,8 @@ export function RssArticleReader({article,title,actions,close,notify,loadError}:
       <IconButton label="分享文章链接" disabled={!link||busy} onClick={()=>void share()}><Share2/></IconButton>{actions}
     </>}>
       <small className="subtle">{article.sourceName}</small>
-      <article className="rss-content">{article.content.split('\n').filter(Boolean).map((line,i)=><p key={i}>{line}</p>)}</article>
+      {article.pubDate&&<p className="subtle">{article.pubDate}</p>}
+      <article className="rss-content">{article.content?article.content.split('\n').filter(Boolean).map((line,i)=><p key={i}>{line}</p>):<p className="subtle">暂无摘要，可查看原文</p>}</article>
       {link?<a href={link} target="_blank" rel="noreferrer">查看原文 <ExternalLink size={15}/></a>:<p className="subtle">没有可收藏或分享的文章地址</p>}
       {loadError&&<p role="alert">{loadError}</p>}
     </Modal>
