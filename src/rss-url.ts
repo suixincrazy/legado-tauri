@@ -25,7 +25,7 @@ export async function resolveRssUrl(vm:SourceRuntime,template:string,base:string
     if(/^@js:/i.test(value))value=(0,eval)(value.slice(4));
     else if(value.indexOf('<js>')===0)value=(0,eval)(value.slice(4,-5));
     if(typeof value!=='string')throw new Error('地址脚本需要返回文本');
-    value=value.replace(/\\{\\{([\\s\\S]*?)\\}\\}/g,function(_,code){var v=(0,eval)(code);return v==null?'':String(v);});
+    value=value.replace(/\\{\\{([\\s\\S]*?)\\}\\}/g,function(_,code){var v=(0,eval)(code);return v==null?'':code.trim()==='key'?encodeURIComponent(String(v)):String(v);});
     return value.replace(/<([^<>]*)>/g,function(_,options){var parts=options.split(',');return parts[Math.min(page,parts.length)-1].trim();});
   })()`);
   if(typeof result!=='string'||result.length>RSS_URL_LIMIT||dynamicRssUrl(result)||/,\s*\{/.test(result))throw new Error('动态地址无效或包含暂不支持的请求选项');

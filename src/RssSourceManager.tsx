@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {ChevronsUp,ChevronsDown,Pencil,Rss,Trash2} from 'lucide-react';
+import {ChevronsUp,ChevronsDown,Pencil,Rss,Search,Trash2} from 'lucide-react';
 import type {Feed} from './model';
 import {Modal,IconButton} from './ui';
 import {saveFeedSettings,remove,moveFeedSources} from './storage';
@@ -9,12 +9,13 @@ import {RssBatchManager} from './RssBatchManager';
 import {RssGroupManager} from './RssGroupManager';
 import {RssSourceImport} from './RssSourceImport';
 import './rss-management.css';
+import {hasRssSearch} from './rss-remote-search';
 
-export function RssSourceList({feeds,group,groups,choose,open,busy}:{feeds:Feed[];group:string;groups:string[];choose:(group:string)=>void;open:(url:string)=>void;busy:boolean}){
+export function RssSourceList({feeds,group,groups,choose,open,search,busy}:{feeds:Feed[];group:string;groups:string[];choose:(group:string)=>void;open:(url:string)=>void;search?:(url:string)=>void;busy:boolean}){
   const rows=visibleFeeds(feeds,group);
   return <>
     <div className="rss-source-filter"><label>订阅分组 <select aria-label="订阅分组" value={group} onChange={e=>choose(e.target.value)}><option value="all">全部</option><option value="ungrouped">未分组</option>{groups.map(name=><option key={name} value={'group:'+name}>{['全部','未分组'].includes(name)?'分组：'+name:name}</option>)}</select></label></div>
-    {rows.map(feed=><div className="source-row" key={feed.id}><button disabled={busy} onClick={()=>open(feed.url)}><Rss/><span><strong>{feed.name}</strong><small>{feed.url}</small>{rssSourceSupport(feed)&&<small>{rssSourceSupport(feed)}</small>}</span></button></div>)}
+    {rows.map(feed=><div className="source-row" key={feed.id}><button disabled={busy} onClick={()=>open(feed.url)}><Rss/><span><strong>{feed.name}</strong><small>{feed.url}</small>{rssSourceSupport(feed)&&<small>{rssSourceSupport(feed)}</small>}</span></button>{search&&hasRssSearch(feed)&&<IconButton label={'搜索订阅文章 '+feed.name} disabled={busy} onClick={()=>search(feed.url)}><Search/></IconButton>}</div>)}
     {!rows.length&&<div className="legado-empty">{feeds.length?'当前分组没有启用的订阅源，可在订阅源管理中调整':'没有订阅源'}</div>}
   </>;
 }

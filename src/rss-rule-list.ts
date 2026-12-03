@@ -5,9 +5,10 @@ import {httpUrl,parseFeedArticles,type FeedArticle} from './rss-favorites';
 import {htmlText} from './import';
 import {dynamicRssUrl,resolveRssUrl,rssHttpAddress,rssUrlTemplate} from './rss-url';
 import type {SourceRuntime} from './source-runtime';
+import {rssSearchQuery,rssSearchTemplate} from './rss-remote-search';
 
 export const RSS_PAGE_LIMIT=20,RSS_ARTICLE_LIMIT=1000;
-export type RssListCursor={url:string;page:number;visited:string[];template?:string;articleKeys?:string[]};
+export type RssListCursor={url:string;page:number;visited:string[];template?:string;articleKeys?:string[];search?:{sourceUrl:string;key:string;template:string}};
 export type RssListPage={sourceName:string;articles:FeedArticle[];next:RssListCursor|null;notice:string};
 export function mergeRssArticles(current:FeedArticle[],incoming:FeedArticle[]){
   const result=current.slice(0,RSS_ARTICLE_LIMIT),keys=new Set(result.filter(a=>a.url).map(a=>JSON.stringify([a.sourceUrl,a.url])));
@@ -16,15 +17,17 @@ export function mergeRssArticles(current:FeedArticle[],incoming:FeedArticle[]){
 }
 const stopped=(signal?:AbortSignal)=>{if(signal?.aborted)throw new DOMException('加载已停止','AbortError');};
 const address=rssHttpAddress;
-export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signal?:AbortSignal,categoryUrl?:string):Promise<RssListPage>{
+export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signal?:AbortSignal,categoryUrl?:string,searchKey?:string):Promise<RssListPage>{
   stopped(signal);const unsupported=rssSourceSupport(feed);if(unsupported)throw new Error(unsupported);
-  const template=rssUrlTemplate(cursor?.template??cursor?.url??categoryUrl??feed.url,feed.url),page=cursor?.page??1,visited=cursor?.visited??[];
+  const search=searchKey!==undefined||cursor?.search?{sourceUrl:feed.url,key:rssSearchQuery(searchKey??cursor!.search!.key),template:rssSearchTemplate(feed)}:undefined;
+  if(cursor&&search&&(cursor.search?.sourceUrl!==search.sourceUrl||cursor.search.key!==search.key||cursor.search.template!==search.template))throw new Error('搜索条件已变化，请重新搜索');
+  const template=rssUrlTemplate(cursor?.template??cursor?.url??search?.template??categoryUrl??feed.url,feed.url),page=cursor?.page??1,visited=cursor?.visited??[];
   if(!Number.isInteger(page)||page<1||page>RSS_PAGE_LIMIT)throw new Error('订阅分页已到上限');
   const request=async(value:TextRequest)=>{stopped(signal);const response=await fetchText({...value,url:address(value.url),cookieJar:false},signal);stopped(signal);if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`订阅获取失败（HTTP ${response.status}）`);return response;};
   const rules=feed.legacy,sourceName=feed.name||String(rules?.sourceName||'订阅'),pageMode=String(rules?.ruleNextPage||'').trim().toUpperCase()==='PAGE';
   const source:Source={bookSourceUrl:'rss:'+feed.url,bookSourceName:sourceName,enabledCookieJar:false};
   let vm:SourceRuntime|undefined;
-  const runtime=async()=>{if(!vm){const {SourceRuntime}=await import('./source-runtime');vm=new SourceRuntime(source,{baseUrl:feed.url,page,trace:{signal,phase:'explore'}},request);await vm.initialize();stopped(signal);}return vm;};
+  const runtime=async()=>{if(!vm){const {SourceRuntime}=await import('./source-runtime');vm=new SourceRuntime(source,{baseUrl:feed.url,page,key:search?.key,trace:{signal,phase:search?'search':'explore'}},request);await vm.initialize();stopped(signal);}return vm;};
   const stop=(notice:string):RssListPage=>({sourceName,articles:[],next:null,notice});
   try{
     const url=dynamicRssUrl(template)?await resolveRssUrl(await runtime(),template,feed.url):address(template,feed.url);
@@ -64,7 +67,7 @@ export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signa
         if(!nextUrl)notice='下一页不是有效的 HTTP 或 HTTPS 地址';
         else if(!dynamicRssUrl(nextUrl)&&seen.includes(address(nextUrl)))notice='已停止重复地址的分页';
         else if(page>=RSS_PAGE_LIMIT)notice=`已达到 ${RSS_PAGE_LIMIT} 页上限`;
-        else next={url:pageMode?url:address(nextUrl),page:page+1,visited:seen,articleKeys:[...keys],...pageMode?{template}:{}};
+        else next={url:pageMode?url:address(nextUrl),page:page+1,visited:seen,articleKeys:[...keys],...pageMode?{template}:{},...search?{search}:{}};
       }
     }
     stopped(signal);return {sourceName:name,articles:fresh,next,notice};

@@ -15,6 +15,7 @@ import {loadRssCategories,type RssCategory} from './rss-categories';
 import {RssArticleViews} from './RssFavorites';
 import {RssHistory} from './RssHistory';
 import {RssSourceManager,RssSourceList} from './RssSourceManager';
+import {RssRemoteSearch} from './RssRemoteSearch';
 import {feedGroups,visibleFeeds} from './rss-management';
 import type {HistorySource} from './rss-history';
 import {importLocalBook,restoreLocalBook} from './local-books';
@@ -112,6 +113,7 @@ export default function App() {
   const [feedNext,setFeedNext]=useState<RssListCursor|null>(null),[feedNotice,setFeedNotice]=useState(''),[feedError,setFeedError]=useState('');
   const [feedRetry,setFeedRetry]=useState<{url:string;add:boolean;next:boolean;category?:string}|null>(null);
   const [feedCategories,setFeedCategories]=useState<{sourceUrl:string;items:RssCategory[];selected:string}|null>(null);
+  const [rssSearchSource,setRssSearchSource]=useState<string|null>(null);
   const [feedUrl, setFeedUrl] = useState(''); const [feedArticles, setFeedArticles] = useState<FeedArticle[]>([]);
   const [activeArticle, setActiveArticle] = useState<FeedArticle | null>(null);
   const [historyScope,setHistoryScope]=useState<HistorySource|null>(null),[historyRevision,setHistoryRevision]=useState(0);
@@ -324,7 +326,7 @@ export default function App() {
       </>}
       {tab === '发现' && <ExplorePage sources={sources} query={exploreQuery} group={exploreGroup} browse={(source,url)=>{setSearchTarget(source);setExploreUrl(url);setPanel('search');}} login={setSourceSettings} search={source=>{setSearchTarget(source);setExploreUrl(undefined);setPanel('search');}} edit={source=>{setEditSource(source);setPanel('sources');}} save={async source=>{await storage.saveSources([source]);await refresh();}} notify={notify}/>}
       {tab === '订阅' && <div className="rss-page">{rssAdd && <form className="input-row" onSubmit={e => { e.preventDefault(); void loadFeed(feedUrl, true); }}><input required type="url" aria-label="订阅地址" placeholder="输入 RSS / Atom 地址" value={feedUrl} onChange={e => setFeedUrl(e.target.value)} /><button className="primary" disabled={!!busy||feedLoading}>添加</button><button type="button" onClick={() => {stopFeed();setRssAdd(false);}}>取消</button></form>}
-        <RssSourceList feeds={feeds} group={currentRssGroup} groups={enabledFeedGroups} choose={chooseRssGroup} open={loadFeed} busy={!!busy}/>
+        <RssSourceList feeds={feeds} group={currentRssGroup} groups={enabledFeedGroups} choose={chooseRssGroup} open={loadFeed} search={url=>{stopFeed();setRssSearchSource(url);}} busy={!!busy}/>
         {feedLoading&&<div className="favorite-controls"><span role="status">正在获取订阅</span><button className="outlined" onClick={stopFeed}>停止加载</button></div>}
         {feedError&&<p className="page-pad" role="alert">{feedError}</p>}
         {feedNotice&&<p className="page-pad" role="status">{feedNotice}</p>}
@@ -378,6 +380,7 @@ export default function App() {
     {selectedBook && <BookDetails records={records} prefs={prefs} setRecording={async enabled=>{const current=await storage.setBookReadingRecord(selectedBook.id,enabled);setBooks(books=>books.map(book=>book.id===current.id?current:book));}} key={selectedBook.id} book={selectedBook} sources={sources} groups={assignableGroups} inShelf={books.some(book=>book.id===selectedBook.id)} notify={notify} login={setSourceSettings} close={() => {setDetail(null);setPreviewBook(null);}} save={async book=>{if(books.some(item=>item.id===book.id))await saveBook(book);else setPreviewBook(book);}} add={()=>task("正在加入书架",async()=>{await saveBook(selectedBook);setDetail(selectedBook.id);setPreviewBook(null);})} open={() => openBook(selectedBook)} remove={() => task('删除书籍', async () => { await storage.removeBooks([selectedBook.id]); setDetail(null);setPreviewBook(null); await refresh(); })} cache={() => task('正在缓存章节', async () => { const source = sources.find(s => s.bookSourceUrl === selectedBook.sourceUrl); if (!source) throw new Error('书源不存在'); const book = { ...selectedBook, chapters: selectedBook.chapters.map(c => ({ ...c })) }; await saveBook(book);setDetail(book.id);setPreviewBook(null);let count = 0; for (const chapter of book.chapters) { if (chapter.content === undefined) { Object.assign(chapter,withChapterContent(chapter,await loadChapter(chapter, source, book),(await storage.settings()).tocCountWords)); count++; await saveBook({ ...book, chapters: [...book.chapters] }); setBusy(`已缓存 ${count} 章`); } } notify('全部章节已缓存'); })} />}
     {sourceSettings && <Modal title={`书源设置 · ${sourceSettings.bookSourceName}`} close={() => setSourceSettings(null)}><SourceSettings source={sourceSettings} done={() => setSourceSettings(null)} notify={notify} /></Modal>}
     {panel==='rssSources'&&<RssSourceManager feeds={feeds} changed={async ids=>{if(feeds.some(f=>ids.includes(f.id)&&(f.url===loadedFeed?.sourceUrl||f.url===feedCategories?.sourceUrl)))clearLoadedFeed();await refresh();}} close={closePanel} notify={notify}/>}
+    {rssSearchSource&&tab==='订阅'&&!panel&&<RssRemoteSearch feeds={feeds} initialSourceUrl={rssSearchSource} close={()=>setRssSearchSource(null)} open={openArticle} paused={!!activeArticle||!!historyScope} bodyUpdate={activeArticle}/>}
     {historyScope&&<RssHistory scope={historyScope} select={setHistoryScope} revision={historyRevision} enabled={prefs.rssHistoryEnabled!==false} toggle={rssHistoryEnabled=>savePrefs({...prefs,rssHistoryEnabled})} open={openArticle} close={closeHistory} notify={notify}/>}
     {(panel==='rssFavorites'||activeArticle)&&<RssArticleViews feeds={feeds} bodyLoaded={articleBodyLoaded} fromHistory={!!historyScope} list={panel==='rssFavorites'} article={activeArticle} open={openArticle} closeList={closePanel} notify={notify} history={()=>activeArticle&&showHistory(activeArticle)}/>}
     {readingBook && <Reader backLabel={recordReturn.current?'返回阅读记录':'返回书架'} book={readingBook} sources={sources} source={sources.find(s => s.bookSourceUrl === readingBook.sourceUrl)} prefs={prefs} savePrefs={savePrefs} saveCountWords={async value=>{const next={...await storage.settings(),tocCountWords:value};await storage.put('settings','reader',next);setPrefs(next);}} saveUseReplace={async value=>{const next={...await storage.settings(),tocUiUseReplace:value};await storage.put('settings','reader',next);setPrefs(next);}} save={saveBook} close={()=>void closeReader().catch(error=>notify(String(error)))} notify={notify} />}

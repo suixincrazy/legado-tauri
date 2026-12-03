@@ -2,6 +2,7 @@
 .favorite-controls label{flex:1;min-width:0}
 .favorite-controls select{max-width:100%}
 .rss-category-controls{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin:12px 0}.rss-category-controls label{flex:1;min-width:0;overflow-wrap:anywhere}.rss-category-controls select{display:block;width:100%;min-height:44px;margin-top:4px}.rss-category-controls button{min-height:44px;flex-shrink:0}
+.rss-remote-search{overflow-wrap:anywhere}.rss-remote-search .field{display:block}.rss-remote-search select{display:block;width:100%;min-width:0;margin:4px 0 12px;min-height:44px}.rss-remote-query{display:flex;flex-wrap:wrap;gap:8px}.rss-remote-query input{flex:1 1 180px;min-width:0;max-width:100%;min-height:44px}.rss-remote-search button{min-height:44px}.rss-search-summary{white-space:pre-wrap}
 .favorite-controls button{min-height:40px;padding:6px 12px}
 .favorite-form>label{display:block;margin-bottom:14px}
 .favorite-form input{display:block;width:100%;margin-top:4px}
