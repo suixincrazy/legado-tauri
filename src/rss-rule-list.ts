@@ -3,6 +3,7 @@ import {rssSourceSupport} from './rule-subscription-import';
 import {fetchText,type TextRequest} from './network';
 import {httpUrl,parseFeedArticles,type FeedArticle} from './rss-favorites';
 import {htmlText} from './import';
+import {rssCategoryAddress} from './rss-categories';
 
 export const RSS_PAGE_LIMIT=20,RSS_ARTICLE_LIMIT=1000;
 export type RssListCursor={url:string;page:number;visited:string[]};
@@ -14,9 +15,9 @@ export function mergeRssArticles(current:FeedArticle[],incoming:FeedArticle[]){
 }
 const stopped=(signal?:AbortSignal)=>{if(signal?.aborted)throw new DOMException('加载已停止','AbortError');};
 function address(value:string,base?:string){const url=httpUrl(value,base);if(!url)throw new Error('文章列表地址必须是 HTTP 或 HTTPS');const parsed=new URL(url);if(parsed.username||parsed.password)throw new Error('文章列表地址不能包含账号密码');parsed.hash='';return parsed.href;}
-export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signal?:AbortSignal):Promise<RssListPage>{
+export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signal?:AbortSignal,categoryUrl?:string):Promise<RssListPage>{
   stopped(signal);const unsupported=rssSourceSupport(feed);if(unsupported)throw new Error(unsupported);
-  const url=address(cursor?.url||feed.url),page=cursor?.page??1,visited=cursor?.visited??[];
+  const url=address(cursor?.url||(categoryUrl?rssCategoryAddress(categoryUrl,feed.url):feed.url)),page=cursor?.page??1,visited=cursor?.visited??[];
   if(!Number.isInteger(page)||page<1||page>RSS_PAGE_LIMIT||visited.includes(url))throw new Error('订阅分页已到上限或遇到重复地址');
   const request=async(value:TextRequest)=>{stopped(signal);const response=await fetchText({...value,url:address(value.url),cookieJar:false},signal);stopped(signal);if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`订阅获取失败（HTTP ${response.status}）`);return response;};
   const response=await request({url});const responseUrl=address(response.url||url);stopped(signal);

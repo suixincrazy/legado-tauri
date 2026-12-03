@@ -11,6 +11,7 @@ import { DEFAULT_SETTINGS, VERSION, progress, type Book, type BookGroup, type Se
 import * as storage from './storage';
 import {sameArticle,type FeedArticle} from './rss-favorites';
 import {loadRssPage,mergeRssArticles,RSS_ARTICLE_LIMIT,type RssListCursor} from './rss-rule-list';
+import {loadRssCategories,type RssCategory} from './rss-categories';
 import {RssArticleViews} from './RssFavorites';
 import {RssHistory} from './RssHistory';
 import {RssSourceManager,RssSourceList} from './RssSourceManager';
@@ -109,7 +110,8 @@ export default function App() {
   const feedRequest=useRef(0),[feedLoading,setFeedLoading]=useState(false);
   const feedController=useRef<AbortController|null>(null);
   const [feedNext,setFeedNext]=useState<RssListCursor|null>(null),[feedNotice,setFeedNotice]=useState(''),[feedError,setFeedError]=useState('');
-  const [feedRetry,setFeedRetry]=useState<{url:string;add:boolean;next:boolean}|null>(null);
+  const [feedRetry,setFeedRetry]=useState<{url:string;add:boolean;next:boolean;category?:string}|null>(null);
+  const [feedCategories,setFeedCategories]=useState<{sourceUrl:string;items:RssCategory[];selected:string}|null>(null);
   const [feedUrl, setFeedUrl] = useState(''); const [feedArticles, setFeedArticles] = useState<FeedArticle[]>([]);
   const [activeArticle, setActiveArticle] = useState<FeedArticle | null>(null);
   const [historyScope,setHistoryScope]=useState<HistorySource|null>(null),[historyRevision,setHistoryRevision]=useState(0);
@@ -207,7 +209,7 @@ export default function App() {
     notify(`已更新 ${updated} 本${errors.length ? `；${errors.join('；')}` : ''}`);
   });
   function stopFeed(){++feedRequest.current;if(feedController.current){feedController.current.abort();feedController.current=null;setFeedNotice('加载已停止');}setFeedLoading(false);}
-  function clearLoadedFeed(){stopFeed();setFeedArticles([]);setLoadedFeed(null);setFeedNext(null);setFeedNotice('');setFeedError('');setFeedRetry(null);}
+  function clearLoadedFeed(){stopFeed();setFeedArticles([]);setLoadedFeed(null);setFeedNext(null);setFeedNotice('');setFeedError('');setFeedRetry(null);setFeedCategories(null);}
   function chooseRssGroup(group:string){clearLoadedFeed();setRssGroup(group);}
   function openRssManager(){stopFeed();setMenu(false);setPanel('rssSources');}
   useEffect(()=>{if(tab!=='订阅'||panel||activeArticle||historyScope)stopFeed();},[tab,panel,activeArticle,historyScope]);
@@ -216,14 +218,27 @@ export default function App() {
   const currentRssGroup=rssGroup.startsWith('group:')&&!enabledFeedGroups.includes(rssGroup.slice(6))?'all':rssGroup;
   useEffect(()=>{if(rssGroup!==currentRssGroup)setRssGroup(currentRssGroup);},[rssGroup,currentRssGroup]);
   const loadedVisible=!!loadedFeed&&visibleFeeds(feeds,currentRssGroup).some(feed=>feed.url===loadedFeed.sourceUrl);
-  async function loadFeed(url:string,add=false,next=false){
+  async function loadFeed(url:string,add=false,next=false,category?:string){
     if(next&&(!feedNext||feedController.current))return;
     feedController.current?.abort();const controller=new AbortController();feedController.current=controller;
-    const request=++feedRequest.current;setFeedLoading(true);setFeedError('');setFeedNotice('');setFeedRetry({url,add,next});
+    const request=++feedRequest.current;setFeedLoading(true);setFeedError('');setFeedNotice('');setFeedRetry({url,add,next,category});
     if(!next){setFeedArticles([]);setLoadedFeed(null);setFeedNext(null);}
+    if(feedCategories?.sourceUrl!==url)setFeedCategories(null);
     try{
       const feed=feeds.find(row=>row.url===url);
-      const result=await loadRssPage(feed||{id:url,url,name:''},next?feedNext:null,controller.signal);
+      const source=feed||{id:url,url,name:''};
+      let selected=category;
+      if(!next&&!category){
+        const items=await loadRssCategories(source,controller.signal);
+        if(request!==feedRequest.current)return;
+        selected=feedCategories?.sourceUrl===url&&items.some(row=>row.url===feedCategories.selected)?feedCategories.selected:items[0].url;
+        setFeedCategories(source.legacy?.sortUrl?{sourceUrl:url,items,selected}:null);
+      }else if(category){
+        if(feedCategories?.sourceUrl!==url||!feedCategories.items.some(row=>row.url===category))throw new Error('分类已失效，请刷新分类');
+        setFeedCategories({...feedCategories,selected:category});
+      }
+      if(!next)setFeedRetry({url,add,next,category:source.legacy?.sortUrl?selected:undefined});
+      const result=await loadRssPage(source,next?feedNext:null,controller.signal,selected);
       if(request!==feedRequest.current)return;
       const {sourceName}=result;
       if(add){
@@ -313,7 +328,8 @@ export default function App() {
         {feedLoading&&<div className="favorite-controls"><span role="status">正在获取订阅</span><button className="outlined" onClick={stopFeed}>停止加载</button></div>}
         {feedError&&<p className="page-pad" role="alert">{feedError}</p>}
         {feedNotice&&<p className="page-pad" role="status">{feedNotice}</p>}
-        {!feedLoading&&feedRetry&&<div className="favorite-controls"><button className="outlined" onClick={()=>void loadFeed(feedRetry.url,feedRetry.add,feedRetry.next)}>重新加载{feedRetry.next?'下一页':''}</button></div>}
+        {!feedLoading&&feedRetry&&<div className="favorite-controls"><button className="outlined" onClick={()=>void loadFeed(feedRetry.url,feedRetry.add,feedRetry.next,feedRetry.category)}>重新加载{feedRetry.next?'下一页':''}</button></div>}
+        {feedCategories&&<div className="rss-category-controls"><label>文章分类<select aria-label="文章分类" value={feedCategories.selected} onChange={e=>void loadFeed(feedCategories.sourceUrl,false,false,e.target.value)}>{feedCategories.items.map((row,index)=><option key={row.url} value={row.url}>{row.name}{feedCategories.items.filter(v=>v.name===row.name).length>1?`（${index+1}）`:''}</option>)}</select></label><button className="outlined" onClick={()=>void loadFeed(feedCategories.sourceUrl)}>刷新分类</button></div>}
         {loadedVisible&&loadedFeed&&<div className="favorite-controls"><strong>{loadedFeed.sourceName}</strong><span>{feedArticles.length} 篇文章</span><button onClick={()=>showHistory(loadedFeed)}>本来源历史</button></div>}
         {loadedVisible&&feedArticles.map((article, index) => <button className="article-row" key={index} onClick={() => openArticle(article)}><h3>{article.title}</h3>{article.pubDate&&<small className="subtle">{article.pubDate}</small>}<p>{article.content.slice(0,140)||'暂无摘要，可查看原文'}</p></button>)}
         {loadedVisible&&loadedFeed&&feedNext&&!feedRetry&&<div className="favorite-controls"><button className="outlined" disabled={feedLoading} onClick={()=>void loadFeed(loadedFeed.sourceUrl,false,true)}>加载下一页</button></div>}
@@ -361,7 +377,7 @@ export default function App() {
     {panel === 'about' && <Modal title="关于阅读" close={closePanel}><div className="about"><img className="about-icon" src="/legado/app-icon.svg" alt="阅读" /><h2>阅读</h2><p>{VERSION}</p><p>基于 Tauri 的独立阅读应用，界面与资源移植自 Legado。</p><p>书库保存在本机，建议定期导出备份。</p><a href="https://github.com/suixincrazy/legado-tauri" target="_blank" rel="noreferrer">项目源码</a><p className="subtle">GPL-3.0-or-later · 致谢 LegadoTeam/legado 与 HapeLee/legado-with-MD3</p></div></Modal>}
     {selectedBook && <BookDetails records={records} prefs={prefs} setRecording={async enabled=>{const current=await storage.setBookReadingRecord(selectedBook.id,enabled);setBooks(books=>books.map(book=>book.id===current.id?current:book));}} key={selectedBook.id} book={selectedBook} sources={sources} groups={assignableGroups} inShelf={books.some(book=>book.id===selectedBook.id)} notify={notify} login={setSourceSettings} close={() => {setDetail(null);setPreviewBook(null);}} save={async book=>{if(books.some(item=>item.id===book.id))await saveBook(book);else setPreviewBook(book);}} add={()=>task("正在加入书架",async()=>{await saveBook(selectedBook);setDetail(selectedBook.id);setPreviewBook(null);})} open={() => openBook(selectedBook)} remove={() => task('删除书籍', async () => { await storage.removeBooks([selectedBook.id]); setDetail(null);setPreviewBook(null); await refresh(); })} cache={() => task('正在缓存章节', async () => { const source = sources.find(s => s.bookSourceUrl === selectedBook.sourceUrl); if (!source) throw new Error('书源不存在'); const book = { ...selectedBook, chapters: selectedBook.chapters.map(c => ({ ...c })) }; await saveBook(book);setDetail(book.id);setPreviewBook(null);let count = 0; for (const chapter of book.chapters) { if (chapter.content === undefined) { Object.assign(chapter,withChapterContent(chapter,await loadChapter(chapter, source, book),(await storage.settings()).tocCountWords)); count++; await saveBook({ ...book, chapters: [...book.chapters] }); setBusy(`已缓存 ${count} 章`); } } notify('全部章节已缓存'); })} />}
     {sourceSettings && <Modal title={`书源设置 · ${sourceSettings.bookSourceName}`} close={() => setSourceSettings(null)}><SourceSettings source={sourceSettings} done={() => setSourceSettings(null)} notify={notify} /></Modal>}
-    {panel==='rssSources'&&<RssSourceManager feeds={feeds} changed={async ids=>{if(loadedFeed&&feeds.some(f=>f.url===loadedFeed.sourceUrl&&ids.includes(f.id)))clearLoadedFeed();await refresh();}} close={closePanel} notify={notify}/>}
+    {panel==='rssSources'&&<RssSourceManager feeds={feeds} changed={async ids=>{if(feeds.some(f=>ids.includes(f.id)&&(f.url===loadedFeed?.sourceUrl||f.url===feedCategories?.sourceUrl)))clearLoadedFeed();await refresh();}} close={closePanel} notify={notify}/>}
     {historyScope&&<RssHistory scope={historyScope} select={setHistoryScope} revision={historyRevision} enabled={prefs.rssHistoryEnabled!==false} toggle={rssHistoryEnabled=>savePrefs({...prefs,rssHistoryEnabled})} open={openArticle} close={closeHistory} notify={notify}/>}
     {(panel==='rssFavorites'||activeArticle)&&<RssArticleViews feeds={feeds} bodyLoaded={articleBodyLoaded} fromHistory={!!historyScope} list={panel==='rssFavorites'} article={activeArticle} open={openArticle} closeList={closePanel} notify={notify} history={()=>activeArticle&&showHistory(activeArticle)}/>}
     {readingBook && <Reader backLabel={recordReturn.current?'返回阅读记录':'返回书架'} book={readingBook} sources={sources} source={sources.find(s => s.bookSourceUrl === readingBook.sourceUrl)} prefs={prefs} savePrefs={savePrefs} saveCountWords={async value=>{const next={...await storage.settings(),tocCountWords:value};await storage.put('settings','reader',next);setPrefs(next);}} saveUseReplace={async value=>{const next={...await storage.settings(),tocUiUseReplace:value};await storage.put('settings','reader',next);setPrefs(next);}} save={saveBook} close={()=>void closeReader().catch(error=>notify(String(error)))} notify={notify} />}

@@ -59,7 +59,7 @@ it('bounds per-page extraction and the total merged list',async()=>{
   expect(mergeRssArticles(page.articles,[{...page.articles[0],url:'https://rss.test/extra'}])).toHaveLength(RSS_ARTICLE_LIMIT);
 },20000);
 it('rejects unsupported settings before making requests',async()=>{
-  for(const extension of [{ruleNextPage:' PAGE '},{header:'{}'},{ruleContent:4},{sortUrl:'list::/a'},{singleUrl:true},{type:1},{ruleTitle:4},{ruleArticles:' '},{ruleLink:''}]){
+  for(const extension of [{ruleNextPage:' PAGE '},{header:'{}'},{ruleContent:4},{sortUrl:4},{singleUrl:true},{type:1},{ruleTitle:4},{ruleArticles:' '},{ruleLink:''}]){
     const value={...feed,legacy:{...feed.legacy!,...extension}};expect(rssSourceSupport(value)).not.toBe('');await expect(loadRssPage(value)).rejects.toThrow();
   }
   await expect(loadRssPage({...feed,url:'https://rss.test/{{page}}'})).rejects.toThrow('暂不支持');
