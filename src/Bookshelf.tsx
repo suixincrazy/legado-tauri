@@ -1,4 +1,4 @@
-import { useEffect, useRef, useMemo, useId, type CSSProperties } from 'react';
+import { useEffect, useRef, useMemo, useId, type CSSProperties, type PointerEvent } from 'react';
 import { GripVertical } from 'lucide-react';
 import { Cover } from './ui';
 import { LegadoIcon } from './LegadoIcon';
@@ -7,8 +7,10 @@ import {shelfIntroLines,shelfIntroText} from './shelf-intro';
 import { shelfSortOptions,unreadChapters,folderCoverCount,shelfBookType } from './bookshelf-model';
 
 function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settings;sort:Settings['shelfSort'];open:()=>void;detail:()=>void;reorder:(from:string,to:string)=>void}) {
-  const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),held=useRef(false),origin=useRef([0,0]);
+  const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),held=useRef(false),opened=useRef(false),origin=useRef<{id:number;x:number;y:number}|null>(null);
   const stop=()=>clearTimeout(timer.current);
+  const cancel=()=>{stop();held.current=true;origin.current=null;};
+  const move=(event:PointerEvent)=>{const start=origin.current;if(start&&event.pointerId===start.id&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>10)cancel();};
   const drag=useRef<{id:number;x:number;y:number}|null>(null);
   useEffect(()=>()=>clearTimeout(timer.current),[]);
   const introId=useId(),showIntro=prefs.layout==='list'&&prefs.shelfShowIntro===true,lines=shelfIntroLines(prefs);
@@ -17,7 +19,7 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
   const synopsis=intro&&<p id={introId} className={`shelf-intro${lines===0?' shelf-intro-all':''}`} style={{WebkitLineClamp:lines||undefined}}>{intro}</p>;
   const unread=unreadChapters(book),type=prefs.shelfShowBookType===true?shelfBookType(book):'';
   return <article className={`book${intro?' has-shelf-intro':''}${below?' shelf-intro-below':''}`} data-book-id={book.id} draggable={sort==='manual'} onDragStart={event=>{if(sort!=='manual'||drag.current){event.preventDefault();return;}event.dataTransfer.setData('text/legado-book',book.id);stop();}} onDragOver={event=>{if(sort==='manual')event.preventDefault();}} onDrop={event=>{if(sort!=='manual')return;event.preventDefault();const from=event.dataTransfer.getData('text/legado-book');if(from)reorder(from,book.id);}}>
-    <button className="book-open" aria-describedby={intro?introId:undefined} aria-label={`阅读 ${book.name}${type?`，类型：${type}`:''}`} onClick={()=>{if(!held.current)open();held.current=false;}} onPointerDown={event=>{if(event.button!==0)return;held.current=false;origin.current=[event.clientX,event.clientY];timer.current=setTimeout(()=>{held.current=true;detail();},500);}} onPointerUp={stop} onPointerCancel={stop} onPointerMove={event=>{if(Math.hypot(event.clientX-origin.current[0],event.clientY-origin.current[1])>10)stop();}} onContextMenu={event=>{event.preventDefault();stop();held.current=true;detail();}}>
+    <button className="book-open" aria-describedby={intro?introId:undefined} aria-label={`阅读 ${book.name}${type?`，类型：${type}`:''}`} onClick={event=>{if(event.detail===0||!held.current)open();held.current=false;}} onPointerDown={event=>{stop();if(event.isPrimary===false){cancel();return;}held.current=false;opened.current=false;if(event.button!==0)return;origin.current={id:event.pointerId,x:event.clientX,y:event.clientY};timer.current=setTimeout(()=>{held.current=true;opened.current=true;detail();},500);}} onPointerUp={event=>{move(event);stop();origin.current=null;}} onPointerCancel={cancel} onPointerMove={move} onContextMenu={event=>{event.preventDefault();stop();if(!opened.current&&!held.current){opened.current=true;detail();}held.current=true;}}>
       <div className="shelf-cover"><Cover book={book}/>{type&&<span className="shelf-book-type" aria-hidden="true">{type}</span>}{prefs.layout==='grid'&&prefs.shelfUnread&&unread>0&&<span className="shelf-unread">{unread}</span>}</div>
       <div className="book-meta"><h2>{book.name}{prefs.layout!=='grid'&&prefs.shelfUnread&&unread>0&&<small className="shelf-unread">{unread}</small>}</h2>{prefs.layout!=='grid'&&<><p className="shelf-author"><LegadoIcon name="ic_author" size={18}/><span>{book.author}</span>{prefs.layout==='compact'&&<><span>·</span><span>{book.chapters[book.chapter]?.title}</span></>}{prefs.shelfUpdateTime&&book.latestChapterTime&&<time>{new Date(book.latestChapterTime).toLocaleDateString()}</time>}</p>{prefs.layout!=='compact'&&<p><LegadoIcon name="ic_history" size={18}/><span>{book.chapters[book.chapter]?.title}</span></p>}<p><LegadoIcon name="ic_book_last" size={18}/><span>{book.chapters[book.chapters.length-1]?.title}</span>{prefs.shelfProgress>0&&<small>{progress(book)}%</small>}</p>{!below&&synopsis}</>}{prefs.shelfProgress>0&&<div className="shelf-progress" style={{height:prefs.shelfProgress}}><span style={{width:`${progress(book)}%`}}/></div>}</div>
       {below&&synopsis}
