@@ -2,6 +2,10 @@
 
 ## 最新迁移与全域复核
 
+构建 26120305 对照固定 MD3 的 bookshelfListIntroBelowContent=false、BookshelfConfigSheet 位置开关及 BookItem 的 columnContent/bottomContent 分支。新版默认列内，可切换普通/组内列表的底部整宽简介，沿用安全文本及行数配置；不复制上游玻璃卡片装饰，不改书籍数据。
+
+16 项新增回归、1233 项本地测试、五视口 40 检查和真实键盘、ARMv7 升级/七份系统 ZIP/重启通过。CSV 只追加 BookItem 与 BookshelfConfigSheet 的简介位置子范围，前轮其他范围保持；不标整页等价。[验收](VALIDATION.md#书架简介位置)。
+
 构建 26120304 对照固定 MD3 的 showBookIntro=false、普通非紧凑列表条件、0–10 行配置与 BookItemIntro。新版独立默认关闭，默认 3 行，显式全部；安全转换已有简介，不取网、不改原文。保留段落，不复制上游的状态装饰过滤或单行摘要格式。整卡底部位置和其他卡片标签仍未迁移。
 
 21 项新增回归、1217 项本地测试、五视口 40 检查与实际键盘、ARMv7 升级/七份系统 ZIP/重启通过。CSV 精确追加 BookItemIntro 和 BookshelfConfigSheet 简介子范围，保留其他已验范围，不标整页等价。[验收](VALIDATION.md#书架简介预览)。
