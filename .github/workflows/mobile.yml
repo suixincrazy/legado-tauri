@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [custom-asmjs-Oz, custom-asmjs-O1]
+        variant: [custom-asmjs-Oz, custom-asmjs-O1, custom-O1, custom-O2]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +41,9 @@ jobs:
           python3 scripts/probe-lifecycle.py
           node -e 'console.log("Actual variant/core:",require("@jitl/quickjs-singlefile-cjs-release-asyncify/package.json").version,JSON.parse(require("fs").readFileSync("node_modules/quickjs-emscripten-core/package.json","utf8")).version)'
           npm run build
+          if [[ "$PROBE_VARIANT" = custom-asmjs-* ]]; then
+            test "$(grep -Rlo 'AGFzbQE' dist/assets | wc -l)" = 0
+          fi
       - name: Repeated debugger and cancellation
         env:
           PROBE_VARIANT: ${{ matrix.variant }}

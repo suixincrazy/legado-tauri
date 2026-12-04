@@ -3,6 +3,12 @@ import os
 
 mode=os.environ['PROBE_VARIANT']
 p=Path('src/source-runtime.ts');s=p.read_text()
+if mode.startswith('custom-'):
+    old="    const { default: variant } = await import('@jitl/quickjs-singlefile-cjs-release-asyncify');"
+    assert old in s
+    s=s.replace(old,"""    const { QuickJSAsyncFFI } = await import('@jitl/quickjs-singlefile-cjs-release-asyncify/ffi');
+    const { default: loader } = await import('@jitl/quickjs-singlefile-cjs-release-asyncify/emscripten-module');
+    const variant={type:'async' as const,importFFI:async()=>QuickJSAsyncFFI,importModuleLoader:async()=>loader};""")
 if mode in ['dispose-031','dispose-032']:
     old='      if (this.vm) this.vm.dispose();'
     assert old in s
