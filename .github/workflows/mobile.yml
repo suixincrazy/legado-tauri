@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [matched-031, matched-029, current-no-js-jit]
+        variant: [control-031, dispose-031, dispose-032, serial-restart]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -27,13 +27,12 @@ jobs:
         env:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
-          if [ "$PROBE_VARIANT" != current-no-js-jit ]; then
-            version=0.31.0
-            if [ "$PROBE_VARIANT" = matched-029 ]; then version=0.29.2; fi
-            npm install --prefix "$RUNNER_TEMP/variant" --no-package-lock --ignore-scripts "@jitl/quickjs-singlefile-cjs-release-asyncify@$version" "quickjs-emscripten-core@$version"
+          if [ "$PROBE_VARIANT" = dispose-032 ]; then
+            npm install --prefix "$RUNNER_TEMP/variant" --no-package-lock --ignore-scripts "@jitl/quickjs-singlefile-cjs-release-asyncify@0.32.0" "quickjs-emscripten-core@0.32.0"
             cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/." node_modules/@jitl/
             cp -R "$RUNNER_TEMP/variant/node_modules/quickjs-emscripten-core/." node_modules/quickjs-emscripten-core/
           fi
+          python3 scripts/probe-lifecycle.py
           node -e 'console.log("Actual variant/core:",require("@jitl/quickjs-singlefile-cjs-release-asyncify/package.json").version,JSON.parse(require("fs").readFileSync("node_modules/quickjs-emscripten-core/package.json","utf8")).version)'
           npm run build
       - name: Repeated debugger and cancellation
@@ -41,11 +40,9 @@ jobs:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
           export READER_PLAYWRIGHT="$RUNNER_TEMP/webkit18/node_modules/playwright"
-          if [ "$PROBE_VARIANT" = current-no-js-jit ]; then export JSC_useDFGJIT=false JSC_useFTLJIT=false; fi
-
           mkdir -p probe-results
           failed=0
-          for attempt in 1 2 3 4 5 6; do
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
             if { node scripts/check-source-runtime.cjs && node scripts/check-rss-debugger.cjs; } > "probe-results/$attempt.log" 2>&1; then
               cat "probe-results/$attempt.log"
             else
@@ -53,7 +50,7 @@ jobs:
               failed=$((failed+1))
             fi
           done
-          echo "Failures: $failed of 6"
+          echo "Failures: $failed of 10"
           test "$failed" = 0
       - uses: actions/upload-artifact@v4
         if: always()
