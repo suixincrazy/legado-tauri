@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [debug-singlefile, release-wasmfile]
+        variant: [webkit18-current, webkit18-2, webkit18-4, no-omg]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -18,42 +18,38 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Prepare WebKit 18
+        env:
+          PROBE_VARIANT: ${{ matrix.variant }}
         run: |
-          npm install --prefix "$RUNNER_TEMP/webkit18" --no-package-lock --ignore-scripts playwright@1.48.2
+          version=1.48.2
+          if [ "$PROBE_VARIANT" = webkit18-2 ]; then version=1.49.1; fi
+          if [ "$PROBE_VARIANT" = webkit18-4 ]; then version=1.51.1; fi
+          npm install --prefix "$RUNNER_TEMP/webkit18" --no-package-lock --ignore-scripts "playwright@$version"
+          cat "$RUNNER_TEMP/webkit18/node_modules/playwright-core/browsers.json"
           node "$RUNNER_TEMP/webkit18/node_modules/playwright/cli.js" install --with-deps webkit
       - name: Build comparison
         env:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
-          if [ "$PROBE_VARIANT" = debug-singlefile ]; then
-            npm install --prefix "$RUNNER_TEMP/variant" --no-package-lock --ignore-scripts @jitl/quickjs-singlefile-cjs-debug-asyncify@0.32.0
-            cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/quickjs-singlefile-cjs-debug-asyncify" node_modules/@jitl/
-            python3 -B -X utf8 -c 'import pathlib; p=pathlib.Path("src/source-runtime.ts"); p.write_text(p.read_text().replace("@jitl/quickjs-singlefile-cjs-release-asyncify", "@jitl/quickjs-singlefile-cjs-debug-asyncify"))'
-          fi
-          if [ "$PROBE_VARIANT" = release-wasmfile ]; then
-            npm install --prefix "$RUNNER_TEMP/variant" --no-package-lock --ignore-scripts @jitl/quickjs-wasmfile-release-asyncify@0.32.0
-            cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/quickjs-wasmfile-release-asyncify" node_modules/@jitl/
-            python3 -B -X utf8 -c 'import pathlib; p=pathlib.Path("src/source-runtime.ts"); p.write_text(p.read_text().replace("@jitl/quickjs-singlefile-cjs-release-asyncify", "@jitl/quickjs-wasmfile-release-asyncify"))'
-          fi
           npm run build
       - name: Repeated debugger and cancellation
         env:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
           export READER_PLAYWRIGHT="$RUNNER_TEMP/webkit18/node_modules/playwright"
-          node scripts/check-reader-pagination.cjs > /tmp/pagination.log
-          node scripts/check-source-runtime.cjs > /tmp/runtime.log
+          if [ "$PROBE_VARIANT" = no-omg ]; then export JSC_useOMGJIT=false; fi
+
           mkdir -p probe-results
           failed=0
-          for attempt in 1 2 3 4 5 6 7 8; do
-            if node scripts/check-rss-debugger.cjs > "probe-results/$attempt.log" 2>&1; then
+          for attempt in 1 2 3 4 5 6; do
+            if { node scripts/check-source-runtime.cjs && node scripts/check-rss-debugger.cjs; } > "probe-results/$attempt.log" 2>&1; then
               cat "probe-results/$attempt.log"
             else
               cat "probe-results/$attempt.log"
               failed=$((failed+1))
             fi
           done
-          echo "Failures: $failed of 8"
+          echo "Failures: $failed of 6"
           test "$failed" = 0
       - uses: actions/upload-artifact@v4
         if: always()
