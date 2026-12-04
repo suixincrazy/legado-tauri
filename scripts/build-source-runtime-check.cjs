@@ -3,6 +3,7 @@ const root=path.resolve(__dirname,'..');
 async function fixture(){
   const result=await require('esbuild').build({
     entryPoints:[path.join(__dirname,'source-runtime-check.ts')],bundle:true,write:false,format:'iife',platform:'browser',
+    target:['es2021','chrome90','safari15'],minifyIdentifiers:false,minifySyntax:true,minifyWhitespace:true,
     plugins:[{name:'raw-source',setup(build){
       build.onResolve({filter:/\?raw$/},args=>({path:path.resolve(args.resolveDir,args.path.slice(0,-4)),namespace:'raw-source'}));
       build.onLoad({filter:/.*/,namespace:'raw-source'},args=>({contents:fs.readFileSync(args.path,'utf8'),loader:'text'}));
