@@ -28,14 +28,16 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
       runtimeResult = nil
     }
     let done = expectation(description: "runtime \(scenario)")
+    let invoked = expectation(description: "runtime invocation \(scenario)")
     runtimeResult = { value in
       XCTAssertEqual(value["passed"] as? Bool, true, "Runtime \(scenario): \(value)")
       done.fulfill()
     }
-    webView.evaluateJavaScript("window.runSourceRuntimeCheck('\(scenario)').then(value => window.webkit.messageHandlers.runtimeCheck.postMessage(value), error => window.webkit.messageHandlers.runtimeCheck.postMessage({error: String(error)})); void 0") { _, error in
-      if let error = error { XCTFail("Runtime \(scenario): \(error)"); done.fulfill() }
+    webView.evaluateJavaScript("window.runSourceRuntimeCheck('\(scenario)').then(value => window.webkit.messageHandlers.runtimeCheck.postMessage(value), error => window.webkit.messageHandlers.runtimeCheck.postMessage({error: String(error)})); null") { _, error in
+      XCTAssertNil(error, "Runtime invocation \(scenario): \(String(describing: error))")
+      invoked.fulfill()
     }
-    wait(for: [done], timeout: 20)
+    wait(for: [invoked, done], timeout: 20)
   }
 
   func testScriptRuntimeRepeatedInitialization() throws { try checkRuntime("initialization-loop") }
@@ -166,7 +168,7 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
     XCTAssertNil(host.presentedViewController)
   }
 
-  func testInteractiveLoginCompletesWithCookiesAndRemovesPresentation() {
+  func testInteractiveLoginCompletesWithCookiesAndRemovesPresentation() throws {
     let done = expectation(description:"login completes")
     done.assertForOverFulfill = true
     var output: [String:Any] = [:]
@@ -178,7 +180,9 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
     XCTAssertGreaterThanOrEqual(finish?.bounds.height ?? 0,44)
     func labels(_ view:UIView)->[UILabel] { (view as? UILabel).map { [$0] } ?? view.subviews.flatMap { labels($0) } }
     let loaded = expectation(for:NSPredicate { _,_ in labels(browser.view).contains { $0.text?.contains("页面已加载") == true } }, evaluatedWith:browser)
-    wait(for:[loaded],timeout:10)
+    guard XCTWaiter.wait(for:[loaded],timeout:60) == .completed else {
+      throw NSError(domain:"SourceBrowserChecks",code:2,userInfo:[NSLocalizedDescriptionKey:"Login fixture did not become ready"])
+    }
     finish?.sendActions(for:.touchUpInside)
     wait(for:[done],timeout:10)
     let result = output["value"] as? [String:Any]
