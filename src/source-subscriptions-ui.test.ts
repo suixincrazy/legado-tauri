@@ -164,3 +164,22 @@ it('aborts AUTO download when its dialog closes and keeps malformed results out 
   await click(button(`检查更新 ${book.name}`));expect(host.textContent).toContain('混合类型');expect(button('导入选中 0 项').disabled).toBe(true);
   const after=await storage.backupData();expect({...after,created:''}).toEqual({...before,created:''});
 });
+
+it('previews AUTO dictionaries, selects only new names, and preserves settings until confirmation',async()=>{
+  const auto={...book,type:3},old={name:'Existing dictionary',urlRule:'https://public.test/old',showRule:'',enabled:false,sortNumber:90,extra:{kept:true}},fresh={...old,name:'New dictionary',enabled:true,sortNumber:0};
+  await storage.put('settings','dictRules',[old]);await mount([auto]);
+  mocks.fetch.mockResolvedValue({url,status:200,body:JSON.stringify([{...old,urlRule:'https://public.test/new',enabled:true,sortNumber:1},fresh])});
+  await click(button(`检查更新 ${book.name}`));expect(host.textContent).toContain('自动识别为词典规则');
+  expect(field('选择 Existing dictionary').checked).toBe(false);expect(field('选择 New dictionary').checked).toBe(true);
+  expect(await storage.preference('dictRules',[])).toEqual([old]);await click(button('取消导入'));expect(await storage.sourceSubscriptions()).toEqual([auto]);
+  await click(button(`检查更新 ${book.name}`));await click(button('全选'));await click(button('导入选中 2 项'));
+  expect(await storage.preference('dictRules',[])).toEqual([fresh,{...old,urlRule:'https://public.test/new'}]);
+  expect((await storage.sourceSubscriptions())[0]).toMatchObject({...auto,count:2,update:expect.any(Number),updated:expect.any(Number)});
+});
+it('keeps dictionary skip and empty-selection choices from recording a false import',async()=>{
+  const auto={...book,type:3},rule={name:'Existing dictionary',urlRule:'https://public.test/old',showRule:'',enabled:false,sortNumber:90};
+  await storage.put('settings','dictRules',[rule]);await mount([auto]);mocks.fetch.mockResolvedValue({url,status:200,body:JSON.stringify(rule)});
+  await click(button(`检查更新 ${book.name}`));expect(button('导入选中 0 项').disabled).toBe(true);
+  await click(button('全选'));const overwrite=[...host.querySelectorAll('label')].find(el=>el.textContent==='覆盖同名规则')!.querySelector('input')!;await click(overwrite);
+  await click(button('导入选中 1 项'));expect(host.textContent).toContain('没有可导入');expect(await storage.sourceSubscriptions()).toEqual([auto]);expect(await storage.preference('dictRules',[])).toEqual([rule]);
+});

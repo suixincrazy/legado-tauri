@@ -17,7 +17,7 @@ import { DEFAULT_SETTINGS, type Book, type BookGroup, type Chapter, type Source,
 import {validateGroupCover} from './group-cover';
 import { parseReplaceRules } from './replacement-engine';
 import { parseThemes,dayTheme,nightTheme,defaultCover } from './theme-model';
-import { parseDictRules } from './dictionary';
+import { mergeDictRules, parseDictRules, type DictRule } from './dictionary';
 import { parseHighlightRules } from './highlight-engine';
 import { parseTxtRules } from './txt-rules-engine';
 import {strFromU8,unzipSync} from 'fflate';
@@ -458,6 +458,11 @@ export async function importSubscribedRules(incoming:RuleSubscriptionImport,sele
     }else if(incoming.type===1){
       const feeds=tx.objectStore('feeds');
       for(const source of incoming.items)if(selected.has(source.sourceUrl)){await feeds.put(rssFeed(source,await feeds.get(source.sourceUrl),preserve),source.sourceUrl);count++;}
+    }else if(incoming.type==='dictionary'){
+      const rules:DictRule[]=await settings.get('dictRules')||[],names=new Set(rules.map(rule=>rule.name));
+      const changes=incoming.items.filter(rule=>selected.has(rule.name)&&(overwrite||!names.has(rule.name)));
+      count=changes.length;
+      await settings.put(mergeDictRules(rules,changes,true,preserve),'dictRules');
     }else{
       const rules=new Map(((await settings.get('replaceRules'))||[]).map((row:any)=>[String(row.id),row]));
       for(const rule of incoming.items)if(selected.has(String(rule.id))){rules.set(String(rule.id),rule);count++;}

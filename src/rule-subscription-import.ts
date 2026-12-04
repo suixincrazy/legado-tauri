@@ -5,9 +5,11 @@ import {parseReplaceRules,type ReplaceRule} from './replacement-engine';
 import {canUpdateSubscription,type SourceSubscription} from './source-subscriptions';
 import {rssLibraryScripts} from './rss-library';
 import {validateRssLogin} from './rss-login-schema';
+import {parseDictRules,type DictRule} from './dictionary';
 
 export type RssSource={sourceUrl:string;sourceName?:string;lastUpdateTime?:number;customOrder?:number;enabled?:boolean;sourceGroup?:string|null;[key:string]:unknown};
-export type RuleSubscriptionImport={type:0;items:Source[]}|{type:1;items:RssSource[]}|{type:2;items:ReplaceRule[]};
+export type RuleSubscriptionImport={type:0;items:Source[]}|{type:1;items:RssSource[]}|{type:2;items:ReplaceRule[]}|{type:'dictionary';items:DictRule[]};
+export const ruleSubscriptionImportName=(value:RuleSubscriptionImport)=>value.type==='dictionary'?'词典规则':value.type===0?'书源':value.type===1?'订阅源':'替换规则';
 export async function readSubscriptionText(entry:SourceSubscription,signal?:AbortSignal) {
   if(!canUpdateSubscription(entry))throw new Error('暂不支持此规则订阅更新');
   const noAgent=entry.url.endsWith('#requestWithoutUA');
@@ -23,11 +25,12 @@ export function parseRuleSubscriptionImport(text:string,type:number):RuleSubscri
     if(!rows.length)throw new Error('空列表无法自动识别规则类型');
     const types=rows.map(row=>{
       if(!row||typeof row!=='object'||Array.isArray(row))throw new Error('自动识别需要规则 JSON 对象或同类对象列表');
-      const markers=['bookSourceUrl','sourceUrl','pattern'].map((key,index)=>Object.prototype.hasOwnProperty.call(row,key)?index:-1).filter(value=>value!==-1);
-      if(markers.length!==1)throw new Error(markers.length?'规则同时包含多种类型标识，无法自动识别':'未识别到书源、订阅源或替换规则');
+      const markers=['bookSourceUrl','sourceUrl','pattern','showRule'].map((key,index)=>Object.prototype.hasOwnProperty.call(row,key)?index:-1).filter(value=>value!==-1);
+      if(markers.length!==1)throw new Error(markers.length?'规则同时包含多种类型标识，无法自动识别':'未识别到书源、订阅源、替换规则或词典规则');
       return markers[0];
     });
     if(types.some(value=>value!==types[0]))throw new Error('自动识别不支持混合类型，请分别订阅');
+    if(types[0]===3)return {type:'dictionary',items:[...new Map(parseDictRules(text).map(row=>[row.name,row])).values()]};
     return parseRuleSubscriptionImport(text,types[0]);
   }
   if(type===0)return {type:0,items:[...new Map(parseSources(text).map(row=>[row.bookSourceUrl,row])).values()]};

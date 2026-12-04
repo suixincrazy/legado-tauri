@@ -4,7 +4,7 @@ import {createRssSession} from '../src/rss-session';
 import {rssImageUrl} from '../src/rss-presentation';
 import {rssRichContent} from '../src/rss-rich-content';
 import {parseRuleSubscriptionImport} from '../src/rule-subscription-import';
-import {importSubscribedRules,saveSourceSubscriptions,sourceSubscriptions,backupData,all} from '../src/storage';
+import {importSubscribedRules,saveSourceSubscriptions,sourceSubscriptions,backupData,all,put,preference,restoreData} from '../src/storage';
 import {subscriptionKey} from '../src/source-subscriptions';
 
 function equal(actual:unknown,expected:unknown){
@@ -12,6 +12,7 @@ function equal(actual:unknown,expected:unknown){
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario==='subscription-dictionary')return runSubscriptionDictionaryCheck();
   if(scenario==='subscription-detection')return runSubscriptionDetectionCheck();
   if(scenario==='rss-rich-content')return runRssRichContentCheck();
   if(scenario==='rss-presentation')return runRssPresentationCheck();
@@ -51,13 +52,30 @@ async function runSourceRuntimeCheck(scenario:string){
   }finally{await vm.close();}
 }
 
+async function runSubscriptionDictionaryCheck(){
+  const entry={id:'9223372036854775807',url:'https://example.com/dictionaries',type:3,extra:{kept:true}};
+  const old={name:'Public dictionary',urlRule:'https://example.com/old',showRule:'',enabled:false,sortNumber:91,extra:{kept:true}};
+  const incoming={name:old.name,urlRule:'https://example.com/new',showRule:'p@text',enabled:true,sortNumber:0,remote:{kept:true}},fresh={...incoming,name:'New dictionary'};
+  await saveSourceSubscriptions([entry]);await put('settings','dictRules',[old]);
+  const data=parseRuleSubscriptionImport(JSON.stringify([incoming,fresh]),3);equal(data.type,'dictionary');
+  await importSubscribedRules(data,new Set([old.name,fresh.name]),subscriptionKey(entry),true,entry);
+  equal(await preference('dictRules',[]),[fresh,{...old,urlRule:incoming.urlRule,showRule:incoming.showRule,remote:incoming.remote}]);
+  equal((await sourceSubscriptions())[0].type,3);equal((await sourceSubscriptions())[0].count,2);equal((await sourceSubscriptions())[0].id,entry.id);
+  const backup=await backupData(),before={...backup,created:''};
+  await put('settings','dictRules',[]);await saveSourceSubscriptions([]);await restoreData(backup);
+  equal({...await backupData(),created:''},before);
+  let skipped=false;try{await importSubscribedRules(data,new Set([old.name]),subscriptionKey(entry),true,entry,false);}catch{skipped=true;}
+  equal(skipped,true);equal({...await backupData(),created:''},before);
+  return {scenario:'subscription-dictionary',passed:true};
+}
+
 async function runSubscriptionDetectionCheck(){
   const entry={id:'9223372036854775807',url:'https://example.com/auto',type:3,name:'Public auto',customOrder:8,extra:{kept:true}};
   await saveSourceSubscriptions([entry]);
   const values=[{bookSourceName:'Public',bookSourceUrl:'https://example.com/book'},{sourceName:'Public',sourceUrl:'https://example.com/feed'},{id:93,name:'Public',pattern:'a',replacement:'b',isRegex:false}];
   for(const [type,value] of values.entries()){
     const data=parseRuleSubscriptionImport(JSON.stringify(value),3);equal(data.type,type);
-    const key=data.type===0?data.items[0].bookSourceUrl:data.type===1?data.items[0].sourceUrl:String(data.items[0].id);
+    const key=data.type===0?data.items[0].bookSourceUrl:data.type===1?data.items[0].sourceUrl:data.type==='dictionary'?data.items[0].name:String(data.items[0].id);
     await importSubscribedRules(data,new Set([key]),subscriptionKey(entry),true,entry);
     equal((await sourceSubscriptions())[0].type,3);equal((await sourceSubscriptions())[0].count,1);
   }
