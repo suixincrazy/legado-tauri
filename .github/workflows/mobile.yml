@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [optimized-032, optimized-compiled-032]
+        variant: [custom-O1, custom-O2]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -32,19 +32,12 @@ jobs:
             cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/." node_modules/@jitl/
             cp -R "$RUNNER_TEMP/variant/node_modules/quickjs-emscripten-core/." node_modules/quickjs-emscripten-core/
           fi
-          version=0.32.0
-          package=@jitl/quickjs-wasmfile-release-asyncify
-          if [ "$PROBE_VARIANT" = compiled-031 ]; then version=0.31.0; fi
-          if [ "$PROBE_VARIANT" = compiled-ng ]; then package=@jitl/quickjs-ng-wasmfile-release-asyncify; fi
-          npm install --prefix "$RUNNER_TEMP/extra" --no-package-lock --ignore-scripts "$package@$version" binaryen@123.0.0
-          cp -R "$RUNNER_TEMP/extra/node_modules/@jitl/." node_modules/@jitl/
-          wasm=$(node -e 'console.log(require.resolve(process.argv[1]+"/wasm"))' "$package")
-          sha256sum "$wasm"
-          if [[ "$PROBE_VARIANT" = optimized-* ]]; then
-            "$RUNNER_TEMP/extra/node_modules/.bin/wasm-opt" "$wasm" -Oz --all-features -o "$RUNNER_TEMP/optimized.wasm"
-            cp "$RUNNER_TEMP/optimized.wasm" "$wasm"
-            sha256sum "$wasm"
-          fi
+          git clone --quiet --depth 1 --branch v0.32.0 https://github.com/justjake/quickjs-emscripten.git "$RUNNER_TEMP/quickjs"
+          test "$(git -C "$RUNNER_TEMP/quickjs" rev-parse HEAD)" = df4efb9ef2cb25c417ecb57986da462d11b244ed
+          python3 scripts/probe-quickjs-build.py "$RUNNER_TEMP/quickjs" "${PROBE_VARIANT#custom-}"
+          make -j2 -C "$RUNNER_TEMP/quickjs/packages/variant-quickjs-singlefile-cjs-release-asyncify" CJS
+          cp "$RUNNER_TEMP/quickjs/packages/variant-quickjs-singlefile-cjs-release-asyncify/dist/emscripten-module.cjs" node_modules/@jitl/quickjs-singlefile-cjs-release-asyncify/dist/
+          sha256sum node_modules/@jitl/quickjs-singlefile-cjs-release-asyncify/dist/emscripten-module.cjs
           python3 scripts/probe-lifecycle.py
           node -e 'console.log("Actual variant/core:",require("@jitl/quickjs-singlefile-cjs-release-asyncify/package.json").version,JSON.parse(require("fs").readFileSync("node_modules/quickjs-emscripten-core/package.json","utf8")).version)'
           npm run build
@@ -69,4 +62,6 @@ jobs:
         if: always()
         with:
           name: webkit-${{ matrix.variant }}-logs
-          path: probe-results
+          path: |
+            probe-results
+            node_modules/@jitl/quickjs-singlefile-cjs-release-asyncify/dist/emscripten-module.cjs
