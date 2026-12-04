@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [baseline, unminified, interpreter]
+        variant: [no-syntax, no-identifiers, unminified]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +28,7 @@ jobs:
           if [ "$PROBE_VARIANT" = unminified ]; then
             npx vite build --minify false
           else
+            python3 -c 'import os,pathlib; p=pathlib.Path("vite.config.ts"); key={"no-syntax":"minifySyntax","no-identifiers":"minifyIdentifiers"}[os.environ["PROBE_VARIANT"]]; p.write_text(p.read_text().replace("plugins: [react()],", "plugins: [react()], esbuild: {"+key+":false},"))'
             npm run build
           fi
       - name: Repeat production debugger and cancellation
@@ -35,10 +36,9 @@ jobs:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
           export READER_PLAYWRIGHT="$RUNNER_TEMP/webkit18/node_modules/playwright"
-          if [ "$PROBE_VARIANT" = interpreter ]; then export JSC_useJIT=false; fi
           mkdir -p probe-results
           failed=0
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5 6; do
             echo "Probe $PROBE_VARIANT attempt $attempt"
             if node scripts/check-rss-debugger.cjs > "probe-results/$attempt.log" 2>&1; then
               cat "probe-results/$attempt.log"
@@ -47,7 +47,7 @@ jobs:
               failed=$((failed+1))
             fi
           done
-          echo "Failures: $failed of 3"
+          echo "Failures: $failed of 6"
           test "$failed" = 0
       - uses: actions/upload-artifact@v4
         if: always()
