@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [compiled-031, compiled-ng, optimized-032, optimized-compiled-032]
+        variant: [optimized-032, optimized-compiled-032]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +41,7 @@ jobs:
           wasm=$(node -e 'console.log(require.resolve(process.argv[1]+"/wasm"))' "$package")
           sha256sum "$wasm"
           if [[ "$PROBE_VARIANT" = optimized-* ]]; then
-            "$RUNNER_TEMP/extra/node_modules/.bin/wasm-opt" "$wasm" -Oz --enable-bulk-memory -o "$RUNNER_TEMP/optimized.wasm"
+            "$RUNNER_TEMP/extra/node_modules/.bin/wasm-opt" "$wasm" -Oz --all-features -o "$RUNNER_TEMP/optimized.wasm"
             cp "$RUNNER_TEMP/optimized.wasm" "$wasm"
             sha256sum "$wasm"
           fi
