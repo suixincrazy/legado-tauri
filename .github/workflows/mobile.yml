@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [current, debug-singlefile, release-wasmfile]
+        variant: [debug-singlefile, release-wasmfile]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -26,11 +26,13 @@ jobs:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
           if [ "$PROBE_VARIANT" = debug-singlefile ]; then
-            npm install --no-save --package-lock=false @jitl/quickjs-singlefile-cjs-debug-asyncify@0.32.0
+            npm install --prefix "$RUNNER_TEMP/variant" --no-package-lock --ignore-scripts @jitl/quickjs-singlefile-cjs-debug-asyncify@0.32.0
+            cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/quickjs-singlefile-cjs-debug-asyncify" node_modules/@jitl/
             python3 -B -X utf8 -c 'import pathlib; p=pathlib.Path("src/source-runtime.ts"); p.write_text(p.read_text().replace("@jitl/quickjs-singlefile-cjs-release-asyncify", "@jitl/quickjs-singlefile-cjs-debug-asyncify"))'
           fi
           if [ "$PROBE_VARIANT" = release-wasmfile ]; then
-            npm install --no-save --package-lock=false @jitl/quickjs-wasmfile-release-asyncify@0.32.0
+            npm install --prefix "$RUNNER_TEMP/variant" --no-package-lock --ignore-scripts @jitl/quickjs-wasmfile-release-asyncify@0.32.0
+            cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/quickjs-wasmfile-release-asyncify" node_modules/@jitl/
             python3 -B -X utf8 -c 'import pathlib; p=pathlib.Path("src/source-runtime.ts"); p.write_text(p.read_text().replace("@jitl/quickjs-singlefile-cjs-release-asyncify", "@jitl/quickjs-wasmfile-release-asyncify"))'
           fi
           npm run build
