@@ -20,7 +20,7 @@ afterEach(async()=>{await dispose?.();dispose=undefined;});
 async function view(){
  const host=document.createElement('div');document.body.append(host);const root=createRoot(host),close=vi.fn();
  await act(async()=>root.render(<RssSourceLogin feed={feed} close={close}/>));dispose=async()=>{await act(async()=>root.unmount());host.remove();};
- const wait=async(check:()=>void)=>vi.waitFor(async()=>{await act(async()=>{await new Promise(resolve=>setTimeout(resolve,10));});check();});await wait(()=>expect(host.querySelector('[aria-label="User"]')).not.toBeNull());
+ const wait=async(check:()=>void)=>{await act(async()=>{await vi.dynamicImportSettled();});await vi.waitFor(async()=>{await act(async()=>{await new Promise(resolve=>setTimeout(resolve,10));});check();});};await wait(()=>expect(host.querySelector('[aria-label="User"]')).not.toBeNull());
  const click=async(name:string)=>act(async()=>{const button=[...host.querySelectorAll('button')].find(b=>b.textContent===name||b.getAttribute('aria-label')===name);expect(button).toBeDefined();button!.click();});
  const fill=async(name:string,value:string)=>act(async()=>{const field=host.querySelector(`[aria-label="${name}"]`) as HTMLInputElement;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(field,value);field.dispatchEvent(new Event('input',{bubbles:true}));});
  return {host,wait,click,fill,close};
