@@ -34,7 +34,7 @@ jobs:
             cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/." node_modules/@jitl/
             cp -R "$RUNNER_TEMP/variant/node_modules/quickjs-emscripten-core/." node_modules/quickjs-emscripten-core/
           fi
-          node -e 'console.log("Actual variant/core:",require("@jitl/quickjs-singlefile-cjs-release-asyncify/package.json").version,require("quickjs-emscripten-core/package.json").version)'
+          node -e 'console.log("Actual variant/core:",require("@jitl/quickjs-singlefile-cjs-release-asyncify/package.json").version,JSON.parse(require("fs").readFileSync("node_modules/quickjs-emscripten-core/package.json","utf8")).version)'
           npm run build
       - name: Repeated debugger and cancellation
         env:
