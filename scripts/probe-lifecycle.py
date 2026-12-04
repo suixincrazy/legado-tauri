@@ -7,11 +7,22 @@ if mode in ['dispose-031','dispose-032']:
     old='      if (this.vm) this.vm.dispose();'
     assert old in s
     s=s.replace(old,'      if (this.vm) { const runtime=this.vm.runtime; this.vm.dispose(); if(runtime.alive)runtime.dispose(); }')
-if mode=='serial-restart':
+if mode in ['serial-restart','serial-032']:
     p2=Path('src/RssSourceDebugger.tsx');t=p2.read_text()
     t=t.replace('  const current=useRef(0)', '  const pending=useRef<Promise<unknown>|null>(null);\n  const current=useRef(0)')
     old='      const value=await debugRssSource(run.feed,run.target,run.input,{signal:abort.signal,session:run.session,onEvent:event=>add(rssDebugEvent(++sequence.current,event))},cursor);'
     assert old in t
     t=t.replace(old,'      await pending.current?.catch(()=>{});if(id!==current.current)return;\n      const work=debugRssSource(run.feed,run.target,run.input,{signal:abort.signal,session:run.session,onEvent:event=>add(rssDebugEvent(++sequence.current,event))},cursor);pending.current=work;\n      const value=await work;')
     p2.write_text(t,encoding='utf-8',newline='\n')
+if mode in ['browser-032','wasmfile-032']:
+    package='@jitl/quickjs-singlefile-browser-release-asyncify' if mode=='browser-032' else '@jitl/quickjs-wasmfile-release-asyncify'
+    s=s.replace('@jitl/quickjs-singlefile-cjs-release-asyncify',package)
+    if mode=='wasmfile-032':
+        s=s.replace('newQuickJSAsyncWASMModuleFromVariant,','newQuickJSAsyncWASMModuleFromVariant, newVariant,')
+        s=s.replace('    const module = await newQuickJSAsyncWASMModuleFromVariant(variant);','    const wasm=await import(\'@jitl/quickjs-wasmfile-release-asyncify/wasm?url\');\n    const module = await newQuickJSAsyncWASMModuleFromVariant(newVariant(variant,{wasmLocation:wasm.default}));')
+        p2=Path('scripts/build-source-runtime-check.cjs');t=p2.read_text()
+        old="      build.onResolve({filter:/\\?raw$/}"
+        assert old in t
+        t=t.replace(old,"      build.onResolve({filter:/\\/wasm\\?url$/},args=>({path:require.resolve(args.path.slice(0,-4)),namespace:'wasm-data'}));\n      build.onLoad({filter:/.*/,namespace:'wasm-data'},args=>({contents:JSON.stringify('data:application/octet-stream;base64,'+fs.readFileSync(args.path).toString('base64')),loader:'json'}));\n"+old)
+        p2.write_text(t,encoding='utf-8',newline='\n')
 p.write_text(s,encoding='utf-8',newline='\n')

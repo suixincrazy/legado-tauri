@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [control-031, dispose-031, dispose-032, serial-restart]
+        variant: [serial-restart, serial-032, browser-032, wasmfile-032]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -27,10 +27,18 @@ jobs:
         env:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
-          if [ "$PROBE_VARIANT" = dispose-032 ]; then
+          if [ "$PROBE_VARIANT" != serial-restart ]; then
             npm install --prefix "$RUNNER_TEMP/variant" --no-package-lock --ignore-scripts "@jitl/quickjs-singlefile-cjs-release-asyncify@0.32.0" "quickjs-emscripten-core@0.32.0"
             cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/." node_modules/@jitl/
             cp -R "$RUNNER_TEMP/variant/node_modules/quickjs-emscripten-core/." node_modules/quickjs-emscripten-core/
+          fi
+          if [ "$PROBE_VARIANT" = browser-032 ]; then
+            npm install --prefix "$RUNNER_TEMP/extra" --no-package-lock --ignore-scripts @jitl/quickjs-singlefile-browser-release-asyncify@0.32.0
+            cp -R "$RUNNER_TEMP/extra/node_modules/@jitl/." node_modules/@jitl/
+          fi
+          if [ "$PROBE_VARIANT" = wasmfile-032 ]; then
+            npm install --prefix "$RUNNER_TEMP/extra" --no-package-lock --ignore-scripts @jitl/quickjs-wasmfile-release-asyncify@0.32.0
+            cp -R "$RUNNER_TEMP/extra/node_modules/@jitl/." node_modules/@jitl/
           fi
           python3 scripts/probe-lifecycle.py
           node -e 'console.log("Actual variant/core:",require("@jitl/quickjs-singlefile-cjs-release-asyncify/package.json").version,JSON.parse(require("fs").readFileSync("node_modules/quickjs-emscripten-core/package.json","utf8")).version)'
