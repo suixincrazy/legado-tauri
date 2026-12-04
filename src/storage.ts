@@ -22,8 +22,9 @@ import { parseHighlightRules } from './highlight-engine';
 import { parseTxtRules } from './txt-rules-engine';
 import {strFromU8,unzipSync} from 'fflate';
 import {copyBackupData} from './backup-json';
-import {migrateSourceSubscriptions,mergeSubscriptions,recordSubscriptionImport,type SourceSubscription} from './source-subscriptions';
+import {migrateSourceSubscriptions,mergeSubscriptions,recordSubscriptionImport,subscriptionKey,type SourceSubscription} from './source-subscriptions';
 import {rssFeed,type RuleSubscriptionImport} from './rule-subscription-import';
+import {mergeSourceImport} from './source-import';
 import {validBookmark,detachedMark,detachBookmark,reconcileBookmarks,recordIdentity,type DetachedBookmark,type LegadoBookmark} from './bookmarks';
 
 const db = openDB('legado-reader', 5, { upgrade(database) {
@@ -440,21 +441,33 @@ export async function sourceSubscriptions():Promise<SourceSubscription[]> {
 export async function saveSourceSubscriptions(entries:SourceSubscription[]) {
   const tx=(await db).transaction('settings','readwrite');tx.store.put(entries,'sourceSubscriptions');tx.store.put(1,'sourceSubscriptionsVersion');await tx.done;
 }
-export async function importSubscribedRules(incoming:RuleSubscriptionImport,selected:Set<string>,key:string,preserve:boolean) {
-  const count=incoming.type===1?incoming.items.filter(row=>selected.has(row.sourceUrl)).length:incoming.items.filter(row=>selected.has(String(row.id))).length;
-  if(!count)throw new Error('请选择要导入的规则');
-  const entries=recordSubscriptionImport(await sourceSubscriptions(),key,count);
-  const tx=(await db).transaction(['settings','feeds'],'readwrite'),settings=tx.objectStore('settings');
-  if(incoming.type===1){
-    const feeds=tx.objectStore('feeds');
-    for(const source of incoming.items)if(selected.has(source.sourceUrl))feeds.put(rssFeed(source,await feeds.get(source.sourceUrl),preserve),source.sourceUrl);
-  }else{
-    const rules=new Map(((await settings.get('replaceRules'))||[]).map((row:any)=>[String(row.id),row]));
-    for(const rule of incoming.items)if(selected.has(String(rule.id)))rules.set(String(rule.id),rule);
-    settings.put([...rules.values()],'replaceRules');
-  }
-  settings.put(entries,'sourceSubscriptions');settings.put(1,'sourceSubscriptionsVersion');await tx.done;
-  return entries;
+export async function importSubscribedRules(incoming:RuleSubscriptionImport,selected:Set<string>,key:string,preserve:boolean,baseline?:SourceSubscription,overwrite=true) {
+  const tx=(await db).transaction(['settings','feeds','sources'],'readwrite'),settings=tx.objectStore('settings');
+  try{
+    const preferences:Record<string,unknown>={};
+    for(const name of ['sourceSubscriptions','sourceSubscriptionsVersion','legacyBackupFiles','legacyMigration'])preferences[name]=await settings.get(name);
+    migrateSourceSubscriptions(preferences);
+    const current=preferences.sourceSubscriptions as SourceSubscription[]||[],entry=current.find(row=>subscriptionKey(row)===key);
+    if(!entry)throw new Error('此订阅已不存在');
+    if(baseline&&(entry.url!==baseline.url||(entry.type??0)!==(baseline.type??0)||(entry.js??'')!==(baseline.js??'')))throw new Error('订阅配置已变化，请重新获取规则');
+    if((entry.type??0)!==3&&(entry.type??0)!==incoming.type)throw new Error('订阅类型已变化，请重新获取规则');
+    let count=0;
+    if(incoming.type===0){
+      const sources=tx.objectStore('sources'),changes=mergeSourceImport(await sources.getAll(),incoming.items.filter(row=>selected.has(row.bookSourceUrl)),overwrite,preserve);
+      count=changes.length;for(const source of changes)await sources.put(source,source.bookSourceUrl);
+    }else if(incoming.type===1){
+      const feeds=tx.objectStore('feeds');
+      for(const source of incoming.items)if(selected.has(source.sourceUrl)){await feeds.put(rssFeed(source,await feeds.get(source.sourceUrl),preserve),source.sourceUrl);count++;}
+    }else{
+      const rules=new Map(((await settings.get('replaceRules'))||[]).map((row:any)=>[String(row.id),row]));
+      for(const rule of incoming.items)if(selected.has(String(rule.id))){rules.set(String(rule.id),rule);count++;}
+      await settings.put([...rules.values()],'replaceRules');
+    }
+    if(!count)throw new Error('没有可导入的规则，请检查选择和更新选项');
+    const entries=recordSubscriptionImport(current,key,count);
+    await settings.put(entries,'sourceSubscriptions');await settings.put(1,'sourceSubscriptionsVersion');await tx.done;
+    return entries;
+  }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
 }
 export async function sourceState(key: string): Promise<Record<string, { value: unknown; expires?: number }>> {
   const database=await db,shared=await database.get('settings','legacySourceState');

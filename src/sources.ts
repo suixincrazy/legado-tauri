@@ -5,25 +5,12 @@ import { type TextRequest } from './network';
 import { newBook, type Source, type SearchResult, type Book, type Chapter } from './model';
 import type { SourceRuntime } from './source-runtime';
 import { checkSourceCancelled, type SourceExecution, type RuntimeTrace } from './source-trace';
-import {convertLegacySource,isLegacySource} from './legacy-backup';
+export {parseSources} from './source-import';
 export { select, extract } from './source-rules';
 
 export function sourceSupport(source: Source): string | undefined {
   if (source.bookSourceType && source.bookSourceType !== 0) return '当前阅读器支持文字书源';
   return undefined;
-}
-export function parseSources(text: string): Source[] {
-  let value = JSON.parse(text);
-  if (!Array.isArray(value)) value = [value];
-  return value.map((item: Source) => {
-    if(item&&isLegacySource(item))item=convertLegacySource(item);
-    if (!item || typeof item.bookSourceName !== 'string' || !item.bookSourceName.trim() || typeof item.bookSourceUrl !== 'string') throw new Error('书源缺少名称或地址');
-    if (!item.bookSourceUrl.trim()) throw new Error(`书源标识为空：${item.bookSourceName}`);
-    for (const key of ['ruleSearch', 'ruleExplore', 'ruleBookInfo', 'ruleToc', 'ruleContent'] as const) {
-      if (typeof item[key] === 'string') item[key] = JSON.parse(item[key] as unknown as string);
-    }
-    return { ...item, enabled: item.enabled !== false };
-  });
 }
 export function makeRequest(template: string, source: Source, key = '', page = 1, base = source.bookSourceUrl): TextRequest {
   const substituted = template.replace(/\{\{key\}\}/g, encodeURIComponent(key)).replace(/\{\{page\}\}/g, String(page));

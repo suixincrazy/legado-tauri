@@ -8,7 +8,7 @@ it('requests the upstream user-agent suffix and rejects unsupported subscription
   expect(await readSubscriptionText({type:1,url:'https://fixture.example.test/rss#requestWithoutUA'})).toBe('[]');
   expect(fetch).toHaveBeenLastCalledWith({url:'https://fixture.example.test/rss',headers:{'User-Agent':'null'}});
   const calls=fetch.mock.calls.length;
-  for(const entry of [{type:3,url:'https://fixture.example.test'},{type:2,url:'@js:result'},{type:0,url:'https://fixture.example.test',js:'result'}])await expect(readSubscriptionText(entry)).rejects.toThrow('暂不支持');
+  for(const entry of [{type:19,url:'https://fixture.example.test'},{type:2,url:'@js:result'},{type:0,url:'https://fixture.example.test',js:'result'}])await expect(readSubscriptionText(entry)).rejects.toThrow('暂不支持');
   expect(fetch).toHaveBeenCalledTimes(calls);
 });
 it('rejects unsafe replacement IDs and wrong rule formats without silently rounding or replacing identifiers',()=>{

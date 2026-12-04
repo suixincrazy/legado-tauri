@@ -1,4 +1,5 @@
-import type {Feed} from './model';
+import type {Feed,Source} from './model';
+import {parseSources} from './source-import';
 import {fetchText} from './network';
 import {parseReplaceRules,type ReplaceRule} from './replacement-engine';
 import {canUpdateSubscription,type SourceSubscription} from './source-subscriptions';
@@ -6,15 +7,30 @@ import {rssLibraryScripts} from './rss-library';
 import {validateRssLogin} from './rss-login-schema';
 
 export type RssSource={sourceUrl:string;sourceName?:string;lastUpdateTime?:number;customOrder?:number;enabled?:boolean;sourceGroup?:string|null;[key:string]:unknown};
-export type RuleSubscriptionImport={type:1;items:RssSource[]}|{type:2;items:ReplaceRule[]};
-export async function readSubscriptionText(entry:SourceSubscription) {
+export type RuleSubscriptionImport={type:0;items:Source[]}|{type:1;items:RssSource[]}|{type:2;items:ReplaceRule[]};
+export async function readSubscriptionText(entry:SourceSubscription,signal?:AbortSignal) {
   if(!canUpdateSubscription(entry))throw new Error('暂不支持此规则订阅更新');
   const noAgent=entry.url.endsWith('#requestWithoutUA');
-  const response=await fetchText({url:noAgent?entry.url.slice(0,-'#requestWithoutUA'.length):entry.url,...noAgent?{headers:{'User-Agent':'null'}}:{}});
+  const request={url:noAgent?entry.url.slice(0,-'#requestWithoutUA'.length):entry.url,...noAgent?{headers:{'User-Agent':'null'}}:{}};
+  const response=await (signal?fetchText(request,signal):fetchText(request));
+  if(signal?.aborted)throw new DOMException('订阅获取已停止','AbortError');
   if(response.status!==undefined&&(response.status<200||response.status>=300))throw new Error(`订阅获取失败（HTTP ${response.status}）`);
   return response.body;
 }
 export function parseRuleSubscriptionImport(text:string,type:number):RuleSubscriptionImport {
+  if(type===3){
+    const data=JSON.parse(text),rows=Array.isArray(data)?data:[data];
+    if(!rows.length)throw new Error('空列表无法自动识别规则类型');
+    const types=rows.map(row=>{
+      if(!row||typeof row!=='object'||Array.isArray(row))throw new Error('自动识别需要规则 JSON 对象或同类对象列表');
+      const markers=['bookSourceUrl','sourceUrl','pattern'].map((key,index)=>Object.prototype.hasOwnProperty.call(row,key)?index:-1).filter(value=>value!==-1);
+      if(markers.length!==1)throw new Error(markers.length?'规则同时包含多种类型标识，无法自动识别':'未识别到书源、订阅源或替换规则');
+      return markers[0];
+    });
+    if(types.some(value=>value!==types[0]))throw new Error('自动识别不支持混合类型，请分别订阅');
+    return parseRuleSubscriptionImport(text,types[0]);
+  }
+  if(type===0)return {type:0,items:[...new Map(parseSources(text).map(row=>[row.bookSourceUrl,row])).values()]};
   if(type===1){
     const data=JSON.parse(text),rows=Array.isArray(data)?data:[data];
     if(rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)||typeof row.sourceUrl!=='string'||!row.sourceUrl.trim()||row.sourceName!==undefined&&typeof row.sourceName!=='string'||row.lastUpdateTime!==undefined&&!Number.isFinite(row.lastUpdateTime)||row.enabled!==undefined&&typeof row.enabled!=='boolean'))throw new Error('订阅源需要包含 sourceUrl 的规则 JSON');

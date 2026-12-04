@@ -3,12 +3,16 @@ import {initializeRssRuntime,rssRuntimeSource} from '../src/rss-request';
 import {createRssSession} from '../src/rss-session';
 import {rssImageUrl} from '../src/rss-presentation';
 import {rssRichContent} from '../src/rss-rich-content';
+import {parseRuleSubscriptionImport} from '../src/rule-subscription-import';
+import {importSubscribedRules,saveSourceSubscriptions,sourceSubscriptions,backupData,all} from '../src/storage';
+import {subscriptionKey} from '../src/source-subscriptions';
 
 function equal(actual:unknown,expected:unknown){
   if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario==='subscription-detection')return runSubscriptionDetectionCheck();
   if(scenario==='rss-rich-content')return runRssRichContentCheck();
   if(scenario==='rss-presentation')return runRssPresentationCheck();
   if(scenario.startsWith('rss-session'))return runRssSessionCheck(scenario);
@@ -45,6 +49,27 @@ async function runSourceRuntimeCheck(scenario:string){
     }else throw new Error('Unknown runtime check');
     return {scenario,passed:true};
   }finally{await vm.close();}
+}
+
+async function runSubscriptionDetectionCheck(){
+  const entry={id:'9223372036854775807',url:'https://example.com/auto',type:3,name:'Public auto',customOrder:8,extra:{kept:true}};
+  await saveSourceSubscriptions([entry]);
+  const values=[{bookSourceName:'Public',bookSourceUrl:'https://example.com/book'},{sourceName:'Public',sourceUrl:'https://example.com/feed'},{id:93,name:'Public',pattern:'a',replacement:'b',isRegex:false}];
+  for(const [type,value] of values.entries()){
+    const data=parseRuleSubscriptionImport(JSON.stringify(value),3);equal(data.type,type);
+    const key=data.type===0?data.items[0].bookSourceUrl:data.type===1?data.items[0].sourceUrl:String(data.items[0].id);
+    await importSubscribedRules(data,new Set([key]),subscriptionKey(entry),true,entry);
+    equal((await sourceSubscriptions())[0].type,3);equal((await sourceSubscriptions())[0].count,1);
+  }
+  equal((await all<any>('sources')).find(row=>row.bookSourceUrl===values[0].bookSourceUrl)?.bookSourceName,'Public');
+  equal((await all<any>('feeds')).find(row=>row.url===values[1].sourceUrl)?.name,'Public');
+  const before=await backupData();let mixed=false;
+  try{parseRuleSubscriptionImport(JSON.stringify(values),3);}catch{mixed=true;}equal(mixed,true);
+  equal({...await backupData(),created:''},{...before,created:''});
+  await saveSourceSubscriptions([]);let stale=false;
+  try{await importSubscribedRules(parseRuleSubscriptionImport(JSON.stringify(values[1]),3),new Set(['https://example.com/feed']),subscriptionKey(entry),true,entry);}catch{stale=true;}
+  equal(stale,true);equal(await sourceSubscriptions(),[]);
+  return {scenario:'subscription-detection',passed:true};
 }
 
 async function runRssRichContentCheck(){

@@ -4,7 +4,7 @@ import 'core-js/actual/json/raw-json';
 export type SourceSubscription={url:string;id?:number|string;name?:string;type?:number;customOrder?:number;update?:number;updated?:number;count?:number;autoUpdate?:boolean;updateInterval?:number;silentUpdate?:boolean;js?:string|null;[key:string]:unknown};
 export const isBookSubscription=(entry:SourceSubscription)=>entry.type===undefined||entry.type===0;
 export const subscriptionKey=(entry:SourceSubscription)=>entry.id!==undefined?`id:${entry.id}`:JSON.stringify([entry.type??0,entry.url]);
-export const canUpdateSubscription=(entry:SourceSubscription)=>[0,1,2].includes(entry.type??0)&&/^https?:\/\//i.test(entry.url)&&!entry.js?.trim();
+export const canUpdateSubscription=(entry:SourceSubscription)=>[0,1,2,3].includes(entry.type??0)&&/^https?:\/\//i.test(entry.url)&&!entry.js?.trim();
 export function subscriptionTypeName(entry:SourceSubscription) {return ['书源','订阅源','替换规则','自动识别'][entry.type??0]||`规则类型 ${entry.type}`;}
 export function sortedSubscriptions(entries:SourceSubscription[]) {
   return [...entries].sort((a,b)=>(a.customOrder??0)-(b.customOrder??0)||String(a.id??'').localeCompare(String(b.id??''),undefined,{numeric:true}));

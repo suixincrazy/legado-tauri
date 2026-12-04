@@ -132,3 +132,35 @@ it('returns from the subscription page and ignores a late book-source response',
     expect(host.querySelector('.source-import-preview')).toBeNull();expect(await storage.sourceSubscriptions()).toEqual([book]);
   }finally{document.body.append(toolbar,host);page.remove();}
 });
+
+it.each([
+  ['书源',{bookSourceName:'Detected book',bookSourceUrl:'https://auto.test/book'},'Detected book'],
+  ['订阅源',{sourceName:'Detected RSS',sourceUrl:'https://auto.test/rss'},'Detected RSS'],
+  ['替换规则',{id:99001,name:'Detected replacement',pattern:'a',replacement:'b',isRegex:false},'Detected replacement'],
+] as const)('previews automatically detected %s without writing until confirmed',async(label,item,name)=>{
+  const auto={...book,id:'9223372036854775807',name:'Auto subscription',type:3};await mount([auto,other]);
+  mocks.fetch.mockResolvedValue({url,status:200,body:JSON.stringify(item)});
+  const before=await storage.backupData();await click(button('检查更新 Auto subscription'));
+  expect(host.textContent).toContain('自动识别为'+label);expect(field('选择 '+name).checked).toBe(true);
+  const preview=await storage.backupData();expect({...preview,created:''}).toEqual({...before,created:''});
+  await click(button('取消导入'));expect(await storage.sourceSubscriptions()).toEqual([auto,other]);
+  await click(button('检查更新 Auto subscription'));await click(button('导入选中 1 项'));
+  expect((await storage.sourceSubscriptions())[0]).toMatchObject({...auto,type:3,count:1,update:expect.any(Number),updated:expect.any(Number)});expect((await storage.sourceSubscriptions())[1]).toEqual(other);
+});
+it('aborts AUTO fetch on stop, retries and ignores the stopped late response',async()=>{
+  const auto={...book,type:3};await mount([auto]);let resolve!:(value:unknown)=>void;
+  mocks.fetch.mockReturnValueOnce(new Promise(done=>{resolve=done;}));await click(button(`检查更新 ${book.name}`));
+  const signal=mocks.fetch.mock.calls[0][1] as AbortSignal;expect(signal.aborted).toBe(false);
+  await click(button('停止获取规则'));expect(signal.aborted).toBe(true);expect(host.textContent).toContain('规则获取已停止');
+  mocks.fetch.mockResolvedValue({url,status:200,body:JSON.stringify({sourceUrl:'https://auto.test/retry',sourceName:'Retry RSS'})});
+  await click(button('重新获取'));expect(host.textContent).toContain('自动识别为订阅源');
+  await act(async()=>resolve({url,status:200,body:JSON.stringify({bookSourceUrl:'https://auto.test/late',bookSourceName:'Late book'})}));await flush();
+  expect(host.textContent).not.toContain('Late book');await click(button('取消导入'));expect(await storage.sourceSubscriptions()).toEqual([auto]);
+});
+it('aborts AUTO download when its dialog closes and keeps malformed results out of storage',async()=>{
+  const auto={...book,type:3};await mount([auto]);const before=await storage.backupData();
+  mocks.fetch.mockReturnValue(new Promise(()=>{}));await click(button(`检查更新 ${book.name}`));const signal=mocks.fetch.mock.calls[0][1] as AbortSignal;await click(button('取消导入'));expect(signal.aborted).toBe(true);
+  mocks.fetch.mockResolvedValue({url,status:200,body:JSON.stringify([{bookSourceUrl:'x',bookSourceName:'X'},{sourceUrl:'y'}])});
+  await click(button(`检查更新 ${book.name}`));expect(host.textContent).toContain('混合类型');expect(button('导入选中 0 项').disabled).toBe(true);
+  const after=await storage.backupData();expect({...after,created:''}).toEqual({...before,created:''});
+});
