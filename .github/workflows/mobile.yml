@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [release-031, debug-031, release-029, sync-handles]
+        variant: [matched-031, matched-029, current-no-js-jit]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -27,25 +27,21 @@ jobs:
         env:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
-          if [ "$PROBE_VARIANT" != sync-handles ]; then
+          if [ "$PROBE_VARIANT" != current-no-js-jit ]; then
             version=0.31.0
-            package=quickjs-singlefile-cjs-release-asyncify
-            if [ "$PROBE_VARIANT" = release-029 ]; then version=0.29.2; fi
-            if [ "$PROBE_VARIANT" = debug-031 ]; then package=quickjs-singlefile-cjs-debug-asyncify; fi
-            npm install --prefix "$RUNNER_TEMP/variant" --no-package-lock --ignore-scripts "@jitl/$package@$version"
-            cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/$package" "node_modules/@jitl/$package"
-            if [ "$PROBE_VARIANT" = debug-031 ]; then
-              python3 -B -X utf8 -c 'import pathlib; p=pathlib.Path("src/source-runtime.ts"); p.write_text(p.read_text().replace("@jitl/quickjs-singlefile-cjs-release-asyncify", "@jitl/quickjs-singlefile-cjs-debug-asyncify"))'
-            fi
-          else
-            python3 -B -X utf8 -c 'import pathlib; p=pathlib.Path("src/source-runtime.ts"); s=p.read_text(); a=s.index("    const json = this.vm.newString",s.index("  private handle(")); b=s.index("\n  private set",a); s=s[:a]+"    if(value===null||value===undefined)return this.vm.null;\n    if(typeof value===\"string\")return this.vm.newString(value);\n    if(typeof value===\"number\")return this.vm.newNumber(value);\n    if(typeof value===\"boolean\")return value?this.vm.true:this.vm.false;\n    const output=Array.isArray(value)?this.vm.newArray():this.vm.newObject();\n    for(const [key,item] of Object.entries(value as object)){const child=this.handle(item);this.vm.setProp(output,key,child);child.dispose();}\n    return output;\n  }"+s[b:]; p.write_text(s)'
+            if [ "$PROBE_VARIANT" = matched-029 ]; then version=0.29.2; fi
+            npm install --prefix "$RUNNER_TEMP/variant" --no-package-lock --ignore-scripts "@jitl/quickjs-singlefile-cjs-release-asyncify@$version" "quickjs-emscripten-core@$version"
+            cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/." node_modules/@jitl/
+            cp -R "$RUNNER_TEMP/variant/node_modules/quickjs-emscripten-core/." node_modules/quickjs-emscripten-core/
           fi
+          node -e 'console.log("Actual variant/core:",require("@jitl/quickjs-singlefile-cjs-release-asyncify/package.json").version,require("quickjs-emscripten-core/package.json").version)'
           npm run build
       - name: Repeated debugger and cancellation
         env:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
           export READER_PLAYWRIGHT="$RUNNER_TEMP/webkit18/node_modules/playwright"
+          if [ "$PROBE_VARIANT" = current-no-js-jit ]; then export JSC_useDFGJIT=false JSC_useFTLJIT=false; fi
 
           mkdir -p probe-results
           failed=0
