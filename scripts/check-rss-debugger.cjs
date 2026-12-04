@@ -29,6 +29,7 @@ async function probe(name,engine,options){
    const tx=db.transaction(['feeds','settings'],'readwrite');tx.objectStore('feeds').put(fixture,fixture.id);tx.objectStore('settings').put({startPage:'subscriptions',welcomeShowTime:0,readingRecordEnabled:false},'reader');await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();
   },{origin,fixture:publicFeed});
   await page.reload();
+  await page.waitForFunction(async()=>{const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});const config=await new Promise(resolve=>{const q=db.transaction('settings').objectStore('settings').get('backupConfig');q.onsuccess=()=>resolve(q.result);});db.close();return !!config?.deviceName;});
   const snapshot=()=>page.evaluate(async()=>{const db=await new Promise(resolve=>{const r=indexedDB.open('legado-reader');r.onsuccess=()=>resolve(r.result);});const result={};for(const name of db.objectStoreNames){if(name==='backups')continue;result[name]=await new Promise(resolve=>{const r=db.transaction(name).objectStore(name).getAll();r.onsuccess=()=>resolve(r.result);});}db.close();return result;});
   const before=await snapshot();await page.getByRole('button',{name:'更多选项',exact:true}).click();await page.getByRole('button',{name:'订阅源管理',exact:true}).click();
   const debugButton=page.getByRole('button',{name:'调试订阅 A Public debug',exact:true});await debugButton.click();await page.waitForSelector('.rss-debugger');
