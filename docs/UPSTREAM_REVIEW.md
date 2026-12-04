@@ -2,6 +2,10 @@
 
 ## 最新迁移与全域复核
 
+构建 26120409 对照固定 MD3 BaseAssociationViewModel、ImportThemeViewModel 和 ThemeConfigStore，增加 themeName 标识的主题 AUTO 识别、精确名称比较、新增/变化项预选与确认导入。新版验证整份同类 JSON，拒绝混合/歧义；同名首项原位更新，新项追加，保留本地未知字段且不切换当前主题，事务重查订阅配置并记录实际写入数。
+
+1691 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone/iPad 各 20 项、ARMv7 五份自身系统 ZIP/恢复重启通过。仅追加订阅的主题行为子范围；TXT、TTS 自动类型、动态脚本及后台调度另列。[验收与平台边界](VALIDATION.md#主题规则订阅)。
+
 构建 26120408 对照固定 MD3 BaseAssociationViewModel、官方及 MD3 ImportDictRuleViewModel/DictRule，增加 showRule 标识的词典 AUTO 识别、按名称比较、新增项预选与确认导入。新版验证整份同类 JSON，拒绝混合/歧义；默认保留已有启用/顺序，未知字段与 AUTO/稳定 ID 保持，事务重查订阅配置并记录实际写入数。
 
 1657 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone/iPad 各 18 项、ARMv7 五份自身系统 ZIP/恢复重启通过。仅追加订阅的词典行为子范围；主题、TXT、TTS 自动类型、动态脚本及后台调度另列。[验收与平台边界](VALIDATION.md#词典规则订阅)。
