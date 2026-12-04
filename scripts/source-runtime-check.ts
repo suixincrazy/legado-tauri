@@ -13,6 +13,16 @@ function equal(actual:unknown,expected:unknown){
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario==='initialization-loop'){
+    for(let i=0;i<80;i++){
+      const vm=new SourceRuntime({bookSourceUrl:'https://example.com',bookSourceName:'Public fixture'},{ephemeral:{state:{}}});
+      let phase='initialize';
+      try{await vm.initialize();phase='evaluate';equal(await vm.evaluate('1+1'),2);}
+      catch(error){throw new Error(`Runtime ${i} ${phase}: ${String(error)}`);}
+      finally{await vm.close();}
+    }
+    return {scenario,passed:true};
+  }
   if(scenario==='subscription-theme')return runSubscriptionThemeCheck();
   if(scenario==='subscription-dictionary')return runSubscriptionDictionaryCheck();
   if(scenario==='subscription-detection')return runSubscriptionDetectionCheck();

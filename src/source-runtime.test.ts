@@ -16,6 +16,13 @@ async function runtime(source: Partial<Source> = {}, context = {}, request?: typ
 }
 afterEach(async () => { for (const vm of runtimes.splice(0)) await vm.close(); vi.clearAllMocks(); });
 describe('Legado script compatibility', () => {
+  it('releases the context and runtime after host callbacks and allows repeated close', async () => {
+    const vm=await runtime({}, {ephemeral:{state:{}}});
+    const context=(vm as unknown as {vm:{alive:boolean;runtime:{alive:boolean}}}).vm;
+    await vm.evaluate('java.log("Public lifecycle")');
+    await vm.close();await vm.close();
+    expect(context.alive).toBe(false);expect(context.runtime.alive).toBe(false);
+  });
   it('runs a pure mainJs source through search, optional details, chapters and content', async () => {
     const source: Source = { bookSourceUrl: 'https://pure-js.test', bookSourceName: 'Pure JS', jsLib: 'function prefix(v){ return "测试"+v; }', mainJs: `
       function search(key,page){ return JSON.stringify([{name:prefix(key),author:'甲',bookUrl:'https://pure-js.test/book',variable:{id:'42'}}]); }

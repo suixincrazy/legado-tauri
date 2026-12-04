@@ -44,6 +44,7 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
     wait(for: [done], timeout: 20)
   }
 
+  func testScriptRuntimeRepeatedInitialization() throws { try checkRuntime("initialization-loop") }
   func testScriptRuntimeExecutesRulesAndAsyncHostRequests() throws { try checkRuntime("execution") }
   func testScriptRuntimeInterruptsUnboundedScripts() throws { try checkRuntime("timeout") }
   func testScriptRuntimeCancelsAsyncHostRequests() throws { try checkRuntime("cancel") }
