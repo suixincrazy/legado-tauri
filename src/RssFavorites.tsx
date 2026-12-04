@@ -38,7 +38,7 @@ export function RssArticleViews({list,article,open,closeList,notify,history,from
         {visible?.map(row=><div key={JSON.stringify(articleKey(row))} className="source-row"><button onClick={()=>open(row)}><span><strong>{row.title}</strong><small>{row.sourceName}</small></span></button><IconButton label={'移除收藏 '+row.title} onClick={()=>setRemoval({target:{article:row},label:'「'+row.title+'」'})}><Trash2/></IconButton></div>)}
       </>}
     </Modal>}
-    {article&&<RssContentReader key={JSON.stringify(articleKey(article))} article={article} feed={feeds.find(feed=>feed.url===article.sourceUrl)} title={fromHistory?article.title:saved?.title||article.title} close={()=>open(null)} notify={notify} loadError={loadError} savedBody={current=>{setRows(rows=>rows?.map(row=>sameArticle(row,current)?{...row,body:current.body}:row)??null);bodyLoaded?.(current);}} actions={current=><>
+    {article&&<RssContentReader key={JSON.stringify(articleKey(article))} article={article} feed={feeds.find(feed=>feed.url===article.sourceUrl)} title={fromHistory?article.title:saved?.title||article.title} close={()=>open(null)} notify={notify} loadError={loadError} savedBody={current=>{setRows(rows=>rows?.map(row=>sameArticle(row,current)?{...row,body:current.body,bodyHtml:current.bodyHtml}:row)??null);bodyLoaded?.(current);}} actions={current=><>
       {history&&<IconButton label="本来源历史" onClick={history}><History/></IconButton>}
       <IconButton label={saved?'编辑收藏':'收藏文章'} disabled={!rows||!article.url||busy} onClick={()=>configure(current)}><Star fill={saved?'currentColor':'none'}/></IconButton>
     </>}/>}

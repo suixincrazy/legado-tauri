@@ -9,6 +9,7 @@ import type {SourceRuntime} from './source-runtime';
 import {rssSearchQuery,rssSearchTemplate} from './rss-remote-search';
 import {createRssSession} from './rss-session';
 import {rssImageUrl} from './rss-presentation';
+import {rssRichContent} from './rss-rich-content';
 
 export const RSS_PAGE_LIMIT=20,RSS_ARTICLE_LIMIT=1000;
 export type RssListCursor={url:string;page:number;visited:string[];requestKeys?:string[];baseUrl?:string;template?:string;articleKeys?:string[];search?:{sourceUrl:string;key:string;template:string}};
@@ -55,10 +56,10 @@ export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signa
         const title=htmlText(String(await engine.rule(node,String(rules.ruleTitle))||''));
         const link=String(await engine.rule(node,String(rules.ruleLink))||'').trim();
         const articleUrl=httpUrl(link,responseUrl);if(!title||!articleUrl)continue;
-        const content=rules.ruleDescription?htmlText(String(await engine.rule(node,String(rules.ruleDescription))||'')):'';
+        const rich=rssRichContent(rules.ruleDescription?String(await engine.rule(node,String(rules.ruleDescription))||''):'',responseUrl),content=rich.text;
         const pubDate=rules.rulePubDate?htmlText(String(await engine.rule(node,String(rules.rulePubDate))||'')):'';
         const image=rules.ruleImage?rssImageUrl(String(await engine.rule(node,String(rules.ruleImage))||''),responseUrl):'';
-        articles.push({sourceUrl:feed.url,sourceName,url:articleUrl,title,content,...pubDate?{pubDate}:{},...image?{image}:{}});
+        articles.push({sourceUrl:feed.url,sourceName,url:articleUrl,title,content,...rich.html?{contentHtml:rich.html}:{},...pubDate?{pubDate}:{},...image?{image}:{}});
       }
       if(reverse)articles.reverse();
     }

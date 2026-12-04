@@ -21,16 +21,16 @@ it('loads plain body separately from the summary and follows final-address relat
   vi.mocked(fetchText).mockResolvedValueOnce(reply('<main><p>First &amp; text</p><script>bad()</script><p>Second paragraph</p></main><a class="next" href="2">Next</a>','https://rss.test/content/1'))
     .mockResolvedValueOnce(reply('<main>Last page</main><a class="next" href="/start#loop">Again</a>','https://rss.test/content/2'));
   const controller=new AbortController(),result=await loadRssContent(feed,article,controller.signal);
-  expect(result).toEqual({body:'First & text\nSecond paragraph\n\nLast page',pages:2});expect(article.content).toBe('List summary');
+  expect(result).toEqual({body:'First & text\nSecond paragraph\n\nLast page',bodyHtml:'<p>First &amp; text</p><p>Second paragraph</p><hr><p>Last page</p>',pages:2});expect(article.content).toBe('List summary');
   expect(vi.mocked(fetchText).mock.calls.map(c=>c[0].url)).toEqual([article.url,'https://rss.test/content/2']);
   expect(vi.mocked(fetchText).mock.calls.every(c=>c[1]===controller.signal&&c[0].cookieJar===false)).toBe(true);
 });
 it.each([
-  ['$.body',JSON.stringify({body:'<p>JSON body</p>'}),'JSON body'],
-  ['//main/text()','<main>XPath body</main>','XPath body'],
-  ['@js:JSON.parse(result).body+" "+page',JSON.stringify({body:'Script body'}),'Script body 1'],
-])('executes the existing %s content runtime',async(rule,raw,expected)=>{
-  vi.mocked(fetchText).mockResolvedValue(reply(raw));expect(await loadRssContent({...feed,legacy:{...feed.legacy!,ruleContent:rule,nextContentUrl:''}},article)).toEqual({body:expected,pages:1});
+  ['$.body',JSON.stringify({body:'<p>JSON body</p>'}),'JSON body','<p>JSON body</p>'],
+  ['//main/text()','<main>XPath body</main>','XPath body',undefined],
+  ['@js:JSON.parse(result).body+" "+page',JSON.stringify({body:'Script body'}),'Script body 1',undefined],
+])('executes the existing %s content runtime',async(rule,raw,expected,bodyHtml)=>{
+  vi.mocked(fetchText).mockResolvedValue(reply(raw));expect(await loadRssContent({...feed,legacy:{...feed.legacy!,ruleContent:rule,nextContentUrl:''}},article)).toEqual({body:expected,...bodyHtml?{bodyHtml}:{},pages:1});
 });
 it('reads a deduplicated explicit page list in order without recursively expanding each listed page',async()=>{
   vi.mocked(fetchText).mockImplementation(async r=>reply(`<main>${new URL(r.url).pathname}</main>`+(r.url===article.url?'<a class="next" href="/2">2</a><a class="next" href="/3">3</a><a class="next" href="/2#again">2</a>':'<a class="next" href="/unexpected">No</a>'),r.url));

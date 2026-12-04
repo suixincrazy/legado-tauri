@@ -16,7 +16,7 @@ beforeEach(async()=>{const db=await openDB('legado-reader');for(const name of ['
 const favorites=()=>storage.all<RssFavorite>('rssFavorites');
 it('retains feed provenance, resolves relative RSS URLs and saves the visible body',()=>{
   const result=parseFeedArticles('<rss><channel><title>Public</title><item><title>Article</title><link>../articles/one</link><description><![CDATA[<p>First</p><script>bad()</script><p>Second</p>]]></description></item></channel></rss>','https://feeds.test/original','https://redirect.test/feeds/current');
-  expect(result.articles).toEqual([{sourceUrl:'https://feeds.test/original',sourceName:'Public',url:'https://redirect.test/articles/one',title:'Article',content:'First\nSecond'}]);
+  expect(result.articles).toEqual([{sourceUrl:'https://feeds.test/original',sourceName:'Public',url:'https://redirect.test/articles/one',title:'Article',content:'First\nSecond',contentHtml:'<p>First</p><p>Second</p>'}]);
 });
 it('selects the Atom alternate link and inherits xml:base after a redirect',()=>{
   const result=parseFeedArticles('<feed xmlns="http://www.w3.org/2005/Atom" xml:base="/posts/"><title>Atom</title><entry xml:base="2026/"><title>Entry</title><link rel="self" href="entry.xml"/><link rel="alternate" href="article.html"/><summary>Body</summary></entry></feed>','https://feed.test/atom','https://cdn.test/atom.xml','Saved feed name');

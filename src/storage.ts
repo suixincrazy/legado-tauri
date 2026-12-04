@@ -247,7 +247,7 @@ export async function recordRssRead(article:FeedArticle){
   if((await tx.objectStore('settings').get('reader'))?.rssHistoryEnabled!==false){
     const store=tx.objectStore('rssHistory'),latest=await store.index('readAt').openKeyCursor(null,'prev');
     const existing=await store.get(articleKey(article));
-    const row={...articleSnapshot(article),...article.body===undefined&&existing?.body!==undefined?{body:existing.body}:{},readAt:Math.min(8640000000000000,Math.max(Date.now(),Number(latest?.key??-1)+1))};
+    const row={...articleSnapshot(article),...article.body===undefined&&existing?.body!==undefined?{body:existing.body,...existing.bodyHtml!==undefined?{bodyHtml:existing.bodyHtml}:{}}:{},readAt:Math.min(8640000000000000,Math.max(Date.now(),Number(latest?.key??-1)+1))};
     validateRssHistory([row]);await store.put(row,articleKey(row));
   }
   await tx.done;
@@ -258,7 +258,7 @@ export async function clearRssHistory(sourceUrl=''){
   else await tx.store.delete(IDBKeyRange.bound([sourceUrl],[sourceUrl,[]],false,true));
   await tx.done;
 }
-export async function saveRssArticleBody(article:FeedArticle,body:string,signal?:AbortSignal){
+export async function saveRssArticleBody(article:FeedArticle,body:string,signal?:AbortSignal,bodyHtml?:string){
   if(signal?.aborted)throw new DOMException('正文加载已停止','AbortError');
   const tx=(await db).transaction(['rssFavorites','rssHistory','settings'],'readwrite');
   const abort=()=>{try{tx.abort();}catch{/* The transaction may already have committed. */}};
@@ -269,7 +269,7 @@ export async function saveRssArticleBody(article:FeedArticle,body:string,signal?
       const store=tx.objectStore(name),row=await store.get(key);
       if(signal?.aborted)throw new DOMException('正文加载已停止','AbortError');
       if(row&&(name!=='rssHistory'||enabled)){
-        const updated={...row,body};
+        const updated={...row,body};delete updated.bodyHtml;if(bodyHtml!==undefined)updated.bodyHtml=bodyHtml;
         if(name==='rssFavorites')validateFavorites([updated]);else validateRssHistory([updated]);
         await store.put(updated,key);
       }

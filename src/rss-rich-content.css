@@ -1,0 +1,8 @@
+.rss-rich{min-width:0;max-width:100%;line-height:1.7;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.rss-rich h1,.rss-rich h2{font-size:1.4em}.rss-rich h3,.rss-rich h4,.rss-rich h5,.rss-rich h6{font-size:1.15em}
+.rss-rich p{margin:12px 0}.rss-rich ul,.rss-rich ol{padding-inline-start:28px}.rss-rich blockquote{margin:12px 0;padding:8px 16px;border-inline-start:3px solid var(--accent);background:var(--soft)}
+.rss-rich pre{max-width:100%;overflow:auto;padding:12px;background:var(--soft);white-space:pre}.rss-rich code{font-family:monospace}.rss-rich hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+.rss-rich a{display:inline-block;min-height:44px;min-width:44px;padding:8px 2px;vertical-align:middle;overflow-wrap:anywhere;text-decoration:underline}
+.rss-rich .rss-article-image{display:flex;align-items:center;justify-content:center;max-width:100%;min-height:44px;width:100%;height:auto;aspect-ratio:auto;margin:12px 0;background:var(--soft);overflow:hidden}
+.rss-rich .rss-article-image img{display:block;max-width:100%;width:auto;height:auto;object-fit:contain}
+.rss-content-table{max-width:100%;overflow-x:auto;margin:12px 0}.rss-rich table{border-collapse:collapse;min-width:100%}.rss-rich td,.rss-rich th{border:1px solid var(--line);padding:8px;vertical-align:top}.rss-rich caption{text-align:start}

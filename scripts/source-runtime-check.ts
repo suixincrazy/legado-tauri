@@ -2,12 +2,14 @@ import {SourceRuntime} from '../src/source-runtime';
 import {initializeRssRuntime,rssRuntimeSource} from '../src/rss-request';
 import {createRssSession} from '../src/rss-session';
 import {rssImageUrl} from '../src/rss-presentation';
+import {rssRichContent} from '../src/rss-rich-content';
 
 function equal(actual:unknown,expected:unknown){
   if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario==='rss-rich-content')return runRssRichContentCheck();
   if(scenario==='rss-presentation')return runRssPresentationCheck();
   if(scenario.startsWith('rss-session'))return runRssSessionCheck(scenario);
   if(scenario.startsWith('rss-library'))return runRssLibraryCheck(scenario);
@@ -42,6 +44,18 @@ async function runSourceRuntimeCheck(scenario:string){
       equal(events,[]);
     }else throw new Error('Unknown runtime check');
     return {scenario,passed:true};
+  }finally{await vm.close();}
+}
+
+async function runRssRichContentCheck(){
+  const base='https://example.com/final/page',vm=new SourceRuntime(rssRuntimeSource({id:'rich',name:'Public rich',url:base}),{baseUrl:base,ephemeral:{state:{}}},async request=>({url:request.url,body:'',status:200}));
+  try{
+    await initializeRssRuntime(vm,undefined);
+    const raw='<main><h2>Public</h2><p>Safe <strong>body</strong></p><img src="../image.png" onerror="bad()"><a href="next">Link</a><script>bad()</script><iframe src="/frame"></iframe></main>';
+    await vm.setPage(base,raw);const rich=rssRichContent(String(await vm.rule(raw,'main@html')),base);
+    equal(rich.text,'Public\nSafe body\nLink');equal(rich.html,'<h2>Public</h2><p>Safe <strong>body</strong></p><img src="https://example.com/image.png"><a href="https://example.com/final/next">Link</a>');
+    equal(rssRichContent('<img src="javascript:bad()"><a href="https://user:pass@example.com/a">Text</a>',base),{text:'Text'});
+    return {scenario:'rss-rich-content',passed:true};
   }finally{await vm.close();}
 }
 

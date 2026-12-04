@@ -5,6 +5,7 @@ import {Modal,IconButton} from './ui';
 import {shareText} from './sharing';
 import {writeClipboardText} from './clipboard';
 import {httpUrl,type FeedArticle} from './rss-favorites';
+import {RssRichContent} from './RssRichContent';
 
 export function RssArticleReader({article,title,actions,contentControls,close,notify,loadError}:{article:FeedArticle;title:string;actions:ReactNode;contentControls?:ReactNode;close:()=>void;notify:(text:string)=>void;loadError:string}){
   const link=httpUrl(article.url);
@@ -33,7 +34,7 @@ export function RssArticleReader({article,title,actions,contentControls,close,no
       <small className="subtle">{article.sourceName}</small>
       {article.pubDate&&<p className="subtle">{article.pubDate}</p>}
       {contentControls}
-      <article className="rss-content">{(article.body??article.content)?(article.body??article.content).split('\n').filter(Boolean).map((line,i)=><p key={i}>{line}</p>):<p className="subtle">暂无摘要，可查看原文</p>}</article>
+      <RssRichContent text={article.body??article.content} html={article.body!==undefined?article.bodyHtml:article.contentHtml} base={article.url}/>
       {link?<a href={link} target="_blank" rel="noreferrer">查看原文 <ExternalLink size={15}/></a>:<p className="subtle">没有可收藏或分享的文章地址</p>}
       {loadError&&<p role="alert">{loadError}</p>}
     </Modal>

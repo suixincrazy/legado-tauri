@@ -20,7 +20,7 @@ export function RssRemoteSearch({feeds,initialSourceUrl,close,open,paused,bodyUp
   useEffect(()=>()=>{++request.current;controller.current?.abort();},[]);
   useEffect(()=>{if(paused)stop();},[paused]);
   useEffect(()=>{if(!sources.some(v=>v.url===sourceUrl))reset(sources[0]?.url||'');},[feeds,sourceUrl]);
-  useEffect(()=>{if(bodyUpdate?.body!==undefined)setArticles(rows=>rows.map(row=>sameArticle(row,bodyUpdate)?{...row,body:bodyUpdate.body}:row));},[bodyUpdate]);
+  useEffect(()=>{if(bodyUpdate?.body!==undefined)setArticles(rows=>rows.map(row=>sameArticle(row,bodyUpdate)?{...row,body:bodyUpdate.body,bodyHtml:bodyUpdate.bodyHtml}:row));},[bodyUpdate]);
   async function search(value:string,cursor:RssListCursor|null=null){
     let key:string;try{key=rssSearchQuery(value);}catch(error){setError((error as Error).message);return;}
     const source=sources.find(v=>v.url===sourceUrl);if(!source){setError('请选择支持远程搜索的订阅源');return;}

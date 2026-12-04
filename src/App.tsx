@@ -260,9 +260,9 @@ export default function App() {
     if(article&&prefs.rssHistoryEnabled!==false)void storage.recordRssRead(article).then(()=>setHistoryRevision(value=>value+1)).catch(error=>notify('历史保存失败：'+error));
   }
   function articleBodyLoaded(article:FeedArticle){
-    setActiveArticle(current=>current&&sameArticle(current,article)?{...current,body:article.body}:current);
-    setFeedArticles(rows=>rows.map(row=>sameArticle(row,article)?{...row,body:article.body}:row));
-    if(historyReturn.current.article&&sameArticle(historyReturn.current.article,article))historyReturn.current.article={...historyReturn.current.article,body:article.body};
+    setActiveArticle(current=>current&&sameArticle(current,article)?{...current,body:article.body,bodyHtml:article.bodyHtml}:current);
+    setFeedArticles(rows=>rows.map(row=>sameArticle(row,article)?{...row,body:article.body,bodyHtml:article.bodyHtml}:row));
+    if(historyReturn.current.article&&sameArticle(historyReturn.current.article,article))historyReturn.current.article={...historyReturn.current.article,body:article.body,bodyHtml:article.bodyHtml};
     setHistoryRevision(value=>value+1);
   }
   function showHistory({sourceUrl='',sourceName=''}:Partial<HistorySource>={}){
