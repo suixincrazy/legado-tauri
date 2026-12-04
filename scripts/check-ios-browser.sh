@@ -6,6 +6,7 @@ xcodegen generate --spec scripts/ios-browser-checks/project.yml
 for family in iPhone iPad; do
   simulator=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; family=sys.argv[1]; runtime,device=next((runtime,d) for runtime,devices in json.load(sys.stdin)["devices"].items() if ".iOS-18-" in runtime for d in devices if family in d["name"]); print(runtime,device["name"],file=sys.stderr); print(device["udid"])' "$family")
   echo "Testing $family on iOS 18: $simulator"
+  xcrun simctl bootstatus "$simulator" -b
   log="$RUNNER_TEMP/source-browser-$family-tests.log"
   if ! xcodebuild test -project scripts/ios-browser-checks/SourceBrowserChecks.xcodeproj -scheme SourceBrowserChecks -destination "platform=iOS Simulator,id=$simulator" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > "$log" 2>&1; then
     cat "$log"

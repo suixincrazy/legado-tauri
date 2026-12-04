@@ -6,6 +6,7 @@ import WebKit
 final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHandler {
   private var host: UIViewController!
   private var window: UIWindow!
+  private var runtimeWebView: WKWebView?
   private var runtimeLoaded: XCTestExpectation?
   private var runtimeResult: (([String: Any]) -> Void)?
 
@@ -19,20 +20,13 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   }
 
   private func checkRuntime(_ scenario: String) throws {
-    let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "runtime", withExtension: "html"))
-    let configuration = WKWebViewConfiguration()
+    let webView = try XCTUnwrap(runtimeWebView)
+    let configuration = webView.configuration
     configuration.userContentController.add(self, name: "runtimeCheck")
-    let webView = WKWebView(frame: host.view.bounds, configuration: configuration)
-    host.view.addSubview(webView)
     defer {
       configuration.userContentController.removeScriptMessageHandler(forName: "runtimeCheck")
-      webView.navigationDelegate = nil; webView.removeFromSuperview(); runtimeLoaded = nil; runtimeResult = nil
+      runtimeResult = nil
     }
-    let loaded = expectation(description: "runtime fixture loads")
-    runtimeLoaded = loaded
-    webView.navigationDelegate = self
-    webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
-    wait(for: [loaded], timeout: 15)
     let done = expectation(description: "runtime \(scenario)")
     runtimeResult = { value in
       XCTAssertEqual(value["passed"] as? Bool, true, "Runtime \(scenario): \(value)")
@@ -59,16 +53,31 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   func testSubscriptionDictionaryAndPersistence() throws { try checkRuntime("subscription-dictionary") }
   func testSubscriptionDetectionAndAtomicImport() throws { try checkRuntime("subscription-detection") }
 
-  override func setUp() {
-    super.setUp()
+  override func setUpWithError() throws {
+    try super.setUpWithError()
     UIView.setAnimationsEnabled(false)
     window = UIWindow(frame: UIScreen.main.bounds)
     host = UIViewController()
     window.rootViewController = host
     window.makeKeyAndVisible()
+    let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "runtime", withExtension: "html"))
+    let webView = WKWebView(frame: host.view.bounds)
+    runtimeWebView = webView
+    host.view.addSubview(webView)
+    let loaded = XCTestExpectation(description: "WebKit fixture ready")
+    runtimeLoaded = loaded
+    webView.navigationDelegate = self
+    webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+    guard XCTWaiter.wait(for: [loaded], timeout: 60) == .completed else {
+      throw NSError(domain: "SourceBrowserChecks", code: 1, userInfo: [NSLocalizedDescriptionKey: "WebKit fixture did not become ready"])
+    }
   }
 
   override func tearDown() {
+    runtimeWebView?.stopLoading()
+    runtimeWebView?.navigationDelegate = nil
+    runtimeWebView?.removeFromSuperview()
+    runtimeWebView = nil; runtimeLoaded = nil; runtimeResult = nil
     window.isHidden = true
     window = nil; host = nil
     UIView.setAnimationsEnabled(true)
