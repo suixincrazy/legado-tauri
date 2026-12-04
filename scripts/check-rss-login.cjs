@@ -42,6 +42,6 @@ async function check(){
   await open();await page.getByLabel('User',{exact:true}).waitFor();await page.getByRole('button',{name:'清除登录状态',exact:true}).click();await page.getByRole('button',{name:'保留登录',exact:true}).click();assert.deepEqual((await snapshot()).sourceState,logged.sourceState);await page.getByRole('button',{name:'清除登录状态',exact:true}).click();await page.getByRole('button',{name:'确认清除登录',exact:true}).click();await page.getByText('已清除本订阅登录状态',{exact:true}).waitFor();assert.deepEqual((await snapshot()).sourceState,[]);await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'调试订阅 Public login',exact:true}).click();await page.getByLabel('订阅调试目标',{exact:true}).selectOption('list');await page.getByRole('button',{name:'开始调试',exact:true}).click();await page.locator('.rss-debugger [role=alert]').waitFor();assert.ok((await page.locator('.rss-debugger [role=alert]').innerText()).includes('Login required'));assert.deepEqual(errors,[]);
   return {name,layoutChecks,cancellations,explicitLogin:true,saveAndOpenWithoutNetwork:true,errorSessionPreserved:true,debugReadOnly:true,clearVerified:true};
- }finally{await browser.close();}
+ }catch(error){console.error(JSON.stringify({error:String(error),text:await page.locator('body').innerText(),errors,requests}));throw error;}finally{await browser.close();}
 }
 (async()=>{await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));console.log(JSON.stringify(await check()));})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>server.close());
