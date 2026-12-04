@@ -75,3 +75,10 @@ it('round-trips TXT rule state, fields and AUTO identity through the application
  const before=await snapshot(),archive=await createBackupArchive();await storage.put('settings','txtTocRules',[]);await storage.saveSourceSubscriptions([]);
  await storage.restoreData(await readBackupArchive(archive));expect(await snapshot()).toEqual(before);
 });
+it('restores all built-in rules including the empty-pattern fallback through the application ZIP',async()=>{
+ await storage.put('settings','txtTocRules',defaultTxtRules);
+ await storage.importSubscribedRules(parse(fresh),new Set(['94002']),subscriptionKey(entry),true,entry);
+ const before=await snapshot(),archive=await createBackupArchive();await storage.put('settings','txtTocRules',[]);
+ await storage.restoreData(await readBackupArchive(archive));expect(await snapshot()).toEqual(before);
+ expect((await storage.preference('txtTocRules',defaultTxtRules)).find(rule=>rule.id===-100)?.rule).toBe('');
+});

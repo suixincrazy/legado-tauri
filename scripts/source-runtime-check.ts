@@ -10,7 +10,8 @@ import {dayTheme,defaultThemes} from '../src/theme-model';
 import {defaultTxtRules} from '../src/txt-rules-engine';
 
 function equal(actual:unknown,expected:unknown){
-  if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
+  const ordered=(value:any):any=>Array.isArray(value)?value.map(ordered):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,ordered(value[key])])):value;
+  if(JSON.stringify(ordered(actual))!==JSON.stringify(ordered(expected)))throw new Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
 }
 
 async function runSourceRuntimeCheck(scenario:string){

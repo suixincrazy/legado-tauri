@@ -14,7 +14,7 @@ export function parseTxtRules(text:string,requireId=false):TxtTocRule[] {
   return (Array.isArray(data)?data:[data]).map((rule,index)=>{
     if(!rule || Array.isArray(rule) || typeof rule.name!=='string' || !rule.name.trim())throw new Error('目录规则缺少名称或正则表达式');
     const pattern=rule.rule??rule.chapterRule;
-    if(typeof pattern!=='string'||!pattern.trim())throw new Error('目录规则缺少名称或正则表达式');
+    if(typeof pattern!=='string'||requireId&&!pattern.trim())throw new Error('目录规则缺少名称或正则表达式');
     if(rule.rule!==undefined&&rule.chapterRule!==undefined&&rule.rule!==rule.chapterRule)throw new Error('目录规则的 rule 与 chapterRule 不一致');
     if((requireId||rule.id!==undefined)&&!Number.isSafeInteger(rule.id))throw new Error('目录规则需要安全整数 ID，不能省略或使用超出范围的 ID');
     if(rule.enable!==undefined&&typeof rule.enable!=='boolean'||rule.serialNumber!==undefined&&!Number.isSafeInteger(rule.serialNumber)||['replacement','volumeRule'].some(key=>rule[key]!==undefined&&typeof rule[key]!=='string')||rule.example!=null&&typeof rule.example!=='string')throw new Error('目录规则的启用、排序或文本字段格式错误');
