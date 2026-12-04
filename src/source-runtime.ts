@@ -51,7 +51,7 @@ export class SourceRuntime {
     for (const key of Object.keys(this.state).filter(k => k.startsWith('cookie:')&&k!=='cookie:rss')) {
       try { const canonical = `cookie:${cookieStorageKey(key.slice(7))}`; if (!this.state[canonical]) { this.state[canonical] = this.state[key]; this.dirty.add(canonical); } } catch { /* Keep legacy invalid keys isolated. */ }
     }
-    const { default: variant } = await import('@jitl/quickjs-singlefile-cjs-release-asyncify');
+    const { default: variant } = await import('@jitl/quickjs-singlefile-cjs-debug-asyncify');
     const module = await newQuickJSAsyncWASMModuleFromVariant(variant);
     this.vm = module.newContext();
     this.vm.runtime.setMemoryLimit(48 * 1024 * 1024);
