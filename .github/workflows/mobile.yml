@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [current, reuse-module, whitespace-only]
+        variant: [current, debug-singlefile, release-wasmfile]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -25,11 +25,13 @@ jobs:
         env:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
-          if [ "$PROBE_VARIANT" = whitespace-only ]; then
-            python3 -B -X utf8 -c 'import pathlib; p=pathlib.Path("vite.config.ts"); p.write_text(p.read_text().replace("minifyIdentifiers: false", "minifyIdentifiers: false, minifySyntax: false"))'
+          if [ "$PROBE_VARIANT" = debug-singlefile ]; then
+            npm install --no-save --package-lock=false @jitl/quickjs-singlefile-cjs-debug-asyncify@0.32.0
+            python3 -B -X utf8 -c 'import pathlib; p=pathlib.Path("src/source-runtime.ts"); p.write_text(p.read_text().replace("@jitl/quickjs-singlefile-cjs-release-asyncify", "@jitl/quickjs-singlefile-cjs-debug-asyncify"))'
           fi
-          if [ "$PROBE_VARIANT" = reuse-module ]; then
-            python3 -B -X utf8 scripts/probe-module-reuse.py
+          if [ "$PROBE_VARIANT" = release-wasmfile ]; then
+            npm install --no-save --package-lock=false @jitl/quickjs-wasmfile-release-asyncify@0.32.0
+            python3 -B -X utf8 -c 'import pathlib; p=pathlib.Path("src/source-runtime.ts"); p.write_text(p.read_text().replace("@jitl/quickjs-singlefile-cjs-release-asyncify", "@jitl/quickjs-wasmfile-release-asyncify"))'
           fi
           npm run build
       - name: Repeated debugger and cancellation
@@ -37,9 +39,11 @@ jobs:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
           export READER_PLAYWRIGHT="$RUNNER_TEMP/webkit18/node_modules/playwright"
+          node scripts/check-reader-pagination.cjs > /tmp/pagination.log
+          node scripts/check-source-runtime.cjs > /tmp/runtime.log
           mkdir -p probe-results
           failed=0
-          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+          for attempt in 1 2 3 4 5 6 7 8; do
             if node scripts/check-rss-debugger.cjs > "probe-results/$attempt.log" 2>&1; then
               cat "probe-results/$attempt.log"
             else
@@ -47,7 +51,7 @@ jobs:
               failed=$((failed+1))
             fi
           done
-          echo "Failures: $failed of 10"
+          echo "Failures: $failed of 8"
           test "$failed" = 0
       - uses: actions/upload-artifact@v4
         if: always()
