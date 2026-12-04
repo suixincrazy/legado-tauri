@@ -7,6 +7,7 @@ import {parseRuleSubscriptionImport} from '../src/rule-subscription-import';
 import {importSubscribedRules,saveSourceSubscriptions,sourceSubscriptions,backupData,all,put,preference,restoreData} from '../src/storage';
 import {subscriptionKey} from '../src/source-subscriptions';
 import {dayTheme,defaultThemes} from '../src/theme-model';
+import {defaultTxtRules} from '../src/txt-rules-engine';
 
 function equal(actual:unknown,expected:unknown){
   if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
@@ -23,6 +24,7 @@ async function runSourceRuntimeCheck(scenario:string){
     }
     return {scenario,passed:true};
   }
+  if(scenario==='subscription-txt')return runSubscriptionTxtCheck();
   if(scenario==='subscription-theme')return runSubscriptionThemeCheck();
   if(scenario==='subscription-dictionary')return runSubscriptionDictionaryCheck();
   if(scenario==='subscription-detection')return runSubscriptionDetectionCheck();
@@ -62,6 +64,24 @@ async function runSourceRuntimeCheck(scenario:string){
     }else throw new Error('Unknown runtime check');
     return {scenario,passed:true};
   }finally{await vm.close();}
+}
+
+async function runSubscriptionTxtCheck(){
+  const entry={id:'9223372036854775807',url:'https://example.com/txt',type:3,extra:{kept:true}};
+  const old={id:94001,name:'Public TXT',rule:'^Old',replacement:'',example:'',enable:false,serialNumber:91,local:{kept:true}};
+  const incoming={...old,rule:'^Chapter',enable:true,serialNumber:0,remote:{kept:true}},fresh={...incoming,id:94002,name:'New TXT'};
+  await saveSourceSubscriptions([entry]);await put('settings','txtTocRules',[...defaultTxtRules,old]);
+  const beforeSettings=(await backupData()).settings,data=parseRuleSubscriptionImport(JSON.stringify([incoming,fresh]),3);equal(data.type,'txt');
+  await importSubscribedRules(data,new Set(['94001','94002']),subscriptionKey(entry),true,entry);
+  equal(await preference('txtTocRules',[]),[...defaultTxtRules,{...old,rule:incoming.rule,remote:incoming.remote},fresh]);equal((await backupData()).settings,beforeSettings);
+  equal((await sourceSubscriptions())[0].type,3);equal((await sourceSubscriptions())[0].count,2);equal((await sourceSubscriptions())[0].id,entry.id);
+  const backup=await backupData(),before={...backup,created:''};
+  await put('settings','txtTocRules',[]);await saveSourceSubscriptions([]);await restoreData(backup);equal({...await backupData(),created:''},before);
+  let skipped=false;try{await importSubscribedRules(data,new Set(['94001']),subscriptionKey(entry),true,entry,false);}catch{skipped=true;}
+  equal(skipped,true);equal({...await backupData(),created:''},before);
+  let rejected=false;try{parseRuleSubscriptionImport('{"id":9223372036854775807,"name":"TXT","rule":"^Chapter"}',3);}catch{rejected=true;}
+  equal(rejected,true);equal({...await backupData(),created:''},before);
+  return {scenario:'subscription-txt',passed:true};
 }
 
 async function runSubscriptionThemeCheck(){

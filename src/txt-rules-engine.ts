@@ -1,7 +1,7 @@
 import defaults from './default-txt-rules.json';
 import type { Chapter } from './model';
 import {formatChapterWordCount} from './chapter-word-count';
-export type TxtTocRule = { id:number; name:string; rule:string; replacement:string; example:string; serialNumber:number; enable:boolean };
+export type TxtTocRule = { id:number; name:string; rule:string; replacement:string; example:string; serialNumber:number; enable:boolean; [key:string]:unknown };
 export type Heading = { start:number; end:number; title:string };
 export const defaultTxtRules: TxtTocRule[] = defaults.map(rule=>({replacement:'',...rule}));
 export function txtPattern(pattern:string) {
@@ -9,13 +9,30 @@ export function txtPattern(pattern:string) {
   pattern=pattern.replace(/^\(\?([ims]+)\)/,(_,extra:string)=>{flags=[...new Set(flags+extra)].join('');return '';});
   return new RegExp(pattern,flags);
 }
-export function parseTxtRules(text:string):TxtTocRule[] {
+export function parseTxtRules(text:string,requireId=false):TxtTocRule[] {
   const data=JSON.parse(text);
   return (Array.isArray(data)?data:[data]).map((rule,index)=>{
-    if(!rule || typeof rule.name!=='string' || typeof rule.rule!=='string')throw new Error('目录规则缺少名称或正则表达式');
-    txtPattern(rule.rule);
-    return {replacement:'',example:'',serialNumber:index,enable:true,...rule,id:Number.isFinite(rule.id)?rule.id:Date.now()+index};
+    if(!rule || Array.isArray(rule) || typeof rule.name!=='string' || !rule.name.trim())throw new Error('目录规则缺少名称或正则表达式');
+    const pattern=rule.rule??rule.chapterRule;
+    if(typeof pattern!=='string'||!pattern.trim())throw new Error('目录规则缺少名称或正则表达式');
+    if(rule.rule!==undefined&&rule.chapterRule!==undefined&&rule.rule!==rule.chapterRule)throw new Error('目录规则的 rule 与 chapterRule 不一致');
+    if((requireId||rule.id!==undefined)&&!Number.isSafeInteger(rule.id))throw new Error('目录规则需要安全整数 ID，不能省略或使用超出范围的 ID');
+    if(rule.enable!==undefined&&typeof rule.enable!=='boolean'||rule.serialNumber!==undefined&&!Number.isSafeInteger(rule.serialNumber)||['replacement','volumeRule'].some(key=>rule[key]!==undefined&&typeof rule[key]!=='string')||rule.example!=null&&typeof rule.example!=='string')throw new Error('目录规则的启用、排序或文本字段格式错误');
+    txtPattern(pattern);
+    const {chapterRule:_alias,...fields}=rule;
+    return {replacement:'',serialNumber:index,enable:true,...fields,rule:pattern,example:rule.example??'',id:rule.id??Date.now()+index};
   });
+}
+export function mergeTxtRuleImport(current:TxtTocRule[],incoming:TxtTocRule[],overwrite=true,preserve=true) {
+  const rules=[...current];let count=0;
+  for(const rule of incoming){
+    const index=rules.findIndex(old=>old.id===rule.id),old=rules[index];
+    if(old&&!overwrite)continue;
+    const next={...old,...rule,...old&&preserve?{enable:old.enable,serialNumber:old.serialNumber}:{}};
+    if(index<0)rules.push(next);else rules[index]=next;
+    count++;
+  }
+  return {rules,count};
 }
 export function scanTxtHeadings(text:string,pattern:string):Heading[] {
   if(!pattern)return [];

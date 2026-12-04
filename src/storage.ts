@@ -19,7 +19,7 @@ import { parseReplaceRules } from './replacement-engine';
 import { parseThemes,dayTheme,nightTheme,defaultCover,defaultThemes,mergeThemeImport } from './theme-model';
 import { mergeDictRules, parseDictRules, type DictRule } from './dictionary';
 import { parseHighlightRules } from './highlight-engine';
-import { parseTxtRules } from './txt-rules-engine';
+import { parseTxtRules,defaultTxtRules,mergeTxtRuleImport } from './txt-rules-engine';
 import {strFromU8,unzipSync} from 'fflate';
 import {copyBackupData} from './backup-json';
 import {migrateSourceSubscriptions,mergeSubscriptions,recordSubscriptionImport,subscriptionKey,type SourceSubscription} from './source-subscriptions';
@@ -458,6 +458,9 @@ export async function importSubscribedRules(incoming:RuleSubscriptionImport,sele
     }else if(incoming.type===1){
       const feeds=tx.objectStore('feeds');
       for(const source of incoming.items)if(selected.has(source.sourceUrl)){await feeds.put(rssFeed(source,await feeds.get(source.sourceUrl),preserve),source.sourceUrl);count++;}
+    }else if(incoming.type==='txt'){
+      const result=mergeTxtRuleImport(await settings.get('txtTocRules')??defaultTxtRules,incoming.items.filter(rule=>selected.has(String(rule.id))),overwrite,preserve);
+      count=result.count;await settings.put(result.rules,'txtTocRules');
     }else if(incoming.type==='theme'){
       const result=mergeThemeImport(await settings.get('themeConfigs')??defaultThemes,incoming.items.filter(theme=>selected.has(theme.themeName)),overwrite);
       count=result.count;await settings.put(result.themes,'themeConfigs');

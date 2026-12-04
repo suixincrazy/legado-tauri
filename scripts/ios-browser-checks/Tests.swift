@@ -49,6 +49,7 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   func testRssSessionRequestCancellation() throws { try checkRuntime("rss-session-cancel") }
   func testRssImageRulesAndResolvedAddresses() throws { try checkRuntime("rss-presentation") }
   func testRssRichContentUsesSafeResolvedMarkup() throws { try checkRuntime("rss-rich-content") }
+  func testSubscriptionTxtRulesAndPersistence() throws { try checkRuntime("subscription-txt") }
   func testSubscriptionThemeWithoutActivation() throws { try checkRuntime("subscription-theme") }
   func testSubscriptionDictionaryAndPersistence() throws { try checkRuntime("subscription-dictionary") }
   func testSubscriptionDetectionAndAtomicImport() throws { try checkRuntime("subscription-detection") }
