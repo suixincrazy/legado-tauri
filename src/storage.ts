@@ -19,6 +19,7 @@ import { parseReplaceRules } from './replacement-engine';
 import { parseThemes,dayTheme,nightTheme,defaultCover,defaultThemes,mergeThemeImport } from './theme-model';
 import { mergeDictRules, parseDictRules, type DictRule } from './dictionary';
 import { parseHighlightRules } from './highlight-engine';
+import {HTTP_TTS_KEY,parseHttpTtsRules,mergeHttpTtsImport,type HttpTtsRule} from './http-tts-rules';
 import { parseTxtRules,defaultTxtRules,mergeTxtRuleImport } from './txt-rules-engine';
 import {strFromU8,unzipSync} from 'fflate';
 import {copyBackupData} from './backup-json';
@@ -441,6 +442,11 @@ export async function sourceSubscriptions():Promise<SourceSubscription[]> {
 export async function saveSourceSubscriptions(entries:SourceSubscription[]) {
   const tx=(await db).transaction('settings','readwrite');tx.store.put(entries,'sourceSubscriptions');tx.store.put(1,'sourceSubscriptionsVersion');await tx.done;
 }
+export async function removeHttpTtsRule(id:number){
+  const tx=(await db).transaction('settings','readwrite');
+  const rules:HttpTtsRule[]=await tx.store.get(HTTP_TTS_KEY)??[],next=rules.filter(row=>row.id!==id);
+  await tx.store.put(next,HTTP_TTS_KEY);await tx.done;return next;
+}
 export async function importSubscribedRules(incoming:RuleSubscriptionImport,selected:Set<string>,key:string,preserve:boolean,baseline?:SourceSubscription,overwrite=true) {
   const tx=(await db).transaction(['settings','feeds','sources'],'readwrite'),settings=tx.objectStore('settings');
   try{
@@ -458,6 +464,9 @@ export async function importSubscribedRules(incoming:RuleSubscriptionImport,sele
     }else if(incoming.type===1){
       const feeds=tx.objectStore('feeds');
       for(const source of incoming.items)if(selected.has(source.sourceUrl)){await feeds.put(rssFeed(source,await feeds.get(source.sourceUrl),preserve),source.sourceUrl);count++;}
+    }else if(incoming.type==='tts'){
+      const result=mergeHttpTtsImport(await settings.get(HTTP_TTS_KEY)??[],incoming.items.filter(rule=>selected.has(String(rule.id))),overwrite);
+      count=result.count;await settings.put(result.rules,HTTP_TTS_KEY);
     }else if(incoming.type==='txt'){
       const result=mergeTxtRuleImport(await settings.get('txtTocRules')??defaultTxtRules,incoming.items.filter(rule=>selected.has(String(rule.id))),overwrite,preserve);
       count=result.count;await settings.put(result.rules,'txtTocRules');
@@ -580,6 +589,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   if (preferences.themeConfigs) preferences.themeConfigs=parseThemes(JSON.stringify(preferences.themeConfigs));
   if (preferences.highlightRules) preferences.highlightRules = parseHighlightRules(JSON.stringify(preferences.highlightRules));
   if (preferences.dictRules) preferences.dictRules = parseDictRules(JSON.stringify(preferences.dictRules));
+  if (preferences[HTTP_TTS_KEY]!==undefined){if(!Array.isArray(preferences[HTTP_TTS_KEY]))throw new Error('备份 HTTP 朗读规则列表损坏');preferences[HTTP_TTS_KEY]=parseHttpTtsRules(JSON.stringify(preferences[HTTP_TTS_KEY]));}
   if (preferences.txtTocRules) preferences.txtTocRules = parseTxtRules(JSON.stringify(preferences.txtTocRules));
   if (preferences.bookGroups && (!Array.isArray(preferences.bookGroups) || preferences.bookGroups.some((g: any) => !g || typeof g.id !== 'string' || typeof g.name !== 'string'||g.onlyUpdateRead!==undefined&&typeof g.onlyUpdateRead!=='boolean'||g.bookSort!==undefined&&(!Number.isInteger(g.bookSort)||g.bookSort<-1||g.bookSort>5)))) throw new Error('备份书籍分组损坏');
   for(const group of preferences.bookGroups||[])validateGroupCover(group.cover);

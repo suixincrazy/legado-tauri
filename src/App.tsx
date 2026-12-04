@@ -35,6 +35,7 @@ import { ReadAloudButton } from './ReadAloudButton';
 import { ReaderMenuConfig } from './ReaderMenuConfig';
 import { normalizeReaderMenu, type ReaderMenuConfig as MenuConfig, type ReaderMenuKey } from './reader-menu';
 import { processReaderContent } from './reader-content';
+import {HttpTtsManager} from './HttpTtsManager';
 import { TxtTocManager } from './TxtTocManager';
 import { DictionaryDialog, DictionaryManager } from './DictManager';
 import { ReaderSelection } from './ReaderSelection';
@@ -79,7 +80,7 @@ import {newerBookProgress,applyBookProgress,uploadBookProgress,uploadLocalBook,d
 import {bookUsesReplace,type ReplaceRule} from './replacement';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
-type Panel = 'localZip' | 'filenameRule' | 'localFolder' | 'remoteBooks' | 'rssSources' | 'rssFavorites' | 'sources' | 'search' | 'settings' | 'main' | 'stats' | 'about' | 'theme' | 'welcome' | 'layout' | 'backup' | 'bookmarks' | 'replace' | 'groups' | 'library' | 'txtRules' | 'dictRules' | null;
+type Panel = 'localZip' | 'filenameRule' | 'localFolder' | 'remoteBooks' | 'rssSources' | 'rssFavorites' | 'sources' | 'search' | 'settings' | 'main' | 'stats' | 'about' | 'theme' | 'welcome' | 'layout' | 'backup' | 'bookmarks' | 'replace' | 'groups' | 'library' | 'httpTts' | 'txtRules' | 'dictRules' | null;
 const icons = { 书架: 'books', 发现: 'explore', 订阅: 'rss_feed', 我的: 'person' };
 function Empty({ icon, title, text, children }: { icon: ReactNode; title: string; text: string; children?: ReactNode }) {
   return <div className="empty"><div className="empty-icon">{icon}</div><h2>{title}</h2><p>{text}</p>{children}</div>;
@@ -342,6 +343,7 @@ export default function App() {
         <button className="setting-row" onClick={() => setPanel('txtRules')}><LegadoIcon name="ic_cfg_source" /><span>TXT目录规则<small>配置TXT目录规则</small></span></button>
         <button className="setting-row" onClick={() => setPanel('replace')}><LegadoIcon name="ic_cfg_replace" /><span>净化替换<small>替换正文和标题内容</small></span></button>
         <button className="setting-row" onClick={() => setPanel('dictRules')}><LegadoIcon name="ic_translate"/><span>词典规则<small>配置词典规则</small></span></button>
+        <button className="setting-row" onClick={()=>setPanel('httpTts')}><LegadoIcon name="ic_volume_up"/><span>HTTP朗读规则<small>查看与管理订阅定义</small></span></button>
         <label className="setting-row"><LegadoIcon name="ic_cfg_theme"/><span>主题模式</span><select aria-label="主题模式" value={prefs.themeMode||(prefs.dark?'night':'day')} onChange={e=>{const mode=e.target.value as Settings['themeMode'];savePrefs({...prefs,themeMode:mode,dark:mode==='night'||(mode==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)});}}><option value="system">跟随系统</option><option value="day">白天</option><option value="night">夜间</option><option value="eink">墨水屏</option></select></label>
         <h3 className="preference-category">设置</h3>
         <button className="setting-row" onClick={() => setPanel('backup')}><LegadoIcon name="ic_cfg_backup" /><span>备份与恢复<small>备份和恢复本地书库</small></span></button>
@@ -361,6 +363,7 @@ export default function App() {
     {panel === 'library' && <Modal title="书架管理" close={closePanel}><LibraryManager books={books} groups={assignableGroups} save={saveBook} remove={async ids => { await storage.removeBooks(ids); await refresh(); }} /></Modal>}
     {panel === 'replace' && <Modal title="净化替换" close={closePanel}><ReplaceManager notify={notify} /></Modal>}
     {panel === 'txtRules' && <Modal title="TXT目录规则" close={closePanel} toolbarId="txt-rule-toolbar"><TxtTocManager notify={notify}/></Modal>}
+    {panel === 'httpTts' && <HttpTtsManager close={closePanel} notify={notify}/>}
     {panel === 'dictRules' && <DictionaryManager close={closePanel} notify={notify}/>}
     {panel === 'theme' && <Modal title="主题设置" close={closePanel}><ThemeSettings prefs={prefs} save={savePrefs} welcome={()=>setPanel('welcome')} notify={notify}/></Modal>}
     {panel === 'welcome' && <Modal title="启动界面样式" close={() => setPanel('theme')}><WelcomeSettings prefs={prefs} save={savePrefs} notify={notify} /></Modal>}

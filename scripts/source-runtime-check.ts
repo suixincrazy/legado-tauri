@@ -7,6 +7,7 @@ import {parseRuleSubscriptionImport} from '../src/rule-subscription-import';
 import {importSubscribedRules,saveSourceSubscriptions,sourceSubscriptions,backupData,all,put,preference,restoreData} from '../src/storage';
 import {subscriptionKey} from '../src/source-subscriptions';
 import {dayTheme,defaultThemes} from '../src/theme-model';
+import {HTTP_TTS_KEY,preselectHttpTtsRule} from '../src/http-tts-rules';
 import {defaultTxtRules} from '../src/txt-rules-engine';
 
 function equal(actual:unknown,expected:unknown){
@@ -25,6 +26,7 @@ async function runSourceRuntimeCheck(scenario:string){
     }
     return {scenario,passed:true};
   }
+  if(scenario==='subscription-tts')return runSubscriptionTtsCheck();
   if(scenario==='subscription-txt')return runSubscriptionTxtCheck();
   if(scenario==='subscription-theme')return runSubscriptionThemeCheck();
   if(scenario==='subscription-dictionary')return runSubscriptionDictionaryCheck();
@@ -65,6 +67,24 @@ async function runSourceRuntimeCheck(scenario:string){
     }else throw new Error('Unknown runtime check');
     return {scenario,passed:true};
   }finally{await vm.close();}
+}
+
+async function runSubscriptionTtsCheck(){
+  const entry={id:'9223372036854775807',url:'https://example.com/tts',type:3,extra:{kept:true}};
+  const old={id:95001,name:'Public TTS',url:'https://example.com/old',lastUpdateTime:1,local:{kept:true}},incoming={id:95001,name:'Public TTS',url:'https://example.com/speak?text={{speakText}}',lastUpdateTime:2,remote:{kept:true}},fresh={...incoming,id:95002,name:'New TTS'};
+  await saveSourceSubscriptions([entry]);await put('settings',HTTP_TTS_KEY,[old]);
+  await put('settings','speechSettings',{engine:'system-public',rate:1.5,followSystem:false});
+  const original=await backupData(),data=parseRuleSubscriptionImport(JSON.stringify([incoming,fresh]),3);equal(data.type,'tts');
+  equal(preselectHttpTtsRule(old,incoming),true);equal(preselectHttpTtsRule(incoming,{...incoming,url:'https://example.com/different'}),false);
+  await importSubscribedRules(data,new Set(['95001','95002']),subscriptionKey(entry),true,entry);
+  equal(await preference(HTTP_TTS_KEY,[]),[{...old,...incoming},fresh]);equal((await backupData()).settings,original.settings);equal(await preference('speechSettings',{}),original.managerPreferences.speechSettings);
+  equal((await sourceSubscriptions())[0].type,3);equal((await sourceSubscriptions())[0].count,2);equal((await sourceSubscriptions())[0].id,entry.id);
+  const backup=await backupData(),before={...backup,created:''};await put('settings',HTTP_TTS_KEY,[]);await saveSourceSubscriptions([]);await restoreData(backup);equal({...await backupData(),created:''},before);
+  let skipped=false;try{await importSubscribedRules(data,new Set(['95001']),subscriptionKey(entry),true,entry,false);}catch{skipped=true;}
+  equal(skipped,true);equal({...await backupData(),created:''},before);
+  let rejected=false;try{parseRuleSubscriptionImport('{"id":9223372036854775807,"name":"TTS","url":"https://example.com/speak"}',3);}catch{rejected=true;}
+  equal(rejected,true);equal({...await backupData(),created:''},before);
+  return {scenario:'subscription-tts',passed:true};
 }
 
 async function runSubscriptionTxtCheck(){

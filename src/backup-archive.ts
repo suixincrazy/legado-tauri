@@ -20,7 +20,7 @@ export const bytesToBase64=(bytes:Uint8Array)=>{let value='';for(let i=0;i<bytes
 export const base64ToBytes=(value:string)=>{const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes;};
 const compress=(files:Record<string,Uint8Array>)=>new Promise<Uint8Array>((resolve,reject)=>zip(files,{level:6,consume:true},(error,data)=>error?reject(error):resolve(data)));
 const decompress=(bytes:Uint8Array)=>new Promise<Record<string,Uint8Array>>((resolve,reject)=>{let total=0;unzip(bytes,{filter:file=>{total+=file.originalSize;if(total>1024*1024*1024)throw new Error('解压后的备份超过 1 GB');return true;}},(error,data)=>error?reject(new Error('备份 ZIP 损坏或无法解压')):resolve(data));});
-const ruleKeys=['replaceRules','txtTocRules','dictRules','speechSettings'];
+const ruleKeys=['replaceRules','txtTocRules','dictRules','speechSettings','httpTtsRules'];
 const sourceKeys=['sourceManager','sourceSubscriptions','sourceSubscriptionsVersion'];
 function legacyCategory(name:string):keyof BackupContent {
   if(/^(covers|readRecordCovers)\//i.test(name))return 'covers';if(/^bg\//i.test(name))return 'backgrounds';
