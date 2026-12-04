@@ -2,6 +2,10 @@
 
 ## 最新迁移与全域复核
 
+构建 26120405 对照固定官方 RssArticlesFragment、五个文章适配器及其布局、RssSource，以及 MD3 RssArticlesCompose/SortViewModel，增加每源五种文章布局、公开图片规则与标准 RSS/Atom 图片解析。官方 articleStyle 为 0–4，固定 MD3 映射为 0–3；新版独立保存 0–4，缺省引用合法已有值，主页和搜索共用。保留摘要及新版文章快照，不声明旧适配器尺寸或整页视觉等价。
+
+公开图片懒加载使用无来源认证头/Cookie的独立请求，取消释放临时图片，单张有界且不持久缓存；收藏/历史和自身 ZIP 保留地址。需认证或解密的图片、HTML/JS 注入与媒体阅读器单列。固定 RSS 未发现 readStyle 字段；enableReadRecord 在实体存在，但未发现 RSS 消费路径，因此没有新增推测的阅读开关。21 项新增回归、1582 项前端/JVM、3 项 Rust、15 项 iPad 模拟器、Linux WebKit 18 和 ARMv7 五份系统 ZIP/恢复重启通过。Compose 只追加布局、图片及编辑子范围。[验收与平台边界](VALIDATION.md#rss-文章布局与图片规则)。
+
 构建 26120404 对照固定官方 RssSource、SourceLoginActivity/ViewModel、Rss 和 MD3 SourceLoginSheets，增加 RSS 主动登录、独立会话、Cookie 开关、清除及响应检查。打开和保存零执行，动态界面显式加载；成功才提交会话，按源标识和地址隔离，并保护取消、源变更及并发结果。列表/正文 HTTP 错误也可由登录检查处理，远程库保持无认证请求。
 
 新版登录头参与订阅请求，URL 显式头优先；这与固定上游 RSS AnalyzeUrl 的 hasLoginHeader=false 路径存在明确取舍。Cookie 由本源可备份状态管理，原生重定向逐跳处理；原生网页登录仍使用共享网站存储。新版页面和操作按钮不代表 MD3 底部表单布局、所有回调/日志及完整 VM 语义等价。21 项新增回归、1561 项前端/JVM、3 项 Rust、14 项 iPad 模拟器和 Linux WebKit 18 通过；ARMv7 登录、取消、清除及七份系统 ZIP 已验。[验收与平台边界](VALIDATION.md#rss-登录与会话)。

@@ -892,12 +892,12 @@ md3,app/src/main/java/io/legado/app/ui/replace/edit/ReplaceEditScreen.kt,473,Qui
 md3,app/src/main/java/io/legado/app/ui/replace/ReplaceRuleScreen.kt,74,ReplaceRuleRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/replace/ReplaceRuleScreen.kt,106,ReplaceRuleScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/replace/ReplaceRuleScreen.kt,512,ReplaceRuleItemMenu,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/rss/article/RssArticlesCompose.kt,91,RssArticlesPage,自定义列表标题/日期/摘要/链接与有界下一页已通过浏览器及ARMv7验收（26120308）；自动加载/布局切换等其余范围未逐页验收；分类地址加载及切换取消/稳定文章身份已通过浏览器与ARMv7验收（26120310）；动态表达式/地址脚本和PAGE分页；空/重复/无进展停止及同页重试已通过浏览器与ARMv7验收（26120311）；远程搜索关键词绑定分页和同查询重试/取消已通过浏览器与ARMv7验收（26120312）；源请求头/GET与POST选项/同地址POST分页及重试取消已通过浏览器与ARMv7验收（26120313）；RSS隔离会话与登录检查已验（26120404）
+md3,app/src/main/java/io/legado/app/ui/rss/article/RssArticlesCompose.kt,91,RssArticlesPage,自定义列表标题/日期/摘要/链接与有界下一页已通过浏览器及ARMv7验收（26120308）；自动加载及其余范围未逐页验收；分类地址加载及切换取消/稳定文章身份已通过浏览器与ARMv7验收（26120310）；动态表达式/地址脚本和PAGE分页；空/重复/无进展停止及同页重试已通过浏览器与ARMv7验收（26120311）；远程搜索关键词绑定分页和同查询重试/取消已通过浏览器与ARMv7验收（26120312）；源请求头/GET与POST选项/同地址POST分页及重试取消已通过浏览器与ARMv7验收（26120313）；RSS隔离会话与登录检查已验（26120404）；26120405独立保存五布局并用于主页/搜索已通过WebKit与ARMv7子范围验收；横竖屏经WebKit验证；整页视觉等价未验
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssArticlesCompose.kt,289,TrackRssScrollPosition,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssArticlesCompose.kt,301,LoadMoreDetector,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssArticlesCompose.kt,319,GridLoadMoreDetector,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssArticlesCompose.kt,337,StaggeredLoadMoreDetector,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/rss/article/RssArticlesCompose.kt,356,RssArticleItem,自定义文章标题/日期/摘要/原文入口与收藏快照已通过浏览器及ARMv7验收（26120308）；图片/媒体等其余范围未逐页验收
+md3,app/src/main/java/io/legado/app/ui/rss/article/RssArticlesCompose.kt,356,RssArticleItem,自定义文章标题/日期/摘要/原文入口与收藏快照已通过浏览器及ARMv7验收（26120308）；需认证图片/媒体等其余范围未逐页验收；26120405公开图片规则/标准图片、懒加载、失败占位、实际取消及地址快照已通过WebKit与ARMv7子范围验收；图片认证/媒体和整页视觉未验
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssArticlesCompose.kt,526,RssArticleImage,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssSortRouteScreen.kt,30,RssSortRouteScreen,静态/沙箱脚本分类入口和源身份保持已通过浏览器与ARMv7验收（26120310）；媒体跳转及其余分支未逐页验收；按searchUrl进入独立搜索结果与返回保留浏览分类已通过浏览器与ARMv7验收（26120312）
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssSortScreen.kt,79,RssSortScreen,分类选择/错误重试与切换取消已通过浏览器与ARMv7验收（26120310）；分类刷新经浏览器验收；布局/其余菜单未逐页验收；分类动态地址；列表停止/切分类及地址脚本换源取消已通过浏览器与ARMv7验收（26120311）；页选项和生成分类组合经浏览器验收
@@ -912,7 +912,7 @@ md3,app/src/main/java/io/legado/app/ui/rss/read/VisibleWebView.kt,131,VisibleWeb
 md3,app/src/main/java/io/legado/app/ui/rss/source/debug/RssSourceDebugRoute.kt,12,RssSourceDebugRoute,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/debug/RssSourceDebugScreen.kt,44,RssSourceDebugScreen,26120403有序脚本库及失败/取消子范围已验；26120402主动分类/列表/搜索/正文调试及日志/取消/临时状态子范围已验；原版整页视觉和剩余调试工具未验
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditRoute.kt,17,RssSourceEditRoute,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,52,RssSourceEditScreen,26120403脚本库字段编辑/有界校验/保存不联网子范围已验；26120314新建及四栏目字段编辑/校验/取消/地址确认/保存与快照保护子范围已验；原版卡片编辑面板和整页视觉等价未验
+md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,52,RssSourceEditScreen,26120403脚本库字段编辑/有界校验/保存不联网子范围已验；26120314新建及四栏目字段编辑/校验/取消/地址确认/保存与快照保护子范围已验；原版卡片编辑面板和整页视觉等价未验；26120405布局选择/取消/保存与图片规则字段子范围已验
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,104,RssEditOptions,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/edit/RssSourceEditScreen.kt,208,RssEditMenu,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/source/manage/RssSourceScreen.kt,59,RssSourceRouteScreen,未逐页验收
