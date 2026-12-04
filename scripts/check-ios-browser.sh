@@ -8,9 +8,10 @@ for family in iPhone iPad; do
   echo "Testing $family on iOS 18: $simulator"
   xcrun simctl bootstatus "$simulator" -b
   log="$RUNNER_TEMP/source-browser-$family-tests.log"
-  if ! xcodebuild test -project scripts/ios-browser-checks/SourceBrowserChecks.xcodeproj -scheme SourceBrowserChecks -destination "platform=iOS Simulator,id=$simulator" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > "$log" 2>&1; then
+  if ! xcodebuild test -project scripts/ios-browser-checks/SourceBrowserChecks.xcodeproj -scheme SourceBrowserChecks -destination "platform=iOS Simulator,id=$simulator" -destination-timeout 120 -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > "$log" 2>&1; then
     cat "$log"
     exit 1
   fi
   tail -35 "$log"
+  xcrun simctl shutdown "$simulator"
 done
