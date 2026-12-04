@@ -1,9 +1,10 @@
 import {htmlText} from './import';
+import {rssImageUrl} from './rss-presentation';
 
-export type FeedArticle={sourceUrl:string;sourceName:string;url:string;title:string;content:string;pubDate?:string;body?:string};
+export type FeedArticle={sourceUrl:string;sourceName:string;url:string;title:string;content:string;pubDate?:string;body?:string;image?:string};
 export type RssFavorite=FeedArticle&{group:string;savedAt:number};
 export const defaultFavoriteGroup='默认分组';
-export function articleSnapshot({sourceUrl,sourceName,url,title,content,pubDate,body}:FeedArticle):FeedArticle{return {sourceUrl,sourceName,url,title,content,...pubDate?{pubDate}:{},...body!==undefined?{body}:{}};}
+export function articleSnapshot({sourceUrl,sourceName,url,title,content,pubDate,body,image}:FeedArticle):FeedArticle{return {sourceUrl,sourceName,url,title,content,...pubDate?{pubDate}:{},...body!==undefined?{body}:{},...image?{image}:{}};}
 export function articleKey(article:Pick<FeedArticle,'sourceUrl'|'url'>):[string,string] {return [article.sourceUrl,article.url];}
 export function sameArticle(a:FeedArticle,b:FeedArticle){return a.sourceUrl===b.sourceUrl&&a.url===b.url;}
 export function httpUrl(value:string,base?:string){
@@ -26,11 +27,13 @@ export function parseFeedArticles(xml:string,sourceUrl:string,responseUrl:string
     const link=links.find(child=>!child.getAttribute('rel')||child.getAttribute('rel')==='alternate');
     const guid=el.querySelector('guid'),permalink=guid?.getAttribute('isPermaLink')?.toLowerCase()!=='false'?guid?.textContent:'';
     const url=(link&&httpUrl(link.getAttribute('href')||link.textContent||'',linkBase(link,responseUrl)))||httpUrl(permalink||'')||httpUrl(el.querySelector('id')?.textContent||'');
-    return {sourceUrl,sourceName,url,title:el.querySelector('title')?.textContent?.trim()||'无标题',content:htmlText(el.getElementsByTagNameNS('*','encoded')[0]?.textContent||el.querySelector('content,description,summary')?.textContent||'')};
+    const media=Array.from(el.getElementsByTagNameNS('*','thumbnail')).find(node=>node.getAttribute('url'))||Array.from(el.getElementsByTagNameNS('*','content')).find(node=>node.getAttribute('url')&&(/^(image\/)/i.test(node.getAttribute('type')||'')||node.getAttribute('medium')==='image'))||Array.from(el.children).find(node=>(node.localName==='enclosure'||node.localName==='link'&&node.getAttribute('rel')==='enclosure')&&/^image\//i.test(node.getAttribute('type')||''));
+    const image=media?rssImageUrl(media.getAttribute('url')||media.getAttribute('href')||'',linkBase(media,responseUrl)):'';
+    return {sourceUrl,sourceName,url,title:el.querySelector('title')?.textContent?.trim()||'无标题',content:htmlText(el.getElementsByTagNameNS('*','encoded')[0]?.textContent||el.querySelector('content,description,summary')?.textContent||''),...image?{image}:{}};
   });
   return {sourceName,articles};
 }
-export function validArticle(row:any){return !!row&&['sourceUrl','sourceName','title'].every(k=>typeof row[k]==='string'&&row[k].trim())&&typeof row.url==='string'&&!!httpUrl(row.url)&&typeof row.content==='string'&&(row.pubDate===undefined||typeof row.pubDate==='string')&&(row.body===undefined||typeof row.body==='string');}
+export function validArticle(row:any){return !!row&&['sourceUrl','sourceName','title'].every(k=>typeof row[k]==='string'&&row[k].trim())&&typeof row.url==='string'&&!!httpUrl(row.url)&&typeof row.content==='string'&&(row.pubDate===undefined||typeof row.pubDate==='string')&&(row.body===undefined||typeof row.body==='string')&&(row.image===undefined||typeof row.image==='string'&&!!rssImageUrl(row.image));}
 export function validateFavorites(value:unknown):asserts value is RssFavorite[] {
   if(!Array.isArray(value))throw new Error('备份文章收藏损坏');
   const seen=new Set<string>();

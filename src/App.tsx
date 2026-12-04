@@ -16,6 +16,7 @@ import {RssArticleViews} from './RssFavorites';
 import {RssHistory} from './RssHistory';
 import {RssSourceManager,RssSourceList} from './RssSourceManager';
 import {RssRemoteSearch} from './RssRemoteSearch';
+import {RssArticleList} from './RssArticleList';
 import {feedGroups,visibleFeeds} from './rss-management';
 import type {HistorySource} from './rss-history';
 import {importLocalBook,restoreLocalBook} from './local-books';
@@ -333,7 +334,7 @@ export default function App() {
         {!feedLoading&&feedRetry&&<div className="favorite-controls"><button className="outlined" onClick={()=>void loadFeed(feedRetry.url,feedRetry.add,feedRetry.next,feedRetry.category)}>重新加载{feedRetry.next?'下一页':''}</button></div>}
         {feedCategories&&<div className="rss-category-controls"><label>文章分类<select aria-label="文章分类" value={feedCategories.selected} onChange={e=>void loadFeed(feedCategories.sourceUrl,false,false,e.target.value)}>{feedCategories.items.map((row,index)=><option key={row.url} value={row.url}>{row.name}{feedCategories.items.filter(v=>v.name===row.name).length>1?`（${index+1}）`:''}</option>)}</select></label><button className="outlined" onClick={()=>void loadFeed(feedCategories.sourceUrl)}>刷新分类</button></div>}
         {loadedVisible&&loadedFeed&&<div className="favorite-controls"><strong>{loadedFeed.sourceName}</strong><span>{feedArticles.length} 篇文章</span><button onClick={()=>showHistory(loadedFeed)}>本来源历史</button></div>}
-        {loadedVisible&&feedArticles.map((article, index) => <button className="article-row" key={index} onClick={() => openArticle(article)}><h3>{article.title}</h3>{article.pubDate&&<small className="subtle">{article.pubDate}</small>}<p>{article.content.slice(0,140)||'暂无摘要，可查看原文'}</p></button>)}
+        {loadedVisible&&<RssArticleList articles={feedArticles} feed={feeds.find(feed=>feed.url===loadedFeed?.sourceUrl)} open={openArticle}/>}
         {loadedVisible&&loadedFeed&&feedNext&&!feedRetry&&<div className="favorite-controls"><button className="outlined" disabled={feedLoading} onClick={()=>void loadFeed(loadedFeed.sourceUrl,false,true)}>加载下一页</button></div>}
       </div>}
       {tab === '我的' && <div className="my-page preference-list">

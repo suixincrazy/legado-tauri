@@ -61,7 +61,7 @@ it('accepts content-only configuration on standard RSS but still rejects unrelat
   const standard={...feed,legacy:{sourceUrl:feed.url,ruleContent:'main@html'}};
   expect(rssSourceSupport(standard)).toBe('');expect((await loadRssPage(standard)).articles[0].content).toBe('Summary');
   expect(fetchText).toHaveBeenCalledTimes(1);
-  for(const extra of [{nextContentUrl:42},{ruleContent:42},{header:4},{loginUrl:42},{injectJs:'x'},{ruleImage:'img@src'}])expect(rssSourceSupport({...feed,legacy:{...feed.legacy!,...extra}})).not.toBe('');
+  for(const extra of [{nextContentUrl:42},{ruleContent:42},{header:4},{loginUrl:42},{injectJs:'x'},{coverDecodeJs:'result'}])expect(rssSourceSupport({...feed,legacy:{...feed.legacy!,...extra}})).not.toBe('');
   expect(rssSourceSupport({...feed,legacy:{sourceUrl:feed.url,nextContentUrl:'a@href'}})).toContain('正文规则');
   await expect(loadRssContent(feed,{...article,sourceUrl:'https://other.test'})).rejects.toThrow('不一致');
 });

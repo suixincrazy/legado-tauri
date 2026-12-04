@@ -1,12 +1,14 @@
 import {SourceRuntime} from '../src/source-runtime';
 import {initializeRssRuntime,rssRuntimeSource} from '../src/rss-request';
 import {createRssSession} from '../src/rss-session';
+import {rssImageUrl} from '../src/rss-presentation';
 
 function equal(actual:unknown,expected:unknown){
   if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario==='rss-presentation')return runRssPresentationCheck();
   if(scenario.startsWith('rss-session'))return runRssSessionCheck(scenario);
   if(scenario.startsWith('rss-library'))return runRssLibraryCheck(scenario);
   const controller=new AbortController(),requests:string[]=[],events:string[]=[];
@@ -40,6 +42,18 @@ async function runSourceRuntimeCheck(scenario:string){
       equal(events,[]);
     }else throw new Error('Unknown runtime check');
     return {scenario,passed:true};
+  }finally{await vm.close();}
+}
+
+async function runRssPresentationCheck(){
+  const feed={id:'public-images',url:'https://example.com/list/',name:'Public images'};
+  const vm=new SourceRuntime(rssRuntimeSource(feed),{baseUrl:feed.url,ephemeral:{state:{}}},async request=>({url:request.url,body:'',status:200}));
+  try{
+    await initializeRssRuntime(vm,undefined);await vm.setPage(feed.url,'<article><img src="../image.png"></article>');
+    equal(rssImageUrl(String(await vm.rule('<article><img src="../image.png"></article>','img@src')),feed.url),'https://example.com/image.png');
+    equal(rssImageUrl(String(await vm.rule({image:'/public.png'},'@js:result.image')),feed.url),'https://example.com/public.png');
+    equal(rssImageUrl('data:image/svg+xml,bad'),'');equal(rssImageUrl('https://user:pass@example.com/a'),'');
+    return {scenario:'rss-presentation',passed:true};
   }finally{await vm.close();}
 }
 

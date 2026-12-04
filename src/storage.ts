@@ -8,6 +8,7 @@ import {validateRssHistory} from './rss-history';
 import {inFeedScope,sortFeeds,type FeedScope,type FeedBatchAction} from './rss-management';
 import {validateFeedDocument} from './rss-transfer';
 import {rssEditorChanges,rssEditorAddress,validateRssEditorRules,type RssSourceDraft} from './rss-source-editor';
+import {validRssArticleStyle} from './rss-presentation';
 import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type FeedArticle,type RssFavorite} from './rss-favorites';
 import {sortBooks,shelfSortDirection} from './bookshelf-model';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
@@ -129,7 +130,7 @@ export async function saveFeedSource(original:Feed|null,draft:RssSourceDraft,add
       for(const key of Object.keys(native) as (keyof typeof native)[])if(!equal(current[key],original[key])&&!equal(current[key],native[key]))throw new Error('订阅源已在其他位置修改，请重新打开编辑');
       for(const key of Object.keys(rules) as (keyof typeof rules)[])if(!equal(current.legacy?.[key],original.legacy?.[key])&&!equal(current.legacy?.[key],rules[key]===''?undefined:rules[key]))throw new Error('订阅规则已在其他位置修改，请重新打开编辑');
     }
-    const next:Feed=current?{...current,...native}:{id:native.url!,url:native.url!,name:native.name!,groups:native.groups,enabled:native.enabled};
+    const next:Feed=current?{...current,...native}:{id:native.url!,url:native.url!,name:native.name!,groups:native.groups,enabled:native.enabled,...native.articleStyle!==undefined?{articleStyle:native.articleStyle}:{}};
     if(!original||next.url!==current!.url){
       const identity=(url:string)=>{try{return rssEditorAddress(url.trim());}catch{return url.trim();}};
       if((await tx.store.getAll() as Feed[]).some(feed=>feed.id!==current?.id&&(feed.id===next.id||identity(feed.url)===identity(next.url))))throw new Error('此地址已存在订阅源，请编辑已有源');
@@ -515,6 +516,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
     if(!feed||typeof feed.id!=='string'||typeof feed.url!=='string'||feed.name!==undefined&&typeof feed.name!=='string'||feed.enabled!==undefined&&typeof feed.enabled!=='boolean')throw new Error('备份订阅损坏');
     if(feed.groups!==undefined&&(!Array.isArray(feed.groups)||feed.groups.some((g:unknown)=>typeof g!=='string'||!g.trim()||g.trim()!==g||/[\r\n]/.test(g))||new Set(feed.groups).size!==feed.groups.length))throw new Error('备份订阅分组损坏');
     if(feed.order!==undefined&&(!Number.isSafeInteger(feed.order)||feed.order<0))throw new Error('备份订阅顺序损坏');
+    if(feed.articleStyle!==undefined&&!validRssArticleStyle(feed.articleStyle))throw new Error('备份文章布局损坏');
   }
   if(data.rssFavorites!==undefined)validateFavorites(data.rssFavorites);
   if(data.rssHistory!==undefined)validateRssHistory(data.rssHistory);

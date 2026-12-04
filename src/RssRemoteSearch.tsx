@@ -5,6 +5,7 @@ import {hasRssSearch,rssSearchQuery,RSS_SEARCH_LIMIT} from './rss-remote-search'
 import {loadRssPage,mergeRssArticles,RSS_ARTICLE_LIMIT,type RssListCursor} from './rss-rule-list';
 import {sameArticle,type FeedArticle} from './rss-favorites';
 import {visibleFeeds} from './rss-management';
+import {RssArticleList} from './RssArticleList';
 import './rss-favorites.css';
 
 export function RssRemoteSearch({feeds,initialSourceUrl,close,open,paused,bodyUpdate}:{feeds:Feed[];initialSourceUrl:string;close:()=>void;open:(article:FeedArticle)=>void;paused:boolean;bodyUpdate:FeedArticle|null}){
@@ -42,7 +43,7 @@ export function RssRemoteSearch({feeds,initialSourceUrl,close,open,paused,bodyUp
     {loading&&<div className="favorite-controls"><span role="status">正在搜索文章</span><button className="outlined" onClick={()=>{stop();setNotice('搜索已停止');}}>停止搜索</button></div>}
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     {!loading&&retry&&<button className="outlined" onClick={()=>void search(retry.key,retry.cursor)}>重试{retry.cursor?'下一页':'搜索'}</button>}
-    {articles.map((article,index)=><button className="article-row" key={index} onClick={()=>{stop();open(article);}}><h3>{article.title}</h3>{article.pubDate&&<small className="subtle">{article.pubDate}</small>}<p>{article.content.slice(0,140)||'暂无摘要，可查看原文'}</p></button>)}
+    <RssArticleList articles={articles} feed={sources.find(feed=>feed.url===sourceUrl)} open={article=>{stop();open(article);}}/>
     {next&&!retry&&<button className="outlined" disabled={loading} onClick={()=>void search(query!,next)}>加载搜索下一页</button>}
   </Modal>;
 }

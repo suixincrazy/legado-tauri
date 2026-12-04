@@ -8,6 +8,7 @@ import {initializeRssRuntime,rssRuntimeSource,fetchRssText,rssTrace,type RssExec
 import type {SourceRuntime} from './source-runtime';
 import {rssSearchQuery,rssSearchTemplate} from './rss-remote-search';
 import {createRssSession} from './rss-session';
+import {rssImageUrl} from './rss-presentation';
 
 export const RSS_PAGE_LIMIT=20,RSS_ARTICLE_LIMIT=1000;
 export type RssListCursor={url:string;page:number;visited:string[];requestKeys?:string[];baseUrl?:string;template?:string;articleKeys?:string[];search?:{sourceUrl:string;key:string;template:string}};
@@ -56,7 +57,8 @@ export async function loadRssPage(feed:Feed,cursor:RssListCursor|null=null,signa
         const articleUrl=httpUrl(link,responseUrl);if(!title||!articleUrl)continue;
         const content=rules.ruleDescription?htmlText(String(await engine.rule(node,String(rules.ruleDescription))||'')):'';
         const pubDate=rules.rulePubDate?htmlText(String(await engine.rule(node,String(rules.rulePubDate))||'')):'';
-        articles.push({sourceUrl:feed.url,sourceName,url:articleUrl,title,content,...pubDate?{pubDate}:{}});
+        const image=rules.ruleImage?rssImageUrl(String(await engine.rule(node,String(rules.ruleImage))||''),responseUrl):'';
+        articles.push({sourceUrl:feed.url,sourceName,url:articleUrl,title,content,...pubDate?{pubDate}:{},...image?{image}:{}});
       }
       if(reverse)articles.reverse();
     }

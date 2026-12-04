@@ -1,5 +1,6 @@
 import type {Feed} from './model';
 import type {SharedFile} from './sharing';
+import {validRssArticleStyle} from './rss-presentation';
 
 export function validateFeedDocument(value:unknown):Feed[]{
   const data=value as {format?:unknown;version?:unknown;feeds?:unknown};
@@ -10,6 +11,7 @@ export function validateFeedDocument(value:unknown):Feed[]{
     if(ids.has(feed.id))throw new Error('文件包含重复的订阅源标识');ids.add(feed.id);
     if(feed.enabled!==undefined&&typeof feed.enabled!=='boolean')throw new Error('订阅源启用状态无效');
     if(feed.order!==undefined&&(!Number.isSafeInteger(feed.order)||feed.order<0))throw new Error('订阅源顺序无效');
+    if(feed.articleStyle!==undefined&&!validRssArticleStyle(feed.articleStyle))throw new Error('文章布局无效');
     if(feed.groups!==undefined&&(!Array.isArray(feed.groups)||feed.groups.some((g:unknown)=>typeof g!=='string'||!g.trim()||g.trim()!==g||/[\r\n]/.test(g))||new Set(feed.groups).size!==feed.groups.length))throw new Error('订阅源分组无效');
     if(feed.legacy!==undefined&&(!feed.legacy||typeof feed.legacy!=='object'||Array.isArray(feed.legacy)||typeof feed.legacy.sourceUrl!=='string'))throw new Error('订阅源规则对象无效');
   }

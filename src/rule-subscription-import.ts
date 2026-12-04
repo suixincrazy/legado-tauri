@@ -38,8 +38,8 @@ export function rssSourceSupport(feed:Feed) {
   const source=feed.legacy;
   if(feed.enabled===false)return '订阅源已停用';
   if(feed.enabled===undefined&&source?.enabled===false)return '导入的规则已停用';
-  const rules=['ruleArticles','ruleNextPage','ruleTitle','rulePubDate','ruleDescription','ruleLink'];
-  if(!/^https?:\/\//i.test(feed.url)||/@js:|<js>/i.test(feed.url)||source?.singleUrl||(source?.type!=null&&source.type!==0)||[...rules,'ruleContent','nextContentUrl','sortUrl','header'].some(key=>source?.[key]!=null&&typeof source[key]!=='string')||['coverDecodeJs','ruleImage','contentWhitelist','contentBlacklist','shouldOverrideUrlLoading','injectJs','preloadJs','startHtml','startStyle','startJs'].some(key=>source?.[key]))return '规则已保存，暂不支持此订阅源的解析方式';
+  const rules=['ruleArticles','ruleNextPage','ruleTitle','rulePubDate','ruleDescription','ruleLink','ruleImage'];
+  if(!/^https?:\/\//i.test(feed.url)||/@js:|<js>/i.test(feed.url)||source?.singleUrl||(source?.type!=null&&source.type!==0)||[...rules,'ruleContent','nextContentUrl','sortUrl','header'].some(key=>source?.[key]!=null&&typeof source[key]!=='string')||['coverDecodeJs','contentWhitelist','contentBlacklist','shouldOverrideUrlLoading','injectJs','preloadJs','startHtml','startStyle','startJs'].some(key=>source?.[key]))return '规则已保存，暂不支持此订阅源的解析方式';
   try{rssLibraryScripts(source?.jsLib);validateRssLogin(feed);}catch(error){return (error as Error).message;}
   if(source?.nextContentUrl&&!String(source.ruleContent||'').trim())return '正文分页需要有效的正文规则';
   const pageMode=String(source?.ruleNextPage||'').trim().toUpperCase()==='PAGE';

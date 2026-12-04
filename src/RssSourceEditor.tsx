@@ -4,6 +4,7 @@ import {Modal} from './ui';
 import {saveFeedSource} from './storage';
 import {rssSourceSupport} from './rule-subscription-import';
 import {rssSourceDraft,rssEditorFields,rssEditorChanges,type RssSourceDraft} from './rss-source-editor';
+import {rssArticleStyles,type RssArticleStyle} from './rss-presentation';
 
 export function RssSourceEditor({feed,changed,close,notify}:{feed:Feed|null;changed:(ids:string[])=>Promise<void>;close:()=>void;notify:(text:string)=>void}){
   const [baseline]=useState(()=>rssSourceDraft(feed)),[draft,setDraft]=useState<RssSourceDraft>(baseline),[section,setSection]=useState('基本');
@@ -35,6 +36,7 @@ export function RssSourceEditor({feed,changed,close,notify}:{feed:Feed|null;chan
           <label className="field">名称<input aria-label="订阅名称" maxLength={512} value={draft.name} disabled={busy} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
           <label className="field">地址<textarea aria-label="订阅源地址" rows={2} spellCheck={false} value={draft.url} disabled={busy} onChange={e=>setDraft({...draft,url:e.target.value})}/></label>
           <label className="rss-editor-enabled"><input type="checkbox" aria-label="订阅源启用" checked={draft.enabled} disabled={busy} onChange={e=>setDraft({...draft,enabled:e.target.checked})}/>主页启用</label>
+          <label className="field">文章布局<select aria-label="文章布局" value={draft.articleStyle} disabled={busy} onChange={e=>setDraft({...draft,articleStyle:Number(e.target.value) as RssArticleStyle})}>{rssArticleStyles.map((name,index)=><option key={name} value={index}>{name}</option>)}</select></label>
           <label className="field">分组（每行一个）<textarea aria-label="订阅源分组" rows={3} value={draft.groups} disabled={busy} onChange={e=>setDraft({...draft,groups:e.target.value})}/></label><p className="subtle">分组留空表示未分组。</p>
         </>:<>
           <p className="subtle">{section==='请求'?'分类使用“名称::地址”，多个分类用 && 或换行分隔；搜索地址可使用 {{key}} 和 {{page}}。请求头支持 JSON 或 @js: 脚本。':section==='列表'?'标准 RSS/Atom 可留空；自定义列表需同时填写文章列表、标题和链接规则。下一页可填 PAGE。':section==='登录'?'保存后在管理页选择登录。网页登录和 Cookie 请求请使用 Android 或 iOS 安装版；登录检查在列表和正文响应后运行。':'正文规则留空时显示摘要；正文下一页需要正文规则。'}</p>
