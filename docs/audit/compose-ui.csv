@@ -905,7 +905,7 @@ md3,app/src/main/java/io/legado/app/ui/rss/article/RssSortScreen.kt,367,RssSearc
 md3,app/src/main/java/io/legado/app/ui/rss/article/RssSortScreen.kt,395,RssReadRecordSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/favorites/RssFavoritesScreen.kt,48,RssFavoritesRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/favorites/RssFavoritesScreen.kt,64,RssFavoritesScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/rss/read/RssReadRouteScreen.kt,113,RssReadRouteScreen,文本正文规则/有界下一页/停止关闭取消/重试及独立收藏历史正文已通过浏览器与ARMv7验收（26120309）；媒体/注入及其余菜单未逐页验收；正文源请求头及POST下一页/独立收藏正文已通过浏览器与ARMv7验收（26120313）
+md3,app/src/main/java/io/legado/app/ui/rss/read/RssReadRouteScreen.kt,113,RssReadRouteScreen,文本正文规则/有界下一页/停止关闭取消/重试及独立收藏历史正文已通过浏览器与ARMv7验收（26120309）；媒体/注入及其余菜单未逐页验收；正文源请求头及POST下一页/独立收藏正文已通过浏览器与ARMv7验收（26120313）；受限富文本/公开行内图片/富快照持久化与恢复重启已通过WebKit及ARMv7验收；链接实际打开仅WebKit已验（26120406）；不等价任意WebView注入/导航拦截/媒体阅读器
 md3,app/src/main/java/io/legado/app/ui/rss/read/RssReadRouteScreen.kt,400,onMenuAction,仅分享分支已实现并经浏览器及ARMv7面板取消验收（26112809）；其余分支未逐项验收
 md3,app/src/main/java/io/legado/app/ui/rss/read/RssReadRouteScreen.kt,694,FavoriteEditSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/rss/read/VisibleWebView.kt,131,VisibleWebViewCompose,未逐页验收

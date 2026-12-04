@@ -1,12 +1,12 @@
 # 阅读 · Legado Tauri
 
-以 [Legado](https://github.com/LegadoTeam/legado) 的经典界面为基准，采用 [legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) 的阅读记录、智能分组、书籍备注和平板适配思路，用 Tauri 2、Rust、React、TypeScript 编写的 Android / iPadOS 阅读应用。
+以 [Legado](https://github.com/LegadoTeam/legado) 的经典界面为基准，采用 [legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) 的阅读记录、智能分组、书籍备注和平板适配思路，用 Tauri 2、Rust、React、TypeScript 编写的 Android / iOS（iPhone 与 iPad）阅读应用。
 
 新版采用自己的数据模型；需要继承旧书库时，通过独立的数据转换迁入。原版存储格式、双向导出恢复及字段逐项兼容不作为新版功能目标。
 
-当前构建版本：`legado_app_3.26120405`。Tauri 包版本 `3.26.1204`，Android versionCode 和 iOS build number 均为 `26120405`。
+当前构建版本：`legado_app_3.26120406`。Tauri 包版本 `3.26.1204`，Android versionCode 和 iOS build number 均为 `26120406`。
 
-本版增加 RSS 文章的图文列表、大图、双列网格、瀑布流和三列网格，每个来源保存自己的布局，订阅列表与搜索共同使用。图片规则及标准 RSS/Atom 图片可按需加载，失败显示占位，离开取消请求；收藏、历史和自身备份保留图片地址。公开图片不携带来源认证头或 Cookie，图片字节不持久缓存。[验证与平台边界](docs/VALIDATION.md#rss-文章布局与图片规则)分别记录自动测试、WebKit、模拟器和原生验收。已修复的 iPad 分页和后台解析保留，第三方书源真机交互仍待验。
+本版增加 RSS 富文本正文：标题、强调、列表、引用、代码、表格、公开行内图片及明确打开的链接。标准 RSS/Atom 富摘要和规则正文按实际响应地址解析资源；收藏、历史与自身备份保留结构。图片失败仍可阅读文字，图片字节不持久缓存。iPhone 与 iPad 模拟器分别运行原生兼容性检查。[验证与平台边界](docs/VALIDATION.md#rss-富文本正文)分别记录自动测试、WebKit、模拟器和原生验收；iOS 真机交互仍待验。
 
 [2026-12-03 全域复核](docs/audit/REVIEW-20261203.md)已更新 23 个功能域与近期证据，迁移仍未完成。远程/本地导入与书架配置已补多个子范围；RSS 其余显示/媒体规则、后台队列、媒体阅读器、私密内容及平台补验继续推进。
 

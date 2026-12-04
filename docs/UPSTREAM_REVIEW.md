@@ -2,6 +2,10 @@
 
 ## 最新迁移与全域复核
 
+构建 26120406 对照固定官方 ReadRssViewModel/ReadRssActivity 与 MD3 ReadRssViewModel、RssReadWebController、RssReadRouteScreen、VisibleWebView，增加受限富文本正文和标准 RSS/Atom 富摘要。上游保留 HTML 并可注入样式或脚本；新版同时保存纯文本和经过净化的富结构，通过受限元素渲染，按最终响应解析资源，显式打开链接并隔离公开图片请求。
+
+收藏、历史和自身 ZIP 保留富结构，取消或失败保护原快照。24 项新增回归、1606 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone 与 iPad 模拟器各 16 项，以及 ARMv7 五份系统 ZIP/恢复重启和离线正文通过。Compose 只在 RssReadRouteScreen 追加正文行为子范围；VisibleWebView、任意样式/脚本、导航拦截、认证/解密图片和媒体阅读器未标等价。[验收与平台边界](VALIDATION.md#rss-富文本正文)。
+
 构建 26120405 对照固定官方 RssArticlesFragment、五个文章适配器及其布局、RssSource，以及 MD3 RssArticlesCompose/SortViewModel，增加每源五种文章布局、公开图片规则与标准 RSS/Atom 图片解析。官方 articleStyle 为 0–4，固定 MD3 映射为 0–3；新版独立保存 0–4，缺省引用合法已有值，主页和搜索共用。保留摘要及新版文章快照，不声明旧适配器尺寸或整页视觉等价。
 
 公开图片懒加载使用无来源认证头/Cookie的独立请求，取消释放临时图片，单张有界且不持久缓存；收藏/历史和自身 ZIP 保留地址。需认证或解密的图片、HTML/JS 注入与媒体阅读器单列。固定 RSS 未发现 readStyle 字段；enableReadRecord 在实体存在，但未发现 RSS 消费路径，因此没有新增推测的阅读开关。21 项新增回归、1582 项前端/JVM、3 项 Rust、15 项 iPad 模拟器、Linux WebKit 18 和 ARMv7 五份系统 ZIP/恢复重启通过。Compose 只追加布局、图片及编辑子范围。[验收与平台边界](VALIDATION.md#rss-文章布局与图片规则)。
