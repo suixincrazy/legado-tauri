@@ -8,7 +8,7 @@ for family in iPhone iPad; do
   echo "Testing $family on iOS 18: $simulator"
   log="$RUNNER_TEMP/source-browser-$family-tests.log"
   if ! xcodebuild test -project scripts/ios-browser-checks/SourceBrowserChecks.xcodeproj -scheme SourceBrowserChecks -destination "platform=iOS Simulator,id=$simulator" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > "$log" 2>&1; then
-    tail -200 "$log"
+    cat "$log"
     exit 1
   fi
   tail -35 "$log"

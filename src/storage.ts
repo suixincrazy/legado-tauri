@@ -16,7 +16,7 @@ import {updatedBook} from './book-update';
 import { DEFAULT_SETTINGS, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
 import {validateGroupCover} from './group-cover';
 import { parseReplaceRules } from './replacement-engine';
-import { parseThemes,dayTheme,nightTheme,defaultCover } from './theme-model';
+import { parseThemes,dayTheme,nightTheme,defaultCover,defaultThemes,mergeThemeImport } from './theme-model';
 import { mergeDictRules, parseDictRules, type DictRule } from './dictionary';
 import { parseHighlightRules } from './highlight-engine';
 import { parseTxtRules } from './txt-rules-engine';
@@ -458,6 +458,9 @@ export async function importSubscribedRules(incoming:RuleSubscriptionImport,sele
     }else if(incoming.type===1){
       const feeds=tx.objectStore('feeds');
       for(const source of incoming.items)if(selected.has(source.sourceUrl)){await feeds.put(rssFeed(source,await feeds.get(source.sourceUrl),preserve),source.sourceUrl);count++;}
+    }else if(incoming.type==='theme'){
+      const result=mergeThemeImport(await settings.get('themeConfigs')??defaultThemes,incoming.items.filter(theme=>selected.has(theme.themeName)),overwrite);
+      count=result.count;await settings.put(result.themes,'themeConfigs');
     }else if(incoming.type==='dictionary'){
       const rules:DictRule[]=await settings.get('dictRules')||[],names=new Set(rules.map(rule=>rule.name));
       const changes=incoming.items.filter(rule=>selected.has(rule.name)&&(overwrite||!names.has(rule.name)));

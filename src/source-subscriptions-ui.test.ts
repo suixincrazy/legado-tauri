@@ -183,3 +183,28 @@ it('keeps dictionary skip and empty-selection choices from recording a false imp
   await click(button('全选'));const overwrite=[...host.querySelectorAll('label')].find(el=>el.textContent==='覆盖同名规则')!.querySelector('input')!;await click(overwrite);
   await click(button('导入选中 1 项'));expect(host.textContent).toContain('没有可导入');expect(await storage.sourceSubscriptions()).toEqual([auto]);expect(await storage.preference('dictRules',[])).toEqual([rule]);
 });
+
+it('preselects new and changed AUTO themes while leaving identical themes unchecked and inactive',async()=>{
+ const auto={...book,type:3},theme={themeName:'Changed theme',isNightTheme:false,primaryColor:'#795548',accentColor:'#E53935',backgroundColor:'#F5F5F5',bottomBackground:'#EEEEEE'},same={...theme,themeName:'Same theme'},fresh={...theme,themeName:'New theme',isNightTheme:true};
+ await storage.put('settings','themeConfigs',[theme,same]);await mount([auto]);const settings=await storage.settings();
+ mocks.fetch.mockResolvedValue({url,status:200,body:JSON.stringify([{...theme,primaryColor:'#123456'},same,fresh])});
+ await click(button(`检查更新 ${book.name}`));expect(host.textContent).toContain('自动识别为主题');expect(host.textContent).toContain('当前主题保持不变');
+ expect(field('选择 Changed theme').checked).toBe(true);expect(field('选择 Same theme').checked).toBe(false);expect(field('选择 New theme').checked).toBe(true);
+ expect(await storage.preference('themeConfigs',[])).toEqual([theme,same]);await click(button('取消导入'));expect(await storage.sourceSubscriptions()).toEqual([auto]);
+ await click(button(`检查更新 ${book.name}`));await click(button('导入选中 2 项'));
+ expect(await storage.preference('themeConfigs',[])).toEqual([{...theme,primaryColor:'#123456'},same,fresh]);expect(await storage.settings()).toEqual(settings);
+ expect((await storage.sourceSubscriptions())[0]).toMatchObject({...auto,count:2,update:expect.any(Number),updated:expect.any(Number)});
+});
+it('can skip existing AUTO themes while importing only new selections',async()=>{
+ const auto={...book,type:3},theme={themeName:'Old theme',isNightTheme:false,primaryColor:'#795548',accentColor:'#E53935',backgroundColor:'#F5F5F5',bottomBackground:'#EEEEEE'},fresh={...theme,themeName:'New theme'};
+ await storage.put('settings','themeConfigs',[theme]);await mount([auto]);mocks.fetch.mockResolvedValue({url,status:200,body:JSON.stringify([{...theme,primaryColor:'#123456'},fresh])});
+ await click(button(`检查更新 ${book.name}`));const overwrite=[...host.querySelectorAll('label')].find(el=>el.textContent==='覆盖同名主题')!.querySelector('input')!;await click(overwrite);await click(button('导入选中 2 项'));
+ expect(await storage.preference('themeConfigs',[])).toEqual([theme,fresh]);expect((await storage.sourceSubscriptions())[0].count).toBe(1);
+});
+
+it('compares the first same-name theme that confirmation will update',async()=>{
+ const auto={...book,type:3},theme={themeName:'Duplicate theme',isNightTheme:false,primaryColor:'#795548',accentColor:'#E53935',backgroundColor:'#F5F5F5',bottomBackground:'#EEEEEE'},changed={...theme,primaryColor:'#123456'};
+ await storage.put('settings','themeConfigs',[theme,changed]);await mount([auto]);mocks.fetch.mockResolvedValue({url,status:200,body:JSON.stringify(changed)});
+ await click(button(`检查更新 ${book.name}`));expect(field('选择 Duplicate theme').checked).toBe(true);await click(button('导入选中 1 项'));
+ expect(await storage.preference('themeConfigs',[])).toEqual([changed,changed]);expect((await storage.sourceSubscriptions())[0].count).toBe(1);
+});

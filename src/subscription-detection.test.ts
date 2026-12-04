@@ -19,7 +19,7 @@ it.each([[0,book],[1,rss],[2,replacement]] as const)('detects type %s for both o
 it.each([
   [[], '空列表'], [[book,rss],'混合类型'], [[rss,replacement],'混合类型'],
   [{...book,...rss},'多种类型'], [{...rss,...replacement},'多种类型'],
-  [{themeName:'Theme'},'未识别'], [[book,{name:'Unknown'}],'未识别'],
+  [{unknownName:'Unknown'},'未识别'], [[book,{name:'Unknown'}],'未识别'],
   [[null],'JSON'], [['https://public.test/rss'],'JSON'],
 ])('rejects unsupported, ambiguous or mixed auto content %j',(value,message)=>{
   expect(()=>parseRuleSubscriptionImport(JSON.stringify(value),3)).toThrow(message);

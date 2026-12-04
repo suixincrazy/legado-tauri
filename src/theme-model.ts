@@ -14,8 +14,23 @@ export function parseThemes(text:string):ThemeConfig[] {
   return items.map(item=>{
     if(!item||typeof item.themeName!=='string'||!item.themeName.trim())throw new Error('主题缺少名称');
     for(const key of ['primaryColor','accentColor','backgroundColor','bottomBackground'])if(typeof item[key]!=='string'||!/^#([\da-f]{6}|[\da-f]{8})$/i.test(item[key]))throw new Error('主题颜色格式不正确');
+    for(const key of ['isNightTheme','transparentNavBar'])if(item[key]!==undefined&&typeof item[key]!=='boolean')throw new Error('主题开关格式不正确');
+    if(item.backgroundImgPath!==undefined&&item.backgroundImgPath!==null&&typeof item.backgroundImgPath!=='string'||item.backgroundImgBlur!==undefined&&(!Number.isFinite(item.backgroundImgBlur)||item.backgroundImgBlur<0||item.backgroundImgBlur>25))throw new Error('主题背景格式不正确');
     return {...item,isNightTheme:!!item.isNightTheme};
   });
+}
+export function themeImportChanged(current:ThemeConfig|undefined,incoming:ThemeConfig):boolean {
+  const stable=(value:any):string=>value&&typeof value==='object'?Array.isArray(value)?'['+value.map(stable).join(',')+']':'{'+Object.keys(value).filter(key=>value[key]!==undefined).sort().map(key=>JSON.stringify(key)+':'+stable(value[key])).join(',')+'}':JSON.stringify(value);
+  return !current||stable(current)!==stable({...current,...incoming});
+}
+export function mergeThemeImport(themes:ThemeConfig[],incoming:ThemeConfig[],overwrite=true):{themes:ThemeConfig[];count:number} {
+  const result=[...themes];let count=0;
+  for(const theme of incoming){
+    const index=result.findIndex(current=>current.themeName===theme.themeName);
+    if(index<0){result.push(theme);count++;}
+    else if(overwrite&&themeImportChanged(result[index],theme)){result[index]={...result[index],...theme};count++;}
+  }
+  return {themes:result,count};
 }
 export function contrastText(color:string):string {
   const hex=cssColor(color).slice(1,7),rgb=[0,2,4].map(index=>parseInt(hex.slice(index,index+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);

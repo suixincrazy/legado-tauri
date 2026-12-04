@@ -9,7 +9,7 @@ const {webkit}=require(process.env.READER_PLAYWRIGHT||'playwright');
     browser=await webkit.launch({headless:true});
     const page=await browser.newPage();
     await page.goto('http://127.0.0.1:'+server.address().port);
-    for(const scenario of ['execution','timeout','cancel','rss-library','rss-library-timeout','rss-library-cancel','rss-session','rss-session-cancel','rss-presentation','rss-rich-content','subscription-detection','subscription-dictionary']){
+    for(const scenario of ['execution','timeout','cancel','rss-library','rss-library-timeout','rss-library-cancel','rss-session','rss-session-cancel','rss-presentation','rss-rich-content','subscription-detection','subscription-dictionary','subscription-theme']){
       const result=await page.evaluate(scenario=>window.runSourceRuntimeCheck(scenario),scenario);
       assert.deepEqual(result,{scenario,passed:true});console.log('Source runtime:',scenario,'passed');
     }

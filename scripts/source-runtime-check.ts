@@ -6,12 +6,14 @@ import {rssRichContent} from '../src/rss-rich-content';
 import {parseRuleSubscriptionImport} from '../src/rule-subscription-import';
 import {importSubscribedRules,saveSourceSubscriptions,sourceSubscriptions,backupData,all,put,preference,restoreData} from '../src/storage';
 import {subscriptionKey} from '../src/source-subscriptions';
+import {dayTheme,defaultThemes} from '../src/theme-model';
 
 function equal(actual:unknown,expected:unknown){
   if(JSON.stringify(actual)!==JSON.stringify(expected))throw new Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario==='subscription-theme')return runSubscriptionThemeCheck();
   if(scenario==='subscription-dictionary')return runSubscriptionDictionaryCheck();
   if(scenario==='subscription-detection')return runSubscriptionDetectionCheck();
   if(scenario==='rss-rich-content')return runRssRichContentCheck();
@@ -52,6 +54,21 @@ async function runSourceRuntimeCheck(scenario:string){
   }finally{await vm.close();}
 }
 
+async function runSubscriptionThemeCheck(){
+  const entry={id:'9223372036854775807',url:'https://example.com/themes',type:3,extra:{kept:true}};
+  const old={...dayTheme,themeName:'Public theme',extra:{kept:true}},incoming={...dayTheme,themeName:old.themeName,primaryColor:'#123456',future:{remote:true}},fresh={...incoming,themeName:'New theme'};
+  await saveSourceSubscriptions([entry]);await put('settings','themeConfigs',[...defaultThemes,old]);
+  const beforeSettings=(await backupData()).settings,data=parseRuleSubscriptionImport(JSON.stringify([incoming,fresh]),3);equal(data.type,'theme');
+  await importSubscribedRules(data,new Set([old.themeName,fresh.themeName]),subscriptionKey(entry),true,entry);
+  equal(await preference('themeConfigs',[]),[...defaultThemes,{...old,...incoming},fresh]);equal((await backupData()).settings,beforeSettings);
+  equal((await sourceSubscriptions())[0].type,3);equal((await sourceSubscriptions())[0].count,2);equal((await sourceSubscriptions())[0].id,entry.id);
+  const backup=await backupData(),before={...backup,created:''};
+  await put('settings','themeConfigs',[]);await saveSourceSubscriptions([]);await restoreData(backup);equal({...await backupData(),created:''},before);
+  let unchanged=false;try{await importSubscribedRules(data,new Set([old.themeName]),subscriptionKey(entry),true,entry);}catch{unchanged=true;}
+  equal(unchanged,true);equal({...await backupData(),created:''},before);
+  return {scenario:'subscription-theme',passed:true};
+}
+
 async function runSubscriptionDictionaryCheck(){
   const entry={id:'9223372036854775807',url:'https://example.com/dictionaries',type:3,extra:{kept:true}};
   const old={name:'Public dictionary',urlRule:'https://example.com/old',showRule:'',enabled:false,sortNumber:91,extra:{kept:true}};
@@ -75,7 +92,7 @@ async function runSubscriptionDetectionCheck(){
   const values=[{bookSourceName:'Public',bookSourceUrl:'https://example.com/book'},{sourceName:'Public',sourceUrl:'https://example.com/feed'},{id:93,name:'Public',pattern:'a',replacement:'b',isRegex:false}];
   for(const [type,value] of values.entries()){
     const data=parseRuleSubscriptionImport(JSON.stringify(value),3);equal(data.type,type);
-    const key=data.type===0?data.items[0].bookSourceUrl:data.type===1?data.items[0].sourceUrl:data.type==='dictionary'?data.items[0].name:String(data.items[0].id);
+    const key=data.type===0?data.items[0].bookSourceUrl:data.type===1?data.items[0].sourceUrl:data.type==='dictionary'?data.items[0].name:data.type==='theme'?data.items[0].themeName:String(data.items[0].id);
     await importSubscribedRules(data,new Set([key]),subscriptionKey(entry),true,entry);
     equal((await sourceSubscriptions())[0].type,3);equal((await sourceSubscriptions())[0].count,1);
   }
