@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [custom-O1, custom-O2]
+        variant: [custom-asmjs-Oz, custom-asmjs-O1]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

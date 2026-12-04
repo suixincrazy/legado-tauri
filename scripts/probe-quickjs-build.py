@@ -16,6 +16,10 @@ callbacks=re.findall(r'^\s*EM_JS\((.+), ?\{',source,re.M)
 makefile=variant/'Makefile'
 text=makefile.read_text()
 assert 'CFLAGS_WASM+=-Oz' in text
-text=text.replace('CFLAGS_WASM+=-Oz','CFLAGS_WASM+=-'+mode)
+if mode.startswith('asmjs-'):
+    text=text.replace('CFLAGS_WASM+=-Oz','CFLAGS_WASM+=-'+mode[6:])
+    text=text.replace('CFLAGS_WASM+=-s SINGLE_FILE=1','CFLAGS_WASM+=-s SINGLE_FILE=1\nCFLAGS_WASM+=-s WASM=0')
+else:
+    text=text.replace('CFLAGS_WASM+=-Oz','CFLAGS_WASM+=-'+mode)
 makefile.write_text(text)
 print(json.dumps({'optimization':mode,'exports':len(definitions),'asyncImports':json.loads((build/'asyncify-imports.json').read_text())}))
