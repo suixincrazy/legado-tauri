@@ -2,7 +2,7 @@
 
 ## 最新迁移与全域复核
 
-构建 26120410 对照固定 MD3 `BaseAssociationViewModel`、`ImportTxtTocRuleViewModel`、`TxtTocRuleDao` 和 `TxtTocRule`，接入 TXT 目录规则 AUTO 识别与原子导入。上游比较调用 `it != source`，但实体 `equals` 只比较 ID，因此已有同 ID 规则不预选，不能解释为按内容变化预选。新版接受 `rule` / `chapterRule` 并规范化为自身模型；订阅要求安全整数 ID，明确拒绝缺失和超范围值。保留本地状态/扩展字段，分卷字段保存但不宣称已执行。[验收与平台边界](VALIDATION.md#txt-目录规则订阅)。
+构建 26120410 对照固定 MD3 `BaseAssociationViewModel`、`ImportTxtTocRuleViewModel`、`TxtTocRuleDao` 和 `TxtTocRule`，接入 TXT 目录规则 AUTO 识别与原子导入。上游比较调用 `it != source`，但实体 `equals` 只比较 ID，因此已有同 ID 规则不预选，不能解释为按内容变化预选。新版接受 `rule` / `chapterRule` 并规范化为自身模型；订阅要求安全整数 ID，明确拒绝缺失和超范围值。保留本地状态/扩展字段，分卷字段保存但不宣称已执行。1723 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone/iPad 各 21 项原生检查，以及 ARMv7 候选六份和最终包五份自身系统 ZIP/恢复重启通过。仅追加 TXT 订阅行为子范围；TTS 自动类型、动态脚本、后台调度与完整分卷解析独立推进。[验收与平台边界](VALIDATION.md#txt-目录规则订阅)。
 
 构建 26120409 对照固定 MD3 BaseAssociationViewModel、ImportThemeViewModel 和 ThemeConfigStore，增加 themeName 标识的主题 AUTO 识别、精确名称比较、新增/变化项预选与确认导入。新版验证整份同类 JSON，拒绝混合/歧义；同名首项原位更新，新项追加，保留本地未知字段且不切换当前主题，事务重查订阅配置并记录实际写入数。
 

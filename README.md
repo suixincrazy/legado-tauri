@@ -4,7 +4,7 @@
 
 新版采用自己的数据模型；需要继承旧书库时，通过独立的数据转换迁入。原版存储格式、双向导出恢复及字段逐项兼容不作为新版功能目标。
 
-当前构建版本：`legado_app_3.26120410`。Tauri 包版本 `3.26.1204`，Android versionCode 和 iOS build number 均为 `26120410`。
+当前草稿构建版本：`legado_app_3.26120410`。Tauri 包版本 `3.26.1204`，Android versionCode 和 iOS build number 均为 `26120410`。
 
 本版将 TXT 目录规则接入 AUTO 订阅，支持稳定 ID 预选、逐项确认、可选覆盖及保留本地启用状态与排序。`rule` 和 `chapterRule` 统一为新版正则字段，缺失或超出安全整数范围的订阅规则 ID 会明确拒绝。导入不执行脚本或重解析书籍；分卷正则保留但暂不参与解析。[验证与平台边界](docs/VALIDATION.md#txt-目录规则订阅)持续记录实测结果。
 
