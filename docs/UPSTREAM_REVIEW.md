@@ -2,6 +2,10 @@
 
 ## 最新迁移与全域复核
 
+构建 26120407 对照固定官方 RuleSub/RuleSubActivity，以及 MD3 RuleSub、RuleSubScreen、BaseAssociationViewModel 和 OnLineImportViewModel，增加 AUTO 订阅的书源、RSS 规则源及替换规则识别。官方实体注释与实际分发数字不一致，以实际 0/1/2 分发为准；MD3 AUTO=3 进入通用在线导入并按首项标识判断。新版检查整份同类对象或数组，拒绝歧义、混合与未知内容，复用各类型验证和冲突策略。
+
+确认前零写入，确认时事务重查订阅配置，保留 AUTO、稳定 ID 与同时编辑的元数据，按实际选择计数。1633 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone/iPad 各17项、ARMv7 五份系统 ZIP/恢复重启通过；只为 RuleSubRouteScreen/RuleSubScreen 增加此行为子范围，未标整页等价。主题、词典、TXT、TTS 等类型及动态脚本、后台调度另列。[验收与平台边界](VALIDATION.md#规则订阅自动识别)。
+
 构建 26120406 对照固定官方 ReadRssViewModel/ReadRssActivity 与 MD3 ReadRssViewModel、RssReadWebController、RssReadRouteScreen、VisibleWebView，增加受限富文本正文和标准 RSS/Atom 富摘要。上游保留 HTML 并可注入样式或脚本；新版同时保存纯文本和经过净化的富结构，通过受限元素渲染，按最终响应解析资源，显式打开链接并隔离公开图片请求。
 
 收藏、历史和自身 ZIP 保留富结构，取消或失败保护原快照。24 项新增回归、1606 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone 与 iPad 模拟器各 16 项，以及 ARMv7 五份系统 ZIP/恢复重启和离线正文通过。Compose 只在 RssReadRouteScreen 追加正文行为子范围；VisibleWebView、任意样式/脚本、导航拦截、认证/解密图片和媒体阅读器未标等价。[验收与平台边界](VALIDATION.md#rss-富文本正文)。
