@@ -17,6 +17,7 @@
 
 - Treat iOS compatibility as a required part of every migration. Review the affected WebKit and native paths alongside Android behavior.
 - For reader layout changes, run the real reader CSS and pagination regression on WebKit 18, including portrait, landscape, split-width viewports, single/double pages, font and margin changes, progress restoration, and scroll mode. Chromium alone is insufficient.
-- For changed interfaces, check iPad portrait/landscape, safe areas, keyboard/scroll behavior, and at least 44-point touch targets. Anchor native popovers to their presenting view; keep noninteractive parsing off the visible presentation stack.
+- Cover both iPhone and iPad. For changed interfaces, check small and typical iPhone widths, portrait/landscape, notched-screen and home-indicator safe areas, keyboard/scroll behavior, and at least 44-point touch targets; also check iPad split widths. Anchor native popovers to their presenting view; keep noninteractive parsing off the visible presentation stack.
+- Run affected native behavior on available iPhone and iPad simulators separately. Browser viewport checks do not constitute iPhone native or physical-device acceptance.
 - Build changed Swift/native code in iOS CI and test lifecycle, completion, error, cancellation, and shared website data where affected.
 - Keep automated WebKit checks, simulator checks, device installation/data checks, and physical-device interaction acceptance distinct. Intermittent device connectivity must not block independent implementation and CI; record pending device checks and resume them when the device is reachable.
