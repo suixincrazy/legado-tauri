@@ -14,18 +14,18 @@ if mode in ['serial-restart','serial-032']:
     assert old in t
     t=t.replace(old,'      await pending.current?.catch(()=>{});if(id!==current.current)return;\n      const work=debugRssSource(run.feed,run.target,run.input,{signal:abort.signal,session:run.session,onEvent:event=>add(rssDebugEvent(++sequence.current,event))},cursor);pending.current=work;\n      const value=await work;')
     p2.write_text(t,encoding='utf-8',newline='\n')
-if mode in ['browser-032','wasmfile-032','compiled-032']:
-    package='@jitl/quickjs-singlefile-browser-release-asyncify' if mode=='browser-032' else '@jitl/quickjs-wasmfile-release-asyncify'
+if mode in ['browser-032','wasmfile-032','compiled-032','compiled-031','compiled-ng','optimized-032','optimized-compiled-032']:
+    package='@jitl/quickjs-singlefile-browser-release-asyncify' if mode=='browser-032' else '@jitl/quickjs-ng-wasmfile-release-asyncify' if mode=='compiled-ng' else '@jitl/quickjs-wasmfile-release-asyncify'
     s=s.replace('@jitl/quickjs-singlefile-cjs-release-asyncify',package)
-    if mode in ['wasmfile-032','compiled-032']:
+    if mode!='browser-032':
         s=s.replace('newQuickJSAsyncWASMModuleFromVariant,','newQuickJSAsyncWASMModuleFromVariant, newVariant,')
-        s=s.replace('    const module = await newQuickJSAsyncWASMModuleFromVariant(variant);','    const wasm=await import(\'@jitl/quickjs-wasmfile-release-asyncify/wasm?url\');\n    const module = await newQuickJSAsyncWASMModuleFromVariant(newVariant(variant,{wasmLocation:wasm.default}));')
+        s=s.replace('    const module = await newQuickJSAsyncWASMModuleFromVariant(variant);',f"    const wasm=await import('{package}/wasm?url');\n    const module = await newQuickJSAsyncWASMModuleFromVariant(newVariant(variant,{{wasmLocation:wasm.default}}));")
         p2=Path('scripts/build-source-runtime-check.cjs');t=p2.read_text()
         old="      build.onResolve({filter:/\\?raw$/}"
         assert old in t
         t=t.replace(old,"      build.onResolve({filter:/\\/wasm\\?url$/},args=>({path:require.resolve(args.path.slice(0,-4)),namespace:'wasm-data'}));\n      build.onLoad({filter:/.*/,namespace:'wasm-data'},args=>({contents:JSON.stringify('data:application/octet-stream;base64,'+fs.readFileSync(args.path).toString('base64')),loader:'json'}));\n"+old)
         p2.write_text(t,encoding='utf-8',newline='\n')
-        if mode=='compiled-032':
+        if mode in ['compiled-032','compiled-031','compiled-ng','optimized-compiled-032']:
             s=s.replace('export class SourceRuntime {','let compiled:Promise<WebAssembly.Module>|undefined;\nexport class SourceRuntime {')
             s=s.replace('newVariant(variant,{wasmLocation:wasm.default})',"newVariant(variant,{wasmModule:()=>compiled??=fetch(wasm.default).then(r=>r.arrayBuffer()).then(b=>WebAssembly.compile(b))})")
 if mode=='reuse-clean-031':

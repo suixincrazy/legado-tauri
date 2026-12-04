@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [control-032, compiled-032, no-wasm-jit-032, reuse-clean-031]
+        variant: [compiled-031, compiled-ng, optimized-032, optimized-compiled-032]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -27,18 +27,23 @@ jobs:
         env:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
-          if [ "$PROBE_VARIANT" != reuse-clean-031 ]; then
+          if [ "$PROBE_VARIANT" != compiled-031 ]; then
             npm install --prefix "$RUNNER_TEMP/variant" --no-package-lock --ignore-scripts "@jitl/quickjs-singlefile-cjs-release-asyncify@0.32.0" "quickjs-emscripten-core@0.32.0"
             cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/." node_modules/@jitl/
             cp -R "$RUNNER_TEMP/variant/node_modules/quickjs-emscripten-core/." node_modules/quickjs-emscripten-core/
           fi
-          if [ "$PROBE_VARIANT" = browser-032 ]; then
-            npm install --prefix "$RUNNER_TEMP/extra" --no-package-lock --ignore-scripts @jitl/quickjs-singlefile-browser-release-asyncify@0.32.0
-            cp -R "$RUNNER_TEMP/extra/node_modules/@jitl/." node_modules/@jitl/
-          fi
-          if [ "$PROBE_VARIANT" = compiled-032 ]; then
-            npm install --prefix "$RUNNER_TEMP/extra" --no-package-lock --ignore-scripts @jitl/quickjs-wasmfile-release-asyncify@0.32.0
-            cp -R "$RUNNER_TEMP/extra/node_modules/@jitl/." node_modules/@jitl/
+          version=0.32.0
+          package=@jitl/quickjs-wasmfile-release-asyncify
+          if [ "$PROBE_VARIANT" = compiled-031 ]; then version=0.31.0; fi
+          if [ "$PROBE_VARIANT" = compiled-ng ]; then package=@jitl/quickjs-ng-wasmfile-release-asyncify; fi
+          npm install --prefix "$RUNNER_TEMP/extra" --no-package-lock --ignore-scripts "$package@$version" binaryen@123.0.0
+          cp -R "$RUNNER_TEMP/extra/node_modules/@jitl/." node_modules/@jitl/
+          wasm=$(node -e 'console.log(require.resolve(process.argv[1]+"/wasm"))' "$package")
+          sha256sum "$wasm"
+          if [[ "$PROBE_VARIANT" = optimized-* ]]; then
+            "$RUNNER_TEMP/extra/node_modules/.bin/wasm-opt" "$wasm" -Oz --enable-bulk-memory -o "$RUNNER_TEMP/optimized.wasm"
+            cp "$RUNNER_TEMP/optimized.wasm" "$wasm"
+            sha256sum "$wasm"
           fi
           python3 scripts/probe-lifecycle.py
           node -e 'console.log("Actual variant/core:",require("@jitl/quickjs-singlefile-cjs-release-asyncify/package.json").version,JSON.parse(require("fs").readFileSync("node_modules/quickjs-emscripten-core/package.json","utf8")).version)'
@@ -48,11 +53,10 @@ jobs:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
           export READER_PLAYWRIGHT="$RUNNER_TEMP/webkit18/node_modules/playwright"
-          if [ "$PROBE_VARIANT" = no-wasm-jit-032 ]; then export JSC_useBBQJIT=false JSC_useOMGJIT=false; fi
           mkdir -p probe-results
           failed=0
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            if { node scripts/check-source-runtime.cjs && node scripts/check-rss-debugger.cjs; } > "probe-results/$attempt.log" 2>&1; then
+            if { timeout 75s node scripts/check-source-runtime.cjs && timeout 75s node scripts/check-rss-debugger.cjs; } > "probe-results/$attempt.log" 2>&1; then
               cat "probe-results/$attempt.log"
             else
               cat "probe-results/$attempt.log"
