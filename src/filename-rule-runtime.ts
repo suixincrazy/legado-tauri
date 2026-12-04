@@ -2,7 +2,7 @@ import {newQuickJSAsyncWASMModuleFromVariant} from 'quickjs-emscripten-core';
 import {FILENAME_OUTPUT_LIMIT,type FilenameMetadata} from './filename-rule-model';
 
 export async function runFilenameScript(src:string,script:string):Promise<FilenameMetadata> {
-  const {default:variant}=await import('@jitl/quickjs-singlefile-cjs-debug-asyncify');
+  const {default:variant}=await import('@jitl/quickjs-singlefile-cjs-release-asyncify');
   const module=await newQuickJSAsyncWASMModuleFromVariant(variant),vm=module.newContext();
   const deadline=Date.now()+100;
   vm.runtime.setMemoryLimit(8*1024*1024);vm.runtime.setMaxStackSize(256*1024);
