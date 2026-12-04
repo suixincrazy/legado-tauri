@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [serial-restart, serial-032, browser-032, wasmfile-032]
+        variant: [control-032, compiled-032, no-wasm-jit-032, reuse-clean-031]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +27,7 @@ jobs:
         env:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
-          if [ "$PROBE_VARIANT" != serial-restart ]; then
+          if [ "$PROBE_VARIANT" != reuse-clean-031 ]; then
             npm install --prefix "$RUNNER_TEMP/variant" --no-package-lock --ignore-scripts "@jitl/quickjs-singlefile-cjs-release-asyncify@0.32.0" "quickjs-emscripten-core@0.32.0"
             cp -R "$RUNNER_TEMP/variant/node_modules/@jitl/." node_modules/@jitl/
             cp -R "$RUNNER_TEMP/variant/node_modules/quickjs-emscripten-core/." node_modules/quickjs-emscripten-core/
@@ -36,7 +36,7 @@ jobs:
             npm install --prefix "$RUNNER_TEMP/extra" --no-package-lock --ignore-scripts @jitl/quickjs-singlefile-browser-release-asyncify@0.32.0
             cp -R "$RUNNER_TEMP/extra/node_modules/@jitl/." node_modules/@jitl/
           fi
-          if [ "$PROBE_VARIANT" = wasmfile-032 ]; then
+          if [ "$PROBE_VARIANT" = compiled-032 ]; then
             npm install --prefix "$RUNNER_TEMP/extra" --no-package-lock --ignore-scripts @jitl/quickjs-wasmfile-release-asyncify@0.32.0
             cp -R "$RUNNER_TEMP/extra/node_modules/@jitl/." node_modules/@jitl/
           fi
@@ -48,6 +48,7 @@ jobs:
           PROBE_VARIANT: ${{ matrix.variant }}
         run: |
           export READER_PLAYWRIGHT="$RUNNER_TEMP/webkit18/node_modules/playwright"
+          if [ "$PROBE_VARIANT" = no-wasm-jit-032 ]; then export JSC_useBBQJIT=false JSC_useOMGJIT=false; fi
           mkdir -p probe-results
           failed=0
           for attempt in 1 2 3 4 5 6 7 8 9 10; do

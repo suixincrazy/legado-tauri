@@ -14,10 +14,10 @@ if mode in ['serial-restart','serial-032']:
     assert old in t
     t=t.replace(old,'      await pending.current?.catch(()=>{});if(id!==current.current)return;\n      const work=debugRssSource(run.feed,run.target,run.input,{signal:abort.signal,session:run.session,onEvent:event=>add(rssDebugEvent(++sequence.current,event))},cursor);pending.current=work;\n      const value=await work;')
     p2.write_text(t,encoding='utf-8',newline='\n')
-if mode in ['browser-032','wasmfile-032']:
+if mode in ['browser-032','wasmfile-032','compiled-032']:
     package='@jitl/quickjs-singlefile-browser-release-asyncify' if mode=='browser-032' else '@jitl/quickjs-wasmfile-release-asyncify'
     s=s.replace('@jitl/quickjs-singlefile-cjs-release-asyncify',package)
-    if mode=='wasmfile-032':
+    if mode in ['wasmfile-032','compiled-032']:
         s=s.replace('newQuickJSAsyncWASMModuleFromVariant,','newQuickJSAsyncWASMModuleFromVariant, newVariant,')
         s=s.replace('    const module = await newQuickJSAsyncWASMModuleFromVariant(variant);','    const wasm=await import(\'@jitl/quickjs-wasmfile-release-asyncify/wasm?url\');\n    const module = await newQuickJSAsyncWASMModuleFromVariant(newVariant(variant,{wasmLocation:wasm.default}));')
         p2=Path('scripts/build-source-runtime-check.cjs');t=p2.read_text()
@@ -25,4 +25,27 @@ if mode in ['browser-032','wasmfile-032']:
         assert old in t
         t=t.replace(old,"      build.onResolve({filter:/\\/wasm\\?url$/},args=>({path:require.resolve(args.path.slice(0,-4)),namespace:'wasm-data'}));\n      build.onLoad({filter:/.*/,namespace:'wasm-data'},args=>({contents:JSON.stringify('data:application/octet-stream;base64,'+fs.readFileSync(args.path).toString('base64')),loader:'json'}));\n"+old)
         p2.write_text(t,encoding='utf-8',newline='\n')
+        if mode=='compiled-032':
+            s=s.replace('export class SourceRuntime {','let compiled:Promise<WebAssembly.Module>|undefined;\nexport class SourceRuntime {')
+            s=s.replace('newVariant(variant,{wasmLocation:wasm.default})',"newVariant(variant,{wasmModule:()=>compiled??=fetch(wasm.default).then(r=>r.arrayBuffer()).then(b=>WebAssembly.compile(b))})")
+if mode=='reuse-clean-031':
+    s=s.replace('export class SourceRuntime {','let idleModule: Awaited<ReturnType<typeof newQuickJSAsyncWASMModuleFromVariant>>|undefined;\nexport class SourceRuntime {\n  private module?: Awaited<ReturnType<typeof newQuickJSAsyncWASMModuleFromVariant>>;\n  private initialized=false;')
+    s=s.replace('    const module = await newQuickJSAsyncWASMModuleFromVariant(variant);','    const cached=idleModule;idleModule=undefined;\n    const module=this.module=cached??await newQuickJSAsyncWASMModuleFromVariant(variant);')
+    s=s.replace('    return this;\n  }','    this.initialized=true;\n    return this;\n  }',1)
+    s=s.replace('      if (this.vm) this.vm.dispose();','      if(this.vm){const runtime=this.vm.runtime;this.vm.dispose();if(runtime.alive)runtime.dispose();}\n      if(this.initialized&&!idleModule)idleModule=this.module;this.module=undefined;')
 p.write_text(s,encoding='utf-8',newline='\n')
+p2=Path('scripts/source-runtime-check.ts');t=p2.read_text()
+old="  if(scenario==='subscription-theme')return runSubscriptionThemeCheck();"
+assert old in t
+t=t.replace(old,"""  if(scenario==='initialization-loop'){
+    for(let i=0;i<80;i++){
+      const vm=new SourceRuntime({bookSourceUrl:'https://example.com',bookSourceName:'Public fixture'},{ephemeral:{state:{}}});
+      let phase='initialize';
+      try{await vm.initialize();phase='eval';equal(await vm.evaluate('1+1'),2);phase='close';await vm.close();}
+      catch(e){throw new Error('Iteration '+i+' phase '+phase+': '+String(e));}
+    }
+    return {scenario,passed:true};
+  }
+"""+old)
+p2.write_text(t,encoding='utf-8',newline='\n')
+p2=Path('scripts/check-source-runtime.cjs');t=p2.read_text();t=t.replace("['execution','timeout'","['initialization-loop','execution','timeout'");p2.write_text(t,encoding='utf-8',newline='\n')
