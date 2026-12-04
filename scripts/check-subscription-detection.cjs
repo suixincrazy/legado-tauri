@@ -35,7 +35,7 @@ async function check(){
   const enter=async()=>{await page.locator('.setting-row').filter({hasText:'书源管理'}).click();await page.getByRole('button',{name:'书源管理菜单',exact:true}).click();await page.getByRole('button',{name:'书源订阅',exact:true}).click();};
   await enter();const initial=await snapshot();assert.equal(requests.length,0);
   const open=async kind=>{await page.getByRole('button',{name:'检查更新 Public '+kind,exact:true}).click();};
-  let layoutChecks=0;
+  let layoutChecks=0,syntheticSafeAreaChecks=0;
   for(const [kind,label] of [['book','书源'],['rss','订阅源'],['rule','替换规则']]){
    await open(kind);await page.getByText('自动识别为'+label,{exact:true}).waitFor();
    for(const [width,height] of [[320,568],[390,844],[844,390],[834,1194],[1194,834],[640,360],[507,1194]]){
@@ -43,6 +43,10 @@ async function check(){
     await dialog.getByRole('button',{name:'全选',exact:true}).scrollIntoViewIfNeeded();
     const result=await dialog.evaluate(el=>({overflow:el.scrollWidth-el.clientWidth,bounds:el.getBoundingClientRect().toJSON(),touch:[...el.querySelectorAll('button,.check-line,.source-import-item')].filter(n=>!n.disabled).map(n=>({h:n.getBoundingClientRect().height,w:n.getBoundingClientRect().width}))}));
     assert.ok(result.overflow<=1&&result.bounds.x>=-1&&result.bounds.right<=width+1&&result.bounds.y>=-1&&result.bounds.bottom<=height+1,JSON.stringify(result));assert.ok(result.touch.every(v=>v.w>=44&&v.h>=44),JSON.stringify(result.touch));layoutChecks++;
+    const insets=width>height?{top:0,right:47,bottom:21,left:47}:{top:47,right:0,bottom:34,left:0};
+    const safe=await page.addStyleTag({content:fs.readFileSync(path.join(root,'src/subscription-import.css'),'utf8').replace(/env\(safe-area-inset-(top|right|bottom|left)\)/g,(_,side)=>insets[side]+'px')});
+    await dialog.getByRole('button',{name:'导入选中 2 项',exact:true}).or(dialog.getByRole('button',{name:'导入选中 1 项',exact:true})).scrollIntoViewIfNeeded();
+    const box=await dialog.boundingBox();assert.ok(box.x>=insets.left&&box.y>=insets.top&&box.x+box.width<=width-insets.right+1&&box.y+box.height<=height-insets.bottom+1,JSON.stringify({box,insets}));syntheticSafeAreaChecks++;await safe.evaluate(el=>el.remove());
    }
    await page.setViewportSize({width:390,height:844});if(process.env.RSS_CHECK_EVIDENCE)await page.screenshot({path:path.join(process.env.RSS_CHECK_EVIDENCE,`browser-${name}-${kind}.png`)});
    assert.deepEqual(await snapshot(),initial);await page.getByRole('button',{name:'取消导入',exact:true}).click();
@@ -60,7 +64,7 @@ async function check(){
   for(let i=0;i<150&&!requests.filter(v=>v.name==='slow').every(v=>v.cancelled);i++)await page.waitForTimeout(20);
   assert.equal(requests.filter(v=>v.name==='slow'&&v.cancelled).length,2);assert.deepEqual(await snapshot(),changed);
   await page.reload();await enter();assert.deepEqual(await snapshot(),changed);assert.deepEqual(errors,[]);
-  return {name,layoutChecks,autoTypes:[0,1,2],phonePortraitLandscapeAndIpadSplit:true,allTouchTargets44:true,previewAndCancelNoWrites:true,actualCancellations:2,selectedActualCounts:[1,2,1],savedAutoTypeAndMetadataPreserved:true,reloadDataExact:true,originalSourceAndRuleStatePreserved:true,physicalDevicesAccessed:false};
+  return {name,layoutChecks,syntheticSafeAreaChecks,autoTypes:[0,1,2],phonePortraitLandscapeAndIpadSplit:true,allTouchTargets44:true,previewAndCancelNoWrites:true,actualCancellations:2,selectedActualCounts:[1,2,1],savedAutoTypeAndMetadataPreserved:true,reloadDataExact:true,originalSourceAndRuleStatePreserved:true,physicalDevicesAccessed:false};
  }catch(error){if(page){console.error((await page.locator('body').innerText()).slice(-2500));console.error(await page.locator('.modal,#source-toolbar,.modal header,[aria-label="书源管理菜单"]').evaluateAll(nodes=>nodes.map(n=>({tag:n.className,box:n.getBoundingClientRect().toJSON(),display:getComputedStyle(n).display,visibility:getComputedStyle(n).visibility}))));console.error('Page errors',errors);if(process.env.RSS_CHECK_EVIDENCE)await page.screenshot({path:path.join(process.env.RSS_CHECK_EVIDENCE,`browser-${name}-failure.png`)}).catch(()=>{});}throw error;}finally{await browser.close();}
 }
 (async()=>{await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));console.log(JSON.stringify(await check()));})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>server.close());
