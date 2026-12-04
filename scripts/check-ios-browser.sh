@@ -12,5 +12,4 @@ for family in iPhone iPad; do
     exit 1
   fi
   tail -35 "$log"
-  xcrun simctl shutdown "$simulator"
 done
