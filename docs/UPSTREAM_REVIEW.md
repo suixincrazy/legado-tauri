@@ -2,6 +2,10 @@
 
 ## 最新迁移与全域复核
 
+构建 26120408 对照固定 MD3 BaseAssociationViewModel、官方及 MD3 ImportDictRuleViewModel/DictRule，增加 showRule 标识的词典 AUTO 识别、按名称比较、新增项预选与确认导入。新版验证整份同类 JSON，拒绝混合/歧义；默认保留已有启用/顺序，未知字段与 AUTO/稳定 ID 保持，事务重查订阅配置并记录实际写入数。
+
+1657 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone/iPad 各 18 项、ARMv7 五份自身系统 ZIP/恢复重启通过。仅追加订阅的词典行为子范围；主题、TXT、TTS 自动类型、动态脚本及后台调度另列。[验收与平台边界](VALIDATION.md#词典规则订阅)。
+
 构建 26120407 对照固定官方 RuleSub/RuleSubActivity，以及 MD3 RuleSub、RuleSubScreen、BaseAssociationViewModel 和 OnLineImportViewModel，增加 AUTO 订阅的书源、RSS 规则源及替换规则识别。官方实体注释与实际分发数字不一致，以实际 0/1/2 分发为准；MD3 AUTO=3 进入通用在线导入并按首项标识判断。新版检查整份同类对象或数组，拒绝歧义、混合与未知内容，复用各类型验证和冲突策略。
 
 确认前零写入，确认时事务重查订阅配置，保留 AUTO、稳定 ID 与同时编辑的元数据，按实际选择计数。1633 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone/iPad 各17项、ARMv7 五份系统 ZIP/恢复重启通过；只为 RuleSubRouteScreen/RuleSubScreen 增加此行为子范围，未标整页等价。主题、词典、TXT、TTS 等类型及动态脚本、后台调度另列。[验收与平台边界](VALIDATION.md#规则订阅自动识别)。
