@@ -159,7 +159,7 @@ export class SourceRuntime {
     this.deadline = Date.now() + (this.context.timeoutMs ?? 5000);
     const result = await this.vm.evalCodeAsync(code, 'book-source.js');
     if (this.context.trace?.signal?.aborted) { if (result.error) result.error.dispose(); else result.value.dispose(); checkSourceCancelled(this.context.trace.signal); }
-    if (result.error) { const error = this.vm.dump(result.error); result.error.dispose(); throw new Error(`书源脚本：${error.message || JSON.stringify(error)}`); }
+    if (result.error) { const error = this.vm.dump(result.error); result.error.dispose(); throw new Error(`书源脚本：${error?.message || JSON.stringify(error) || String(error)}`); }
     try { return this.decode(this.vm.dump(result.value)); } finally { result.value.dispose(); }
   }
   async rule(input: unknown, rule: string | undefined, list: boolean | 'raw' = false): Promise<any> {

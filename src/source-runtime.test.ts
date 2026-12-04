@@ -109,6 +109,11 @@ describe('Legado script compatibility', () => {
     expect(await vm.evaluate('[typeof window, typeof document, typeof __TAURI_INTERNALS__, typeof fetch]')).toEqual(['undefined','undefined','undefined','undefined']);
     await expect(vm.evaluate('while(true){}')).rejects.toThrow(/interrupt/);
   });
+  it.each(['null','undefined','false','0','"public error"'])('reports thrown %s without masking the script failure',async value=>{
+    const vm=await runtime();
+    await expect(vm.evaluate('throw '+value)).rejects.toThrow('书源脚本：'+value);
+    expect(await vm.evaluate('1+1')).toBe(2);
+  });
   it('handles Legado selector stages, indices, exclusion, XPath attributes and JSON text', () => {
     const html = '<div id="list"><a href="/1">一</a><a href="/2">二</a><a href="/3">三</a></div>';
     expect(extract(html, 'id.list@a.-1@text')).toBe('三');
