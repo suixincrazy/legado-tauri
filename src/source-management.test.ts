@@ -1,3 +1,4 @@
+import {defaultSourceCheckOptions} from './source-check-options';
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import type { Source } from './model';
@@ -86,9 +87,9 @@ describe('source login contract', () => {
   it('checks search, detail, toc and content and distinguishes HTTP failures from a passing source', async () => {
     const fixture: Source = { bookSourceName: 'Check', bookSourceUrl: 'https://check.test', searchUrl: '/search', ruleSearch: { bookList: '.book', name: 'text', bookUrl: 'href' }, ruleBookInfo: { tocUrl: 'a@href' }, ruleToc: { chapterList: 'a', chapterName: 'text', chapterUrl: 'href' }, ruleContent: { content: 'p@text' } };
     vi.mocked(fetchText).mockImplementation(async req => ({ url: req.url, status: 200, body: req.url.endsWith('/search') ? '<a class="book" href="/book">A</a>' : req.url.endsWith('/book') ? '<a href="/toc">T</a>' : req.url.endsWith('/toc') ? '<a href="/chapter">C</a>' : '<p>正文</p>' }));
-    expect((await checkSource(fixture, 'test', true, {}, () => {})).checkResult?.stages).toEqual(['搜索', '详情与目录', '正文', '完成']);
+    expect((await checkSource(fixture, 'test', {...defaultSourceCheckOptions,discovery:false}, {}, () => {})).checkResult?.stages).toEqual(['搜索', '搜索详情', '搜索目录', '搜索正文', '完成']);
     vi.mocked(fetchText).mockRejectedValue(new Error('fetch failed https://private.test/secret?token=hidden'));
-    const failed = await checkSource(fixture, 'test', true, {}, () => {});
+    const failed = await checkSource(fixture, 'test', {...defaultSourceCheckOptions,discovery:false}, {}, () => {});
     expect(failed.checkResult?.status).toBe('error'); expect(failed.checkResult?.message).not.toContain('private.test');
   });
 });

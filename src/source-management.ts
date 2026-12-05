@@ -1,5 +1,8 @@
 import type { Source } from './model';
-import { loadChapter, loadOnlineBook, searchSource, sourceSupport } from './sources';
+import { exploreKinds, loadChapter, loadOnlineBook, searchSource, sourceSupport } from './sources';
+import {fetchText} from './network';
+import {clearExploreCache} from './source-explore-cache';
+import {validateSourceCheckOptions,type SourceCheckOptions} from './source-check-options';
 import { getDomain } from 'tldts';
 import {checkSourceCancelled,type SourceExecution} from './source-trace';
 import type {SourceCheckResult} from './source-check-model';
@@ -54,24 +57,58 @@ export function moveSources(sources: Source[], keys: Set<string>, end: boolean):
 export function safeSourceError(error: unknown): string {
   return String(error instanceof Error ? error.message : error).replace(/https?:\/\/[^\s"'<>]+/g, '[网址已隐藏]').replace(/(cookie|authorization|token|password|sessionid)\s*[:=]\s*[^\s,;]+/gi, '$1=[已隐藏]').slice(0, 1200);
 }
-export async function checkSource(source: Source, keyword: string, full: boolean, execution:SourceExecution, stage: (text: string) => void): Promise<SourceCheckResult> {
-  const start = Date.now(), stages: string[] = [];
-  const step = (text: string) => { checkSourceCancelled(execution.signal); stages.push(text); stage(text); };
+function checkFailure(error:unknown){return error&&typeof error==='object'&&'name' in error&&error.name==='AbortError'?'请求中断或超时，请重试':safeSourceError(error);}
+export async function checkSource(source: Source, keyword: string, settings: SourceCheckOptions, execution:SourceExecution, stage: (text: string) => void): Promise<SourceCheckResult> {
+  const options=validateSourceCheckOptions(settings);
+  checkSourceCancelled(execution.signal);
+  const start=Date.now(),stages:string[]=[],controller=new AbortController();let timedOut=false,completed=0;
+  const abort=()=>controller.abort();execution.signal?.addEventListener('abort',abort,{once:true});
+  const timer=setTimeout(()=>{timedOut=true;controller.abort();},options.timeoutSeconds*1000);
+  const current:SourceExecution={...execution,signal:controller.signal};
+  const step=(text:string)=>{checkSourceCancelled(controller.signal);stages.push(text);stage(text);};
+  const failures:string[]=[];
+  const branch=async(discovery:boolean)=>{
+    const label=discovery?'发现':'搜索';
+    try{
+      const warning=sourceSupport(source);if(warning)throw Error(warning);
+      let url:string|undefined;
+      if(discovery){
+        if(source.enabledExplore===false||!source.exploreUrl?.trim()){step(source.enabledExplore===false?'发现已停用，跳过':'未配置发现，跳过');return;}
+        step('发现分类');await clearExploreCache([source.bookSourceUrl]);checkSourceCancelled(controller.signal);
+        const kinds=await exploreKinds(source,current);
+        url=kinds.find(item=>item.url&&(!item.type||item.type==='url')&&!item.title.startsWith('ERROR:'))?.url;
+        if(!url)throw Error('没有可用的发现分类');
+      }
+      step(label);const books=await searchSource(source,discovery?'':keyword,discovery,url,1,current);
+      if(!books.length)throw Error(discovery?'没有发现结果':'没有搜索结果，请更换校验关键词');
+      if(options.info){
+        step(label+'详情');let tocLogged=false;
+        const book=await loadOnlineBook(books[0],source,{...current,onEvent:event=>{if(event.phase==='toc'&&!tocLogged){tocLogged=true;step(label+'目录');}current.onEvent?.(event);}},options.toc);
+        if(options.toc){
+          if(!tocLogged)step(label+'目录');
+          const index=book.chapters.findIndex(chapter=>!(chapter.isVolume&&chapter.url?.startsWith(chapter.title)));
+          if(index<0)throw Error('没有正文章节');
+          if(options.content){step(label+'正文');book.chapter=index;const content=await loadChapter(book.chapters[index],source,book,current);if(!content.trim())throw Error('正文为空');}
+        }
+      }
+      completed++;
+    }catch(error){checkSourceCancelled(controller.signal);const message=label+'：'+checkFailure(error);failures.push(message);step(message);}
+  };
   try {
-    checkSourceCancelled(execution.signal);
-    const warning = sourceSupport(source); if (warning) throw new Error(warning);
-    step('搜索'); const books = await searchSource(source, keyword,false,undefined,1,execution);
-    if (!books.length) throw new Error('没有搜索结果，请更换校验关键词');
-    if (full) {
-      step('详情与目录'); const book = await loadOnlineBook(books[0], source,execution);
-      step('正文'); const content = await loadChapter(book.chapters[0], source, book,execution);
-      if (!content.trim()) throw new Error('正文为空');
+    if(options.search&&!keyword.trim())throw Error('请输入校验关键词');
+    if(options.domain){
+      step('域名');const url=new URL(source.bookSourceUrl);if(!/^https?:$/.test(url.protocol))throw Error('域名校验需要 HTTP 或 HTTPS 源地址');
+      const response=await fetchText({url:url.origin+'/',method:'HEAD',cookieJar:false},controller.signal);
+      checkSourceCancelled(controller.signal);if(response.status!==undefined&&response.status<100)throw Error('无法读取域名响应');completed++;
     }
+    if(options.search)await branch(false);
+    if(options.discovery)await branch(true);
+    if(failures.length)throw Error(failures.join('；'));
+    if(!completed)throw Error('没有可执行的校验项目');
     step('完成');
-    return { respondTime: Date.now() - start, checkResult: { status: 'ok', time: Date.now(), message: `通过 · ${books.length} 个搜索结果`, stages } };
+    return { respondTime: Date.now() - start, checkResult: { status: 'ok', time: Date.now(), message: `通过 · ${completed} 个校验分支`, stages } };
   } catch (error) {
     checkSourceCancelled(execution.signal);
-    if(error instanceof Error&&error.name==='AbortError')throw error;
-    return { respondTime: Date.now() - start, checkResult: { status: 'error', time: Date.now(), message: safeSourceError(error), stages } };
-  }
+    return { respondTime: Date.now() - start, checkResult: { status: 'error', time: Date.now(), message: timedOut?`校验超时（${options.timeoutSeconds} 秒）`:checkFailure(error), stages } };
+  } finally {clearTimeout(timer);execution.signal?.removeEventListener('abort',abort);}
 }

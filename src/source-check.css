@@ -4,5 +4,10 @@
 .source-check button,.source-check .check-line,.source-progress button{min-height:44px;min-width:44px}
 .source-check .check-line{margin:0;display:flex;align-items:center;gap:8px}
 .source-check-log{white-space:pre-wrap;overflow-wrap:anywhere}
+.source-check input:not([type=checkbox]){font-size:16px;min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+.source-check-timeout{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.source-check-timeout input{flex:1 1 100px;width:100px}
+.source-check-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.source-check-actions{display:flex;justify-content:flex-end;gap:8px}
 @media(min-width:700px){.source-tool-dialog.source-check{left:max(16px,calc((100vw - 620px)/2));right:max(16px,calc((100vw - 620px)/2))}}
 @supports(height:100dvh){.source-tool-dialog.source-check{max-height:calc(100dvh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}

@@ -30,6 +30,7 @@ import {clearExploreCache} from './source-explore-cache';
 import {createId} from './model';
 import {sourceSnapshot,type SourceCheckResult,type SourceCheckTarget} from './source-check-model';
 import {checkSourceCancelled} from './source-trace';
+import {SOURCE_CHECK_OPTIONS_KEY,defaultSourceCheckOptions,validateSourceCheckOptions,type SourceCheckOptions} from './source-check-options';
 import {validBookmark,detachedMark,detachBookmark,reconcileBookmarks,recordIdentity,type DetachedBookmark,type LegadoBookmark} from './bookmarks';
 
 const db = openDB('legado-reader', 6, { upgrade(database) {
@@ -469,6 +470,18 @@ export async function clearSourceState(key: string, prefix?: string) {
   await clearExploreCache([key]);
 }
 export async function preference<T>(key: string, fallback: T): Promise<T> { return await (await db).get('settings', key) ?? fallback; }
+export async function sourceCheckOptions():Promise<SourceCheckOptions>{return validateSourceCheckOptions(await preference(SOURCE_CHECK_OPTIONS_KEY,defaultSourceCheckOptions));}
+export async function saveSourceCheckOptions(value:SourceCheckOptions,signal?:AbortSignal){
+  const next=validateSourceCheckOptions(value);checkSourceCancelled(signal);
+  const tx=(await db).transaction('settings','readwrite'),abort=()=>{try{tx.abort();}catch{/* The transaction may have completed. */}};
+  signal?.addEventListener('abort',abort,{once:true});
+  try{
+    checkSourceCancelled(signal);const old=await tx.store.get(SOURCE_CHECK_OPTIONS_KEY);checkSourceCancelled(signal);
+    const changed=JSON.stringify(validateSourceCheckOptions(old??defaultSourceCheckOptions))!==JSON.stringify(next);
+    if(changed)await tx.store.put(next,SOURCE_CHECK_OPTIONS_KEY);await tx.done;return changed;
+  }catch(error){abort();await tx.done.catch(()=>{});checkSourceCancelled(signal);throw error;}
+  finally{signal?.removeEventListener('abort',abort);}
+}
 async function readSubscriptionsInTx(store:{get(key:string):Promise<any>}):Promise<SourceSubscription[]> {
   const preferences:Record<string,unknown>={};
   for(const key of ['sourceSubscriptions','sourceSubscriptionsVersion','legacyBackupFiles','legacyMigration'])preferences[key]=await store.get(key);
@@ -682,6 +695,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   const raw = copyBackupData(snapshot), data = validateBackup(raw);
   const preferences = raw.managerPreferences || {};
   if (typeof preferences !== 'object' || Array.isArray(preferences)) throw new Error('备份应用设置损坏');
+  if(preferences[SOURCE_CHECK_OPTIONS_KEY]!==undefined)preferences[SOURCE_CHECK_OPTIONS_KEY]=validateSourceCheckOptions(preferences[SOURCE_CHECK_OPTIONS_KEY]);
   if (preferences.replaceRules) preferences.replaceRules = parseReplaceRules(JSON.stringify(preferences.replaceRules),!preferences.legacyMigration);
   if (preferences.themeConfigs) preferences.themeConfigs=parseThemes(JSON.stringify(preferences.themeConfigs));
   if (preferences.highlightRules) preferences.highlightRules = parseHighlightRules(JSON.stringify(preferences.highlightRules));

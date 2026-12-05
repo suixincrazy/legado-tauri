@@ -1,3 +1,4 @@
+import {defaultSourceCheckOptions} from './source-check-options';
 import 'fake-indexeddb/auto';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {openDB} from 'idb';
@@ -17,18 +18,18 @@ for(const path of ['/search','/book','/toc','/chapter'])it('cancels transport du
   let ready!:()=>void;const started=new Promise<void>(resolve=>{ready=resolve;}),controller=new AbortController();let canceled=false;
   vi.mocked(fetchText).mockImplementation(async(request,signal)=>{
     if(!request.url.endsWith(path))return response(request.url);
-    expect(signal).toBe(controller.signal);ready();return new Promise((_resolve,reject)=>signal!.addEventListener('abort',()=>{canceled=true;reject(new DOMException('Public canceled','AbortError'));},{once:true}));
+    expect(signal).toBeDefined();ready();return new Promise((_resolve,reject)=>signal!.addEventListener('abort',()=>{canceled=true;reject(new DOMException('Public canceled','AbortError'));},{once:true}));
   });
-  const task=checkSource(source,'Public',true,{signal:controller.signal},()=>{});const rejected=expect(task).rejects.toMatchObject({name:'AbortError'});
+  const task=checkSource(source,'Public',{...defaultSourceCheckOptions,discovery:false},{signal:controller.signal},()=>{});const rejected=expect(task).rejects.toMatchObject({name:'AbortError'});
   await started;controller.abort();await rejected;expect(canceled).toBe(true);expect(await storage.all('sources')).toEqual([source]);
   expect(vi.mocked(fetchText).mock.calls.at(-1)![0].url).toBe(source.bookSourceUrl+path);
 });
 it('runs a new full check after cancellation and preserves ordinary failure reporting',async()=>{
   vi.mocked(fetchText).mockImplementation(async request=>response(request.url));const controller=new AbortController();controller.abort();
-  await expect(checkSource(source,'Public',true,{signal:controller.signal},()=>{})).rejects.toMatchObject({name:'AbortError'});expect(fetchText).not.toHaveBeenCalled();
-  expect(await checkSource(source,'Public',true,{},()=>{})).toMatchObject({checkResult:{status:'ok',stages:['搜索','详情与目录','正文','完成']}});
+  await expect(checkSource(source,'Public',{...defaultSourceCheckOptions,discovery:false},{signal:controller.signal},()=>{})).rejects.toMatchObject({name:'AbortError'});expect(fetchText).not.toHaveBeenCalled();
+  expect(await checkSource(source,'Public',{...defaultSourceCheckOptions,discovery:false},{},()=>{})).toMatchObject({checkResult:{status:'ok',stages:['搜索','搜索详情','搜索目录','搜索正文','完成']}});
   vi.mocked(fetchText).mockRejectedValue(Error('Public failure https://private.test/token=secret'));
-  const failed=await checkSource(source,'Public',true,{},()=>{});expect(failed.checkResult?.status).toBe('error');expect(failed.checkResult?.message).not.toContain('secret');
+  const failed=await checkSource(source,'Public',{...defaultSourceCheckOptions,discovery:false},{},()=>{});expect(failed.checkResult?.status).toBe('error');expect(failed.checkResult?.message).not.toContain('secret');
 });
 it('writes only current check metadata and leaves every other collection and source field exact',async()=>{
   await storage.put('settings','publicPreserved',{value:['unchanged']});const before=await storage.backupData(),[target]=await storage.sourceCheckTargets([source]);

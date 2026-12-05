@@ -1,3 +1,4 @@
+import {defaultSourceCheckOptions} from '../src/source-check-options';
 import type {Source} from '../src/model';
 import {checkSource} from '../src/source-management';
 import {backupData,restoreData,saveSources,sourceCheckTargets,saveSourceCheck,remove} from '../src/storage';
@@ -16,11 +17,11 @@ export async function checkSourceChecks(){
     await saveSources([source]);
     for(const path of ['/search','/book','/toc','/chapter']){
       slow=path;started=false;canceled=false;const controller=new AbortController();let rejected=false;
-      const task=checkSource(source,'Public',true,{signal:controller.signal},()=>{}).catch(error=>{check(error.name==='AbortError','Check cancellation became failure metadata');rejected=true;});
+      const task=checkSource(source,'Public',{...defaultSourceCheckOptions,discovery:false},{signal:controller.signal},()=>{}).catch(error=>{check(error.name==='AbortError','Check cancellation became failure metadata');rejected=true;});
       const deadline=Date.now()+6000;while(!started){if(Date.now()>deadline)throw Error('Check request did not start at '+path);await new Promise(resolve=>setTimeout(resolve,10));}
       controller.abort();await task;check(canceled&&rejected,'Check transport did not cancel at '+path);
     }
-    slow='';const [target]=await sourceCheckTargets([source]),result=await checkSource(source,'Public',true,{},()=>{});check(result.checkResult?.status==='ok','Fresh source check failed');
+    slow='';const [target]=await sourceCheckTargets([source]),result=await checkSource(source,'Public',{...defaultSourceCheckOptions,discovery:false},{},()=>{});check(result.checkResult?.status==='ok','Fresh source check failed');
     check(await saveSourceCheck(target,result),'Current result not saved');const snapshot=await backupData();
     const stored=snapshot.sources.find(s=>s.bookSourceUrl===source.bookSourceUrl)!;check(stored.extra.kept&&stored.respondTime!==5,'Saved check overwrote source fields');
     const [stale]=await sourceCheckTargets([stored]);await saveSources([stored],[stored.bookSourceUrl]);check(!await saveSourceCheck(stale,result),'Recreated identity accepted old result');

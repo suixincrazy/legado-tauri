@@ -114,8 +114,8 @@ async fn text_response(request:Request,client:reqwest::Client)->Result<Response,
         return Err("Only HTTP and HTTPS URLs are supported".into());
     }
     let method = request.method.as_deref().unwrap_or("GET").parse::<reqwest::Method>().map_err(|e| e.to_string())?;
-    if method != reqwest::Method::GET && method != reqwest::Method::POST {
-        return Err("Only GET and POST are supported".into());
+    if method != reqwest::Method::GET && method != reqwest::Method::POST && method != reqwest::Method::HEAD {
+        return Err("Only GET, POST and HEAD are supported".into());
     }
     let mut builder = client.request(method, url);
     for (key, value) in request.headers.unwrap_or_default() {
@@ -192,6 +192,12 @@ mod text_tests {
     }
     #[test]fn cancels_text_before_headers(){cancel_fixture(false);}
     #[test]fn cancels_text_during_body(){cancel_fixture(true);}
+    #[test]fn accepts_head_connectivity_without_waiting_for_a_body(){
+        let listener=TcpListener::bind("127.0.0.1:0").unwrap();let address=listener.local_addr().unwrap();
+        let server=std::thread::spawn(move||{let(mut socket,_)=listener.accept().unwrap();socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();let mut buffer=[0u8;4096];let count=socket.read(&mut buffer).unwrap();assert!(buffer[..count].starts_with(b"HEAD / HTTP/1.1\r\n"));socket.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n").unwrap();});
+        let request:Request=serde_json::from_value(serde_json::json!({"url":format!("http://{address}/"),"method":"HEAD","cookieJar":false})).unwrap();
+        let runtime=tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();let client=reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(5)).build().unwrap();let response=runtime.block_on(text_response(request,client)).unwrap();assert_eq!(response.status,403);assert!(response.body.is_empty());server.join().unwrap();
+    }
     #[test]fn preserves_redirect_response_and_multiple_cookies(){
         let listener=TcpListener::bind("127.0.0.1:0").unwrap();let address=listener.local_addr().unwrap();
         let server=std::thread::spawn(move||{let(mut socket,_)=listener.accept().unwrap();socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();let mut buffer=[0u8;4096];socket.read(&mut buffer).unwrap();socket.write_all(b"HTTP/1.1 302 Found\r\nLocation: /finish\r\nSet-Cookie: first=one; Path=/\r\nSet-Cookie: second=two; Path=/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();});

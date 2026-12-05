@@ -48,6 +48,7 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   func testBookSearchAndDiscoveryCancellationAndPersistence() throws { try checkRuntime("book-search-cancel") }
   func testSourceDebuggerEntriesCancellationResponsesAndPersistence() throws { try checkRuntime("source-debugger") }
   func testSourceCheckCancellationSafeResultsAndPersistence() throws { try checkRuntime("source-check") }
+  func testSourceCheckOptionsBranchesTimeoutAndPersistence() throws { try checkRuntime("source-check-options") }
   func testDiscoveryCacheRefreshCancellationAndPersistence() throws { try checkRuntime("discovery-cache") }
   func testRssLibrariesExecuteBeforeHeadersAndRules() throws { try checkRuntime("rss-library") }
   func testRssLibraryTimeoutRetainsInterruptProtection() throws { try checkRuntime("rss-library-timeout") }

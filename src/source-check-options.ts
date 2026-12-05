@@ -1,0 +1,21 @@
+export type SourceCheckOptions={timeoutSeconds:number;domain:boolean;search:boolean;discovery:boolean;info:boolean;toc:boolean;content:boolean};
+export const SOURCE_CHECK_OPTIONS_KEY='sourceCheckOptions';
+export const defaultSourceCheckOptions:SourceCheckOptions={timeoutSeconds:180,domain:false,search:true,discovery:true,info:true,toc:true,content:true};
+export const sourceCheckOptionLabels=[['domain','域名'],['search','搜索'],['discovery','发现'],['info','详情'],['toc','目录'],['content','正文']] as const;
+export function sourceCheckDependencies(options:SourceCheckOptions):SourceCheckOptions {
+  const next={...options};
+  if(!next.search&&!next.discovery)next.info=false;
+  if(!next.info)next.toc=false;
+  if(!next.toc)next.content=false;
+  return next;
+}
+export function validateSourceCheckOptions(value:unknown):SourceCheckOptions {
+  const v=value as SourceCheckOptions;
+  if(!v||typeof v!=='object'||Array.isArray(v)||!Number.isInteger(v.timeoutSeconds)||v.timeoutSeconds<1||v.timeoutSeconds>300)throw Error('校验超时必须是 1–300 秒的整数');
+  if(sourceCheckOptionLabels.some(([key])=>typeof v[key]!=='boolean'))throw Error('校验选项无效');
+  if(!v.domain&&!v.search&&!v.discovery)throw Error('请至少选择域名、搜索或发现');
+  const next:SourceCheckOptions={timeoutSeconds:v.timeoutSeconds,domain:v.domain,search:v.search,discovery:v.discovery,info:v.info,toc:v.toc,content:v.content};
+  const normalized=sourceCheckDependencies(next);
+  if(JSON.stringify(next)!==JSON.stringify(normalized))throw Error('详情依赖搜索或发现，目录依赖详情，正文依赖目录');
+  return next;
+}

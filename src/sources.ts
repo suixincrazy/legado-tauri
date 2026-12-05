@@ -86,13 +86,13 @@ export async function searchSource(source: Source, key: string, explore = false,
     return results;
   });
 }
-export async function loadOnlineBook(result: SearchResult, source: Source, execution?: SourceExecution): Promise<Book> {
+export async function loadOnlineBook(result: SearchResult, source: Source, execution?: SourceExecution, withToc = true): Promise<Book> {
   if (source.mainJs?.trim()) {
     const entity = { ...result, bookUrl: result.url, coverUrl: result.cover, origin: source.bookSourceUrl, tocUrl: result.url, variables: { ...result.variables } };
     const info = await withRuntime(source, { book: entity, baseUrl: result.url, trace: execution && { ...execution, phase: 'info' } }, vm => vm.call('getBookInfo', [entity], true));
     if (info != null && (typeof info !== 'object' || Array.isArray(info))) throw new Error('getBookInfo 返回值不是对象');
     const merged = { ...entity, ...info, variables: { ...entity.variables, ...sourceVariables(info?.variable || info?.variables) } };
-    const list = await jsChapters(merged, source, merged.tocUrl || result.url, execution);
+    const list = withToc ? await jsChapters(merged, source, merged.tocUrl || result.url, execution) : [];
     const book = newBook(merged.name || result.name, 'online', list, merged.author || result.author);
     return { ...book, url: result.url, tocUrl: merged.tocUrl || result.url, sourceUrl: source.bookSourceUrl, intro: merged.intro, cover: merged.coverUrl, category:merged.kind??result.category,wordCount:merged.wordCount,variables: merged.variables };
   }
@@ -110,6 +110,7 @@ export async function loadOnlineBook(result: SearchResult, source: Source, execu
     const wordCount=rule?.wordCount?await vm.rule(data,rule.wordCount)||result.wordCount:result.wordCount;
     Object.assign(entity, { name, author, cover, intro }); await vm.setBook(entity);
     const toc = rule?.tocUrl ? await vm.rule(data, rule.tocUrl) : '';
+    if(!withToc)return {...newBook(name,'online',[],author),sourceUrl:source.bookSourceUrl,url:result.url,tocUrl:toc?absolute(toc,info.url):info.url,cover:cover?absolute(cover,info.url):undefined,intro,category,wordCount,variables:entity.variables};
     if (trace) trace.phase = 'toc';
     const tocPage = toc ? await vm.fetch(toc, info.url) : info;
     if (!toc && trace) trace.onEvent?.({ phase: 'toc', time: Date.now(), type: 'response', origin: 'page', ...info });
