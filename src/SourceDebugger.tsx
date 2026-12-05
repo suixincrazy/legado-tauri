@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { Source } from './model';
 import { debugSource } from './source-debug';
 import { exploreKinds, type ExploreKind } from './sources';
+import {clearExploreCache} from './source-explore-cache';
 import type { SourceEvent } from './source-trace';
 import { safeSourceError } from './source-management';
 import { SourceHelp } from './SourceHelp';
@@ -28,10 +29,11 @@ export function SourceDebugger({ source, close }: { source: Source; close: () =>
   const pendingDiscovery = useRef<Promise<unknown> | null>(null), discoveryController = useRef<AbortController | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const add = (text: string, time = Date.now()) => setRows(previous => [...previous.slice(-299), { time, text }]);
-  const refreshExplore = async () => {
+  const refreshExplore = async (force=false) => {
     discoveryController.current?.abort(); const current = ++discovery.current, next = new AbortController(); discoveryController.current = next; setExploreError('');
     if (pendingDiscovery.current) await pendingDiscovery.current.catch(() => {});
     if (pending.current) await pending.current.catch(() => {});
+    if (force) { try { await clearExploreCache([source.bookSourceUrl]); } catch(error) { if(!next.signal.aborted)setExploreError(safeSourceError(error));return; } }
     if (next.signal.aborted) return;
     const task = exploreKinds(source, { signal: next.signal }); pendingDiscovery.current = task;
     try { const values = await task; if (current === discovery.current && !next.signal.aborted) { setKinds(values.filter(item => item.url)); setKind(0); } }
@@ -83,7 +85,7 @@ export function SourceDebugger({ source, close }: { source: Source; close: () =>
   return <Modal title="调试源" toolbarId="source-debug-toolbar" close={leave}>
     {toolbar && createPortal(actions, toolbar)}
     <div className="source-debugger">
-      {menu && <><button className="source-panel-dismiss" aria-label="关闭调试菜单" onClick={() => setMenu(false)} /><div className="source-popup" role="menu" aria-label="调试菜单">{(Object.keys(rawNames) as RawKey[]).map(key => <button key={key} role="menuitem" onClick={() => { setRaw(key); setMenu(false); }}>{rawNames[key]}</button>)}<button role="menuitem" disabled={busy} onClick={() => { setMenu(false); setShowHints(true); void refreshExplore(); }}>刷新发现</button><button role="menuitem" onClick={() => { setMenu(false); setHelp(true); }}>帮助</button></div></>}
+      {menu && <><button className="source-panel-dismiss" aria-label="关闭调试菜单" onClick={() => setMenu(false)} /><div className="source-popup" role="menu" aria-label="调试菜单">{(Object.keys(rawNames) as RawKey[]).map(key => <button key={key} role="menuitem" onClick={() => { setRaw(key); setMenu(false); }}>{rawNames[key]}</button>)}<button role="menuitem" disabled={busy} onClick={() => { setMenu(false); setShowHints(true); void refreshExplore(true); }}>刷新发现</button><button role="menuitem" onClick={() => { setMenu(false); setHelp(true); }}>帮助</button></div></>}
       {showHints ? <div className="source-debug-hints">
         <p>调试搜索&gt;&gt;输入关键字，如：</p><div><button onClick={() => void run(source.ruleSearch?.checkKeyWord || '我的')}>{source.ruleSearch?.checkKeyWord || '我的'}</button><button onClick={() => void run('系统')}>系统</button></div>
         <p>调试发现&gt;&gt;输入发现URL，如：</p>{exploreError && <p role="alert" className="warning">{exploreError}</p>}{kinds.length > 1 && <select aria-label="选择发现" value={kind} onChange={event => setKind(Number(event.target.value))}>{kinds.map((item, index) => <option key={index} value={index}>{item.title}</option>)}</select>}<button disabled={!kinds[kind]} onClick={() => { const item = kinds[kind]; if (item) void run(`${item.title}::${item.url}`); }}>{kinds[kind] ? `${kinds[kind].title}::${kinds[kind].url}` : '未配置发现'}</button>

@@ -26,6 +26,7 @@ import {copyBackupData} from './backup-json';
 import {createSubscription,filterSubscriptions,mergeSubscriptionEdit,mergeSubscriptions,migrateSourceSubscriptions,recordSubscriptionImport,renumberSubscriptionEntries,reorderSubscriptionEntries,SUBSCRIPTION_ERRORS,subscriptionKey,subscriptionSnapshot,updateBookSubscription,validateSubscriptions,type SourceSubscription} from './source-subscriptions';
 import {rssFeed,type RuleSubscriptionImport} from './rule-subscription-import';
 import {mergeSourceImport} from './source-import';
+import {clearExploreCache} from './source-explore-cache';
 import {validBookmark,detachedMark,detachBookmark,reconcileBookmarks,recordIdentity,type DetachedBookmark,type LegadoBookmark} from './bookmarks';
 
 const db = openDB('legado-reader', 5, { upgrade(database) {
@@ -300,8 +301,8 @@ export async function removeRssFavorites(target:FavoriteRemoval){
 }
 export async function all<T>(store: string): Promise<T[]> { return (await db).getAll(store); }
 export async function get<T>(store:string,key:string):Promise<T|undefined>{return (await db).get(store,key);}
-export async function put(store: string, key: string, value: unknown) { return (await db).put(store, value, key); }
-export async function remove(store: string, key: string) { return (await db).delete(store, key); }
+export async function put(store: string, key: string, value: unknown) { const result=await (await db).put(store, value, key);if(store==='sources')await clearExploreCache([key]);return result; }
+export async function remove(store: string, key: string) { await (await db).delete(store, key);if(store==='sources')await clearExploreCache([key]); }
 export async function saveShelfOrder(orderedIds:string[],direction?:Settings['shelfSortDirection']) {
   const tx=(await db).transaction('books','readwrite'),store=tx.objectStore('books');
   const books=sortBooks(await store.getAll(),'manual'),byId=new Map(books.map(book=>[book.id,book]));
@@ -404,6 +405,7 @@ export async function saveSources(sources: Source[], removeKeys: string[] = []) 
   for (const key of removeKeys) transaction.store.delete(key);
   for (const source of sources) transaction.store.put(source, source.bookSourceUrl);
   await transaction.done;
+  await clearExploreCache([...removeKeys,...sources.map(source=>source.bookSourceUrl)]);
 }
 export async function saveEditedSource(source: Source, oldKey: string) {
   const tx = (await db).transaction(['sources', 'books', 'sourceState', 'settings'], 'readwrite');
@@ -418,6 +420,7 @@ export async function saveEditedSource(source: Source, oldKey: string) {
   }
   tx.objectStore('sources').put(source, source.bookSourceUrl);
   await tx.done;
+  await clearExploreCache([oldKey,source.bookSourceUrl]);
 }
 export async function clearSourceState(key: string, prefix?: string) {
   const inherited=await sourceState(key);
@@ -432,6 +435,7 @@ export async function clearSourceState(key: string, prefix?: string) {
     store.put(state, key);
   }
   await transaction.done;
+  await clearExploreCache([key]);
 }
 export async function preference<T>(key: string, fallback: T): Promise<T> { return await (await db).get('settings', key) ?? fallback; }
 async function readSubscriptionsInTx(store:{get(key:string):Promise<any>}):Promise<SourceSubscription[]> {
@@ -486,7 +490,7 @@ export async function importBookSourcesWithSubscription(items:Source[],selectedU
     }
     for(const source of changes)await sources.put(source,source.bookSourceUrl);
     if(entries){await settings.put(entries,'sourceSubscriptions');await settings.put(1,'sourceSubscriptionsVersion');}
-    await tx.done;return {count:changes.length,entries};
+    await tx.done;await clearExploreCache(changes.map(source=>source.bookSourceUrl));return {count:changes.length,entries};
   }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
 }
 export async function deleteSourceSubscriptions(targets:SourceSubscription[],query='') {
@@ -547,6 +551,7 @@ export async function importSubscribedRules(incoming:RuleSubscriptionImport,sele
     if(!count)throw new Error('没有可导入的规则，请检查选择和更新选项');
     const entries=recordSubscriptionImport(current,key,count);
     await settings.put(entries,'sourceSubscriptions');await settings.put(1,'sourceSubscriptionsVersion');await tx.done;
+    if(incoming.type===0)await clearExploreCache(incoming.items.filter(source=>selected.has(source.bookSourceUrl)).map(source=>source.bookSourceUrl));
     return entries;
   }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
 }
@@ -747,6 +752,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
     transaction.objectStore('sourceState').put({...old,...filtered}, key);
   }
   await transaction.done;
+  await clearExploreCache();
 }
 export async function restoreFile(bytes:Uint8Array) {
   if(bytes[0]===0x50&&bytes[1]===0x4b){

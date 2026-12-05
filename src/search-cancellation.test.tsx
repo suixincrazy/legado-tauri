@@ -7,11 +7,13 @@ import {SourceDiscover} from './SourceDiscover';
 import {searchSource,exploreKinds} from './sources';
 import {exploreUi} from './source-explore';
 import * as storage from './storage';
+import {clearExploreCache} from './source-explore-cache';
 import type {Source,SearchResult} from './model';
 
 vi.mock('./sources',()=>({searchSource:vi.fn(),exploreKinds:vi.fn()}));
 vi.mock('./source-explore',()=>({exploreUi:vi.fn()}));
 vi.mock('./ui',()=>({Cover:()=>null}));
+vi.mock('./source-explore-cache',()=>({clearExploreCache:vi.fn().mockResolvedValue(undefined)}));
 let root:ReturnType<typeof createRoot>|undefined,host:HTMLElement,toolbar:HTMLElement;
 const source:Source={bookSourceUrl:'https://search.test',bookSourceName:'Public search'};
 const result=(name:string,src=source):SearchResult=>({name,author:'Public author',intro:'Public summary',url:src.bookSourceUrl+'/'+name,sourceName:src.bookSourceName,sourceUrl:src.bookSourceUrl});
@@ -20,6 +22,7 @@ beforeEach(async()=>{
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
   host=document.createElement('div');toolbar=document.createElement('div');toolbar.id='search-toolbar';document.body.append(host,toolbar);root=createRoot(host);
   await storage.put('settings','searchHistory',[]);
+  vi.mocked(clearExploreCache).mockResolvedValue(undefined);
   vi.mocked(exploreUi).mockResolvedValue({values:{},labels:[],refresh:false,logs:[]});
 });
 afterEach(async()=>{if(root)await act(async()=>root!.unmount());root=undefined;host.remove();toolbar.remove();vi.resetAllMocks();delete (globalThis as any).IS_REACT_ACT_ENVIRONMENT;});
@@ -95,4 +98,15 @@ it('cancels active actions when opening a category over the discovery page',asyn
   const pending=deferred<Awaited<ReturnType<typeof exploreUi>>>();vi.mocked(exploreUi).mockReturnValueOnce(pending.promise);await click('Action');const signal=vi.mocked(exploreUi).mock.calls.at(-1)![3]!.signal!;
   await click('Category');expect(signal.aborted).toBe(true);expect(browse).toHaveBeenCalledWith('/books');
   await act(async()=>pending.resolve({values:{},labels:['Stale'],refresh:false,logs:[]}));expect(host.textContent).not.toContain('Stale');
+});
+it('does not restart an old source after its asynchronous cache refresh completes',async()=>{
+  vi.mocked(exploreKinds).mockImplementation(async src=>[{title:src.bookSourceName,url:'/books'}]);await mountDiscovery();
+  const clearing=deferred<void>();vi.mocked(clearExploreCache).mockReturnValueOnce(clearing.promise);
+  await click('刷新分类');const next={...source,bookSourceUrl:'https://new.test',bookSourceName:'New source'};await mountDiscovery(next);
+  await act(async()=>clearing.resolve());expect(exploreKinds).toHaveBeenCalledTimes(2);expect(host.textContent).toContain('New source');
+});
+it('clears categories when a control requests source refresh and reloads current values',async()=>{
+  vi.mocked(exploreKinds).mockResolvedValue([{title:'Action',type:'button',action:'source.refreshExplore()'}]);await mountDiscovery();
+  vi.mocked(exploreUi).mockResolvedValueOnce({values:{},labels:['Action'],refresh:true,logs:[]});await click('Action');
+  expect(clearExploreCache).toHaveBeenCalledWith([source.bookSourceUrl]);expect(exploreKinds).toHaveBeenCalledTimes(2);
 });

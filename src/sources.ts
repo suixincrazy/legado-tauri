@@ -5,6 +5,7 @@ import { type TextRequest } from './network';
 import { newBook, type Source, type SearchResult, type Book, type Chapter } from './model';
 import type { SourceRuntime } from './source-runtime';
 import { checkSourceCancelled, type SourceExecution, type RuntimeTrace } from './source-trace';
+import {cachedExploreKinds} from './source-explore-cache';
 export {parseSources} from './source-import';
 export { select, extract } from './source-rules';
 
@@ -39,7 +40,7 @@ async function withRuntime<T>(source: Source, context: ConstructorParameters<typ
 }
 export type ExploreKind = { title: string; url?: string; type?:'url'|'text'|'button'|'toggle'|'select'; action?:string; chars?:string[]; default?:string; viewName?:string; style?:{layout_flexGrow?:number;layout_flexShrink?:number;layout_alignSelf?:string;layout_flexBasisPercent?:number;layout_wrapBefore?:boolean;layout_justifySelf?:string} };
 export async function exploreKinds(source: Source, execution?: SourceExecution): Promise<ExploreKind[]> {
-  return withRuntime(source, { trace: execution && { ...execution, phase: 'explore' } }, async vm => {
+  return cachedExploreKinds(source,execution,current=>withRuntime(source, { trace: { ...current, phase: 'explore' } }, async vm => {
     let value: unknown = source.exploreUrl?.trim() || '';
     if (/^@js:|^<js>/i.test(String(value))) {
       value = await vm.evaluate(String(value).replace(/^@js:|^<js>|<\/js>$/gi, ''));
@@ -51,7 +52,7 @@ export async function exploreKinds(source: Source, execution?: SourceExecution):
       const divider = line.indexOf('::');
       return divider >= 0 ? { title: line.slice(0, divider).trim(), url: line.slice(divider + 2).trim() || undefined } : /^https?:|^\//.test(line) ? { title: '浏览书籍', url: line } : { title: line };
     });
-  });
+  }));
 }
 export async function searchSource(source: Source, key: string, explore = false, exploreUrl?: string, page = 1, execution?: SourceExecution): Promise<SearchResult[]> {
   const shared: Partial<Book> = { variables: {} };
