@@ -1,12 +1,13 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
+import {flushSync} from 'react-dom';
 import {BookSearch} from '../src/BookSearch';
 import {SourceDiscover} from '../src/SourceDiscover';
 import {SourceRuntime} from '../src/source-runtime';
 import {backupData,restoreData} from '../src/storage';
 import type {Source} from '../src/model';
 
-async function until(check:()=>boolean){const limit=Date.now()+8000;while(!check()){if(Date.now()>limit)throw Error('Public cancellation check timed out');await new Promise(resolve=>setTimeout(resolve,10));}}
+async function until(check:()=>boolean,stage:string,details:()=>unknown){const limit=Date.now()+8000;while(!check()){if(Date.now()>limit)throw Error('Public cancellation check timed out at '+stage+': '+JSON.stringify(details()));await new Promise(resolve=>setTimeout(resolve,10));}}
 export async function checkSearchCancellation(){
   const original=await backupData(),fetchBefore=window.fetch;
   const started:string[]=[],canceled:string[]=[];
@@ -19,18 +20,20 @@ export async function checkSearchCancellation(){
     return new Response('<a href="https://example.com/book">Fresh public book</a>',{status:200,headers:{'Content-Type':'text/html'}});
   };
   const host=document.createElement('div'),toolbar=document.createElement('div');toolbar.id='public-search-toolbar';document.body.append(toolbar,host);const root=createRoot(host);
+  const render=(view:Parameters<typeof root.render>[0])=>flushSync(()=>root.render(view));
+  const ready=(check:()=>boolean,stage:string)=>until(check,stage,()=>({started,canceled,text:host.textContent?.slice(0,1000)}));
   const source:Source={bookSourceUrl:'https://example.com/cancel-check',bookSourceName:'Public cancellation',searchUrl:'https://example.com/slow',ruleSearch:{bookList:'a',name:'text',bookUrl:'href'}};
-  const search=(src:Source)=>root.render(<StrictMode><BookSearch sources={[src]} books={[]} initialQuery="Public" toolbarId={toolbar.id} manage={()=>{}} choose={()=>{}} open={()=>{}} notify={()=>{}}/></StrictMode>);
+  const search=(src:Source)=>render(<StrictMode><BookSearch sources={[src]} books={[]} initialQuery="Public" toolbarId={toolbar.id} manage={()=>{}} choose={()=>{}} open={()=>{}} notify={()=>{}}/></StrictMode>);
   const button=(text:string)=>[...host.querySelectorAll<HTMLButtonElement>('button')].find(b=>b.getAttribute('aria-label')===text||b.textContent===text);
   try{
-    search(source);await until(()=>started.some(v=>v.endsWith('/slow'))&&!!button('停止搜索'));button('停止搜索')!.click();await until(()=>canceled.length===1&&!button('停止搜索'));
-    search({...source,searchUrl:'https://example.com/fresh'});await until(()=>host.textContent!.includes('Fresh public book')&&!button('停止搜索'));
+    search(source);await ready(()=>started.some(v=>v.endsWith('/slow'))&&!!button('停止搜索'),'search start');button('停止搜索')!.click();await ready(()=>canceled.length===1&&!button('停止搜索'),'search stop');
+    search({...source,searchUrl:'https://example.com/fresh'});await ready(()=>host.textContent!.includes('Fresh public book')&&!button('停止搜索'),'search retry');
     const discover:Source={...source,exploreUrl:'@js:java.ajax("https://example.com/slow-categories")'};
-    root.render(<StrictMode><SourceDiscover source={discover} browse={()=>{}} login={()=>{}}/></StrictMode>);
-    await until(()=>started.some(v=>v.endsWith('/slow-categories'))&&!!button('停止加载'));button('停止加载')!.click();await until(()=>canceled.length===2&&host.textContent!.includes('已停止加载'));
+    render(<StrictMode><SourceDiscover source={discover} browse={()=>{}} login={()=>{}}/></StrictMode>);
+    await ready(()=>started.some(v=>v.endsWith('/slow-categories'))&&!!button('停止加载'),'discovery start');button('停止加载')!.click();await ready(()=>canceled.length===2&&host.textContent!.includes('已停止加载'),'discovery stop');
     const actions:Source={...source,exploreUrl:JSON.stringify([{title:'Public action',type:'button',action:'java.ajax("https://example.com/slow-action")'}])};
-    root.render(<SourceDiscover source={actions} browse={()=>{}} login={()=>{}}/>);await until(()=>!!button('Public action'));button('Public action')!.click();await until(()=>started.some(v=>v.endsWith('/slow-action')));button('停止加载')!.click();await until(()=>canceled.length===3);
-    root.render(<span>Public closed</span>);await until(()=>host.textContent==='Public closed');
+    render(<SourceDiscover source={actions} browse={()=>{}} login={()=>{}}/>);await ready(()=>!!button('Public action'),'action render');button('Public action')!.click();await ready(()=>started.some(v=>v.endsWith('/slow-action')),'action start');button('停止加载')!.click();await ready(()=>canceled.length===3,'action stop');
+    render(<span>Public closed</span>);await ready(()=>host.textContent==='Public closed','unmount');
     const expected=JSON.parse(JSON.stringify(original)),after=await backupData();delete (after as any).created;delete expected.created;
     expected.managerPreferences.searchHistory=['Public'];
     expected.sourceState[source.bookSourceUrl]={...(expected.sourceState[source.bookSourceUrl]||{}),'cache:exploreInfo':{value:'{}'}};
