@@ -1,9 +1,11 @@
 import type { Source } from './model';
 import type { ExploreKind } from './sources';
+import {checkSourceCancelled,type SourceExecution} from './source-trace';
 
-export async function exploreUi(source:Source,items:ExploreKind[],change?:{title:string;value?:string;action?:string}) {
+export async function exploreUi(source:Source,items:ExploreKind[],change?:{title:string;value?:string;action?:string},execution?:SourceExecution) {
+  checkSourceCancelled(execution?.signal);
   const {SourceRuntime}=await import('./source-runtime');
-  const vm=new SourceRuntime(source);
+  const vm=new SourceRuntime(source,{trace:execution&&{...execution,phase:'explore'}});
   try {
     await vm.initialize();
     if(change?.value!==undefined) await vm.evaluate(`infoMap.put(${JSON.stringify(change.title)},${JSON.stringify(change.value)})`);
@@ -16,7 +18,7 @@ export async function exploreUi(source:Source,items:ExploreKind[],change?:{title
         await vm.evaluate(`infoMap.put(${JSON.stringify(item.title)},${JSON.stringify(values[item.title])})`);
       }
       try { labels.push(item.viewName?String(await vm.evaluate(item.viewName)):item.title); }
-      catch { labels.push('err'); }
+      catch { checkSourceCancelled(execution?.signal);labels.push('err'); }
     }
     await vm.evaluate('infoMap.saveNow()');
     return {values,labels,refresh:vm.loginEvents.some(event=>event.type==='refresh'),logs:vm.logs};

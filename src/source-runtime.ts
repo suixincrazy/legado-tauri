@@ -39,14 +39,16 @@ export class SourceRuntime {
   constructor(readonly source: Source, readonly context: RuntimeContext = {}, private rawRequest = fetchText) {}
   private request = async (request: TextRequest,credentials=true) => {
     checkSourceCancelled(this.context.trace?.signal);
-    const response = await this.rawRequest({ ...request, ...(credentials?{sourceKey:this.source.bookSourceUrl}:{}), cookieJar: credentials&&request.cookieJar!==false&&this.source.enabledCookieJar !== false });
+    const response = await this.rawRequest({ ...request, ...(credentials?{sourceKey:this.source.bookSourceUrl}:{}), cookieJar: credentials&&request.cookieJar!==false&&this.source.enabledCookieJar !== false },this.context.trace?.signal);
     checkSourceCancelled(this.context.trace?.signal);
     const trace = this.context.trace;
     trace?.onEvent?.({ phase: trace.phase, time: Date.now(), type: 'response', origin: 'request', url: response.url, body: response.body, status: response.status });
     return response;
   };
   async initialize(prepare?:()=>Promise<void>) {
+    checkSourceCancelled(this.context.trace?.signal);
     this.state = this.context.ephemeral?.state??await storage.sourceState(this.source.bookSourceUrl);
+    checkSourceCancelled(this.context.trace?.signal);
     if(this.context.ephemeral)this.context.ephemeral.state=this.state;
     for (const key of Object.keys(this.state).filter(k => k.startsWith('cookie:')&&k!=='cookie:rss')) {
       try { const canonical = `cookie:${cookieStorageKey(key.slice(7))}`; if (!this.state[canonical]) { this.state[canonical] = this.state[key]; this.dirty.add(canonical); } } catch { /* Keep legacy invalid keys isolated. */ }

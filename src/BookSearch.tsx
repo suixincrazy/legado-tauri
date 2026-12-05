@@ -24,16 +24,18 @@ export function BookSearch({ sources, books, target, exploreUrl, initialQuery, p
   const [popup, setPopup] = useState(''), [origins, setOrigins] = useState<SearchResult[]>([]);
   const [scopeDraft, setScopeDraft] = useState(options), [filterDraft, setFilterDraft] = useState('');
   const generation = useRef(0), rows = useRef<SearchResult[]>([]), exhausted = useRef(new Set<string>());
+  const controller=useRef<AbortController|null>(null),pending=useRef<Promise<unknown>|null>(null);
   const requestSources = useRef<Source[]>([]);
   const sourcePages = useRef(new Map<string,number>());
   useEffect(() => {
+    let current=true;
     setToolbar(document.getElementById(toolbarId));
-    storage.preference<string[]>('searchHistory', []).then(setHistory);
-    storage.preference<SearchOptions>('searchOptions', defaultSearchOptions).then(value=>setOptions({...defaultSearchOptions,...value}));
-    return () => { generation.current++; initialExplore.current=false; };
-  }, []);
+    storage.preference<string[]>('searchHistory', []).then(value=>{if(current)setHistory(value);});
+    storage.preference<SearchOptions>('searchOptions', defaultSearchOptions).then(value=>{if(current)setOptions({...defaultSearchOptions,...value});});
+    return () => { current=false; };
+  }, [toolbarId]);
   const configure = (next: SearchOptions) => { setOptions(next); storage.put('settings', 'searchOptions', next).catch(error=>notify(String(error))); };
-  const stop = () => { generation.current++; setRunning(false); setHasMore(requestSources.current.some(s=>!exhausted.current.has(s.bookSourceUrl))); };
+  const stop = () => { generation.current++; controller.current?.abort();controller.current=null;setRunning(false); setHasMore(requestSources.current.some(s=>!exhausted.current.has(s.bookSourceUrl))); };
   useEffect(() => {
     const dialog = toolbar?.closest('[role="dialog"]');
     const back = (event: Event) => {
@@ -51,19 +53,22 @@ export function BookSearch({ sources, books, target, exploreUrl, initialQuery, p
     if (!key && exploreUrl === undefined) return;
     const enabled = more ? requestSources.current.filter(s=>!exhausted.current.has(s.bookSourceUrl)) : searchSources(sources, options, target);
     if (!enabled.length) { notify('搜索范围内没有可用书源'); return; }
+    controller.current?.abort();const next=new AbortController();controller.current=next;
     const token = ++generation.current, nextPage = more ? page + 1 : 1;
     if (!more) {
       requestSources.current = enabled; exhausted.current.clear(); sourcePages.current.clear(); rows.current = []; setResults([]); setErrors([]); setSearched(key);
       if (key) { const next = [key,...history.filter(item=>item!==key)].slice(0,50); setHistory(next); storage.put('settings','searchHistory',next).catch(error=>notify(String(error))); }
     }
     setQuery(key); setPage(nextPage); setInputHelp(false); setPopup(''); setRunning(true); setFinished(0); setTotal(enabled.length); setHasMore(false);
+    if(pending.current)await pending.current.catch(()=>{});
+    if(token!==generation.current||next.signal.aborted)return;
     let index = 0;
     const worker = async () => {
       while (index < enabled.length && token === generation.current) {
         const source = enabled[index++];
         try {
           const sourcePage = sourcePages.current.get(source.bookSourceUrl) || 1;
-          const items = await searchSource(source,key,exploreUrl !== undefined,exploreUrl,sourcePage);
+          const items = await searchSource(source,key,exploreUrl !== undefined,exploreUrl,sourcePage,{signal:next.signal});
           if (token !== generation.current) return;
           sourcePages.current.set(source.bookSourceUrl,sourcePage+1);
           const merged = mergeSearchResults(rows.current, items);
@@ -76,13 +81,18 @@ export function BookSearch({ sources, books, target, exploreUrl, initialQuery, p
         if (token === generation.current) setFinished(value=>value+1);
       }
     };
-    await Promise.all(Array.from({length:Math.min(4,enabled.length)},worker));
+    const task=Promise.all(Array.from({length:Math.min(4,enabled.length)},worker));pending.current=task;
+    await task;if(pending.current===task)pending.current=null;
     if (token !== generation.current) return;
+    controller.current=null;
     setRunning(false); setHasMore(enabled.some(source=>!exhausted.current.has(source.bookSourceUrl)));
   };
-  const initialExplore = useRef(false);
-  useEffect(()=>{if(exploreUrl !== undefined && !initialExplore.current){initialExplore.current=true;void run('',false);}},[exploreUrl]);
-  useEffect(()=>{if(initialQuery && !initialExplore.current){initialExplore.current=true;void run(initialQuery,false);}},[initialQuery]);
+  useEffect(()=>{
+    setRunning(false);setHasMore(false);
+    if(exploreUrl!==undefined)void run('',false);
+    else if(initialQuery)void run(initialQuery,false);
+    return()=>{generation.current++;controller.current?.abort();controller.current=null;};
+  },[sources,target,exploreUrl,initialQuery]);
   const grouped = groupSearchResults(results,searched,options);
   const groups = [...new Set(sources.flatMap(sourceGroups))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
   const local = query.trim() ? books.filter(book=>`${book.name}\n${book.author}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) : [];

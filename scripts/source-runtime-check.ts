@@ -9,6 +9,7 @@ import {filterSubscriptions,sortedSubscriptions,SUBSCRIPTION_ERRORS,subscription
 import {dayTheme,defaultThemes} from '../src/theme-model';
 import {HTTP_TTS_KEY,preselectHttpTtsRule} from '../src/http-tts-rules';
 import {defaultTxtRules} from '../src/txt-rules-engine';
+import {checkSearchCancellation,checkRuntimeTransportCancellation} from './search-cancellation-check';
 
 function equal(actual:unknown,expected:unknown){
   const ordered=(value:any):any=>Array.isArray(value)?value.map(ordered):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,ordered(value[key])])):value;
@@ -16,6 +17,8 @@ function equal(actual:unknown,expected:unknown){
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario==='book-search-cancel')return checkSearchCancellation();
+  if(scenario==='book-transport-cancel')return checkRuntimeTransportCancellation();
   if(scenario==='initialization-loop'){
     for(let i=0;i<80;i++){
       const vm=new SourceRuntime({bookSourceUrl:'https://example.com',bookSourceName:'Public fixture'},{ephemeral:{state:{}}});
