@@ -2,6 +2,8 @@
 
 ## 最新迁移与全域复核
 
+构建 26120502 对照固定 MD3 `RuleSubViewModel`、`RuleSubScreen`、`RuleSubscriptionRepository` 和 `RuleSubDao`，增加名称/地址搜索、当前可见项全选/反选及确认删除。上游删除相交于可见项和已选 ID；新版使用稳定订阅标识，在确认事务中重新检查查询、完整记录快照及身份唯一性，保留隐藏/未选/新增/已变化记录，显示实际删除和跳过数。单条删除也确认，旧书源预览使用原子导入并拒绝失效订阅。1787 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone/iPad 各 23 项原生检查与 ARMv7 七份系统 ZIP/恢复重启通过。只追加列表行为子范围；编辑与排序的并发保存保护另列，不声明整页等价。[验收与平台边界](VALIDATION.md#规则订阅搜索与所选删除)。
+
 构建 26120501 对照固定 MD3 `BaseAssociationViewModel`、`ImportHttpTtsViewModel`、`HttpTTS` 和 `HttpTTSDao`，增加 HTTP 朗读规则 AUTO 导入。上游按 ID 查找，预选缺失或 `lastUpdateTime` 更晚的项；新版明确安全整数 ID 与字段校验，使用独立规则模型保存定义，支持查看、确认删除与自身备份。未知字段和语音/情绪目录草稿保留；未实现 HTTP 合成播放，不把定义保存视为播放能力。1764 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone/iPad 各 22 项原生检查与 ARMv7 七份自身系统 ZIP/恢复重启通过。仅追加规则导入行为子范围。[验收与平台边界](VALIDATION.md#http-朗读规则订阅)。
 
 构建 26120410 对照固定 MD3 `BaseAssociationViewModel`、`ImportTxtTocRuleViewModel`、`TxtTocRuleDao` 和 `TxtTocRule`，接入 TXT 目录规则 AUTO 识别与原子导入。上游比较调用 `it != source`，但实体 `equals` 只比较 ID，因此已有同 ID 规则不预选，不能解释为按内容变化预选。新版接受 `rule` / `chapterRule` 并规范化为自身模型；订阅要求安全整数 ID，明确拒绝缺失和超范围值。保留本地状态/扩展字段，分卷字段保存但不宣称已执行。1723 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone/iPad 各 21 项原生检查，以及 ARMv7 候选六份和最终包五份自身系统 ZIP/恢复重启通过。仅追加 TXT 订阅行为子范围；TTS 自动类型、动态脚本、后台调度与完整分卷解析独立推进。[验收与平台边界](VALIDATION.md#txt-目录规则订阅)。
