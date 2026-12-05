@@ -602,8 +602,8 @@ md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1524,
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1552,ReadingSummaryCard,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1647,BookStackView,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/search/ScopeSelectSheet.kt,34,ScopeSelectSheet,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,105,SearchRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,146,SearchScreen,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,105,SearchRouteScreen,26120504 已验搜索/发现文本请求取消子范围（双引擎服务器连接、iPhone/iPad原生运行时、ARMv7页面与自身ZIP）；完整页面、导航、缓存及原生交互未逐页等价
+md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,146,SearchScreen,26120504 已验搜索/发现文本请求取消子范围（双引擎服务器连接、iPhone/iPad原生运行时、ARMv7页面与自身ZIP）；完整页面、导航、缓存及原生交互未逐页等价
 md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,842,ContentQualitySheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,925,ContentQualityPipeline,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,962,SearchSuggestionPanel,未逐页验收
@@ -814,8 +814,8 @@ md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookshelfSeriesComponents.
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookshelfSeriesComponents.kt,593,seriesProgressText,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/BookshelfSeriesComponents.kt,613,BookshelfSeriesNameDialog,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/bookshelf/GroupManageSheet.kt,77,GroupManageSheet,26120205 仅分组封面选择/预览/确认保存/取消/移除子范围；1107本地测试、五视口键盘/长列表及ARMv7系统三格式/升级重启/自身ZIP通过；固定MD3已有组重置立即保存，新版草稿确认；私密组/标签及整页未等价
-md3,app/src/main/java/io/legado/app/ui/main/explore/ExploreScreen.kt,94,ExploreRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/main/explore/ExploreScreen.kt,147,ExploreScreen,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/main/explore/ExploreScreen.kt,94,ExploreRouteScreen,26120504 已验搜索/发现文本请求取消子范围（双引擎服务器连接、iPhone/iPad原生运行时、ARMv7页面与自身ZIP）；完整页面、导航、缓存及原生交互未逐页等价
+md3,app/src/main/java/io/legado/app/ui/main/explore/ExploreScreen.kt,147,ExploreScreen,26120504 已验搜索/发现文本请求取消子范围（双引擎服务器连接、iPhone/iPad原生运行时、ARMv7页面与自身ZIP）；完整页面、导航、缓存及原生交互未逐页等价
 md3,app/src/main/java/io/legado/app/ui/main/explore/ExploreScreen.kt,372,exploreSourceMenuGroups,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/explore/ExploreScreen.kt,415,ExploreSourceHeader,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/FloatingNavigationContainer.kt,20,FloatingNavigationContainer,未逐页验收
