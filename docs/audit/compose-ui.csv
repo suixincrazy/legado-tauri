@@ -626,10 +626,10 @@ md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,
 md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,254,BookSourceOptions,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,321,SourceEditOptionCard,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,404,BookSourceEditMenu,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,94,BookSourceRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,159,BookSourceScreen,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,94,BookSourceRouteScreen,未逐页验收；26120506 校验停止/关闭及结果保存子范围经双引擎界面、iPhone/iPad原生运行时和ARMv7验收；整页及全部校验设置未等价
+md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,159,BookSourceScreen,未逐页验收；26120506 校验停止/关闭及结果保存子范围经双引擎界面、iPhone/iPad原生运行时和ARMv7验收；整页及全部校验设置未等价
 md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,767,BookSourceImportGroupDialog,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,804,CheckBookSourceSheet,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,804,CheckBookSourceSheet,未逐页验收；26120506 校验停止/关闭及结果保存子范围经双引擎界面、iPhone/iPad原生运行时和ARMv7验收；整页及全部校验设置未等价
 md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,846,DiscoveryIndicator,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,863,BookSourceItemMenu,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,923,BookSourceGroupFilterSheet,未逐页验收
