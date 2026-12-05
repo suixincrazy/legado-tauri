@@ -1,0 +1,8 @@
+.source-tool-dialog.source-check{top:max(72px,calc(env(safe-area-inset-top) + 56px));left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));width:auto;max-height:calc(100vh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom));box-sizing:border-box;overflow:auto;overflow-wrap:anywhere}
+.source-check .input-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.source-check .input-row>input{flex:1 1 160px;min-width:0;max-width:100%;min-height:44px}
+.source-check button,.source-check .check-line,.source-progress button{min-height:44px;min-width:44px}
+.source-check .check-line{margin:0;display:flex;align-items:center;gap:8px}
+.source-check-log{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(min-width:700px){.source-tool-dialog.source-check{left:max(16px,calc((100vw - 620px)/2));right:max(16px,calc((100vw - 620px)/2))}}
+@supports(height:100dvh){.source-tool-dialog.source-check{max-height:calc(100dvh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}

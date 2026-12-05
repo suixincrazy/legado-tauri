@@ -9,6 +9,6 @@ it('adds history to the previous own database while retaining all saved data inc
   for(const name of names)await old.put(name,sentinel,name==='rssFavorites'?['https://feed.test','https://article.test']:'kept');
   old.close();
   const storage=await import('./storage');expect(await storage.all('rssHistory')).toEqual([]);
-  const current=await openDB('legado-reader');expect(current.version).toBe(5);
+  const current=await openDB('legado-reader');expect(current.version).toBe(6);
   for(const name of names)expect(await current.getAll(name)).toEqual([sentinel]);current.close();
 });

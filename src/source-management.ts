@@ -1,6 +1,8 @@
 import type { Source } from './model';
 import { loadChapter, loadOnlineBook, searchSource, sourceSupport } from './sources';
 import { getDomain } from 'tldts';
+import {checkSourceCancelled,type SourceExecution} from './source-trace';
+import type {SourceCheckResult} from './source-check-model';
 export {mergeSourceImport} from './source-import';
 
 export type SourceFilter = { query: string; group: string; status: string; sort: string; descending: boolean; domainGroups?: boolean; showCheckStatus?: boolean; showBookshelfCount?: boolean };
@@ -52,21 +54,24 @@ export function moveSources(sources: Source[], keys: Set<string>, end: boolean):
 export function safeSourceError(error: unknown): string {
   return String(error instanceof Error ? error.message : error).replace(/https?:\/\/[^\s"'<>]+/g, '[网址已隐藏]').replace(/(cookie|authorization|token|password|sessionid)\s*[:=]\s*[^\s,;]+/gi, '$1=[已隐藏]').slice(0, 1200);
 }
-export async function checkSource(source: Source, keyword: string, full: boolean, stopped: () => boolean, stage: (text: string) => void): Promise<Source> {
+export async function checkSource(source: Source, keyword: string, full: boolean, execution:SourceExecution, stage: (text: string) => void): Promise<SourceCheckResult> {
   const start = Date.now(), stages: string[] = [];
-  const step = (text: string) => { if (stopped()) throw new Error('已取消校验'); stages.push(text); stage(text); };
+  const step = (text: string) => { checkSourceCancelled(execution.signal); stages.push(text); stage(text); };
   try {
+    checkSourceCancelled(execution.signal);
     const warning = sourceSupport(source); if (warning) throw new Error(warning);
-    step('搜索'); const books = await searchSource(source, keyword);
+    step('搜索'); const books = await searchSource(source, keyword,false,undefined,1,execution);
     if (!books.length) throw new Error('没有搜索结果，请更换校验关键词');
     if (full) {
-      step('详情与目录'); const book = await loadOnlineBook(books[0], source);
-      step('正文'); const content = await loadChapter(book.chapters[0], source, book);
+      step('详情与目录'); const book = await loadOnlineBook(books[0], source,execution);
+      step('正文'); const content = await loadChapter(book.chapters[0], source, book,execution);
       if (!content.trim()) throw new Error('正文为空');
     }
     step('完成');
-    return { ...source, respondTime: Date.now() - start, checkResult: { status: 'ok', time: Date.now(), message: `通过 · ${books.length} 个搜索结果`, stages } };
+    return { respondTime: Date.now() - start, checkResult: { status: 'ok', time: Date.now(), message: `通过 · ${books.length} 个搜索结果`, stages } };
   } catch (error) {
-    return { ...source, respondTime: Date.now() - start, checkResult: { status: 'error', time: Date.now(), message: safeSourceError(error), stages } };
+    checkSourceCancelled(execution.signal);
+    if(error instanceof Error&&error.name==='AbortError')throw error;
+    return { respondTime: Date.now() - start, checkResult: { status: 'error', time: Date.now(), message: safeSourceError(error), stages } };
   }
 }

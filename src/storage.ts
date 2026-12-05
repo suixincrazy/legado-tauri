@@ -27,11 +27,15 @@ import {createSubscription,filterSubscriptions,mergeSubscriptionEdit,mergeSubscr
 import {rssFeed,type RuleSubscriptionImport} from './rule-subscription-import';
 import {mergeSourceImport} from './source-import';
 import {clearExploreCache} from './source-explore-cache';
+import {createId} from './model';
+import {sourceSnapshot,type SourceCheckResult,type SourceCheckTarget} from './source-check-model';
+import {checkSourceCancelled} from './source-trace';
 import {validBookmark,detachedMark,detachBookmark,reconcileBookmarks,recordIdentity,type DetachedBookmark,type LegadoBookmark} from './bookmarks';
 
-const db = openDB('legado-reader', 5, { upgrade(database) {
+const db = openDB('legado-reader', 6, { upgrade(database) {
   for (const name of ['books', 'sources', 'settings', 'records', 'feeds', 'sourceState','backups','rssFavorites']) if (!database.objectStoreNames.contains(name)) database.createObjectStore(name);
-  database.createObjectStore('rssHistory').createIndex('readAt','readAt');
+  if(!database.objectStoreNames.contains('rssHistory'))database.createObjectStore('rssHistory').createIndex('readAt','readAt');
+  if(!database.objectStoreNames.contains('sourceRevisions'))database.createObjectStore('sourceRevisions');
 } });
 export async function clearReadingRecords(){
   const tx=(await db).transaction('records','readwrite');
@@ -301,8 +305,15 @@ export async function removeRssFavorites(target:FavoriteRemoval){
 }
 export async function all<T>(store: string): Promise<T[]> { return (await db).getAll(store); }
 export async function get<T>(store:string,key:string):Promise<T|undefined>{return (await db).get(store,key);}
-export async function put(store: string, key: string, value: unknown) { const result=await (await db).put(store, value, key);if(store==='sources')await clearExploreCache([key]);return result; }
-export async function remove(store: string, key: string) { await (await db).delete(store, key);if(store==='sources')await clearExploreCache([key]); }
+export async function put(store: string, key: string, value: unknown) {
+  if(store!=='sources')return (await db).put(store,value,key);
+  const tx=(await db).transaction(['sources','sourceRevisions'],'readwrite');
+  const result=await tx.objectStore('sources').put(value,key);tx.objectStore('sourceRevisions').put(createId(),key);await tx.done;await clearExploreCache([key]);return result;
+}
+export async function remove(store: string, key: string) {
+  if(store!=='sources'){await (await db).delete(store,key);return;}
+  const tx=(await db).transaction(['sources','sourceRevisions'],'readwrite');tx.objectStore('sources').delete(key);tx.objectStore('sourceRevisions').delete(key);await tx.done;await clearExploreCache([key]);
+}
 export async function saveShelfOrder(orderedIds:string[],direction?:Settings['shelfSortDirection']) {
   const tx=(await db).transaction('books','readwrite'),store=tx.objectStore('books');
   const books=sortBooks(await store.getAll(),'manual'),byId=new Map(books.map(book=>[book.id,book]));
@@ -401,24 +412,44 @@ export async function editLibraryBookmark(record:LegadoBookmark,change?:{bookTex
   await tx.done;if(!found)throw new Error('书签已变更，请重新打开');
 }
 export async function saveSources(sources: Source[], removeKeys: string[] = []) {
-  const transaction = (await db).transaction('sources', 'readwrite');
-  for (const key of removeKeys) transaction.store.delete(key);
-  for (const source of sources) transaction.store.put(source, source.bookSourceUrl);
+  const transaction = (await db).transaction(['sources','sourceRevisions'], 'readwrite'),store=transaction.objectStore('sources'),revisions=transaction.objectStore('sourceRevisions');
+  for (const key of removeKeys) {store.delete(key);revisions.delete(key);}
+  for (const source of sources) {store.put(source, source.bookSourceUrl);revisions.put(createId(),source.bookSourceUrl);}
   await transaction.done;
   await clearExploreCache([...removeKeys,...sources.map(source=>source.bookSourceUrl)]);
 }
+export async function sourceCheckTargets(sources:readonly Source[]):Promise<SourceCheckTarget[]> {
+  const tx=(await db).transaction(['sources','sourceRevisions']);const targets:SourceCheckTarget[]=[];
+  for(const source of sources){
+    const current=await tx.objectStore('sources').get(source.bookSourceUrl);
+    if(current&&sourceSnapshot(current)===sourceSnapshot(source))targets.push({source:current,revision:await tx.objectStore('sourceRevisions').get(source.bookSourceUrl)});
+  }
+  await tx.done;return targets;
+}
+export async function saveSourceCheck(target:SourceCheckTarget,result:SourceCheckResult,signal?:AbortSignal):Promise<boolean>{
+  checkSourceCancelled(signal);const tx=(await db).transaction(['sources','sourceRevisions'],'readwrite');
+  const abort=()=>{try{tx.abort();}catch{/* The transaction may already have completed. */}};
+  signal?.addEventListener('abort',abort,{once:true});
+  try{
+    checkSourceCancelled(signal);const key=target.source.bookSourceUrl,current=await tx.objectStore('sources').get(key),revision=await tx.objectStore('sourceRevisions').get(key);
+    if(!current||revision!==target.revision||sourceSnapshot(current)!==sourceSnapshot(target.source)){await tx.done;return false;}
+    checkSourceCancelled(signal);await tx.objectStore('sources').put({...current,respondTime:result.respondTime,checkResult:result.checkResult},key);
+    await tx.objectStore('sourceRevisions').put(createId(),key);await tx.done;return true;
+  }catch(error){abort();await tx.done.catch(()=>{});checkSourceCancelled(signal);throw error;}
+  finally{signal?.removeEventListener('abort',abort);}
+}
 export async function saveEditedSource(source: Source, oldKey: string) {
-  const tx = (await db).transaction(['sources', 'books', 'sourceState', 'settings'], 'readwrite');
+  const tx = (await db).transaction(['sources', 'sourceRevisions', 'books', 'sourceState', 'settings'], 'readwrite');
   if (oldKey && oldKey !== source.bookSourceUrl) {
     if (await tx.objectStore('sources').get(source.bookSourceUrl)) { tx.abort(); throw new Error('此书源标识已存在'); }
-    tx.objectStore('sources').delete(oldKey);
+    tx.objectStore('sources').delete(oldKey);tx.objectStore('sourceRevisions').delete(oldKey);
     for (const book of await tx.objectStore('books').getAll() as Book[]) if (book.sourceUrl === oldKey) tx.objectStore('books').put({ ...book, sourceUrl: source.bookSourceUrl }, book.id);
     const state = await tx.objectStore('sourceState').get(oldKey);
     if (state) { tx.objectStore('sourceState').put(state, source.bookSourceUrl); tx.objectStore('sourceState').delete(oldKey); }
     const shared = await tx.objectStore('settings').get('legacySourceState');
     if (shared?.sources?.includes(oldKey)) tx.objectStore('settings').put({ ...shared, sources: [...new Set(shared.sources.map((key: string) => key === oldKey ? source.bookSourceUrl : key))] }, 'legacySourceState');
   }
-  tx.objectStore('sources').put(source, source.bookSourceUrl);
+  tx.objectStore('sources').put(source, source.bookSourceUrl);tx.objectStore('sourceRevisions').put(createId(),source.bookSourceUrl);
   await tx.done;
   await clearExploreCache([oldKey,source.bookSourceUrl]);
 }
@@ -478,7 +509,7 @@ export async function renumberSourceSubscriptions(baselineOrder?:readonly string
   }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
 }
 export async function importBookSourcesWithSubscription(items:Source[],selectedUrls:Set<string>,overwrite:boolean,preserveState:boolean,subscriptionUrl='',subscriptionKeyId='',now=Date.now()) {
-  const tx=(await db).transaction(['sources','settings'],'readwrite');
+  const tx=(await db).transaction(['sources','sourceRevisions','settings'],'readwrite');
   try{
     const sources=tx.objectStore('sources'),settings=tx.objectStore('settings');
     const changes=mergeSourceImport(await sources.getAll(),items.filter(source=>selectedUrls.has(source.bookSourceUrl)),overwrite,preserveState);
@@ -488,7 +519,7 @@ export async function importBookSourcesWithSubscription(items:Source[],selectedU
       entries=updateBookSubscription(current,subscriptionUrl,changes.length,now,subscriptionKeyId);
       validateSubscriptions(entries);
     }
-    for(const source of changes)await sources.put(source,source.bookSourceUrl);
+    for(const source of changes){await sources.put(source,source.bookSourceUrl);await tx.objectStore('sourceRevisions').put(createId(),source.bookSourceUrl);}
     if(entries){await settings.put(entries,'sourceSubscriptions');await settings.put(1,'sourceSubscriptionsVersion');}
     await tx.done;await clearExploreCache(changes.map(source=>source.bookSourceUrl));return {count:changes.length,entries};
   }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
@@ -514,7 +545,7 @@ export async function removeHttpTtsRule(id:number){
   await tx.store.put(next,HTTP_TTS_KEY);await tx.done;return next;
 }
 export async function importSubscribedRules(incoming:RuleSubscriptionImport,selected:Set<string>,key:string,preserve:boolean,baseline?:SourceSubscription,overwrite=true) {
-  const tx=(await db).transaction(['settings','feeds','sources'],'readwrite'),settings=tx.objectStore('settings');
+  const tx=(await db).transaction(['settings','feeds','sources','sourceRevisions'],'readwrite'),settings=tx.objectStore('settings');
   try{
     const current=await readSubscriptionsInTx(settings),matches=current.filter(row=>subscriptionKey(row)===key);
     if(!matches.length)throw new Error(SUBSCRIPTION_ERRORS.notFound);
@@ -525,7 +556,7 @@ export async function importSubscribedRules(incoming:RuleSubscriptionImport,sele
     let count=0;
     if(incoming.type===0){
       const sources=tx.objectStore('sources'),changes=mergeSourceImport(await sources.getAll(),incoming.items.filter(row=>selected.has(row.bookSourceUrl)),overwrite,preserve);
-      count=changes.length;for(const source of changes)await sources.put(source,source.bookSourceUrl);
+      count=changes.length;for(const source of changes){await sources.put(source,source.bookSourceUrl);await tx.objectStore('sourceRevisions').put(createId(),source.bookSourceUrl);}
     }else if(incoming.type===1){
       const feeds=tx.objectStore('feeds');
       for(const source of incoming.items)if(selected.has(source.sourceUrl)){await feeds.put(rssFeed(source,await feeds.get(source.sourceUrl),preserve),source.sourceUrl);count++;}
@@ -660,7 +691,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   if (preferences.bookGroups && (!Array.isArray(preferences.bookGroups) || preferences.bookGroups.some((g: any) => !g || typeof g.id !== 'string' || typeof g.name !== 'string'||g.onlyUpdateRead!==undefined&&typeof g.onlyUpdateRead!=='boolean'||g.bookSort!==undefined&&(!Number.isInteger(g.bookSort)||g.bookSort<-1||g.bookSort>5)))) throw new Error('备份书籍分组损坏');
   for(const group of preferences.bookGroups||[])validateGroupCover(group.cover);
   const currentSubscriptions=preferences.sourceSubscriptions!==undefined?await sourceSubscriptions():[];
-  const transaction = (await db).transaction(['books', 'sources', 'records', 'feeds', 'settings', 'sourceState','rssFavorites','rssHistory'], 'readwrite');
+  const transaction = (await db).transaction(['books', 'sources', 'sourceRevisions', 'records', 'feeds', 'settings', 'sourceState','rssFavorites','rssHistory'], 'readwrite');
   for (const book of data.books) {
     if(ignore.includes('localBooks')&&book.kind!=='online')continue;
     const old=await transaction.objectStore('books').get(book.id);
@@ -685,7 +716,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
       settings.put(result.detached,'detachedBookmarks');
     }
   }
-  for (const source of data.sources) transaction.objectStore('sources').put(source, source.bookSourceUrl);
+  for (const source of data.sources) {transaction.objectStore('sources').put(source, source.bookSourceUrl);transaction.objectStore('sourceRevisions').put(createId(),source.bookSourceUrl);}
   const recordStore=transaction.objectStore('records'),existingIds=new Map<string,string>();
   if(data.records.some(originalRecordIdentity))for(const row of await recordStore.getAll() as ReadingRecord[]){
     const identity=originalRecordIdentity(row);if(identity)existingIds.set(identity,row.id);
