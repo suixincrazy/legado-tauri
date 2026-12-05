@@ -30,7 +30,7 @@ async function run(){
   const settings=()=>page.evaluate(async()=>{const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});const value=await new Promise(resolve=>{const q=db.transaction('settings').objectStore('settings').get('sourceCheckOptions');q.onsuccess=()=>resolve(q.result);});db.close();return value;});
   const stored=async()=>(await snapshot()).sources[0];
   const openConfig=async()=>{await dialog().getByRole('button',{name:'校验设置',exact:true}).click();await config().waitFor();};
-  const defaults={domain:false,search:true,discovery:true,info:true,toc:true,content:true,timeoutSeconds:180};
+  const defaults={domain:false,search:true,discovery:true,info:true,toc:true,content:true,timeoutSeconds:180,concurrency:1};
   const labels={domain:'域名',search:'搜索',discovery:'发现',info:'详情',toc:'目录',content:'正文'};
   const configure=async values=>{
    await openConfig();const desired={...defaults,...values};

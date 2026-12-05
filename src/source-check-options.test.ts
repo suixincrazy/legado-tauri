@@ -13,7 +13,7 @@ vi.mock('./network',()=>({fetchText:vi.fn()}));
 const source:Source={bookSourceUrl:'https://public-options.test/base',bookSourceName:'Public',searchUrl:'/search',exploreUrl:'Public::/explore',ruleSearch:{bookList:'a',name:'text',bookUrl:'href'},ruleBookInfo:{tocUrl:'a@href'},ruleToc:{chapterList:'a',chapterName:'text',chapterUrl:'href'},ruleContent:{content:'p@text'}};
 const searchOnly={...defaultSourceCheckOptions,discovery:false};
 const discoveryOnly={...defaultSourceCheckOptions,search:false};
-const domainOnly:SourceCheckOptions={timeoutSeconds:1,domain:true,search:false,discovery:false,info:false,toc:false,content:false};
+const domainOnly:SourceCheckOptions={timeoutSeconds:1,concurrency:1,domain:true,search:false,discovery:false,info:false,toc:false,content:false};
 const paths=()=>vi.mocked(fetchText).mock.calls.map(([request])=>new URL(request.url).pathname);
 function response(url:string){const path=new URL(url).pathname;return {url,status:200,body:path==='/search'||path==='/explore'?'<a href="'+path+'-book">Public</a>':path.endsWith('-book')?'<a href="'+path+'-toc">Contents</a>':path.endsWith('-toc')?'<a href="'+path+'-chapter">Chapter</a>':'<p>Public body</p>'};}
 beforeEach(async()=>{await storage.all('sources');const db=await openDB('legado-reader');for(const name of db.objectStoreNames)await db.clear(name);db.close();await clearExploreCache();vi.mocked(fetchText).mockImplementation(async request=>response(request.url));});
@@ -98,6 +98,21 @@ it('validates timeout bounds, selection and stage dependencies before work',asyn
   expect(()=>validateSourceCheckOptions({...domainOnly,domain:false})).toThrow();expect(()=>validateSourceCheckOptions({...defaultSourceCheckOptions,info:false})).toThrow();
   expect(sourceCheckDependencies({...defaultSourceCheckOptions,search:false,discovery:false,domain:true})).toEqual({...domainOnly,timeoutSeconds:180});
   await expect(checkSource(source,'',{...domainOnly,timeoutSeconds:0},{},()=>{})).rejects.toThrow();expect(fetchText).not.toHaveBeenCalled();
+});
+it('validates bounded concurrency and reads old settings without writing defaults',async()=>{
+  for(const concurrency of [0,5,-1,1.5,NaN,'2',null])expect(()=>validateSourceCheckOptions({...domainOnly,concurrency})).toThrow('同时校验书源数');
+  for(const concurrency of [1,2,3,4])expect(validateSourceCheckOptions({...domainOnly,concurrency}).concurrency).toBe(concurrency);
+  const {concurrency:_,...legacy}=domainOnly;await storage.put('settings',SOURCE_CHECK_OPTIONS_KEY,legacy);
+  const before=await storage.backupData();expect(await storage.sourceCheckOptions()).toEqual(domainOnly);expect(await storage.saveSourceCheckOptions(domainOnly)).toBe(false);
+  const after=await storage.backupData();after.created=before.created;expect(after).toEqual(before);
+});
+it('restores old settings with default concurrency and rejects invalid settings before any collection writes',async()=>{
+  await storage.saveSources([source]);await storage.saveSourceCheckOptions({...domainOnly,concurrency:4});const snapshot=await storage.backupData();
+  const old=structuredClone(snapshot);delete (old.managerPreferences[SOURCE_CHECK_OPTIONS_KEY] as Partial<SourceCheckOptions>).concurrency;
+  await storage.restoreData(old);expect(await storage.sourceCheckOptions()).toEqual(domainOnly);
+  const before=await storage.backupData(),bad=structuredClone(snapshot);bad.sources=[{...source,bookSourceName:'Must not be written'}];bad.managerPreferences[SOURCE_CHECK_OPTIONS_KEY]={...domainOnly,concurrency:5};
+  await expect(storage.restoreData(bad)).rejects.toThrow('同时校验书源数');const after=await storage.backupData();after.created=before.created;expect(after).toEqual(before);
+  const excluded=structuredClone(snapshot);delete excluded.managerPreferences[SOURCE_CHECK_OPTIONS_KEY];await storage.saveSourceCheckOptions({...domainOnly,concurrency:3});await storage.restoreData(excluded);expect((await storage.sourceCheckOptions()).concurrency).toBe(3);
 });
 it('saves only changed settings, includes them in own backup and validates before restore writes',async()=>{
   const before=await storage.backupData();expect(await storage.saveSourceCheckOptions(defaultSourceCheckOptions)).toBe(false);expect(await storage.preference(SOURCE_CHECK_OPTIONS_KEY,null)).toBeNull();

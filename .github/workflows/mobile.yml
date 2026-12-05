@@ -40,6 +40,7 @@ jobs:
           READER_PLAYWRIGHT="$RUNNER_TEMP/reader-webkit18/node_modules/playwright" node scripts/check-source-check-options.cjs
           READER_PLAYWRIGHT="$RUNNER_TEMP/reader-webkit18/node_modules/playwright" node scripts/check-source-debugger.cjs
           READER_PLAYWRIGHT="$RUNNER_TEMP/reader-webkit18/node_modules/playwright" node scripts/check-source-keyword.cjs
+          READER_PLAYWRIGHT="$RUNNER_TEMP/reader-webkit18/node_modules/playwright" node scripts/check-source-concurrency.cjs
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -122,7 +123,7 @@ jobs:
         run: npm run tauri -- android build --target armv7 aarch64 x86_64 --split-per-abi --apk
       - uses: actions/upload-artifact@v4
         with:
-          name: legado_app_3.26120601-android-release
+          name: legado_app_3.26120602-android-release
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
   ios:
     runs-on: macos-15-intel
@@ -153,11 +154,11 @@ jobs:
           node scripts/prepare-ios.mjs --check
           IPA=$(find src-tauri/gen/apple -type f -name '*.ipa' | head -1)
           test -n "$IPA"
-          cp "$IPA" artifacts/legado_app_3.26120601-ios-unsigned.ipa
-          ditto -c -k --sequesterRsrc --keepParent src-tauri/gen/apple artifacts/legado_app_3.26120601-xcode-project.zip
+          cp "$IPA" artifacts/legado_app_3.26120602-ios-unsigned.ipa
+          ditto -c -k --sequesterRsrc --keepParent src-tauri/gen/apple artifacts/legado_app_3.26120602-xcode-project.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: legado_app_3.26120601-ios
+          name: legado_app_3.26120602-ios
           path: artifacts/*
   release-assets:
     needs: [android, ios]

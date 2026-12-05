@@ -7,6 +7,7 @@ import {SourceManager} from './SourceManager';
 import {checkSource} from './source-management';
 import * as storage from './storage';
 import type {Source} from './model';
+import {defaultSourceCheckOptions} from './source-check-options';
 
 vi.mock('./source-management',async original=>({...await original<typeof import('./source-management')>(),checkSource:vi.fn()}));
 const source:Source={bookSourceUrl:'https://public-check.test/first',bookSourceName:'First',respondTime:5,checkResult:{status:'ok',time:1,message:'Prior',stages:[]}};
@@ -60,4 +61,17 @@ it('checks valid configured sources with an empty fallback and ignores unselecte
   const configured={...source,ruleSearch:{checkKeyWord:'Configured'}};await storage.saveSources([configured]);await mount([configured,second,third]);
   await act(async()=>{host.querySelector<HTMLInputElement>('[aria-label="选择 First"]')!.click();const field=host.querySelector<HTMLInputElement>('[aria-label="校验关键词"]')!;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(field,'');field.dispatchEvent(new Event('input',{bubbles:true}));});
   vi.mocked(checkSource).mockResolvedValue(outcome);await click('校验选中');await waitCalls(1);expect(vi.mocked(checkSource).mock.calls[0][0]).toEqual(configured);expect(vi.mocked(checkSource).mock.calls[0][1]).toBe('');
+});
+it('waits for every canceled concurrent worker before starting the replacement',async()=>{
+  await storage.saveSourceCheckOptions({...defaultSourceCheckOptions,concurrency:2});
+  const one=deferred<typeof outcome>(),two=deferred<typeof outcome>();vi.mocked(checkSource).mockReturnValueOnce(one.promise).mockReturnValueOnce(two.promise).mockResolvedValue(outcome);
+  await mount();await click('校验当前列表');await waitCalls(2);const signals=vi.mocked(checkSource).mock.calls.map(call=>call[3].signal!);await click('停止校验');expect(signals.every(signal=>signal.aborted)).toBe(true);
+  await click('校验当前列表');await act(async()=>one.resolve({...outcome,respondTime:998}));expect(checkSource).toHaveBeenCalledTimes(2);expect(await storage.all('sources')).toEqual([source,second,third]);
+  await act(async()=>two.resolve({...outcome,respondTime:999}));await waitCalls(5);await act(async()=>{await vi.waitFor(()=>expect(notify).toHaveBeenCalled());});expect((await storage.all<Source>('sources')).map(v=>v.respondTime)).toEqual([20,20,20]);expect(notify).toHaveBeenLastCalledWith('校验完成，已保存 3 个结果');
+});
+for(const action of ['close','escape','back','unmount'] as const)it('cancels all concurrent workers through '+action+' and never starts queued work',async()=>{
+  await storage.saveSourceCheckOptions({...defaultSourceCheckOptions,concurrency:2});const one=deferred<typeof outcome>(),two=deferred<typeof outcome>();vi.mocked(checkSource).mockReturnValueOnce(one.promise).mockReturnValueOnce(two.promise);
+  await mount();await click('校验当前列表');await waitCalls(2);const signals=vi.mocked(checkSource).mock.calls.map(call=>call[3].signal!);
+  if(action==='close')await click('关闭');else if(action==='escape')await act(async()=>host.querySelector('.source-check')!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));else if(action==='back')await act(async()=>host.dispatchEvent(new Event('legado-page-back',{cancelable:true})));else{await act(async()=>root!.unmount());root=undefined;}
+  expect(signals.every(signal=>signal.aborted)).toBe(true);await act(async()=>{one.resolve(outcome);two.resolve(outcome);});expect(checkSource).toHaveBeenCalledTimes(2);expect(await storage.all('sources')).toEqual([source,second,third]);expect(notify).not.toHaveBeenCalled();
 });

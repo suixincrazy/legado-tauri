@@ -15,7 +15,7 @@ export async function checkSourceOptions(){
     if(slow)return new Promise<Response>((_resolve,reject)=>{const stop=()=>{canceled++;reject(new DOMException('Public canceled','AbortError'));};if(init?.signal?.aborted)stop();else init?.signal?.addEventListener('abort',stop,{once:true});});
     return new Response(url.pathname==='/search'||url.pathname==='/explore'?'<a href="https://example.com/book">Public</a>':url.pathname==='/book'?'<a href="https://example.com/toc">Contents</a>':url.pathname==='/toc'?'<a href="https://example.com/chapter">Chapter</a>':'<p>Public body</p>',{status:200});
   };
-  const domain:SourceCheckOptions={timeoutSeconds:1,domain:true,search:false,discovery:false,info:false,toc:false,content:false};
+  const domain:SourceCheckOptions={timeoutSeconds:1,concurrency:1,domain:true,search:false,discovery:false,info:false,toc:false,content:false};
   try{
     check((await checkSource(source,'Public',defaultSourceCheckOptions,{},()=>{})).checkResult?.status==='ok','Two check branches failed');
     equal(requests,['/search','/book','/toc','/chapter','/explore','/book','/toc','/chapter']);requests.length=0;
