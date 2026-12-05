@@ -80,6 +80,11 @@ it('uses a single deadline across stages and never starts work after timeout',as
 it('reports a transport AbortError without caller cancellation as a retryable failure',async()=>{
   vi.mocked(fetchText).mockRejectedValue(new DOMException('Request timed out','AbortError'));expect((await checkSource(source,'',domainOnly,{},()=>{})).checkResult).toMatchObject({status:'error',message:'请求中断或超时，请重试'});
 });
+it('interrupts synchronous source script work at the total deadline without waiting for its timer',async()=>{
+  const start=Date.now(),target={...source,mainJs:'function search(){while(true){}}'};
+  const result=await checkSource(target,'Public',{...searchOnly,timeoutSeconds:1},{},()=>{});
+  expect(result.checkResult?.message).toBe('校验超时（1 秒）');expect(Date.now()-start).toBeLessThan(1800);expect(fetchText).not.toHaveBeenCalled();
+});
 it('checks pure JS sources without invoking disabled chapter functions',async()=>{
   const target={...source,mainJs:'function search(){return [{name:"Public",bookUrl:"/book"}]} function getBookInfo(book){return {name:book.name,tocUrl:"/toc"}} function getChapters(){throw Error("unexpected chapters")}'};
   expect((await checkSource(target,'Public',{...searchOnly,toc:false,content:false},{},()=>{})).checkResult?.status).toBe('ok');expect(fetchText).not.toHaveBeenCalled();

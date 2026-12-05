@@ -26,6 +26,7 @@ export async function checkSourceOptions(){
     const task=checkSource(source,'',domain,{signal:controller.signal},()=>{}).catch(error=>{check(error.name==='AbortError','Explicit cancellation became metadata');rejected=true;});
     const deadline=Date.now()+5000;while(requests.length===mark){check(Date.now()<deadline,'Cancel request did not start');await new Promise(resolve=>setTimeout(resolve,10));}controller.abort();await task;check(rejected&&canceled===2,'Explicit cancellation did not complete');
     slow=false;const before=await backupData();await saveSourceCheckOptions(domain);check(!await saveSourceCheckOptions(domain),'Unchanged settings wrote again');const snapshot=await backupData();equal(snapshot.managerPreferences[SOURCE_CHECK_OPTIONS_KEY],domain);
+    const script=await checkSource({...source,mainJs:'function search(){while(true){}}'},'Public',{...defaultSourceCheckOptions,timeoutSeconds:1,discovery:false},{},()=>{});check(script.checkResult?.message==='校验超时（1 秒）','Synchronous script ignored total deadline');
     await saveSourceCheckOptions(defaultSourceCheckOptions);await restoreData(snapshot);equal(await sourceCheckOptions(),domain);const after=await backupData();after.created=snapshot.created;equal(after,snapshot);
     if(before.managerPreferences[SOURCE_CHECK_OPTIONS_KEY]===undefined)await remove('settings',SOURCE_CHECK_OPTIONS_KEY);
     await restoreData(before);const restored=await backupData();restored.created=before.created;equal(restored,before);

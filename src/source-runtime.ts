@@ -58,7 +58,7 @@ export class SourceRuntime {
     this.vm = module.newContext();
     this.vm.runtime.setMemoryLimit(48 * 1024 * 1024);
     this.vm.runtime.setMaxStackSize(512 * 1024);
-    this.vm.runtime.setInterruptHandler(() => !!this.context.trace?.signal?.aborted || Date.now() > this.deadline);
+    this.vm.runtime.setInterruptHandler(() => !!this.context.trace?.signal?.aborted || Date.now() > Math.min(this.deadline,this.context.trace?.deadline??Infinity));
     this.deadline = Date.now() + 5000;
     this.set('__source', this.source); this.set('__book', this.context.book || {}); this.set('__chapter', this.context.chapter || {});
     this.set('__hasBook', !!this.context.book); this.set('__hasChapter', !!this.context.chapter);

@@ -61,11 +61,12 @@ function checkFailure(error:unknown){return error&&typeof error==='object'&&'nam
 export async function checkSource(source: Source, keyword: string, settings: SourceCheckOptions, execution:SourceExecution, stage: (text: string) => void): Promise<SourceCheckResult> {
   const options=validateSourceCheckOptions(settings);
   checkSourceCancelled(execution.signal);
-  const start=Date.now(),stages:string[]=[],controller=new AbortController();let timedOut=false,completed=0;
+  const start=Date.now(),stages:string[]=[],controller=new AbortController(),deadline=Math.min(start+options.timeoutSeconds*1000,execution.deadline??Infinity);let timedOut=false,completed=0;
   const abort=()=>controller.abort();execution.signal?.addEventListener('abort',abort,{once:true});
-  const timer=setTimeout(()=>{timedOut=true;controller.abort();},options.timeoutSeconds*1000);
-  const current:SourceExecution={...execution,signal:controller.signal};
-  const step=(text:string)=>{checkSourceCancelled(controller.signal);stages.push(text);stage(text);};
+  const timer=setTimeout(()=>{timedOut=true;controller.abort();},Math.max(0,deadline-start));
+  const current:SourceExecution={...execution,signal:controller.signal,deadline};
+  const checkCurrent=()=>{if(Date.now()>=deadline){timedOut=true;controller.abort();}checkSourceCancelled(controller.signal);};
+  const step=(text:string)=>{checkCurrent();stages.push(text);stage(text);};
   const failures:string[]=[];
   const branch=async(discovery:boolean)=>{
     const label=discovery?'发现':'搜索';
@@ -74,7 +75,7 @@ export async function checkSource(source: Source, keyword: string, settings: Sou
       let url:string|undefined;
       if(discovery){
         if(source.enabledExplore===false||!source.exploreUrl?.trim()){step(source.enabledExplore===false?'发现已停用，跳过':'未配置发现，跳过');return;}
-        step('发现分类');await clearExploreCache([source.bookSourceUrl]);checkSourceCancelled(controller.signal);
+        step('发现分类');await clearExploreCache([source.bookSourceUrl]);checkCurrent();
         const kinds=await exploreKinds(source,current);
         url=kinds.find(item=>item.url&&(!item.type||item.type==='url')&&!item.title.startsWith('ERROR:'))?.url;
         if(!url)throw Error('没有可用的发现分类');
@@ -92,14 +93,14 @@ export async function checkSource(source: Source, keyword: string, settings: Sou
         }
       }
       completed++;
-    }catch(error){checkSourceCancelled(controller.signal);const message=label+'：'+checkFailure(error);failures.push(message);step(message);}
+    }catch(error){checkCurrent();const message=label+'：'+checkFailure(error);failures.push(message);step(message);}
   };
   try {
     if(options.search&&!keyword.trim())throw Error('请输入校验关键词');
     if(options.domain){
       step('域名');const url=new URL(source.bookSourceUrl);if(!/^https?:$/.test(url.protocol))throw Error('域名校验需要 HTTP 或 HTTPS 源地址');
       const response=await fetchText({url:url.origin+'/',method:'HEAD',cookieJar:false},controller.signal);
-      checkSourceCancelled(controller.signal);if(response.status!==undefined&&response.status<100)throw Error('无法读取域名响应');completed++;
+      checkCurrent();if(response.status!==undefined&&response.status<100)throw Error('无法读取域名响应');completed++;
     }
     if(options.search)await branch(false);
     if(options.discovery)await branch(true);
