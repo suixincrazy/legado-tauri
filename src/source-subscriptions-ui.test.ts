@@ -248,3 +248,142 @@ it('compares the first same-name theme that confirmation will update',async()=>{
  await click(button(`检查更新 ${book.name}`));expect(field('选择 Duplicate theme').checked).toBe(true);await click(button('导入选中 1 项'));
  expect(await storage.preference('themeConfigs',[])).toEqual([changed,changed]);expect((await storage.sourceSubscriptions())[0].count).toBe(1);
 });
+
+it('merges disjoint concurrent edits, rejects same-field and deleted conflicts, and refreshes list state',async()=>{
+  const first={...book,id:'9223372036854775806',name:'Alpha',autoUpdate:false,updateInterval:0,silentUpdate:false};
+  const added={...other,id:50,name:'Concurrent added',url:'https://subscriptions.example.test/added',customOrder:9};
+  await mount([first,other]);
+  await click(button('编辑 Alpha'));
+  await storage.saveSourceSubscriptions([{...first,autoUpdate:true,updateInterval:12,silentUpdate:true},other,added]);
+  await fill('订阅名称','Alpha renamed');await click(button('保存'));
+  expect(host.textContent).toContain('已保存规则订阅');
+  expect(await storage.sourceSubscriptions()).toEqual([{...first,name:'Alpha renamed',autoUpdate:true,updateInterval:12,silentUpdate:true},other,added]);
+  await click(button('编辑 Alpha renamed'));
+  await storage.saveSourceSubscriptions([{...first,name:'External rename',autoUpdate:true,updateInterval:12,silentUpdate:true},other,added]);
+  await fill('订阅名称','Conflicting rename');await click(button('保存'));
+  expect(host.textContent).toContain('此订阅已在其他位置修改，请重新打开编辑');
+  expect(host.querySelector('[aria-label="编辑规则订阅"]')).not.toBeNull();
+  expect((await storage.sourceSubscriptions())[0].name).toBe('External rename');
+  await click(button('取消'));
+  expect(row('External rename')).toBeTruthy();
+  await click(button('编辑 External rename'));
+  await storage.saveSourceSubscriptions([other,added]);
+  await fill('订阅名称','Deleted rename');await click(button('保存'));
+  expect(host.textContent).toContain('此订阅已不存在');
+  expect(await storage.sourceSubscriptions()).toEqual([other,added]);
+  await click(button('取消'));expect(row('External rename')).toBeUndefined();
+});
+
+it('validates interval inputs without native blocking, retains unknown type when toggling, and treats no-op edit as zero-write',async()=>{
+  const unknown={...other,id:'9223372036854775807',name:'Future type',type:19,autoUpdate:true,updateInterval:6,silentUpdate:false};
+  await mount([book,unknown]);
+  const before=await snapshot();
+  await click(button('编辑 Future type'));
+  await fill('订阅类型','0');await fill('订阅类型','19');
+  expect(field('订阅类型').value).toBe('19');
+  await click(button('保存'));
+  expect(host.textContent).toContain('订阅内容未变');
+  expect(await snapshot()).toEqual(before);
+  await click(button('编辑 Future type'));
+  await fill('更新间隔（小时）','');await click(button('保存'));
+  expect(host.textContent).toContain('更新间隔必须是有效的非负整数');
+  await fill('更新间隔（小时）','1.5');await click(button('保存'));
+  expect(host.textContent).toContain('更新间隔必须是有效的非负整数');
+  await fill('更新间隔（小时）','9999999999');await click(button('保存'));
+  expect(host.textContent).toContain('更新间隔必须是有效的非负整数');
+  expect(await snapshot()).toEqual(before);
+  await act(async()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));await flush();
+  expect(host.querySelector('[aria-label="编辑规则订阅"]')).toBeNull();
+  expect(await snapshot()).toEqual(before);
+});
+
+it('rejects stale reorder and renumber conflicts, gates renumber on selection, and restores keyboard focus on quoted keys',async()=>{
+  const quoted={id:undefined as unknown as number,name:'Quoted "sub"',url:'https://subscriptions.example.test/a"b\\c',type:0,customOrder:1};
+  delete (quoted as any).id;
+  const second={...other,id:20,name:'Second row',customOrder:2},third={...book,id:30,name:'Third row',customOrder:3};
+  await mount([quoted,second,third]);
+  const titleButton=button('检查更新 Quoted "sub"');
+  await act(async()=>{titleButton.focus();titleButton.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',altKey:true,bubbles:true}));});await flush();
+  expect([...host.querySelectorAll('.subscription-row strong')].map(node=>node.textContent)).toEqual(['Second row','Quoted "sub"','Third row']);
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('检查更新 Quoted "sub"');
+  await click(field('选择订阅 Second row'));
+  await click(button('规则订阅菜单'));
+  expect(button('重新编号').disabled).toBe(true);
+  await click(button('关闭订阅菜单'));
+  await click(field('选择订阅 Second row'));
+  await storage.saveSourceSubscriptions([{...third,customOrder:0},{...second,customOrder:5},{...quoted,customOrder:9}]);
+  await click(button('规则订阅菜单'));await click(button('重新编号'));
+  expect(host.textContent).toContain('排序已变化，请重试');
+  expect([...host.querySelectorAll('.subscription-row strong')].map(node=>node.textContent)).toEqual(['Third row','Second row','Quoted "sub"']);
+  await click(button('规则订阅菜单'));await click(button('重新编号'));
+  expect(host.textContent).toContain('已重新编号 3 条订阅');
+  await click(button('规则订阅菜单'));await click(button('重新编号'));
+  expect(host.textContent).toContain('订阅编号已是连续顺序');
+});
+
+it('aborts in-flight type-0 fetch on back without leaking keepSubscription, busy state or errors into SourceManager',async()=>{
+  const page=document.createElement('div');page.setAttribute('role','dialog');document.body.append(page);page.append(toolbar,host);
+  try{
+    await mount([book]);
+    let rejectFetch!:(reason:unknown)=>void;
+    mocks.fetch.mockReturnValueOnce(new Promise((_resolve,reject)=>{rejectFetch=reject;}));
+    await click(button(`检查更新 ${book.name}`));
+    const signal=mocks.fetch.mock.calls[0][1] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    await act(async()=>{page.dispatchEvent(new CustomEvent('legado-page-back',{cancelable:true}));});await flush();
+    expect(signal.aborted).toBe(true);
+    expect(host.querySelector('.rule-subscriptions')).toBeNull();
+    expect(host.querySelector('.source-progress')).toBeNull();
+    await act(async()=>rejectFetch(new Error('network exploded')));await flush();
+    expect(host.textContent).not.toContain('network exploded');
+    await click(button('书源管理菜单'));await click(button('网络导入'));
+    const checkbox=[...host.querySelectorAll('label')].find(el=>el.textContent==='保存为书源订阅')!.querySelector('input')!;
+    expect(checkbox.checked).toBe(false);
+    await fill('书源链接','https://subscriptions.example.test/one-off');
+    mocks.fetch.mockResolvedValueOnce({url:'https://subscriptions.example.test/one-off',status:200,body:JSON.stringify([{bookSourceName:'One Off',bookSourceUrl:'https://one-off.example.test'}])});
+    await click(button('获取'));
+    await click(button('导入选中 1 项'));
+    expect(await storage.sourceSubscriptions()).toEqual([book]);
+  }finally{document.body.append(toolbar,host);page.remove();}
+});
+
+it('preserves legacy disabled-autoUpdate interval on no-op edit and clears banners on next action',async()=>{
+  const legacy={id:41,name:'Legacy Auto',url:'https://subscriptions.example.test/legacy',type:0,customOrder:1,autoUpdate:false,updateInterval:24,silentUpdate:false};
+  await mount([legacy]);
+  const before=await snapshot();
+  await click(button('编辑 Legacy Auto'));
+  await click(button('保存'));
+  expect(host.textContent).toContain('订阅内容未变');
+  expect(await snapshot()).toEqual(before);
+  mocks.fetch.mockRejectedValueOnce(new Error('boom failure'));
+  await click(button('检查更新 Legacy Auto'));
+  expect(host.textContent).toContain('boom failure');
+  await fill('搜索规则订阅','Legacy');
+  expect(host.textContent).not.toContain('boom failure');
+});
+
+it('disables keyboard reorder when duplicate subscription keys are present',async()=>{
+  const dup1={id:99,name:'Dup 1',url:'https://subscriptions.example.test/dup1',type:0,customOrder:1};
+  const dup2={id:99,name:'Dup 2',url:'https://subscriptions.example.test/dup2',type:0,customOrder:2};
+  await mount([dup1,dup2]);
+  const first=button('检查更新 Dup 1');
+  await act(async()=>{first.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',altKey:true,bubbles:true}));});await flush();
+  expect([...host.querySelectorAll('.subscription-row strong')].map(node=>node.textContent)).toEqual(['Dup 1','Dup 2']);
+});
+
+it('disables preview cancel and selection controls while book-source import is submitting',async()=>{
+  await mount([book]);
+  mocks.fetch.mockResolvedValueOnce({url,status:200,body:JSON.stringify([{bookSourceName:'Slow source',bookSourceUrl:'https://slow.example.test'}])});
+  await click(button(`检查更新 ${book.name}`));
+  let release!:(value:any)=>void;
+  const spy=vi.spyOn(storage,'importSubscribedRules').mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  try{
+    await act(async()=>button('导入选中 1 项').click());
+    expect(button('取消导入').disabled).toBe(true);
+    expect(button('全选').disabled).toBe(true);
+    expect(button('全不选').disabled).toBe(true);
+    await act(async()=>release([{...book,count:1,update:Date.now(),updated:Date.now()}]));await flush();
+    expect(host.querySelector('.source-import-preview')).toBeNull();
+  }finally{spy.mockRestore();}
+});
+

@@ -1,7 +1,20 @@
-import {expect,it} from 'vitest';
-import {editSubscription,moveSubscriptionRelative,newSubscription,renumberSubscriptions,serializeSubscriptions,sortedSubscriptions,subscriptionKey,updateBookSubscription} from './source-subscriptions';
+import 'fake-indexeddb/auto';
+import {beforeEach,expect,it} from 'vitest';
+import {strFromU8,unzipSync} from 'fflate';
+import {createBackupArchive,readBackupArchive} from './backup-archive';
+import {createSubscription,editSubscription,mergeSubscriptionEdit,moveSubscriptionRelative,newSubscription,recordSubscriptionImport,renumberSubscriptionEntries,renumberSubscriptions,reorderSubscriptionEntries,serializeSubscriptions,sortedSubscriptions,SUBSCRIPTION_ERRORS,subscriptionKey,updateBookSubscription,validateSubscriptions,type SourceSubscription} from './source-subscriptions';
+import * as storage from './storage';
 
-const entries=[{id:'9223372036854775806',url:'https://fixture.example.test/shared',name:'First',type:0,customOrder:4,js:'result',extra:{keep:true}},{id:'9223372036854775807',url:'https://fixture.example.test/shared',name:'Second',type:19,customOrder:8},{id:123,url:'https://fixture.example.test/last',type:2,customOrder:15}];
+const entries:SourceSubscription[]=[{id:'9223372036854775806',url:'https://fixture.example.test/shared',name:'First',type:0,customOrder:4,js:'result',extra:{keep:true}},{id:'9223372036854775807',url:'https://fixture.example.test/shared',name:'Second',type:19,customOrder:8},{id:123,url:'https://fixture.example.test/last',type:2,customOrder:15}];
+
+beforeEach(async()=>{
+  await storage.remove('settings','sourceSubscriptions');
+  await storage.remove('settings','sourceSubscriptionsVersion');
+  await storage.remove('settings','legacyBackupFiles');
+  await storage.remove('settings','legacyMigration');
+  for(const source of await storage.all<any>('sources'))await storage.remove('sources',source.bookSourceUrl);
+});
+
 it('edits an existing shared URL by exact ID while retaining unknown types, scripts and fields',()=>{
   const key=subscriptionKey(entries[0]),next=editSubscription(entries,{...entries[0],name:'Changed',autoUpdate:true,updateInterval:24,silentUpdate:true},key);
   expect(next[0]).toMatchObject({...entries[0],name:'Changed',updateInterval:24});expect(next.slice(1)).toEqual(entries.slice(1));
@@ -11,10 +24,10 @@ it('appends at max order, avoids ID collisions and rejects blank or conflicting 
   const draft={...newSubscription(entries,123),url:' https://fixture.example.test/new '};
   expect(draft).toMatchObject({id:124,customOrder:16,autoUpdate:false,updateInterval:0});
   expect(editSubscription(entries,draft).at(-1)?.url).toBe(draft.url.trim());
-  expect(()=>editSubscription(entries,{...draft,url:'  '})).toThrow('不能为空');
-  expect(()=>editSubscription(entries,{...draft,url:entries[0].url})).toThrow('已存在');
-  expect(()=>editSubscription(entries,{...entries[2],url:entries[0].url},subscriptionKey(entries[2]))).toThrow('已存在');
-  expect(()=>editSubscription(entries,{...draft,updateInterval:-1})).toThrow('间隔');
+  expect(()=>editSubscription(entries,{...draft,url:'  '})).toThrow(SUBSCRIPTION_ERRORS.emptyUrl);
+  expect(()=>editSubscription(entries,{...draft,url:entries[0].url})).toThrow(SUBSCRIPTION_ERRORS.duplicateUrl);
+  expect(()=>editSubscription(entries,{...entries[2],url:entries[0].url},subscriptionKey(entries[2]))).toThrow(SUBSCRIPTION_ERRORS.duplicateUrl);
+  expect(()=>editSubscription(entries,{...draft,updateInterval:-1})).toThrow(SUBSCRIPTION_ERRORS.invalidInterval);
 });
 it('moves across rows using their existing order values without modifying identity or metadata',()=>{
   const next=moveSubscriptionRelative(entries,subscriptionKey(entries[0]),subscriptionKey(entries[2]),true);
@@ -29,6 +42,107 @@ it('renumbers colliding sort values after a move and supports resetting in displ
   expect([...new Set(next.map(row=>row.customOrder))].sort()).toEqual([1,2,3]);
   const reset=renumberSubscriptions(entries);expect(reset.map(row=>row.customOrder)).toEqual([1,2,3]);
 });
-it('rejects non-book subscriptions in the book-source update path',()=>{
+it('rejects non-book subscriptions and duplicate keys in the book-source update path',()=>{
   expect(()=>updateBookSubscription(entries,entries[2].url,1,555,subscriptionKey(entries[2]))).toThrow('暂不支持');
+  const dup=[{id:1,url:'https://fixture.example.test/dup',type:0},{id:1,url:'https://fixture.example.test/dup',type:0}];
+  expect(()=>updateBookSubscription(dup,dup[0].url,1,555,subscriptionKey(dup[0]))).toThrow(SUBSCRIPTION_ERRORS.ambiguousKey);
+  expect(()=>recordSubscriptionImport(dup,subscriptionKey(dup[0]),1,555)).toThrow(SUBSCRIPTION_ERRORS.ambiguousKey);
+});
+it('merges disjoint concurrent field edits, detects same-field and auto-update invariant conflicts, and keeps no-op zero-write',()=>{
+  const baseline:SourceSubscription={id:'9223372036854775806',url:'https://fixture.example.test/a',name:'Original',type:0,customOrder:2,autoUpdate:true,updateInterval:6,silentUpdate:false,js:'result',extra:{keep:true}};
+  const concurrent:SourceSubscription={...baseline,autoUpdate:true,updateInterval:12,silentUpdate:true,update:1700000100000,count:4,extra:{keep:true,remote:1}};
+  const sibling:SourceSubscription={id:55,url:'https://fixture.example.test/sibling',name:'Added',type:3,customOrder:9};
+  const merged=mergeSubscriptionEdit([concurrent,sibling],baseline,{...baseline,name:'Edited'});
+  expect(merged.changed).toBe(true);
+  expect(merged.entries[0]).toEqual({...concurrent,name:'Edited'});
+  expect(merged.entries[1]).toEqual(sibling);
+  const unchanged=mergeSubscriptionEdit([concurrent],baseline,{...baseline});
+  expect(unchanged.changed).toBe(false);
+  expect(unchanged.entries).toEqual([concurrent]);
+  expect(()=>mergeSubscriptionEdit([{...baseline,name:'Other name'}],baseline,{...baseline,name:'My name'})).toThrow(SUBSCRIPTION_ERRORS.editConflict);
+  const autoIntervalBase:SourceSubscription={...baseline,autoUpdate:true,updateInterval:0,silentUpdate:false};
+  expect(()=>mergeSubscriptionEdit([{...autoIntervalBase,autoUpdate:false}],autoIntervalBase,{...autoIntervalBase,updateInterval:24})).toThrow(SUBSCRIPTION_ERRORS.editConflict);
+  const autoSilentBase:SourceSubscription={...baseline,autoUpdate:true,updateInterval:6,silentUpdate:false};
+  expect(()=>mergeSubscriptionEdit([{...autoSilentBase,silentUpdate:true}],autoSilentBase,{...autoSilentBase,autoUpdate:false,updateInterval:0})).toThrow(SUBSCRIPTION_ERRORS.editConflict);
+  const legacyInconsistent:SourceSubscription={...baseline,autoUpdate:false,updateInterval:24,silentUpdate:true};
+  expect(mergeSubscriptionEdit([legacyInconsistent],legacyInconsistent,{...legacyInconsistent,name:'Legacy rename'}).entry).toEqual({...legacyInconsistent,name:'Legacy rename'});
+  expect(mergeSubscriptionEdit([legacyInconsistent],legacyInconsistent,{...legacyInconsistent,silentUpdate:false}).entry).toEqual({...legacyInconsistent,silentUpdate:false});
+  const sqliteRow:SourceSubscription={id:77,url:'https://fixture.example.test/sqlite',name:null as unknown as string,type:0,customOrder:1,autoUpdate:1 as unknown as boolean,updateInterval:12,silentUpdate:0 as unknown as boolean};
+  expect(mergeSubscriptionEdit([sqliteRow],sqliteRow,{...sqliteRow}).changed).toBe(false);
+  expect(mergeSubscriptionEdit([sqliteRow],sqliteRow,{...sqliteRow,name:'SQLite fixed'}).entry).toMatchObject({id:77,name:'SQLite fixed',autoUpdate:1,silentUpdate:0});
+  expect(()=>mergeSubscriptionEdit([sibling],baseline,{...baseline,name:'Edited'})).toThrow(SUBSCRIPTION_ERRORS.notFound);
+  const dup=[baseline,{...baseline}];
+  expect(()=>mergeSubscriptionEdit(dup,baseline,{...baseline,name:'Edited'})).toThrow(SUBSCRIPTION_ERRORS.ambiguousKey);
+});
+it('validates empty string IDs, negative-zero IDs, unsafe numeric IDs, MAX_SAFE_INTEGER wrap and legacy autoUpdate defaults',()=>{
+  expect(()=>validateSubscriptions([{id:'',url:'https://fixture.example.test/a'}])).toThrow('备份规则订阅损坏');
+  expect(()=>validateSubscriptions([{id:'-0',url:'https://fixture.example.test/a'}])).toThrow('备份规则订阅损坏');
+  expect(()=>createSubscription([],{id:'-0',url:'https://fixture.example.test/a'})).toThrow('备份规则订阅损坏');
+  expect(()=>validateSubscriptions([{id:Number.MAX_SAFE_INTEGER+10,url:'https://fixture.example.test/a'}])).toThrow('备份规则订阅损坏');
+  expect(()=>validateSubscriptions([{id:1,url:'https://fixture.example.test/a',updateInterval:1.5}])).toThrow('备份规则订阅损坏');
+  expect(()=>validateSubscriptions([{id:1,url:'https://fixture.example.test/a',updateInterval:-1}])).toThrow('备份规则订阅损坏');
+  expect(()=>validateSubscriptions([{id:1,url:'https://fixture.example.test/a',autoUpdate:true}])).not.toThrow();
+  expect(()=>validateSubscriptions([{id:1,url:'https://fixture.example.test/a',autoUpdate:false,updateInterval:24}])).not.toThrow();
+  expect(createSubscription([{id:10,url:'https://fixture.example.test/a',customOrder:3}],{url:' https://fixture.example.test/b ',name:'B'},10).entries.at(-1)).toMatchObject({id:11,url:'https://fixture.example.test/b',customOrder:4});
+  const maxEntry:SourceSubscription={id:Number.MAX_SAFE_INTEGER,url:'https://fixture.example.test/max',customOrder:1};
+  const wrapped=createSubscription([maxEntry],{url:'https://fixture.example.test/wrap',name:'Wrap'},Number.MAX_SAFE_INTEGER).entry;
+  expect(Number.isSafeInteger(wrapped.id)).toBe(true);
+  expect(wrapped.id).not.toBe(Number.MAX_SAFE_INTEGER);
+});
+it('detects concurrent relative order conflicts while preserving concurrent inserts, metadata edits and unrelated duplicate keys',()=>{
+  const a=entries[0],b=entries[1],c=entries[2],baselineOrder=[a,b,c].map(subscriptionKey);
+  const inserted:SourceSubscription={id:999,url:'https://fixture.example.test/inserted',name:'Inserted',type:3,customOrder:20};
+  const updatedB={...b,name:'Concurrent metadata'};
+  const reordered=reorderSubscriptionEntries([a,updatedB,c,inserted],subscriptionKey(a),subscriptionKey(c),true,baselineOrder);
+  expect(reordered.changed).toBe(true);
+  expect(sortedSubscriptions(reordered.entries).map(row=>row.id)).toEqual([b.id,c.id,a.id,inserted.id]);
+  expect(reordered.entries.find(row=>row.id===b.id)?.name).toBe('Concurrent metadata');
+  const swapped=[{...a,customOrder:9},{...b,customOrder:1},c];
+  expect(()=>reorderSubscriptionEntries(swapped,subscriptionKey(a),subscriptionKey(c),true,baselineOrder)).toThrow(SUBSCRIPTION_ERRORS.orderConflict);
+  expect(()=>renumberSubscriptionEntries(swapped,baselineOrder)).toThrow(SUBSCRIPTION_ERRORS.orderConflict);
+  const renumbered=renumberSubscriptionEntries([a,updatedB,c,inserted],baselineOrder);
+  expect(renumbered.changedCount).toBe(4);
+  expect(renumbered.entries.map(row=>row.customOrder)).toEqual([1,2,3,4]);
+  const noop=renumberSubscriptionEntries(renumbered.entries,renumbered.entries.map(subscriptionKey));
+  expect(noop.changedCount).toBe(0);
+  const dupA:SourceSubscription={id:808,url:'https://fixture.example.test/dup1',customOrder:20};
+  const dupB:SourceSubscription={id:808,url:'https://fixture.example.test/dup2',customOrder:21};
+  const withDup=[a,b,dupA,dupB],dupBaseline=withDup.map(subscriptionKey);
+  const dupMoved=reorderSubscriptionEntries(withDup,subscriptionKey(a),subscriptionKey(b),true,dupBaseline);
+  expect(dupMoved.changed).toBe(true);
+  expect(renumberSubscriptionEntries(withDup,dupBaseline).changedCount).toBe(4);
+  expect(()=>renumberSubscriptionEntries([a,b,dupA],dupBaseline)).toThrow(SUBSCRIPTION_ERRORS.orderConflict);
+});
+it('runs transactional save, reorder, renumber and network import without materializing unmigrated version on no-op or error',async()=>{
+  await storage.put('settings','sourceSubscriptions',entries);
+  const noopEdit=await storage.saveSourceSubscription(entries[0],{...entries[0]});
+  expect(noopEdit.changed).toBe(false);
+  expect(await storage.get('settings','sourceSubscriptionsVersion')).toBeUndefined();
+  await expect(storage.saveSourceSubscription(null,{url:'   '})).rejects.toThrow(SUBSCRIPTION_ERRORS.emptyUrl);
+  expect(await storage.get('settings','sourceSubscriptionsVersion')).toBeUndefined();
+  const created=await storage.saveSourceSubscription(null,{name:'Created',url:'https://fixture.example.test/created',type:3,autoUpdate:true,updateInterval:12,silentUpdate:true},500);
+  expect(created.changed).toBe(true);
+  expect(await storage.get('settings','sourceSubscriptionsVersion')).toBe(1);
+  const baselineOrder=created.entries.map(subscriptionKey);
+  const moved=await storage.reorderSourceSubscriptions(subscriptionKey(entries[0]),subscriptionKey(entries[2]),true,baselineOrder);
+  expect(moved.changed).toBe(true);
+  await expect(storage.reorderSourceSubscriptions(subscriptionKey(entries[1]),subscriptionKey(entries[2]),true,baselineOrder)).rejects.toThrow(SUBSCRIPTION_ERRORS.orderConflict);
+  const renumbered=await storage.renumberSourceSubscriptions(sortedSubscriptions(moved.entries).map(subscriptionKey));
+  expect(renumbered.changedCount).toBeGreaterThan(0);
+  const secondRenumber=await storage.renumberSourceSubscriptions(sortedSubscriptions(renumbered.entries).map(subscriptionKey));
+  expect(secondRenumber.changedCount).toBe(0);
+  const imported=await storage.importBookSourcesWithSubscription([{bookSourceUrl:'https://source.example.test/1',bookSourceName:'Atomic Source'}],new Set(['https://source.example.test/1']),true,true,'https://fixture.example.test/net-sub','',888);
+  expect(imported.count).toBe(1);
+  expect(imported.entries?.some(row=>row.url==='https://fixture.example.test/net-sub'&&row.count===1)).toBe(true);
+  expect((await storage.all<any>('sources')).some(s=>s.bookSourceUrl==='https://source.example.test/1')).toBe(true);
+  const archive=await createBackupArchive();
+  const files=unzipSync(archive);
+  expect(strFromU8(files['sourceSub.json'])).toContain('"id":9223372036854775806');
+  expect(strFromU8(files['sourceSub.json'])).toContain('"id":9223372036854775807');
+  await storage.saveSourceSubscriptions([]);
+  await storage.restore(JSON.stringify(await readBackupArchive(archive)));
+  const restored=await storage.sourceSubscriptions();
+  expect(restored.map(row=>row.id)).toEqual(imported.entries!.map(row=>row.id));
+  expect(restored.find(row=>row.id==='9223372036854775806')).toMatchObject({js:'result',extra:{keep:true}});
+  expect(restored.find(row=>row.id==='9223372036854775807')).toMatchObject({type:19});
 });

@@ -4,8 +4,8 @@ import {createRssSession} from '../src/rss-session';
 import {rssImageUrl} from '../src/rss-presentation';
 import {rssRichContent} from '../src/rss-rich-content';
 import {parseRuleSubscriptionImport} from '../src/rule-subscription-import';
-import {deleteSourceSubscriptions,importSubscribedRules,saveSourceSubscriptions,sourceSubscriptions,backupData,all,put,preference,restoreData} from '../src/storage';
-import {filterSubscriptions,subscriptionKey} from '../src/source-subscriptions';
+import {deleteSourceSubscriptions,importBookSourcesWithSubscription,importSubscribedRules,renumberSourceSubscriptions,reorderSourceSubscriptions,saveSourceSubscription,saveSourceSubscriptions,sourceSubscriptions,backupData,all,put,remove,preference,restoreData} from '../src/storage';
+import {filterSubscriptions,sortedSubscriptions,SUBSCRIPTION_ERRORS,subscriptionKey} from '../src/source-subscriptions';
 import {dayTheme,defaultThemes} from '../src/theme-model';
 import {HTTP_TTS_KEY,preselectHttpTtsRule} from '../src/http-tts-rules';
 import {defaultTxtRules} from '../src/txt-rules-engine';
@@ -26,6 +26,7 @@ async function runSourceRuntimeCheck(scenario:string){
     }
     return {scenario,passed:true};
   }
+  if(scenario==='subscription-edit')return runSubscriptionEditCheck();
   if(scenario==='subscription-list')return runSubscriptionListCheck();
   if(scenario==='subscription-tts')return runSubscriptionTtsCheck();
   if(scenario==='subscription-txt')return runSubscriptionTxtCheck();
@@ -68,6 +69,71 @@ async function runSourceRuntimeCheck(scenario:string){
     }else throw new Error('Unknown runtime check');
     return {scenario,passed:true};
   }finally{await vm.close();}
+}
+
+async function runSubscriptionEditCheck(){
+  const original=await backupData();
+  try{
+    const first={id:'9223372036854775806',name:'Shared Alpha',url:'https://example.com/shared',type:0,customOrder:4,autoUpdate:true,updateInterval:6,silentUpdate:false,js:'result',extra:{kept:true}};
+    const second={id:'9223372036854775807',name:'Future Shared',url:'https://example.com/shared',type:19,customOrder:8,autoUpdate:true,updateInterval:12,silentUpdate:true,extra:{unknown:true}};
+    const third={id:30,name:'Gamma',url:'https://example.com/gamma',type:2,customOrder:15,autoUpdate:false,updateInterval:0,silentUpdate:false};
+    await saveSourceSubscriptions([first,second,third]);
+    const beforeNoop=await backupData();
+    const noop=await saveSourceSubscription(first,{...first});
+    equal(noop.changed,false);
+    equal({...await backupData(),created:''},{...beforeNoop,created:''});
+    const created=await saveSourceSubscription(null,{name:'Created',url:'https://example.com/created',type:3,autoUpdate:true,updateInterval:24,silentUpdate:true},900);
+    equal(created.changed,true);equal(created.entries.length,4);equal(created.entries[3].customOrder,16);
+    const concurrentFirst={...first,autoUpdate:true,updateInterval:18,silentUpdate:true},sibling={id:88,name:'Concurrent',url:'https://example.com/concurrent',type:3,customOrder:20};
+    await saveSourceSubscriptions([concurrentFirst,second,third,created.entries[3],sibling]);
+    const merged=await saveSourceSubscription(first,{...first,name:'Merged Alpha'});
+    equal(merged.changed,true);
+    equal(merged.entries[0],{...concurrentFirst,name:'Merged Alpha'});
+    equal(merged.entries.length,5);
+    const afterMerge=await backupData();
+    let conflictError='';
+    try{await saveSourceSubscription(first,{...first,name:'Conflicting Alpha'});}catch(cause){conflictError=String(cause);}
+    if(!conflictError.includes(SUBSCRIPTION_ERRORS.editConflict))throw new Error('Expected editConflict, got: '+conflictError);
+    const baseAutoInterval={...merged.entries[0],autoUpdate:true,updateInterval:0,silentUpdate:false};
+    await saveSourceSubscriptions([baseAutoInterval,...merged.entries.slice(1)]);
+    await saveSourceSubscriptions([{...baseAutoInterval,autoUpdate:false},...merged.entries.slice(1)]);
+    let intervalInvariantError='';
+    try{await saveSourceSubscription(baseAutoInterval,{...baseAutoInterval,updateInterval:36});}catch(cause){intervalInvariantError=String(cause);}
+    if(!intervalInvariantError.includes(SUBSCRIPTION_ERRORS.editConflict))throw new Error('Expected interval invariant editConflict, got: '+intervalInvariantError);
+    const baseAutoSilent={...merged.entries[0],autoUpdate:true,updateInterval:6,silentUpdate:false};
+    await saveSourceSubscriptions([baseAutoSilent,...merged.entries.slice(1)]);
+    await saveSourceSubscriptions([{...baseAutoSilent,silentUpdate:true},...merged.entries.slice(1)]);
+    let silentInvariantError='';
+    try{await saveSourceSubscription(baseAutoSilent,{...baseAutoSilent,autoUpdate:false,updateInterval:0});}catch(cause){silentInvariantError=String(cause);}
+    if(!silentInvariantError.includes(SUBSCRIPTION_ERRORS.editConflict))throw new Error('Expected silent invariant editConflict, got: '+silentInvariantError);
+    await saveSourceSubscriptions(afterMerge.managerPreferences.sourceSubscriptions);
+    const latestOrder=sortedSubscriptions(await sourceSubscriptions()).map(subscriptionKey);
+    const moved=await reorderSourceSubscriptions(subscriptionKey(second),subscriptionKey(third),true,latestOrder);
+    equal(moved.changed,true);
+    let staleOrderError='';
+    try{await reorderSourceSubscriptions(subscriptionKey(third),subscriptionKey(second),true,latestOrder);}catch(cause){staleOrderError=String(cause);}
+    if(!staleOrderError.includes(SUBSCRIPTION_ERRORS.orderConflict))throw new Error('Expected orderConflict, got: '+staleOrderError);
+    const renumbered=await renumberSourceSubscriptions(sortedSubscriptions(moved.entries).map(subscriptionKey));
+    if(renumbered.changedCount<=0)throw new Error('Expected positive renumber count');
+    const idempotent=await renumberSourceSubscriptions(sortedSubscriptions(renumbered.entries).map(subscriptionKey));
+    equal(idempotent.changedCount,0);
+    const imported=await importBookSourcesWithSubscription([{bookSourceUrl:'https://example.com/atomic-src',bookSourceName:'Atomic Source'}],new Set(['https://example.com/atomic-src']),true,true,'https://example.com/atomic-sub','',1234);
+    equal(imported.count,1);
+    equal((await all<any>('sources')).some(row=>row.bookSourceUrl==='https://example.com/atomic-src'),true);
+    equal((await sourceSubscriptions()).some(row=>row.url==='https://example.com/atomic-sub'&&row.count===1),true);
+    const roundtrip=await backupData();
+    await saveSourceSubscriptions([]);
+    await restoreData(roundtrip);
+    const restored=await sourceSubscriptions();
+    equal(restored.find(row=>row.id==='9223372036854775806')?.extra,{kept:true});
+    equal(restored.find(row=>row.id==='9223372036854775807')?.type,19);
+    return {scenario:'subscription-edit',passed:true};
+  }finally{
+    await remove('sources','https://example.com/atomic-src');
+    if(original.managerPreferences.sourceSubscriptions===undefined)await remove('settings','sourceSubscriptions');
+    if(original.managerPreferences.sourceSubscriptionsVersion===undefined)await remove('settings','sourceSubscriptionsVersion');
+    await restoreData(original);
+  }
 }
 
 async function runSubscriptionListCheck(){

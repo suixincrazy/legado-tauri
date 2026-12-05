@@ -53,6 +53,7 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   func testRssRichContentUsesSafeResolvedMarkup() throws { try checkRuntime("rss-rich-content") }
   func testSubscriptionHttpTtsDefinitionsAndPersistence() throws { try checkRuntime("subscription-tts") }
   func testSubscriptionListScopedDeletionAndPersistence() throws { try checkRuntime("subscription-list") }
+  func testSubscriptionEditConflictsOrderingAndPersistence() throws { try checkRuntime("subscription-edit") }
   func testSubscriptionTxtRulesAndPersistence() throws { try checkRuntime("subscription-txt") }
   func testSubscriptionThemeWithoutActivation() throws { try checkRuntime("subscription-theme") }
   func testSubscriptionDictionaryAndPersistence() throws { try checkRuntime("subscription-dictionary") }

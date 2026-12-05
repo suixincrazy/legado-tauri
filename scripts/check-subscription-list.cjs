@@ -30,7 +30,10 @@ async function check(){
    assert.ok(boxes.every(({box})=>box.width>=44&&box.height>=44&&box.x>=-1&&box.right<=width+1),JSON.stringify(boxes));
    assert.ok(await page.locator('.rule-subscriptions').evaluate(el=>el.scrollWidth<=el.clientWidth+1));layoutChecks++;
    const insets=width>height?{top:0,right:47,bottom:21,left:47}:{top:47,right:0,bottom:34,left:0};
-   const css=['legado.css','subscription-import.css','rule-subscriptions.css'].map(f=>fs.readFileSync(path.join(root,'src',f),'utf8')).join('\n').replace(/env\(safe-area-inset-(top|right|bottom|left)\)/g,(_,side)=>insets[side]+'px');
+   const html=fs.readFileSync(path.join(root,'dist','index.html'),'utf8');
+   const stylesheets=[...html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g)].map(match=>path.join(root,'dist',match[1].replace(/^\//,'')));
+   assert.ok(stylesheets.length>0,'Built CSS stylesheets not found in dist/index.html');
+   const css=stylesheets.map(file=>fs.readFileSync(file,'utf8')).join('\n').replace(/env\(safe-area-inset-(top|right|bottom|left)\)/g,(_,side)=>insets[side]+'px');
    const safe=await page.addStyleTag({content:css});await page.getByRole('button',{name:'删除所选',exact:true}).click();
    const box=await confirmation.boundingBox();assert.ok(box.x>=insets.left&&box.y>=insets.top&&box.x+box.width<=width-insets.right+1&&box.y+box.height<=height-insets.bottom+1,JSON.stringify({box,insets}));
    await confirmation.getByRole('button',{name:'确认删除订阅',exact:true}).scrollIntoViewIfNeeded();assert.ok(await confirmation.getByRole('button',{name:'确认删除订阅',exact:true}).isVisible());

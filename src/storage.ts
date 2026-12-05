@@ -23,7 +23,7 @@ import {HTTP_TTS_KEY,parseHttpTtsRules,mergeHttpTtsImport,type HttpTtsRule} from
 import { parseTxtRules,defaultTxtRules,mergeTxtRuleImport } from './txt-rules-engine';
 import {strFromU8,unzipSync} from 'fflate';
 import {copyBackupData} from './backup-json';
-import {filterSubscriptions,migrateSourceSubscriptions,mergeSubscriptions,recordSubscriptionImport,subscriptionKey,subscriptionSnapshot,type SourceSubscription} from './source-subscriptions';
+import {createSubscription,filterSubscriptions,mergeSubscriptionEdit,mergeSubscriptions,migrateSourceSubscriptions,recordSubscriptionImport,renumberSubscriptionEntries,reorderSubscriptionEntries,SUBSCRIPTION_ERRORS,subscriptionKey,subscriptionSnapshot,updateBookSubscription,validateSubscriptions,type SourceSubscription} from './source-subscriptions';
 import {rssFeed,type RuleSubscriptionImport} from './rule-subscription-import';
 import {mergeSourceImport} from './source-import';
 import {validBookmark,detachedMark,detachBookmark,reconcileBookmarks,recordIdentity,type DetachedBookmark,type LegadoBookmark} from './bookmarks';
@@ -434,21 +434,65 @@ export async function clearSourceState(key: string, prefix?: string) {
   await transaction.done;
 }
 export async function preference<T>(key: string, fallback: T): Promise<T> { return await (await db).get('settings', key) ?? fallback; }
+async function readSubscriptionsInTx(store:{get(key:string):Promise<any>}):Promise<SourceSubscription[]> {
+  const preferences:Record<string,unknown>={};
+  for(const key of ['sourceSubscriptions','sourceSubscriptionsVersion','legacyBackupFiles','legacyMigration'])preferences[key]=await store.get(key);
+  migrateSourceSubscriptions(preferences);return preferences.sourceSubscriptions as SourceSubscription[]||[];
+}
 export async function sourceSubscriptions():Promise<SourceSubscription[]> {
-  const tx=(await db).transaction('settings'),preferences:Record<string,unknown>={};
-  for(const key of ['sourceSubscriptions','sourceSubscriptionsVersion','legacyBackupFiles','legacyMigration'])preferences[key]=await tx.store.get(key);
-  await tx.done;migrateSourceSubscriptions(preferences);return preferences.sourceSubscriptions as SourceSubscription[]||[];
+  const tx=(await db).transaction('settings'),entries=await readSubscriptionsInTx(tx.store);
+  await tx.done;return entries;
 }
 export async function saveSourceSubscriptions(entries:SourceSubscription[]) {
   const tx=(await db).transaction('settings','readwrite');tx.store.put(entries,'sourceSubscriptions');tx.store.put(1,'sourceSubscriptionsVersion');await tx.done;
 }
+export async function saveSourceSubscription(baseline:SourceSubscription|null,draft:SourceSubscription,now=Date.now()) {
+  const tx=(await db).transaction('settings','readwrite');
+  try{
+    const current=await readSubscriptionsInTx(tx.store);
+    const result=baseline?mergeSubscriptionEdit(current,baseline,draft):createSubscription(current,draft,now);
+    if(result.changed){await tx.store.put(result.entries,'sourceSubscriptions');await tx.store.put(1,'sourceSubscriptionsVersion');}
+    await tx.done;return result;
+  }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
+}
+export async function reorderSourceSubscriptions(key:string,target:string,after:boolean,baselineOrder?:readonly string[]) {
+  const tx=(await db).transaction('settings','readwrite');
+  try{
+    const current=await readSubscriptionsInTx(tx.store);
+    const result=reorderSubscriptionEntries(current,key,target,after,baselineOrder);
+    if(result.changed){await tx.store.put(result.entries,'sourceSubscriptions');await tx.store.put(1,'sourceSubscriptionsVersion');}
+    await tx.done;return result;
+  }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
+}
+export async function renumberSourceSubscriptions(baselineOrder?:readonly string[]) {
+  const tx=(await db).transaction('settings','readwrite');
+  try{
+    const current=await readSubscriptionsInTx(tx.store);
+    const result=renumberSubscriptionEntries(current,baselineOrder);
+    if(result.changedCount){await tx.store.put(result.entries,'sourceSubscriptions');await tx.store.put(1,'sourceSubscriptionsVersion');}
+    await tx.done;return result;
+  }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
+}
+export async function importBookSourcesWithSubscription(items:Source[],selectedUrls:Set<string>,overwrite:boolean,preserveState:boolean,subscriptionUrl='',subscriptionKeyId='',now=Date.now()) {
+  const tx=(await db).transaction(['sources','settings'],'readwrite');
+  try{
+    const sources=tx.objectStore('sources'),settings=tx.objectStore('settings');
+    const changes=mergeSourceImport(await sources.getAll(),items.filter(source=>selectedUrls.has(source.bookSourceUrl)),overwrite,preserveState);
+    let entries:SourceSubscription[]|undefined;
+    if(subscriptionUrl){
+      const current=await readSubscriptionsInTx(settings);
+      entries=updateBookSubscription(current,subscriptionUrl,changes.length,now,subscriptionKeyId);
+      validateSubscriptions(entries);
+    }
+    for(const source of changes)await sources.put(source,source.bookSourceUrl);
+    if(entries){await settings.put(entries,'sourceSubscriptions');await settings.put(1,'sourceSubscriptionsVersion');}
+    await tx.done;return {count:changes.length,entries};
+  }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
+}
 export async function deleteSourceSubscriptions(targets:SourceSubscription[],query='') {
   const tx=(await db).transaction('settings','readwrite');
   try{
-    const preferences:Record<string,unknown>={};
-    for(const key of ['sourceSubscriptions','sourceSubscriptionsVersion','legacyBackupFiles','legacyMigration'])preferences[key]=await tx.store.get(key);
-    migrateSourceSubscriptions(preferences);
-    const current=preferences.sourceSubscriptions as SourceSubscription[]||[],requested=new Map(targets.map(row=>[subscriptionKey(row),subscriptionSnapshot(row)]));
+    const current=await readSubscriptionsInTx(tx.store),requested=new Map(targets.map(row=>[subscriptionKey(row),subscriptionSnapshot(row)]));
     const visible=new Set(filterSubscriptions(current,query).map(subscriptionKey)),deletedKeys:string[]=[],counts=new Map<string,number>();
     for(const row of current){const key=subscriptionKey(row);counts.set(key,(counts.get(key)||0)+1);}
     const entries=current.filter(row=>{
@@ -468,11 +512,10 @@ export async function removeHttpTtsRule(id:number){
 export async function importSubscribedRules(incoming:RuleSubscriptionImport,selected:Set<string>,key:string,preserve:boolean,baseline?:SourceSubscription,overwrite=true) {
   const tx=(await db).transaction(['settings','feeds','sources'],'readwrite'),settings=tx.objectStore('settings');
   try{
-    const preferences:Record<string,unknown>={};
-    for(const name of ['sourceSubscriptions','sourceSubscriptionsVersion','legacyBackupFiles','legacyMigration'])preferences[name]=await settings.get(name);
-    migrateSourceSubscriptions(preferences);
-    const current=preferences.sourceSubscriptions as SourceSubscription[]||[],entry=current.find(row=>subscriptionKey(row)===key);
-    if(!entry)throw new Error('此订阅已不存在');
+    const current=await readSubscriptionsInTx(settings),matches=current.filter(row=>subscriptionKey(row)===key);
+    if(!matches.length)throw new Error(SUBSCRIPTION_ERRORS.notFound);
+    if(matches.length>1)throw new Error(SUBSCRIPTION_ERRORS.ambiguousKey);
+    const entry=matches[0];
     if(baseline&&(entry.url!==baseline.url||(entry.type??0)!==(baseline.type??0)||(entry.js??'')!==(baseline.js??'')))throw new Error('订阅配置已变化，请重新获取规则');
     if((entry.type??0)!==3&&(entry.type??0)!==incoming.type)throw new Error('订阅类型已变化，请重新获取规则');
     let count=0;
