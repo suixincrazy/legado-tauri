@@ -2,6 +2,8 @@
 
 ## 最新迁移与全域复核
 
+构建 26120503 对照固定 MD3 `RuleSubViewModel`、`RuleSubScreen`、`RuleSubscriptionRepository`、`RuleSubDao` 与 `RuleSub`。上游编辑复制名称/地址/类型，保存前查地址并插入单条，仓库更新指定记录；新版按自身模型在事务中重读当前数据，只合并实际编辑字段，保留并发元数据并拒绝字段冲突、已删目标和身份歧义。新增分配无冲突标识；排序/编号保留当前记录并拒绝过时共同顺序，普通网络书源导入与订阅保存原子完成。1798 项前端/JVM、3 项 Rust、WebKit 18 的 18 个运行时场景、iPhone/iPad 各 24 项原生检查及 ARMv7 七份系统 ZIP/恢复重启通过。仅补编辑和排序子范围，动态脚本、后台调度与完整平台交互仍有边界。[验收详情](VALIDATION.md#规则订阅编辑与排序并发保护)。
+
 构建 26120502 对照固定 MD3 `RuleSubViewModel`、`RuleSubScreen`、`RuleSubscriptionRepository` 和 `RuleSubDao`，增加名称/地址搜索、当前可见项全选/反选及确认删除。上游删除相交于可见项和已选 ID；新版使用稳定订阅标识，在确认事务中重新检查查询、完整记录快照及身份唯一性，保留隐藏/未选/新增/已变化记录，显示实际删除和跳过数。单条删除也确认，旧书源预览使用原子导入并拒绝失效订阅。1787 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone/iPad 各 23 项原生检查与 ARMv7 七份系统 ZIP/恢复重启通过。只追加列表行为子范围；编辑与排序的并发保存保护另列，不声明整页等价。[验收与平台边界](VALIDATION.md#规则订阅搜索与所选删除)。
 
 构建 26120501 对照固定 MD3 `BaseAssociationViewModel`、`ImportHttpTtsViewModel`、`HttpTTS` 和 `HttpTTSDao`，增加 HTTP 朗读规则 AUTO 导入。上游按 ID 查找，预选缺失或 `lastUpdateTime` 更晚的项；新版明确安全整数 ID 与字段校验，使用独立规则模型保存定义，支持查看、确认删除与自身备份。未知字段和语音/情绪目录草稿保留；未实现 HTTP 合成播放，不把定义保存视为播放能力。1764 项前端/JVM、3 项 Rust、Linux WebKit 18、iPhone/iPad 各 22 项原生检查与 ARMv7 七份自身系统 ZIP/恢复重启通过。仅追加规则导入行为子范围。[验收与平台边界](VALIDATION.md#http-朗读规则订阅)。
