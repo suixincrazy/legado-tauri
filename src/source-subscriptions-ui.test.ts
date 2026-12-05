@@ -19,6 +19,7 @@ const button=(label:string)=>[...document.querySelectorAll<HTMLButtonElement>('b
 const click=async(node:HTMLElement)=>{expect(node).toBeTruthy();await act(async()=>node.click());await flush();};
 const row=(name:string)=>[...host.querySelectorAll<HTMLElement>('.subscription-row')].find(node=>node.textContent?.includes(name))!;
 const field=(label:string)=>host.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
+const snapshot=async()=>({...await storage.backupData(),created:''});
 async function fill(label:string,value:string) {
   await act(async()=>{const node=field(label);Object.getOwnPropertyDescriptor(node.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value')!.set!.call(node,value);node.dispatchEvent(new Event(node.tagName==='SELECT'?'change':'input',{bubbles:true}));});
 }
@@ -45,6 +46,45 @@ it('opens an independent list with upstream names and dates while guarding unkno
   expect([...host.querySelectorAll('.subscription-row')].map(node=>node.querySelector('strong')?.textContent)).toEqual([book.name,scripted.name,other.name,future.name]);
   expect(mocks.fetch).not.toHaveBeenCalled();
 });
+it('searches names and addresses, selects visible rows, and keeps search and selection out of storage',async()=>{
+ const third={...book,id:30,name:'Hidden',url:'https://hidden.test'};await mount([book,other,third]);const before=await snapshot();
+ await click(field('选择订阅 Hidden'));await fill('搜索规则订阅','BOOK');
+ expect(host.querySelectorAll('.subscription-row')).toHaveLength(1);expect(button('删除所选').disabled).toBe(true);
+ await click(field('全选可见订阅'));expect(field('选择订阅 '+book.name).checked).toBe(true);
+ await click(button('清空订阅搜索'));expect(field('选择订阅 Hidden').checked).toBe(false);
+ await fill('搜索规则订阅','SUBSCRIPTIONS.EXAMPLE.TEST');expect(host.querySelectorAll('.subscription-row')).toHaveLength(2);
+ await click(button('反选订阅'));expect(field('选择订阅 '+book.name).checked).toBe(false);expect(field('选择订阅 '+other.name).checked).toBe(true);
+ await fill('搜索规则订阅','no matches');expect(host.textContent).toContain('没有匹配的规则订阅');expect(button('删除所选').disabled).toBe(true);
+ expect(await snapshot()).toEqual(before);expect(mocks.fetch).not.toHaveBeenCalled();
+});
+it('cancels selected deletion by button and Escape, then deletes only selected visible entries',async()=>{
+ await mount([book,other]);await click(field('全选可见订阅'));await fill('搜索规则订阅','Book');const before=await snapshot();
+ await click(button('删除所选'));expect(host.textContent).toContain('选中的 1 条订阅');await click(button('取消'));expect(await snapshot()).toEqual(before);
+ await click(button('删除所选'));await act(async()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));await flush();
+ expect(host.querySelector('[aria-label="删除规则订阅"]')).toBeNull();expect(field('选择订阅 '+book.name).checked).toBe(true);expect(await snapshot()).toEqual(before);
+ await click(button('删除所选'));await click(button('确认删除订阅'));expect(await storage.sourceSubscriptions()).toEqual([other]);expect(host.textContent).toContain('已删除 1 条订阅');
+ await click(button('清空订阅搜索'));expect(row(other.name)).toBeTruthy();
+});
+it('rereads confirmation targets, reports actual counts and keeps concurrent modifications',async()=>{
+ await mount([book,other]);await click(field('全选可见订阅'));await click(button('删除所选'));
+ const changed={...book,name:'Renamed concurrently'},added={...book,id:40,name:'Added concurrently'};await storage.saveSourceSubscriptions([changed,other,added]);
+ await click(button('确认删除订阅'));expect(await storage.sourceSubscriptions()).toEqual([changed,added]);expect(host.textContent).toContain('已删除 1 条订阅，1 条已变化或不存在，已跳过');expect(row(added.name)).toBeTruthy();
+});
+it('requires confirmation for single deletion and clears transient selection before leaving the page',async()=>{
+ const page=document.createElement('div');page.setAttribute('role','dialog');document.body.append(page);page.append(toolbar,host);
+ try{
+  await mount([book,other]);await click(button('订阅操作 '+book.name));await click(button('删除'));await click(button('取消'));expect(await storage.sourceSubscriptions()).toEqual([book,other]);
+  await click(field('选择订阅 '+book.name));await fill('搜索规则订阅','Book');
+  const back=()=>act(async()=>{page.dispatchEvent(new CustomEvent('legado-page-back',{cancelable:true}));});
+  await back();expect(field('选择订阅 '+book.name).checked).toBe(false);expect(field('搜索规则订阅').value).toBe('Book');
+  await back();expect(field('搜索规则订阅').value).toBe('');await back();expect(host.querySelector('.rule-subscriptions')).toBeNull();
+ }finally{document.body.append(toolbar,host);page.remove();}
+});
+it.each(['deleted','changed'])('does not resurrect a %s book subscription from an open import preview',async change=>{
+ await mount([book,other]);mocks.fetch.mockResolvedValue({url,status:200,body:JSON.stringify({bookSourceName:'Pending source',bookSourceUrl:'https://public.test/pending'})});
+ await click(button('检查更新 '+book.name));await storage.saveSourceSubscriptions(change==='deleted'?[other]:[{...book,url:'https://changed.test'},other]);const before=await snapshot();
+ await click(button('导入选中 1 项'));expect(host.textContent).toContain(change==='deleted'?'不存在':'变化');expect(await snapshot()).toEqual(before);
+});
 it('updates one selected subscription without losing its upstream fields, order or same-URL sibling',async()=>{
   const second={...book,id:11,name:'Second book subscription',customOrder:9};
   await mount([book,other,second]);
@@ -54,7 +94,7 @@ it('updates one selected subscription without losing its upstream fields, order 
   const saved=await storage.preference<any[]>('sourceSubscriptions',[]);
   expect(saved).toHaveLength(3);expect(saved[0]).toEqual(book);expect(saved[1]).toEqual(other);
   expect(saved[2]).toMatchObject({...second,update:expect.any(Number),count:1});expect(saved[2].update).toBeGreaterThan(second.update);expect(saved[2].updated).toBe(saved[2].update);
-  await click(button(`订阅操作 ${book.name}`));await click(button('删除'));
+  await click(button(`订阅操作 ${book.name}`));await click(button('删除'));await click(button('确认删除订阅'));
   expect((await storage.preference<any[]>('sourceSubscriptions',[])).map(item=>item.id)).toEqual([20,11]);
 });
 

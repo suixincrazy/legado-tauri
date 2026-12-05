@@ -23,7 +23,7 @@ import {HTTP_TTS_KEY,parseHttpTtsRules,mergeHttpTtsImport,type HttpTtsRule} from
 import { parseTxtRules,defaultTxtRules,mergeTxtRuleImport } from './txt-rules-engine';
 import {strFromU8,unzipSync} from 'fflate';
 import {copyBackupData} from './backup-json';
-import {migrateSourceSubscriptions,mergeSubscriptions,recordSubscriptionImport,subscriptionKey,type SourceSubscription} from './source-subscriptions';
+import {filterSubscriptions,migrateSourceSubscriptions,mergeSubscriptions,recordSubscriptionImport,subscriptionKey,subscriptionSnapshot,type SourceSubscription} from './source-subscriptions';
 import {rssFeed,type RuleSubscriptionImport} from './rule-subscription-import';
 import {mergeSourceImport} from './source-import';
 import {validBookmark,detachedMark,detachBookmark,reconcileBookmarks,recordIdentity,type DetachedBookmark,type LegadoBookmark} from './bookmarks';
@@ -441,6 +441,24 @@ export async function sourceSubscriptions():Promise<SourceSubscription[]> {
 }
 export async function saveSourceSubscriptions(entries:SourceSubscription[]) {
   const tx=(await db).transaction('settings','readwrite');tx.store.put(entries,'sourceSubscriptions');tx.store.put(1,'sourceSubscriptionsVersion');await tx.done;
+}
+export async function deleteSourceSubscriptions(targets:SourceSubscription[],query='') {
+  const tx=(await db).transaction('settings','readwrite');
+  try{
+    const preferences:Record<string,unknown>={};
+    for(const key of ['sourceSubscriptions','sourceSubscriptionsVersion','legacyBackupFiles','legacyMigration'])preferences[key]=await tx.store.get(key);
+    migrateSourceSubscriptions(preferences);
+    const current=preferences.sourceSubscriptions as SourceSubscription[]||[],requested=new Map(targets.map(row=>[subscriptionKey(row),subscriptionSnapshot(row)]));
+    const visible=new Set(filterSubscriptions(current,query).map(subscriptionKey)),deletedKeys:string[]=[],counts=new Map<string,number>();
+    for(const row of current){const key=subscriptionKey(row);counts.set(key,(counts.get(key)||0)+1);}
+    const entries=current.filter(row=>{
+      const key=subscriptionKey(row);
+      if(!visible.has(key)||requested.get(key)!==subscriptionSnapshot(row)||counts.get(key)!==1)return true;
+      deletedKeys.push(key);return false;
+    });
+    if(deletedKeys.length){await tx.store.put(entries,'sourceSubscriptions');await tx.store.put(1,'sourceSubscriptionsVersion');}
+    await tx.done;return {entries,deletedKeys};
+  }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
 }
 export async function removeHttpTtsRule(id:number){
   const tx=(await db).transaction('settings','readwrite');

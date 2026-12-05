@@ -34,6 +34,7 @@ export function SourceManager({ sources, books, refresh, notify, login, search, 
   const [overwrite, setOverwrite] = useState(true), [preserveState, setPreserveState] = useState(true);
   const [url, setUrl] = useState(''), [json, setJson] = useState(''), [keepSubscription, setKeepSubscription] = useState(false);
   const [subscriptions, setSubscriptions] = useState<SourceSubscription[]>([]), [importUrl, setImportUrl] = useState(''), [importSubscriptionKey,setImportSubscriptionKey] = useState('');
+  const [importSubscriptionBaseline,setImportSubscriptionBaseline]=useState<SourceSubscription|null>(null);
   const [groupName, setGroupName] = useState(''), [newGroup, setNewGroup] = useState(''), [confirmDelete, setConfirmDelete] = useState(false);
   const [checkWord, setCheckWord] = useState('我的'), [fullCheck, setFullCheck] = useState(true), [checkLog, setCheckLog] = useState<string[]>([]);
   useEffect(() => {
@@ -61,7 +62,7 @@ export function SourceManager({ sources, books, refresh, notify, login, search, 
     run('正在保存排序', async () => { const current = await storage.all<Source>('sources'); await save(moveSourceRelative(current, key, target, after, filter.descending)); });
   } });
   const displayed = gestures.preview ? gestures.preview.flatMap(key => { const source = visible.find(item => item.bookSourceUrl === key); return source ? [source] : []; }) : visible;
-  const preview = (text: string, address = '', subscription = '') => { const parsed = parseSources(text); setIncoming(parsed); setImportKeys(new Set(parsed.map(s => s.bookSourceUrl))); setImportUrl(address); setImportSubscriptionKey(subscription); };
+  const preview = (text: string, address = '', subscription?:SourceSubscription) => { const parsed = parseSources(text); setIncoming(parsed); setImportKeys(new Set(parsed.map(s => s.bookSourceUrl))); setImportUrl(address); setImportSubscriptionKey(subscription?subscriptionKey(subscription):'');setImportSubscriptionBaseline(subscription??null); };
   const exportSources = (items: Source[]) => run('正在导出', async () => { const file = sourceExport(items); if (await saveFile(file.name, file.text)) notify(`已导出 ${items.length} 个书源`); });
   const shareSources = () => { setToolsPanel(''); return run('正在打开分享', async () => { await shareFile(sourceExport(chosen)); }); };
   const batch = (patch: Partial<Source>) => { setToolsPanel(''); return run('正在保存', () => save(chosen.map(s => ({ ...s, ...patch })))); };
@@ -82,12 +83,18 @@ export function SourceManager({ sources, books, refresh, notify, login, search, 
   const toggle = (key: string) => setSelected(old => { const next = new Set(old); next.has(key) ? next.delete(key) : next.add(key); return next; });
   const importSelected = () => run('正在导入', async () => {
     const changes = mergeSourceImport(sources, (incoming || []).filter(s => importKeys.has(s.bookSourceUrl)), overwrite, preserveState);
-    await save(changes);
-    if (importUrl && keepSubscription) {
-      const next = updateBookSubscription(subscriptions,importUrl,changes.length,Date.now(),importSubscriptionKey);
-      await storage.saveSourceSubscriptions(next); setSubscriptions(next);
+    let importedCount=changes.length;
+    if(importSubscriptionBaseline&&keepSubscription){
+      const next=await storage.importSubscribedRules({type:0,items:incoming||[]},importKeys,subscriptionKey(importSubscriptionBaseline),preserveState,importSubscriptionBaseline,overwrite);
+      importedCount=next.find(row=>subscriptionKey(row)===subscriptionKey(importSubscriptionBaseline))!.count!;setSubscriptions(next);await refresh();
+    }else{
+      await save(changes);
+      if (importUrl && keepSubscription) {
+        const next = updateBookSubscription(subscriptions,importUrl,changes.length,Date.now(),importSubscriptionKey);
+        await storage.saveSourceSubscriptions(next); setSubscriptions(next);
+      }
     }
-    setIncoming(null); setToolsPanel(''); setJson(''); notify(`已导入 ${changes.length} 个书源`);
+    setIncoming(null); setToolsPanel(''); setJson(''); notify(`已导入 ${importedCount} 个书源`);
   });
   if (editor) return <SourceEditor toolbar={toolbar} source={editor} login={login} search={search} notify={notify} cancel={() => setEditor(null)} save={async source => {
     if (source.bookSourceUrl !== originalKey && sources.some(s => s.bookSourceUrl === source.bookSourceUrl)) throw new Error('此书源标识已存在，请使用其他标识');
@@ -97,7 +104,7 @@ export function SourceManager({ sources, books, refresh, notify, login, search, 
     <p>共 {incoming.length} 项，已有 {incoming.filter(s => sources.some(o => o.bookSourceUrl === s.bookSourceUrl)).length} 项。</p><label className="check-line"><input type="checkbox" checked={overwrite} onChange={e => setOverwrite(e.target.checked)} />更新已有书源</label><label className="check-line"><input type="checkbox" checked={preserveState} onChange={e => setPreserveState(e.target.checked)} />保留已有启用状态、分组和排序</label>{error && <p className="warning" role="alert">{error}</p>}
     {incoming.map((s, i) => <label className="source-import-item" key={s.bookSourceUrl + i}><input type="checkbox" checked={importKeys.has(s.bookSourceUrl)} onChange={() => setImportKeys(old => { const next = new Set(old); next.has(s.bookSourceUrl) ? next.delete(s.bookSourceUrl) : next.add(s.bookSourceUrl); return next; })} /><span><strong>{s.bookSourceName}</strong><small>{sources.some(o => o.bookSourceUrl === s.bookSourceUrl) ? '已有' : '新增'} · {sourceGroups(s).join(' / ')}</small></span></label>)}
   </div>;
-  if(subscriptionsPage)return <RuleSubscriptions entries={subscriptions} toolbar={toolbar} busy={busy} error={error} close={()=>{subscriptionRequest.current++;setSubscriptionsPage(false);}} save={async next=>{await storage.saveSourceSubscriptions(next);setSubscriptions(next);}} imported={async next=>{setSubscriptions(next);await refresh();notify('规则已导入');}} update={item=>{const request=++subscriptionRequest.current;setKeepSubscription(true);void run('更新订阅',async()=>{const text=await readSubscriptionText(item);if(mounted.current&&request===subscriptionRequest.current)preview(text,item.url,subscriptionKey(item));});}}/>;
+  if(subscriptionsPage)return <RuleSubscriptions entries={subscriptions} toolbar={toolbar} busy={busy} error={error} close={()=>{subscriptionRequest.current++;setSubscriptionsPage(false);}} save={async next=>{await storage.saveSourceSubscriptions(next);setSubscriptions(next);}} remove={async(targets,query)=>{const result=await storage.deleteSourceSubscriptions(targets,query);setSubscriptions(result.entries);return result.deletedKeys;}} imported={async next=>{setSubscriptions(next);await refresh();notify('规则已导入');}} update={item=>{const request=++subscriptionRequest.current;setKeepSubscription(true);void run('更新订阅',async()=>{const text=await readSubscriptionText(item);if(mounted.current&&request===subscriptionRequest.current)preview(text,item.url,item);});}}/>;
   return <div className="source-manager original-source-manager">
     {toolbar && createPortal(<><label className="source-toolbar-search"><input aria-label="搜索书源" placeholder="搜索书源" value={filter.query} onChange={e => configure({ ...filter, query: e.target.value })} /></label><button className="icon-button" aria-label="排序" onClick={() => setToolsPanel(toolsPanel === 'sort' ? '' : 'sort')}><LegadoIcon name="ic_sort" /></button><button className="icon-button" aria-label="分组" onClick={() => setToolsPanel(toolsPanel === 'group' ? '' : 'group')}><LegadoIcon name="ic_groups" /></button><button className="icon-button" aria-label="书源管理菜单" onClick={() => setToolsPanel(toolsPanel === 'menu' ? '' : 'menu')}><LegadoIcon name="ic_more_vert" /></button></>, toolbar)}
     {toolsPanel && <button className="source-panel-dismiss" aria-label="关闭书源菜单" onClick={() => setToolsPanel('')} />}

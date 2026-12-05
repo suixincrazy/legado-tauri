@@ -4,8 +4,8 @@ import {createRssSession} from '../src/rss-session';
 import {rssImageUrl} from '../src/rss-presentation';
 import {rssRichContent} from '../src/rss-rich-content';
 import {parseRuleSubscriptionImport} from '../src/rule-subscription-import';
-import {importSubscribedRules,saveSourceSubscriptions,sourceSubscriptions,backupData,all,put,preference,restoreData} from '../src/storage';
-import {subscriptionKey} from '../src/source-subscriptions';
+import {deleteSourceSubscriptions,importSubscribedRules,saveSourceSubscriptions,sourceSubscriptions,backupData,all,put,preference,restoreData} from '../src/storage';
+import {filterSubscriptions,subscriptionKey} from '../src/source-subscriptions';
 import {dayTheme,defaultThemes} from '../src/theme-model';
 import {HTTP_TTS_KEY,preselectHttpTtsRule} from '../src/http-tts-rules';
 import {defaultTxtRules} from '../src/txt-rules-engine';
@@ -26,6 +26,7 @@ async function runSourceRuntimeCheck(scenario:string){
     }
     return {scenario,passed:true};
   }
+  if(scenario==='subscription-list')return runSubscriptionListCheck();
   if(scenario==='subscription-tts')return runSubscriptionTtsCheck();
   if(scenario==='subscription-txt')return runSubscriptionTxtCheck();
   if(scenario==='subscription-theme')return runSubscriptionThemeCheck();
@@ -67,6 +68,22 @@ async function runSourceRuntimeCheck(scenario:string){
     }else throw new Error('Unknown runtime check');
     return {scenario,passed:true};
   }finally{await vm.close();}
+}
+
+async function runSubscriptionListCheck(){
+  const first={id:'9223372036854775806',name:'Public Alpha',url:'https://example.com/shared',type:3,customOrder:1,extra:{kept:true}};
+  const second={...first,id:'9223372036854775807',name:'Public Beta',customOrder:2},hidden={...first,id:3,name:'Hidden',url:'https://hidden.test',customOrder:3};
+  await saveSourceSubscriptions([first,second,hidden]);const original=await backupData();
+  equal(filterSubscriptions([hidden,second,first],'PUBLIC'),[first,second]);equal(filterSubscriptions([first,second,hidden],'SHARED'),[first,second]);
+  equal((await deleteSourceSubscriptions([])).deletedKeys,[]);equal({...await backupData(),created:''},{...original,created:''});
+  const changed={...second,extra:{kept:false}},added={...first,id:4,name:'Public Added'};await saveSourceSubscriptions([first,changed,hidden,added]);
+  const before=await backupData(),result=await deleteSourceSubscriptions([first,second,hidden],'Public');equal(result.deletedKeys,[subscriptionKey(first)]);equal(result.entries,[changed,hidden,added]);
+  const after=await backupData();equal({...after,created:'',managerPreferences:{...after.managerPreferences,sourceSubscriptions:before.managerPreferences.sourceSubscriptions}},{...before,created:''});
+  let rejected=false;const incoming=parseRuleSubscriptionImport('{"name":"Pending dictionary","urlRule":"https://example.com/dict","showRule":"p@text"}',3);
+  try{await importSubscribedRules(incoming,new Set(['Pending dictionary']),subscriptionKey(first),true,first);}catch{rejected=true;}
+  equal(rejected,true);equal({...await backupData(),created:''},{...after,created:''});
+  await saveSourceSubscriptions([]);await restoreData(original);equal({...await backupData(),created:''},{...original,created:''});
+  return {scenario:'subscription-list',passed:true};
 }
 
 async function runSubscriptionTtsCheck(){

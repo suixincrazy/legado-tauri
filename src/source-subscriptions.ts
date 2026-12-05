@@ -9,6 +9,13 @@ export function subscriptionTypeName(entry:SourceSubscription) {return ['书源'
 export function sortedSubscriptions(entries:SourceSubscription[]) {
   return [...entries].sort((a,b)=>(a.customOrder??0)-(b.customOrder??0)||String(a.id??'').localeCompare(String(b.id??''),undefined,{numeric:true}));
 }
+export function filterSubscriptions(entries:SourceSubscription[],query='') {
+  const text=query.trim().toLowerCase();
+  return sortedSubscriptions(entries).filter(row=>!text||String(row.name??'').toLowerCase().includes(text)||row.url.toLowerCase().includes(text));
+}
+export function subscriptionSnapshot(entry:SourceSubscription) {
+  return JSON.stringify(entry,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
+}
 export function newSubscription(entries:SourceSubscription[],now=Date.now()):SourceSubscription {
   let id=now;while(entries.some(row=>String(row.id)===String(id)))id++;
   return {id,name:'',url:'',type:0,customOrder:Math.max(0,...entries.map(row=>row.customOrder??0))+1,autoUpdate:false,updateInterval:0,silentUpdate:false};
