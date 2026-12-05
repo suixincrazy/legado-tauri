@@ -615,27 +615,27 @@ md3,app/src/main/java/io/legado/app/ui/book/searchContent/SearchContentScreen.kt
 md3,app/src/main/java/io/legado/app/ui/book/searchContent/SearchContentScreen.kt,358,SearchHistoryList,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/searchContent/SearchContentScreen.kt,449,SearchResultItem,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/debug/BookSourceDebugRoute.kt,12,BookSourceDebugRoute,26120507子范围：关闭/Escape/卸载/完整源配置变化取消调试与发现并隔离旧任务；双引擎真实HTTP与布局、iPhone/iPad原生运行时及ARMv7验收分列；未整页等价
-md3,app/src/main/java/io/legado/app/ui/book/source/debug/BookSourceDebugScreen.kt,47,BookSourceDebugScreen,26120507子范围：五入口/四阶段精确纯文本源码/页面响应优先/300条有界日志及停止后保留；双引擎7布局/安全区、两族原生运行时和ARMv7自身ZIP通过；完整原生交互未验
-md3,app/src/main/java/io/legado/app/ui/book/source/debug/BookSourceDebugScreen.kt,151,DebugControls,26120507子范围：停止/重试/发现刷新等待旧任务释放并拒绝过时结果；真实响应头/流式体取消、44px触控/键盘/滚动通过；相机扫码和独立登录不据此验收
+md3,app/src/main/java/io/legado/app/ui/book/source/debug/BookSourceDebugScreen.kt,47,BookSourceDebugScreen,26120507子范围：五入口/四阶段精确纯文本源码/页面响应优先/300条有界日志及停止后保留；双引擎7布局/安全区、两族原生运行时和ARMv7自身ZIP通过；完整原生交互未验；26120601 子范围：既有checkKeyWord编辑持久/逐源有效词与备用词/默认调试入口及显式输入优先；双引擎/两族原生运行时/ARMv7自身ZIP恢复通过；不声明整页等价
+md3,app/src/main/java/io/legado/app/ui/book/source/debug/BookSourceDebugScreen.kt,151,DebugControls,26120507子范围：停止/重试/发现刷新等待旧任务释放并拒绝过时结果；真实响应头/流式体取消、44px触控/键盘/滚动通过；相机扫码和独立登录不据此验收；26120601 子范围：既有checkKeyWord编辑持久/逐源有效词与备用词/默认调试入口及显式输入优先；双引擎/两族原生运行时/ARMv7自身ZIP恢复通过；不声明整页等价
 md3,app/src/main/java/io/legado/app/ui/book/source/debug/BookSourceDebugScreen.kt,206,DebugChipRow,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/debug/BookSourceDebugScreen.kt,219,DebugEntryCard,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditRoute.kt,21,BookSourceEditRoute,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,66,BookSourceEditScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,193,SourceEditFieldCard,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,66,BookSourceEditScreen,未逐页验收；26120601 子范围：既有checkKeyWord编辑持久/逐源有效词与备用词/默认调试入口及显式输入优先；双引擎/两族原生运行时/ARMv7自身ZIP恢复通过；不声明整页等价
+md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,193,SourceEditFieldCard,未逐页验收；26120601 子范围：既有checkKeyWord编辑持久/逐源有效词与备用词/默认调试入口及显式输入优先；双引擎/两族原生运行时/ARMv7自身ZIP恢复通过；不声明整页等价
 md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,220,SourceEditFieldSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,254,BookSourceOptions,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,321,SourceEditOptionCard,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/edit/BookSourceEditScreen.kt,404,BookSourceEditMenu,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,94,BookSourceRouteScreen,未逐页验收；26120506 校验停止/关闭及结果保存子范围经双引擎界面、iPhone/iPad原生运行时和ARMv7验收；整页及全部校验设置未等价；26120508 独立阶段/域名HEAD/发现/持久总超时子范围经双引擎界面、两族原生运行时及ARMv7分支/取消/自身ZIP恢复验证；HTTP探测区别于上游端口探测；线程/快速并行与整页未等价
-md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,159,BookSourceScreen,未逐页验收；26120506 校验停止/关闭及结果保存子范围经双引擎界面、iPhone/iPad原生运行时和ARMv7验收；整页及全部校验设置未等价；26120508 独立阶段/域名HEAD/发现/持久总超时子范围经双引擎界面、两族原生运行时及ARMv7分支/取消/自身ZIP恢复验证；HTTP探测区别于上游端口探测；线程/快速并行与整页未等价
+md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,94,BookSourceRouteScreen,未逐页验收；26120506 校验停止/关闭及结果保存子范围经双引擎界面、iPhone/iPad原生运行时和ARMv7验收；整页及全部校验设置未等价；26120508 独立阶段/域名HEAD/发现/持久总超时子范围经双引擎界面、两族原生运行时及ARMv7分支/取消/自身ZIP恢复验证；HTTP探测区别于上游端口探测；线程/快速并行与整页未等价；26120601 子范围：既有checkKeyWord编辑持久/逐源有效词与备用词/默认调试入口及显式输入优先；双引擎/两族原生运行时/ARMv7自身ZIP恢复通过；不声明整页等价
+md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,159,BookSourceScreen,未逐页验收；26120506 校验停止/关闭及结果保存子范围经双引擎界面、iPhone/iPad原生运行时和ARMv7验收；整页及全部校验设置未等价；26120508 独立阶段/域名HEAD/发现/持久总超时子范围经双引擎界面、两族原生运行时及ARMv7分支/取消/自身ZIP恢复验证；HTTP探测区别于上游端口探测；线程/快速并行与整页未等价；26120601 子范围：既有checkKeyWord编辑持久/逐源有效词与备用词/默认调试入口及显式输入优先；双引擎/两族原生运行时/ARMv7自身ZIP恢复通过；不声明整页等价
 md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,767,BookSourceImportGroupDialog,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,804,CheckBookSourceSheet,未逐页验收；26120506 校验停止/关闭及结果保存子范围经双引擎界面、iPhone/iPad原生运行时和ARMv7验收；整页及全部校验设置未等价；26120508 独立阶段/域名HEAD/发现/持久总超时子范围经双引擎界面、两族原生运行时及ARMv7分支/取消/自身ZIP恢复验证；HTTP探测区别于上游端口探测；线程/快速并行与整页未等价
+md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,804,CheckBookSourceSheet,未逐页验收；26120506 校验停止/关闭及结果保存子范围经双引擎界面、iPhone/iPad原生运行时和ARMv7验收；整页及全部校验设置未等价；26120508 独立阶段/域名HEAD/发现/持久总超时子范围经双引擎界面、两族原生运行时及ARMv7分支/取消/自身ZIP恢复验证；HTTP探测区别于上游端口探测；线程/快速并行与整页未等价；26120601 子范围：既有checkKeyWord编辑持久/逐源有效词与备用词/默认调试入口及显式输入优先；双引擎/两族原生运行时/ARMv7自身ZIP恢复通过；不声明整页等价
 md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,846,DiscoveryIndicator,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,863,BookSourceItemMenu,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,923,BookSourceGroupFilterSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,995,GroupFilterSectionTitle,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/source/manage/BookSourceScreen.kt,1008,GroupFilterItem,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/source/manage/CheckSourceBottomSheet.kt,30,CheckSourceBottomSheet,未逐页验收；26120508 独立阶段/域名HEAD/发现/持久总超时子范围经双引擎界面、两族原生运行时及ARMv7分支/取消/自身ZIP恢复验证；HTTP探测区别于上游端口探测；线程/快速并行与整页未等价
+md3,app/src/main/java/io/legado/app/ui/book/source/manage/CheckSourceBottomSheet.kt,30,CheckSourceBottomSheet,未逐页验收；26120508 独立阶段/域名HEAD/发现/持久总超时子范围经双引擎界面、两族原生运行时及ARMv7分支/取消/自身ZIP恢复验证；HTTP探测区别于上游端口探测；线程/快速并行与整页未等价；26120601 子范围：既有checkKeyWord编辑持久/逐源有效词与备用词/默认调试入口及显式输入优先；双引擎/两族原生运行时/ARMv7自身ZIP恢复通过；不声明整页等价
 md3,app/src/main/java/io/legado/app/ui/book/toc/rule/preview/TxtTocRulePreviewScreen.kt,73,TxtTocRulePreviewRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/toc/rule/preview/TxtTocRulePreviewScreen.kt,107,TxtTocRulePreviewScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/toc/rule/preview/TxtTocRulePreviewScreen.kt,292,RulePreviewCard,未逐页验收
