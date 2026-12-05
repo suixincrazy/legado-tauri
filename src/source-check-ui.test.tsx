@@ -17,8 +17,8 @@ function deferred<T>(){let resolve!:(value:T)=>void;const promise=new Promise<T>
 beforeEach(async()=>{(globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;await storage.all('sources');const db=await openDB('legado-reader');for(const n of db.objectStoreNames)await db.clear(n);db.close();await storage.saveSources([source,second,third]);host=document.createElement('div');toolbar=document.createElement('div');toolbar.id='source-toolbar';host.setAttribute('role','dialog');host.append(toolbar);document.body.append(host);root=createRoot(host.appendChild(document.createElement('div')));});
 afterEach(async()=>{if(root)await act(async()=>root!.unmount());root=undefined;host.remove();vi.resetAllMocks();delete (globalThis as any).IS_REACT_ACT_ENVIRONMENT;});
 async function click(label:string){await act(async()=>{const button=[...host.querySelectorAll<HTMLButtonElement>('button')].find(b=>b.getAttribute('aria-label')===label||b.textContent===label);expect(button).toBeDefined();button!.click();});}
-async function mount(){
-  function Manager(){const [sources,setSources]=useState<Source[]>([source,second,third]);return <SourceManager sources={sources} books={[]} refresh={async()=>setSources(await storage.all('sources'))} notify={notify} login={()=>{}} search={()=>{}}/>;}
+async function mount(initial=[source,second,third]){
+  function Manager(){const [sources,setSources]=useState<Source[]>(initial);return <SourceManager sources={sources} books={[]} refresh={async()=>setSources(await storage.all('sources'))} notify={notify} login={()=>{}} search={()=>{}}/>;}
   await act(async()=>root!.render(<StrictMode><Manager/></StrictMode>));await click('书源管理菜单');await click('校验书源');
 }
 async function waitCalls(n:number){await act(async()=>{await vi.waitFor(()=>expect(checkSource).toHaveBeenCalledTimes(n));});}
@@ -48,4 +48,16 @@ it('rejects a source changed while checking and reports its actual skipped resul
 it('checks only selected visible sources and does not enqueue an unselected source',async()=>{
   vi.mocked(checkSource).mockResolvedValue(outcome);await mount();await act(async()=>host.querySelector<HTMLInputElement>('[aria-label="选择 Second"]')!.click());await click('校验选中');await waitCalls(1);
   await act(async()=>{await vi.waitFor(()=>expect(notify).toHaveBeenCalled());});expect(vi.mocked(checkSource).mock.calls[0][0]).toEqual(second);expect((await storage.all<Source>('sources')).filter(v=>v.bookSourceUrl!==second.bookSourceUrl)).toEqual([source,third]);
+});
+
+it('validates the fallback against current selected sources and performs no writes if any keyword is missing',async()=>{
+  await mount();await act(async()=>{const field=host.querySelector<HTMLInputElement>('[aria-label="校验关键词"]')!;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(field,'');field.dispatchEvent(new Event('input',{bubbles:true}));});
+  const before=await storage.backupData();await click('校验当前列表');await vi.waitFor(async()=>{await act(async()=>{});expect(host.textContent).toContain('部分书源未配置有效校验关键词');});
+  expect(checkSource).not.toHaveBeenCalled();const after=await storage.backupData();after.created=before.created;expect(after).toEqual(before);
+});
+
+it('checks valid configured sources with an empty fallback and ignores unselected missing keywords',async()=>{
+  const configured={...source,ruleSearch:{checkKeyWord:'Configured'}};await storage.saveSources([configured]);await mount([configured,second,third]);
+  await act(async()=>{host.querySelector<HTMLInputElement>('[aria-label="选择 First"]')!.click();const field=host.querySelector<HTMLInputElement>('[aria-label="校验关键词"]')!;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(field,'');field.dispatchEvent(new Event('input',{bubbles:true}));});
+  vi.mocked(checkSource).mockResolvedValue(outcome);await click('校验选中');await waitCalls(1);expect(vi.mocked(checkSource).mock.calls[0][0]).toEqual(configured);expect(vi.mocked(checkSource).mock.calls[0][1]).toBe('');
 });

@@ -14,11 +14,11 @@ vi.mock('./QrScanner', () => ({ QrScanner: ({ scanned }: { scanned: (text: strin
 let root: ReturnType<typeof createRoot> | undefined, host: HTMLElement;
 afterEach(async () => { if (root) await act(async () => root!.unmount()); host?.remove(); root = undefined; vi.resetAllMocks(); delete (globalThis as any).IS_REACT_ACT_ENVIRONMENT; });
 const source:Source={bookSourceName:'Fixture',bookSourceUrl:'https://debug.test'};
-async function mount(strict=false, close=vi.fn()) {
+async function mount(strict=false, close=vi.fn(),configured=source) {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   if(!vi.mocked(exploreKinds).getMockImplementation())vi.mocked(exploreKinds).mockResolvedValue([{ title: '分类', url: '/explore' }]);
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
-  await act(async () => {const view=createElement(SourceDebugger,{source,close});root!.render(strict?createElement(StrictMode,null,view):view);});
+  await act(async () => {const view=createElement(SourceDebugger,{source:configured,close});root!.render(strict?createElement(StrictMode,null,view):view);});
   return host;
 }
 function button(label: string) { return [...host.querySelectorAll<HTMLButtonElement>('button')].find(node => node.getAttribute('aria-label') === label || node.textContent === label)!; }
@@ -130,4 +130,19 @@ it('keeps bounded completed logs and exact page responses after stop, then isola
   await act(async()=>[...host.querySelectorAll<HTMLButtonElement>('[aria-label="关闭"]')].at(-1)!.click());vi.mocked(debugSource).mockResolvedValue(completed());await click('开始调试');
   await act(async()=>old.resolve(completed('Old completion')));expect(host.textContent).not.toContain('Old completion');expect(host.textContent).not.toContain('Public log 304');expect(host.textContent).toContain('Fresh');
   await click('调试菜单');await click('正文源码');expect(host.textContent).toContain('暂无源码');
+});
+
+for(const keyword of ['  ','Public','https://debug.test/book','发现::/explore','++/toc','--/chapter'])it('initializes and submits configured debug input '+JSON.stringify(keyword),async()=>{
+  await mount(true,vi.fn(),{...source,ruleSearch:{checkKeyWord:keyword}});const expected=keyword.trim()?keyword:'我的';
+  expect(host.querySelector<HTMLInputElement>('[aria-label="调试输入"]')!.value).toBe(expected);expect(debugSource).not.toHaveBeenCalled();
+  vi.mocked(debugSource).mockResolvedValue(completed());await click('开始调试');expect(vi.mocked(debugSource).mock.calls[0][1]).toBe(expected);
+});
+it('updates an untouched default but preserves explicit input including empty text across same-source changes',async()=>{
+  const close=vi.fn();await mount(false,close,{...source,ruleSearch:{checkKeyWord:'First'}});
+  const render=async(value:string,url=source.bookSourceUrl)=>act(async()=>root!.render(createElement(SourceDebugger,{source:{...source,bookSourceUrl:url,ruleSearch:{checkKeyWord:value}},close})));
+  const value=()=>host.querySelector<HTMLInputElement>('[aria-label="调试输入"]')!.value;
+  await render('Second');expect(value()).toBe('Second');await input('Explicit');await render('Third');expect(value()).toBe('Explicit');
+  vi.mocked(debugSource).mockResolvedValue(completed());await click('开始调试');expect(vi.mocked(debugSource).mock.calls.at(-1)![1]).toBe('Explicit');
+  await input('');await render('Fourth');expect(value()).toBe('');await click('开始调试');expect(debugSource).toHaveBeenCalledTimes(1);
+  await render('New source','https://debug.test/other');expect(value()).toBe('New source');
 });

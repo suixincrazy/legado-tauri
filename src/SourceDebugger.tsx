@@ -11,6 +11,7 @@ import { IconButton, Modal } from './ui';
 import { LegadoIcon } from './LegadoIcon';
 import { QrScanner } from './QrScanner';
 import {sourceSnapshot} from './source-check-model';
+import {sourceDebugInput} from './source-keyword';
 import './source-debugger.css';
 
 const phaseNames = { search: '搜索', explore: '发现', info: '详情', toc: '目录', content: '正文' };
@@ -21,7 +22,9 @@ type LogRow = { time: number; text: string };
 
 export function SourceDebugger({ source, close }: { source: Source; close: () => void }) {
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
-  const [input, setInput] = useState(''), [showHints, setShowHints] = useState(true);
+  const [input, setInput] = useState(()=>sourceDebugInput(source)), [showHints, setShowHints] = useState(true);
+  const inputState=useRef({sourceUrl:source.bookSourceUrl,edited:false});
+  const changeInput=(value:string)=>{inputState.current.edited=true;setInput(value);};
   const [activity,setActivity]=useState<''|'debug'|'discovery'>('');
   const [menu, setMenu] = useState(false), [help, setHelp] = useState(false), [raw, setRaw] = useState<RawKey | null>(null);
   const [scan, setScan] = useState(false);
@@ -48,6 +51,8 @@ export function SourceDebugger({ source, close }: { source: Source; close: () =>
   };
   const sourceKey=sourceSnapshot(source);
   useEffect(() => {
+    if(inputState.current.sourceUrl!==source.bookSourceUrl)inputState.current={sourceUrl:source.bookSourceUrl,edited:false};
+    if(!inputState.current.edited)setInput(sourceDebugInput(source));
     setToolbar(document.getElementById('source-debug-toolbar'));setRows([]);setResponses({});setKinds([]);setKind(0);setRaw(null);setMenu(false);setScan(false);setHelp(false);setShowHints(true);void refreshExplore();
     return cancelWork;
   }, [sourceKey]);
@@ -61,7 +66,7 @@ export function SourceDebugger({ source, close }: { source: Source; close: () =>
   }, [toolbar, menu]);
   const run = async (value = input) => {
     if (!value.trim()) { field.current?.focus(); return; }
-    setInput(value); setMenu(false); setShowHints(false); field.current?.blur(); setRows([]); setResponses({});setRaw(null);
+    changeInput(value); setMenu(false); setShowHints(false); field.current?.blur(); setRows([]); setResponses({});setRaw(null);
     let phase = '';
     add('︾开始解析');
     await execute('debug',async(signal,current)=>{
@@ -78,14 +83,14 @@ export function SourceDebugger({ source, close }: { source: Source; close: () =>
       if(current())add(`︽正文页解析完成\n${result.book.chapters[result.book.chapter].title}\n${result.content.slice(0, 12000)}`);
     });
   };
-  const prefix = (value: string) => { const next = input.startsWith(value) ? input : value + input; setInput(next); if (input.length > 2) void run(next); else field.current?.focus(); };
-  const actions = <><form className="source-debug-search" onSubmit={event => { event.preventDefault(); void run(); }}><input ref={field} aria-label="调试输入" placeholder="搜索关键字或调试地址" value={input} onFocus={() => setShowHints(true)} onChange={event => setInput(event.target.value)} spellCheck={false} autoCorrect="off" autoCapitalize="off" /><button type="submit" className="icon-button" aria-label="开始调试"><LegadoIcon name="ic_search" /></button></form>{activity && <IconButton label={activity==='discovery'?'停止加载发现':'停止调试'} onClick={stop}><LegadoIcon name="ic_stop_black_24dp" /></IconButton>}<IconButton label="扫描二维码" onClick={() => {stop();setMenu(false);setScan(true);}}><LegadoIcon name="ic_scan" /></IconButton><IconButton label="调试菜单" onClick={() => setMenu(!menu)}><LegadoIcon name="ic_more_vert" /></IconButton></>;
+  const prefix = (value: string) => { const next = input.startsWith(value) ? input : value + input; changeInput(next); if (input.length > 2) void run(next); else field.current?.focus(); };
+  const actions = <><form className="source-debug-search" onSubmit={event => { event.preventDefault(); void run(); }}><input ref={field} aria-label="调试输入" placeholder="搜索关键字或调试地址" value={input} onFocus={() => setShowHints(true)} onChange={event => changeInput(event.target.value)} spellCheck={false} autoCorrect="off" autoCapitalize="off" /><button type="submit" className="icon-button" aria-label="开始调试"><LegadoIcon name="ic_search" /></button></form>{activity && <IconButton label={activity==='discovery'?'停止加载发现':'停止调试'} onClick={stop}><LegadoIcon name="ic_stop_black_24dp" /></IconButton>}<IconButton label="扫描二维码" onClick={() => {stop();setMenu(false);setScan(true);}}><LegadoIcon name="ic_scan" /></IconButton><IconButton label="调试菜单" onClick={() => setMenu(!menu)}><LegadoIcon name="ic_more_vert" /></IconButton></>;
   return <Modal title="调试源" toolbarId="source-debug-toolbar" bodyClassName="source-debug-body" close={leave}>
     {toolbar && createPortal(actions, toolbar)}
     <div className="source-debugger">
       {menu && <><button className="source-panel-dismiss" aria-label="关闭调试菜单" onClick={() => setMenu(false)} /><div className="source-popup" role="menu" aria-label="调试菜单">{(Object.keys(rawNames) as RawKey[]).map(key => <button key={key} role="menuitem" onClick={() => { setRaw(key); setMenu(false); }}>{rawNames[key]}</button>)}<button role="menuitem" onClick={() => { setMenu(false); setShowHints(true); void refreshExplore(true); }}>刷新发现</button><button role="menuitem" onClick={() => { setMenu(false); setHelp(true); }}>帮助</button></div></>}
       {showHints ? <div className="source-debug-hints">
-        <p>调试搜索&gt;&gt;输入关键字，如：</p><div><button onClick={() => void run(source.ruleSearch?.checkKeyWord || '我的')}>{source.ruleSearch?.checkKeyWord || '我的'}</button><button onClick={() => void run('系统')}>系统</button></div>
+        <p>调试搜索&gt;&gt;输入关键字，如：</p><div><button onClick={() => void run(sourceDebugInput(source))}>{sourceDebugInput(source)}</button><button onClick={() => void run('系统')}>系统</button></div>
         <p>调试发现&gt;&gt;输入发现URL，如：</p>{activity==='discovery'&&<p role="status">正在加载发现…</p>}{exploreError && <><p role="alert" className="warning">{exploreError}</p><button onClick={()=>void refreshExplore(true)}>重新加载发现</button></>}{kinds.length > 1 && <select aria-label="选择发现" value={kind} onChange={event => setKind(Number(event.target.value))}>{kinds.map((item, index) => <option key={index} value={index}>{item.title}</option>)}</select>}<button disabled={!kinds[kind]} onClick={() => { const item = kinds[kind]; if (item) void run(`${item.title}::${item.url}`); }}>{kinds[kind] ? `${kinds[kind].title}::${kinds[kind].url}` : '未配置发现'}</button>
         <p>调试详情页&gt;&gt;输入详情页URL，如：</p><button onClick={() => { if (input.trim()) void run(); else field.current?.focus(); }}>https://m.qidian.com/book/1015609210</button>
         <p>调试目录页&gt;&gt;输入目录页URL，如：</p><button onClick={() => prefix('++')}>++https://www.zhaishuyuan.com/read/30394</button>

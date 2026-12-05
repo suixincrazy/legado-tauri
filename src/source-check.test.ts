@@ -65,3 +65,16 @@ it('cancels an in-flight result transaction before it can write',async()=>{
   const [target]=await storage.sourceCheckTargets([source]),controller=new AbortController();
   const task=storage.saveSourceCheck(target,outcome,controller.signal);const rejected=expect(task).rejects.toMatchObject({name:'AbortError'});controller.abort();await rejected;expect(await storage.all('sources')).toEqual([source]);
 });
+
+it.each(['Public','  公共词  ','https://example.com/book','发现::/explore','++/toc','--/chapter','  '])('selects the configured keyword before the real search request %j',async keyword=>{
+  const configured={...source,searchUrl:'/search?q={{key}}',ruleSearch:{...source.ruleSearch,checkKeyWord:keyword}};
+  vi.mocked(fetchText).mockImplementation(async request=>({...response(request.url),body:'<a href="/book">Public</a>'}));
+  const result=await checkSource(configured,'Fallback',{...defaultSourceCheckOptions,discovery:false,info:false,toc:false,content:false},{},()=>{});
+  expect(result.checkResult?.status).toBe('ok');const expected=['Public','  公共词  '].includes(keyword)?keyword:'Fallback';
+  expect(new URL(vi.mocked(fetchText).mock.calls[0][0].url).searchParams.get('q')).toBe(expected);
+});
+it('accepts an empty manager fallback when the source keyword is valid and rejects both empty before transport',async()=>{
+  vi.mocked(fetchText).mockImplementation(async request=>response(request.url));
+  expect((await checkSource({...source,ruleSearch:{...source.ruleSearch,checkKeyWord:'Public'}},'',{...defaultSourceCheckOptions,discovery:false},{},()=>{})).checkResult?.status).toBe('ok');
+  vi.mocked(fetchText).mockClear();expect((await checkSource(source,'',defaultSourceCheckOptions,{},()=>{})).checkResult?.status).toBe('error');expect(fetchText).not.toHaveBeenCalled();
+});

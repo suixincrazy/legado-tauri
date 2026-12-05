@@ -6,6 +6,7 @@ import {validateSourceCheckOptions,type SourceCheckOptions} from './source-check
 import { getDomain } from 'tldts';
 import {checkSourceCancelled,type SourceExecution} from './source-trace';
 import type {SourceCheckResult} from './source-check-model';
+import {sourceCheckKeyword} from './source-keyword';
 export {mergeSourceImport} from './source-import';
 
 export type SourceFilter = { query: string; group: string; status: string; sort: string; descending: boolean; domainGroups?: boolean; showCheckStatus?: boolean; showBookshelfCount?: boolean };
@@ -60,6 +61,7 @@ export function safeSourceError(error: unknown): string {
 function checkFailure(error:unknown){return error&&typeof error==='object'&&'name' in error&&error.name==='AbortError'?'请求中断或超时，请重试':safeSourceError(error);}
 export async function checkSource(source: Source, keyword: string, settings: SourceCheckOptions, execution:SourceExecution, stage: (text: string) => void): Promise<SourceCheckResult> {
   const options=validateSourceCheckOptions(settings);
+  keyword=sourceCheckKeyword(source,keyword);
   checkSourceCancelled(execution.signal);
   const start=Date.now(),stages:string[]=[],controller=new AbortController(),deadline=Math.min(start+options.timeoutSeconds*1000,execution.deadline??Infinity);let timedOut=false,completed=0;
   const abort=()=>controller.abort();execution.signal?.addEventListener('abort',abort,{once:true});

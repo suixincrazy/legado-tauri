@@ -14,6 +14,7 @@ import {checkDiscoveryCache} from './discovery-cache-check';
 import {checkSourceChecks} from './source-check-check';
 import {checkSourceDebugger} from './source-debugger-check';
 import {checkSourceOptions} from './source-check-options-check';
+import {checkSourceKeyword} from './source-keyword-check';
 
 function equal(actual:unknown,expected:unknown){
   const ordered=(value:any):any=>Array.isArray(value)?value.map(ordered):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,ordered(value[key])])):value;
@@ -21,6 +22,7 @@ function equal(actual:unknown,expected:unknown){
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario==='source-keyword')return checkSourceKeyword();
   if(scenario==='source-check-options')return checkSourceOptions();
   if(scenario==='source-debugger')return checkSourceDebugger();
   if(scenario==='source-check')return checkSourceChecks();
