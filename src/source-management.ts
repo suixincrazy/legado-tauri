@@ -79,10 +79,10 @@ export async function checkSource(source: Source, keyword: string, settings: Sou
       let url:string|undefined;
       if(discovery){
         if(source.enabledExplore===false||!source.exploreUrl?.trim()){step(source.enabledExplore===false?'发现已停用，跳过':'未配置发现，跳过');return;}
-        failureGroup='发现规则为空';step('发现分类');await clearExploreCache([source.bookSourceUrl]);checkCurrent();
+        step('发现分类');await clearExploreCache([source.bookSourceUrl]);checkCurrent();
         const kinds=await exploreKinds(source,branchExecution);
         url=kinds.find(item=>item.url&&(!item.type||item.type==='url')&&!item.title.startsWith('ERROR:'))?.url;
-        if(!url)throw Error('没有可用的发现分类');
+        if(!url){failureGroup='发现规则为空';throw Error('没有可用的发现分类');}
       }
       if(!discovery&&!source.mainJs?.trim()&&!source.searchUrl?.trim()){failureGroup='搜索链接规则为空';throw Error('搜索链接规则为空');}
       failureGroup=label+'失效';step(label);const books=await searchSource(source,discovery?'':keyword,discovery,url,1,branchExecution);

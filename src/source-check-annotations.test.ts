@@ -61,6 +61,11 @@ it('records domain, missing rules, no executable branch and deadline failures wi
   expect((await checkSource({...source,exploreUrl:''},'',{...options,search:false,discovery:true},{},()=>{})).annotations?.groups).toEqual(['校验失败']);
   vi.mocked(fetchText).mockImplementation(async(_request,signal)=>new Promise((_resolve,reject)=>signal!.addEventListener('abort',()=>reject(new DOMException('Timed out','AbortError')),{once:true})));expect((await run({...options,timeoutSeconds:1})).checkResult?.annotations?.groups).toEqual(['校验超时']);
 });
+it('distinguishes failed dynamic discovery from an actually empty category rule',async()=>{
+  vi.mocked(fetchText).mockRejectedValue(Error('Public category unavailable'));
+  const result=await checkSource({...source,exploreUrl:'@js:java.ajax("https://public-annotations.test/categories")'},'',{...options,search:false,discovery:true},{},()=>{});
+  expect(result.annotations?.groups).toEqual(['发现失效']);
+});
 it('restores generated ownership through its own system ZIP and clears it on retry',async()=>{
   vi.mocked(fetchText).mockRejectedValue(Error('Public failure'));await storage.saveSourceCheckOptions({...options,writeSourceComment:false});const failed=await run();const zip=await readBackupArchive(await createBackupArchive(defaultContent));await storage.saveSources([source]);await storage.saveSourceCheckOptions(options);await storage.restoreData(zip);expect(await current()).toEqual(failed);expect((await storage.sourceCheckOptions()).writeSourceComment).toBe(false);
   vi.mocked(fetchText).mockImplementation(async request=>response(request.url));const passed=await run();expect(passed.bookSourceGroup).toBe(source.bookSourceGroup);expect(passed.bookSourceComment).toBe(source.bookSourceComment);
