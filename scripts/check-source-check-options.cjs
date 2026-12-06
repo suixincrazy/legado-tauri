@@ -56,7 +56,7 @@ async function run(){
   for(const [stage,streaming,action] of [['domain',false,'stop'],['categories',false,'stop'],['categories',true,'close'],['explore',true,'escape'],['explore',false,'unmount']]){
    await configure(stage==='domain'?{domain:true,search:false,discovery:false,info:false,toc:false,content:false}:{search:false});slow=stage;stream=streaming;const saved=await snapshot();mark=canceled.length;await check();await until(()=>held.has(stage));
    if(action==='stop')await dialog().getByRole('button',{name:'停止校验',exact:true}).click();else if(action==='close')await dialog().getByRole('button',{name:'关闭',exact:true}).click();else if(action==='escape'){await dialog().getByRole('button',{name:'停止校验',exact:true}).focus();await page.keyboard.press('Escape');}else await page.reload();
-   await until(()=>canceled.length===mark+1);assert.deepEqual(await snapshot(),saved);slow='';stream=false;
+   await until(()=>canceled.length===mark+1);assert.deepEqual(await snapshot(),saved,'Persistent state changed after '+action+' at '+stage);slow='';stream=false;
    if(action==='unmount')await enter();else if(action!=='stop'){await page.getByRole('button',{name:'书源管理菜单',exact:true}).click();await page.getByRole('button',{name:'校验书源',exact:true}).click();}
    await check();assert.equal((await complete()).checkResult.status,'ok');
   }

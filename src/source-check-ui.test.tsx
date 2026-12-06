@@ -32,13 +32,15 @@ it('keeps committed results, aborts current transport, leaves queued sources unt
   await act(async()=>{await vi.waitFor(()=>expect(notify).toHaveBeenCalled());});
   const stored=await storage.all<Source>('sources');expect(stored.map(v=>v.respondTime)).toEqual([20,20,20]);expect(vi.mocked(checkSource).mock.calls[2][3].signal?.aborted).toBe(false);expect(notify).toHaveBeenLastCalledWith('校验完成，已保存 3 个结果');
 });
-for(const action of ['close','escape','back','unmount'] as const)it('cancels when leaving the check through '+action,async()=>{
+for(const action of ['close','escape','back','pagehide','beforeunload','unmount'] as const)it('cancels when leaving the check through '+action,async()=>{
   const slow=deferred<typeof outcome>();vi.mocked(checkSource).mockReturnValue(slow.promise);await mount();await click('校验当前列表');await waitCalls(1);const signal=vi.mocked(checkSource).mock.calls[0][3].signal!;
   if(action==='close')await click('关闭');
   else if(action==='escape')await act(async()=>host.querySelector('.source-check')!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
   else if(action==='back')await act(async()=>host.dispatchEvent(new Event('legado-page-back',{cancelable:true})));
+  else if(action==='pagehide'||action==='beforeunload')await act(async()=>window.dispatchEvent(new Event(action)));
   else{await act(async()=>root!.unmount());root=undefined;}
   expect(signal.aborted).toBe(true);await act(async()=>slow.resolve(outcome));expect(checkSource).toHaveBeenCalledTimes(1);expect(await storage.all('sources')).toEqual([source,second,third]);expect(notify).not.toHaveBeenCalled();
+  if(action==='pagehide'||action==='beforeunload')expect(host.textContent).toContain('已停止校验');
 });
 it('rejects a source changed while checking and reports its actual skipped result',async()=>{
   const slow=deferred<typeof outcome>();vi.mocked(checkSource).mockReturnValueOnce(slow.promise).mockResolvedValue(outcome);await mount();await click('校验当前列表');await waitCalls(1);

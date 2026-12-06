@@ -62,6 +62,11 @@ export function SourceManager({ sources, books, refresh, notify, login, search, 
   const mounted = useRef(true),checkController=useRef<AbortController|null>(null),checkSequence=useRef(0),pendingCheck=useRef<Promise<void>|null>(null);
   const [checking,setChecking]=useState(false);
   const stopCheck=()=>{if(!checkController.current)return;checkSequence.current++;checkController.current.abort();checkController.current=null;activeRun.current++;setChecking(false);setBusy('');setCheckLog(old=>[...old,'已停止校验']);};
+  useEffect(()=>{
+    const leave=()=>stopCheck();
+    window.addEventListener('pagehide',leave);window.addEventListener('beforeunload',leave);
+    return()=>{window.removeEventListener('pagehide',leave);window.removeEventListener('beforeunload',leave);};
+  },[]);
   const applySubscriptions = (next: SourceSubscription[]) => { subscriptionSync.current++; if (mounted.current) setSubscriptions(next); };
   const syncSubscriptions = async () => {
     const token = ++subscriptionSync.current;
