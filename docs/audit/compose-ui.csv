@@ -602,8 +602,8 @@ md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1524,
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1552,ReadingSummaryCard,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/readRecord/ReadRecordScreen.kt,1647,BookStackView,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/search/ScopeSelectSheet.kt,34,ScopeSelectSheet,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,105,SearchRouteScreen,26120504 已验文本请求取消；26120605 已验搜索相关性分层、精准包含、独立书源计数与分页重排（双引擎真实连接、两族iOS运行时、ARMv7七份自身ZIP/恢复重启）；完整页面、导航、源权重及原生交互未逐页等价
-md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,146,SearchScreen,26120504 已验文本请求取消；26120605 已验搜索相关性分层、精准包含、独立书源计数与分页重排（双引擎真实连接、两族iOS运行时、ARMv7七份自身ZIP/恢复重启）；完整页面、导航、源权重及原生交互未逐页等价
+md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,105,SearchRouteScreen,26120504 已验文本请求取消；26120605 已验搜索相关性分层、精准包含、独立书源计数与分页重排；26120606 已验在架/已读记录标记联动及开关持久（双引擎真实连接、两族iOS运行时、ARMv7六份自身ZIP/恢复重启）；完整页面、导航、源权重及原生交互未逐页等价
+md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,146,SearchScreen,26120504 已验文本请求取消；26120605 已验搜索相关性分层、精准包含、独立书源计数与分页重排；26120606 已验在架/已读记录标记联动及开关持久（双引擎真实连接、两族iOS运行时、ARMv7六份自身ZIP/恢复重启）；完整页面、导航、源权重及原生交互未逐页等价
 md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,842,ContentQualitySheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,925,ContentQualityPipeline,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt,962,SearchSuggestionPanel,未逐页验收
@@ -988,7 +988,7 @@ md3,app/src/main/java/io/legado/app/ui/widget/components/AppTextField.kt,594,mer
 md3,app/src/main/java/io/legado/app/ui/widget/components/AppTextField.kt,597,oxygenFieldColors,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/AppTextField.kt,627,appTextFieldShape,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/AppVerticalSlider.kt,24,AppVerticalSlider,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/widget/components/book/SearchBookItem.kt,67,SearchBookListItem,26120605 已验相关性分层、分页重排与独立书源计数徽标（双引擎、两族iOS运行时及ARMv7）；在架/已读标记及完整条目未逐页等价
+md3,app/src/main/java/io/legado/app/ui/widget/components/book/SearchBookItem.kt,67,SearchBookListItem,26120605 已验相关性分层、分页重排与独立书源计数徽标；26120606 已验在架优先绿点、已读记录橙点（候选地址/展示身份/空作者回退）与实时状态联动（双引擎、两族iOS运行时及ARMv7）；完整条目样式与原生交互未逐页等价
 md3,app/src/main/java/io/legado/app/ui/widget/components/book/SearchBookItem.kt,264,SearchBookGridItem,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/book/SearchBookItem.kt,380,SearchBookTagChip,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/book/SearchBookPreviewSheet.kt,41,SearchBookPreviewSheet,未逐页验收
