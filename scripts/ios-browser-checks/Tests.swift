@@ -20,8 +20,20 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   }
 
   private func checkRuntime(_ scenario: String) throws {
-    let webView = try XCTUnwrap(runtimeWebView)
-    let configuration = webView.configuration
+    let configuration = WKWebViewConfiguration()
+    configuration.websiteDataStore = .nonPersistent()
+    let webView = WKWebView(frame: host.view.bounds, configuration: configuration)
+    runtimeWebView = webView
+    host.view.addSubview(webView)
+    host.view.layoutIfNeeded()
+    let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "runtime", withExtension: "html"))
+    let loaded = XCTestExpectation(description: "WebKit fixture ready")
+    runtimeLoaded = loaded
+    webView.navigationDelegate = self
+    webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+    guard XCTWaiter.wait(for: [loaded], timeout: 60) == .completed else {
+      throw NSError(domain: "SourceBrowserChecks", code: 1, userInfo: [NSLocalizedDescriptionKey: "WebKit fixture did not become ready: \(scenario)"])
+    }
     configuration.userContentController.add(self, name: "runtimeCheck")
     defer {
       configuration.userContentController.removeScriptMessageHandler(forName: "runtimeCheck")
@@ -75,17 +87,8 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
     host = UIViewController()
     window.rootViewController = host
     window.makeKeyAndVisible()
-    let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "runtime", withExtension: "html"))
-    let webView = WKWebView(frame: host.view.bounds)
-    runtimeWebView = webView
-    host.view.addSubview(webView)
-    let loaded = XCTestExpectation(description: "WebKit fixture ready")
-    runtimeLoaded = loaded
-    webView.navigationDelegate = self
-    webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
-    guard XCTWaiter.wait(for: [loaded], timeout: 60) == .completed else {
-      throw NSError(domain: "SourceBrowserChecks", code: 1, userInfo: [NSLocalizedDescriptionKey: "WebKit fixture did not become ready"])
-    }
+    host.loadViewIfNeeded()
+    window.layoutIfNeeded()
   }
 
   override func tearDown() {

@@ -23,11 +23,15 @@ export async function checkSearchCancellation(){
   const render=(view:Parameters<typeof root.render>[0])=>flushSync(()=>root.render(view));
   const ready=(check:()=>boolean,stage:string)=>until(check,stage,()=>({started,canceled,text:host.textContent?.slice(0,1000)}));
   const source:Source={bookSourceUrl:'https://example.com/cancel-check',bookSourceName:'Public cancellation',searchUrl:'https://example.com/slow',ruleSearch:{bookList:'a',name:'text',bookUrl:'href'}};
-  const search=(src:Source)=>render(<StrictMode><BookSearch sources={[src]} books={[]} initialQuery="Public" toolbarId={toolbar.id} manage={()=>{}} choose={()=>{}} open={()=>{}} notify={()=>{}}/></StrictMode>);
+  const search=async(src:Source)=>{
+    render(<StrictMode><BookSearch sources={[src]} books={[]} prefill="Public" toolbarId={toolbar.id} manage={()=>{}} choose={()=>{}} open={()=>{}} notify={()=>{}}/></StrictMode>);
+    await ready(()=>!!toolbar.querySelector('form'),'search toolbar');
+    flushSync(()=>toolbar.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  };
   const button=(text:string)=>[...host.querySelectorAll<HTMLButtonElement>('button')].find(b=>b.getAttribute('aria-label')===text||b.textContent===text);
   try{
-    search(source);await ready(()=>started.some(v=>v.endsWith('/slow'))&&!!button('停止搜索'),'search start');button('停止搜索')!.click();await ready(()=>canceled.length===1&&!button('停止搜索'),'search stop');
-    search({...source,searchUrl:'https://example.com/fresh'});await ready(()=>host.textContent!.includes('Fresh public book')&&!button('停止搜索'),'search retry');
+    await search(source);await ready(()=>started.some(v=>v.endsWith('/slow'))&&!!button('停止搜索'),'search start');button('停止搜索')!.click();await ready(()=>canceled.length===1&&!button('停止搜索'),'search stop');
+    await search({...source,searchUrl:'https://example.com/fresh'});await ready(()=>host.textContent!.includes('Fresh public book')&&!button('停止搜索'),'search retry');
     const discover:Source={...source,exploreUrl:'@js:java.ajax("https://example.com/slow-categories")'};
     render(<StrictMode><SourceDiscover source={discover} browse={()=>{}} login={()=>{}}/></StrictMode>);
     await ready(()=>started.some(v=>v.endsWith('/slow-categories'))&&!!button('停止加载'),'discovery start');button('停止加载')!.click();await ready(()=>canceled.length===2&&host.textContent!.includes('已停止加载'),'discovery stop');

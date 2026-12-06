@@ -10,6 +10,7 @@ for family in iPhone iPad; do
   log="$RUNNER_TEMP/source-browser-$family-tests.log"
   if ! xcodebuild test -project scripts/ios-browser-checks/SourceBrowserChecks.xcodeproj -scheme SourceBrowserChecks -destination "platform=iOS Simulator,id=$simulator" -destination-timeout 120 -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > "$log" 2>&1; then
     cat "$log"
+    xcrun simctl shutdown "$simulator"
     exit 1
   fi
   tail -35 "$log"
