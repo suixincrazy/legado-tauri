@@ -1,0 +1,14 @@
+{
+  "sources": [
+    {"id":"Zulu","bookSourceName":"Zulu Public","bookSourceGroup":"Last","customOrder":9},
+    {"id":"Alpha","bookSourceName":"Alpha Public","bookSourceGroup":"First,Shared","customOrder":1},
+    {"id":"Beta","bookSourceName":"Beta Public","bookSourceGroup":"Shared","customOrder":2},
+    {"id":"Disabled","bookSourceName":"Disabled Public","bookSourceGroup":"Disabled","customOrder":0,"enabled":false}
+  ],
+  "results": {
+    "Alpha":[{"name":"Public Alpha","author":"Writer","id":"alpha"}],
+    "Beta":[{"name":"Public Beta","author":"Writer","id":"beta"}],
+    "Zulu":[],
+    "Disabled":[{"name":"Public disabled","author":"Writer","id":"disabled"}]
+  }
+}

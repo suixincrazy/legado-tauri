@@ -29,6 +29,7 @@ afterEach(async()=>{if(root)await act(async()=>root!.unmount());root=undefined;h
 async function mountSearch(sources=[source],extras:Partial<Parameters<typeof BookSearch>[0]>={},strict=false){
   const node=<BookSearch sources={sources} books={[]} manage={()=>{}} choose={()=>{}} open={()=>{}} notify={()=>{}} {...extras}/>;
   await act(async()=>root!.render(strict?<StrictMode>{node}</StrictMode>:node));
+  await vi.waitFor(async()=>{await act(async()=>{});expect(toolbar.querySelector('form')).not.toBeNull();});
 }
 async function click(label:string){await act(async()=>{const b=[...document.querySelectorAll<HTMLButtonElement>('button')].find(b=>b.getAttribute('aria-label')===label||b.textContent===label);expect(b).toBeDefined();b!.click();});}
 async function search(word:string){await act(async()=>{const input=toolbar.querySelector('input')!;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,word);input.dispatchEvent(new Event('input',{bubbles:true}));});await click('开始搜索');}
@@ -65,7 +66,7 @@ it('cancels on unmount and source changes while allowing a fresh search',async()
 it('restarts initial discovery after StrictMode cleanup without hanging or reporting cancellation as error',async()=>{
   vi.mocked(searchSource).mockImplementation(async(_s,_k,_e,_u,_p,execution)=>execution?.signal?.aborted?[result('Stale')]:[result('Current')]);
   await mountSearch([source],{exploreUrl:'/discover'},true);expect(host.textContent).toContain('Current');expect(host.textContent).not.toContain('Stale');expect(host.querySelector('[aria-label="停止搜索"]')).toBeNull();
-  expect(vi.mocked(searchSource).mock.calls[0][5]!.signal!.aborted).toBe(true);
+  expect(searchSource).toHaveBeenCalledTimes(1);expect(vi.mocked(searchSource).mock.calls[0][5]!.signal!.aborted).toBe(false);
 });
 it('keeps actual source errors visible while canceled results stay hidden',async()=>{
   vi.mocked(searchSource).mockRejectedValue(new Error('Public failure'));await mountSearch();await search('Failure');await click('1 个书源搜索失败，查看日志');expect(host.textContent).toContain('Public failure');

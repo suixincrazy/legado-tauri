@@ -17,7 +17,7 @@ const choose=vi.fn();
 const items=(source:Source,page:number):SearchResult[]=>((fixture as any)[source.bookSourceName][page]||[]).map((row:any)=>({...row,url:source.bookSourceUrl+'/'+row.id,sourceUrl:source.bookSourceUrl,sourceName:source.bookSourceName}));
 const names=()=>[...host.querySelectorAll('.original-search-result h3>span')].map(n=>n.textContent);
 async function click(label:string){await act(async()=>{const b=[...document.querySelectorAll<HTMLButtonElement>('button')].find(n=>n.getAttribute('aria-label')===label||n.textContent===label);expect(b).toBeDefined();b!.click();});}
-async function mount(){await act(async()=>root.render(<BookSearch sources={sources} books={[]} prefill="Public" manage={()=>{}} choose={choose} open={()=>{}} notify={()=>{}}/>));}
+async function mount(){await act(async()=>root.render(<BookSearch sources={sources} books={[]} prefill="Public" manage={()=>{}} choose={choose} open={()=>{}} notify={()=>{}}/>));await vi.waitFor(async()=>{await act(async()=>{});expect(toolbar.querySelector('form')).not.toBeNull();});}
 beforeEach(async()=>{
  (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;host=document.createElement('div');toolbar=document.createElement('div');toolbar.id='search-toolbar';document.body.append(host,toolbar);root=createRoot(host);
  await storage.put('settings','searchOptions',defaultSearchOptions);await storage.put('settings','searchHistory',[]);

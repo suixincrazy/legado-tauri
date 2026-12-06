@@ -14,7 +14,7 @@ vi.mock('./ui',()=>({Cover:()=>null}));
 let host:HTMLElement,toolbar:HTMLElement,root:ReturnType<typeof createRoot>,books:Book[],records:ReadingRecord[];
 const sources:Source[]=Object.keys(fixture.results).map(name=>({bookSourceUrl:'https://public.test/'+name,bookSourceName:name}));
 const status=()=>Object.fromEntries([...host.querySelectorAll('.original-search-result')].map(row=>[row.querySelector('h3>span')?.textContent,row.querySelector('[role="img"]')?.getAttribute('aria-label')||null]));
-async function render(){await act(async()=>root.render(<BookSearch sources={sources} books={books} records={records} prefill="Public" manage={()=>{}} choose={()=>{}} open={()=>{}} notify={()=>{}}/>));}
+async function render(){await act(async()=>root.render(<BookSearch sources={sources} books={books} records={records} prefill="Public" manage={()=>{}} choose={()=>{}} open={()=>{}} notify={()=>{}}/>));await vi.waitFor(async()=>{await act(async()=>{});expect(toolbar.querySelector('form')).not.toBeNull();});}
 async function click(label:string){await act(async()=>{const button=[...document.querySelectorAll<HTMLButtonElement>('button')].find(b=>b.getAttribute('aria-label')===label||b.textContent===label);expect(button).toBeDefined();button!.click();});}
 beforeEach(async()=>{
  (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;host=document.createElement('div');toolbar=document.createElement('div');toolbar.id='search-toolbar';document.body.append(host,toolbar);root=createRoot(host);

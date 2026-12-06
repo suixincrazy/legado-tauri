@@ -3,9 +3,17 @@ import { sourceGroups } from './source-management';
 
 export type SearchOptions = { precise: boolean; markRead: boolean; exclusions: string; scope: 'all' | 'groups' | 'sources'; selected: string[] };
 export const defaultSearchOptions: SearchOptions = { precise: false, markRead: true, exclusions: '', scope: 'all', selected: [] };
+export function sameSearchScope(a:SearchOptions,b:SearchOptions) { return a.scope===b.scope&&a.selected.length===b.selected.length&&a.selected.every(value=>b.selected.includes(value)); }
+export function resolveSearchScope(sources:Source[],options:SearchOptions,target?:Source|null) {
+  if(target)return {options,sources:[target]};
+  const enabled=[...new Map(sources.filter(source=>source.enabled!==false).map(source=>[source.bookSourceUrl,source])).values()].sort((a,b)=>(Number(a.customOrder)||0)-(Number(b.customOrder)||0));
+  const available=new Set(options.scope==='sources'?enabled.map(source=>source.bookSourceUrl):enabled.flatMap(sourceGroups));
+  const selected=options.scope==='all'?[]:[...new Set(options.selected)].filter(value=>available.has(value));
+  const next:SearchOptions={...options,scope:selected.length?options.scope:'all',selected};
+  return {options:sameSearchScope(options,next)?options:next,sources:enabled.filter(source=>next.scope==='all'||(next.scope==='sources'?selected.includes(source.bookSourceUrl):sourceGroups(source).some(group=>selected.includes(group))))};
+}
 export function searchSources(sources: Source[], options: SearchOptions, target?: Source | null) {
-  if (target) return [target];
-  return sources.filter(source => source.enabled !== false && (options.scope === 'all' || (options.scope === 'sources' ? options.selected.includes(source.bookSourceUrl) : sourceGroups(source).some(group => options.selected.includes(group)))));
+  return resolveSearchScope(sources,options,target).sources;
 }
 export function mergeSearchResults(current: SearchResult[], incoming: SearchResult[]) {
   const map = new Map(current.map(item => [JSON.stringify([item.sourceUrl, item.url]), item]));
