@@ -19,6 +19,7 @@ import {checkSourceConcurrency} from './source-concurrency-check';
 import {checkSourceQuickMode} from './source-quick-mode-check';
 import {checkSourceAnnotations} from './source-check-annotations-check';
 import {checkSearchRelevance} from './search-relevance-check';
+import {checkSearchIndicators} from './search-indicators-check';
 
 function equal(actual:unknown,expected:unknown){
   const ordered=(value:any):any=>Array.isArray(value)?value.map(ordered):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,ordered(value[key])])):value;
@@ -26,6 +27,7 @@ function equal(actual:unknown,expected:unknown){
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario==='search-indicators')return checkSearchIndicators();
   if(scenario==='search-relevance')return checkSearchRelevance();
   if(scenario==='source-check-annotations')return checkSourceAnnotations();
   if(scenario==='source-quick-mode')return checkSourceQuickMode();

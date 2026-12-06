@@ -1,0 +1,28 @@
+{
+  "results": {
+    "Alpha": [
+      {"id":"shelf","name":"Shelf Public","author":"Writer"},
+      {"id":"alias","name":"Alias Public","author":"Writer"},
+      {"id":"blank","name":"Blank Public","author":""},
+      {"id":"read","name":"Read Public","author":"Writer"},
+      {"id":"old","name":"Old Public","author":"Writer"},
+      {"id":"edited","name":"Edited Public","author":"Editor"},
+      {"id":"different","name":"Different Public","author":"Other"},
+      {"id":"unseen","name":"Unseen Public","author":"Writer"}
+    ],
+    "Beta": [{"id":"alias","name":"Alias Public","author":"Writer"}]
+  },
+  "books": [
+    {"id":"shelf","name":"Shelf Public","author":"Writer","lastRead":1000},
+    {"id":"renamed","name":"Renamed local book","author":"Local author","url":"/Beta/alias"},
+    {"id":"blank","name":"Blank Public","author":"Known author"},
+    {"id":"different","name":"Different Public","author":"Writer"}
+  ],
+  "records": [
+    {"id":"shelf-record","bookId":"shelf","bookName":"Shelf Public","author":"Writer"},
+    {"id":"read-record","bookId":"removed","bookName":"Read Public","author":"Writer"},
+    {"id":"old-record","bookId":"old-removed","bookName":"Old Public","author":""},
+    {"id":"edited-record","bookId":"edited-removed","bookName":"Original title","author":"Original author","display":{"name":"Edited Public","author":"Editor"}},
+    {"id":"different-record","bookId":"different-removed","bookName":"Different Public","author":"Writer"}
+  ]
+}

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { Book, SearchResult, Source } from './model';
+import type { Book, ReadingRecord, SearchResult, Source } from './model';
+import {searchIndicators} from './search-indicators';
 import { LegadoIcon } from './LegadoIcon';
 import { searchSource } from './sources';
 import { sourceGroups, safeSourceError } from './source-management';
@@ -8,8 +9,8 @@ import { defaultSearchOptions, groupSearchResults, mergeSearchResults, searchOri
 import { Cover } from './ui';
 import * as storage from './storage';
 
-export function BookSearch({ sources, books, target, exploreUrl, initialQuery, prefill='', toolbarId='search-toolbar', manage, choose, open, notify }: {
-  sources: Source[]; books: Book[]; target?: Source | null; exploreUrl?: string;
+export function BookSearch({ sources, books, records=[], target, exploreUrl, initialQuery, prefill='', toolbarId='search-toolbar', manage, choose, open, notify }: {
+  sources: Source[]; books: Book[]; records?:ReadingRecord[]; target?: Source | null; exploreUrl?: string;
   initialQuery?:string;
   prefill?:string;
   toolbarId?:string;
@@ -27,6 +28,7 @@ export function BookSearch({ sources, books, target, exploreUrl, initialQuery, p
   const controller=useRef<AbortController|null>(null),pending=useRef<Promise<unknown>|null>(null);
   const requestSources = useRef<Source[]>([]);
   const sourcePages = useRef(new Map<string,number>());
+  const indicator=useMemo(()=>searchIndicators(books,records),[books,records]);
   useEffect(() => {
     let current=true;
     setToolbar(document.getElementById(toolbarId));
@@ -102,7 +104,7 @@ export function BookSearch({ sources, books, target, exploreUrl, initialQuery, p
     {running && <div className="search-progress" role="progressbar" aria-label="搜索进度" aria-valuenow={finished} aria-valuemax={total}><span style={{width:`${finished/Math.max(1,total)*100}%`}}/></div>}
     {popup === 'menu' && <><button className="source-panel-dismiss" aria-label="关闭搜索菜单" onClick={()=>setPopup('')}/><div className="source-popup"><label><input type="checkbox" checked={options.precise} onChange={e=>configure({...options,precise:e.target.checked})}/>精准搜索</label><label><input type="checkbox" checked={options.markRead} onChange={e=>configure({...options,markRead:e.target.checked})}/>标记已读书籍</label><button onClick={()=>{setFilterDraft(options.exclusions);setPopup('filter');}}>搜索结果屏蔽</button><button onClick={manage}>书源管理</button><button onClick={()=>{setScopeDraft(options);setPopup('scope');}}>分组或书源</button><button onClick={()=>setPopup('log')}>日志</button></div></>}
     {inputHelp && exploreUrl === undefined ? <div className="search-help">{local.length>0 && <><h3>书架</h3>{local.map(book=><button className="history-item" key={book.id} onClick={()=>open(book)}><LegadoIcon name="ic_bottom_books_e" size={18}/><span>{book.name}<small>{book.author}</small></span></button>)}</>}<header><h3>搜索历史</h3><button onClick={()=>{setHistory([]);storage.put('settings','searchHistory',[]).catch(error=>notify(String(error)));}}>清空</button></header>{history.map(word=><div className="history-row" key={word}><button className="history-item" onClick={()=>void run(word)}><LegadoIcon name="ic_history" size={18}/><span>{word}</span></button><button className="icon-button" aria-label={`删除搜索历史 ${word}`} onClick={()=>{const next=history.filter(item=>item!==word);setHistory(next);storage.put('settings','searchHistory',next).catch(error=>notify(String(error)));}}>×</button></div>)}</div> : <>
-      {grouped.map(items=>{const result=items[0];const shelf=books.find(book=>book.name===result.name && book.author===result.author);return <button className="original-search-result" key={JSON.stringify([result.name,result.author])} onClick={()=>items.length>1?setOrigins(items):choose(result)}><div className="search-cover"><Cover book={result} restricted/></div><div className="search-result-info"><h3>{shelf && <i className={shelf.lastRead && options.markRead?'read-dot':'shelf-dot'}/>}<span>{result.name}</span><small className="origin-badge">{searchOriginCount(items)}</small></h3><p>{result.author}</p><div className="search-labels">{[result.sourceName,...(result.category||'').split(/[,，]/)].filter(Boolean).map((label,index)=><span key={index}>{label}</span>)}</div>{result.latestChapterTitle && <p>{result.latestChapterTitle}</p>}<p className="search-intro">{result.intro}</p></div></button>;})}
+      {grouped.map(items=>{const result=items[0];const status=indicator(items,options.markRead);return <button className="original-search-result" key={JSON.stringify([result.name,result.author])} onClick={()=>items.length>1?setOrigins(items):choose(result)}><div className="search-cover"><Cover book={result} restricted/></div><div className="search-result-info"><h3>{status && <i className={status+'-dot'} role="img" aria-label={status==='shelf'?'已在书架':'有阅读记录'}/>}<span>{result.name}</span><small className="origin-badge">{searchOriginCount(items)}</small></h3><p>{result.author}</p><div className="search-labels">{[result.sourceName,...(result.category||'').split(/[,，]/)].filter(Boolean).map((label,index)=><span key={index}>{label}</span>)}</div>{result.latestChapterTitle && <p>{result.latestChapterTitle}</p>}<p className="search-intro">{result.intro}</p></div></button>;})}
       {!running && page>0 && !grouped.length && <div className="legado-empty">没有搜索到书籍</div>}
       {hasMore && !running && <button className="search-load-more" onClick={()=>void run(searched,true)}>加载下一页</button>}
       {errors.length>0 && <button className="search-error-link" onClick={()=>setPopup('log')}>{errors.length} 个书源搜索失败，查看日志</button>}
