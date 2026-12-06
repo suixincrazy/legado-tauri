@@ -1,0 +1,27 @@
+{
+  "Alpha": {
+    "1": [
+      {"id":"other","name":"Other early","author":"Writer"},
+      {"id":"partial","name":"Partial Public","author":"Writer"},
+      {"id":"tag","name":"Tagged","author":"Writer","category":"Fantasy,Public"},
+      {"id":"exact","name":"Public","author":"Writer"},
+      {"id":"author","name":"By writer","author":"Public"},
+      {"id":"partial-alternate","name":"Partial Public","author":"Writer"}
+    ],
+    "2": [
+      {"id":"new","name":"New exact","author":"Public"},
+      {"id":"companion","name":"Public companion","author":"Writer"}
+    ]
+  },
+  "Beta": {
+    "1": [
+      {"id":"exact","name":"Public","author":"Writer"},
+      {"id":"tag","name":"Tagged","author":"Writer","category":"Public"},
+      {"id":"companion","name":"Public companion","author":"Writer"},
+      {"id":"other","name":"Other early","author":"Writer"}
+    ],
+    "2": [
+      {"id":"partial","name":"Partial Public","author":"Writer"}
+    ]
+  }
+}
