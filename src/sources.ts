@@ -111,6 +111,7 @@ export async function loadOnlineBook(result: SearchResult, source: Source, execu
     Object.assign(entity, { name, author, cover, intro }); await vm.setBook(entity);
     const toc = rule?.tocUrl ? await vm.rule(data, rule.tocUrl) : '';
     if(!withToc)return {...newBook(name,'online',[],author),sourceUrl:source.bookSourceUrl,url:result.url,tocUrl:toc?absolute(toc,info.url):info.url,cover:cover?absolute(cover,info.url):undefined,intro,category,wordCount,variables:entity.variables};
+    execution?.onPhase?.('toc');
     if (trace) trace.phase = 'toc';
     const tocPage = toc ? await vm.fetch(toc, info.url) : info;
     if (!toc && trace) trace.onEvent?.({ phase: 'toc', time: Date.now(), type: 'response', origin: 'page', ...info });
@@ -119,6 +120,7 @@ export async function loadOnlineBook(result: SearchResult, source: Source, execu
   });
 }
 async function jsChapters(entity: Partial<Book>, source: Source, base: string, execution?: SourceExecution): Promise<Chapter[]> {
+  execution?.onPhase?.('toc');
   const chapters = await withRuntime(source, { book: entity, baseUrl: base, trace: execution && { ...execution, phase: 'toc' } }, vm => vm.call('getChapters', [entity]));
   if (!Array.isArray(chapters) || !chapters.length) throw new Error('JS源目录为空或返回值不是数组');
   const list: Chapter[] = chapters.filter(c => c && typeof c.title === 'string' && c.title && typeof c.url === 'string' && c.url).map((c, index) => ({ title: c.title, url: c.isVolume && c.url === c.title ? c.url : absolute(c.url, base), isVolume: !!c.isVolume, isVip: !!c.isVip, isPay: !!c.isPay, index, ...(typeof c.wordCount==='string'?{wordCount:c.wordCount}:{}), variables: sourceVariables(c.variable || c.variables) }));

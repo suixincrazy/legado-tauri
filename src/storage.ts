@@ -1,4 +1,5 @@
 import { openDB } from 'idb';
+import {applySourceCheckResult} from './source-check-annotations';
 import {FILENAME_RULE_KEY,validateFilenameRule} from './filename-rule-model';
 import {validateRemoteBooksConfig} from './remote-books-model';
 import {originalBookBytes} from './local-book-file';
@@ -434,7 +435,7 @@ export async function saveSourceCheck(target:SourceCheckTarget,result:SourceChec
   try{
     checkSourceCancelled(signal);const key=target.source.bookSourceUrl,current=await tx.objectStore('sources').get(key),revision=await tx.objectStore('sourceRevisions').get(key);
     if(!current||revision!==target.revision||sourceSnapshot(current)!==sourceSnapshot(target.source)){await tx.done;return false;}
-    checkSourceCancelled(signal);await tx.objectStore('sources').put({...current,respondTime:result.respondTime,checkResult:result.checkResult},key);
+    checkSourceCancelled(signal);await tx.objectStore('sources').put(applySourceCheckResult(current,result),key);
     await tx.objectStore('sourceRevisions').put(createId(),key);await tx.done;return true;
   }catch(error){abort();await tx.done.catch(()=>{});checkSourceCancelled(signal);throw error;}
   finally{signal?.removeEventListener('abort',abort);}

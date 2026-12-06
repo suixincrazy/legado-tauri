@@ -1,4 +1,4 @@
-export const VERSION = 'legado_app_3.26120508';
+export const VERSION = 'legado_app_3.26120604';
 export function createId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -33,7 +33,7 @@ export type Source = {
   loginUrl?: string; loginUi?: string; loginCheckJs?: string;
   enabledExplore?: boolean; customOrder?: number; weight?: number; lastUpdateTime?: number; respondTime?: number;
   bookSourceComment?: string; variableComment?: string; bookUrlPattern?: string; enabledCookieJar?: boolean; concurrentRate?: string;
-  checkResult?: { status: 'ok' | 'error'; time: number; message: string; stages: string[] };
+  checkResult?: { status: 'ok' | 'error'; time: number; message: string; stages: string[]; annotations?:{groups:string[];comment?:string;absentGroup?:boolean;absentComment?:boolean} };
   ruleSearch?: Record<string, string>; ruleExplore?: Record<string, string>;
   ruleBookInfo?: Record<string, string>; ruleToc?: Record<string, string>; ruleContent?: Record<string, string>;
 };

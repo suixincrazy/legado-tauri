@@ -13,7 +13,7 @@ vi.mock('./network',()=>({fetchText:vi.fn()}));
 const source:Source={bookSourceUrl:'https://public-options.test/base',bookSourceName:'Public',searchUrl:'/search',exploreUrl:'Public::/explore',ruleSearch:{bookList:'a',name:'text',bookUrl:'href'},ruleBookInfo:{tocUrl:'a@href'},ruleToc:{chapterList:'a',chapterName:'text',chapterUrl:'href'},ruleContent:{content:'p@text'}};
 const searchOnly={...defaultSourceCheckOptions,discovery:false};
 const discoveryOnly={...defaultSourceCheckOptions,search:false};
-const domainOnly:SourceCheckOptions={timeoutSeconds:1,concurrency:1,quickMode:false,domain:true,search:false,discovery:false,info:false,toc:false,content:false};
+const domainOnly:SourceCheckOptions={timeoutSeconds:1,concurrency:1,quickMode:false,writeSourceComment:true,domain:true,search:false,discovery:false,info:false,toc:false,content:false};
 const paths=()=>vi.mocked(fetchText).mock.calls.map(([request])=>new URL(request.url).pathname);
 function response(url:string){const path=new URL(url).pathname;return {url,status:200,body:path==='/search'||path==='/explore'?'<a href="'+path+'-book">Public</a>':path.endsWith('-book')?'<a href="'+path+'-toc">Contents</a>':path.endsWith('-toc')?'<a href="'+path+'-chapter">Chapter</a>':'<p>Public body</p>'};}
 beforeEach(async()=>{await storage.all('sources');const db=await openDB('legado-reader');for(const name of db.objectStoreNames)await db.clear(name);db.close();await clearExploreCache();vi.mocked(fetchText).mockImplementation(async request=>response(request.url));});
