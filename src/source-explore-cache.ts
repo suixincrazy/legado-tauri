@@ -18,6 +18,7 @@ export async function clearExploreCache(keys?:readonly string[]) {
 
 export async function cachedExploreKinds(source:Source,execution:SourceExecution|undefined,load:(execution:SourceExecution)=>Promise<ExploreKind[]>):Promise<ExploreKind[]> {
   checkSourceCancelled(execution?.signal);
+  if(execution?.session)return load(execution);
   const key=source.bookSourceUrl,config=fingerprint(source),controller=new AbortController();
   const tasks=active.get(key)??new Set();active.set(key,tasks);
   for(const task of tasks)if(task.fingerprint!==config)task.controller.abort();

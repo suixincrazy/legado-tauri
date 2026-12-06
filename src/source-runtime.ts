@@ -80,7 +80,7 @@ export class SourceRuntime {
     const browser = this.vm.newAsyncifiedFunction('__browser', async handle => {
       const pausedAt = Date.now();
       try {
-        checkSourceCancelled(this.context.trace?.signal);if(this.context.ephemeral&&!this.context.allowBrowser)throw new Error('调试中不打开登录或网页窗口；请使用订阅登录');
+        checkSourceCancelled(this.context.trace?.signal);if(this.context.ephemeral&&!this.context.allowBrowser)throw new Error(this.context.trace?.session?'快速校验不打开登录或网页窗口；需要时请关闭快速校验后重试':'调试中不打开登录或网页窗口；请使用订阅登录');
         const request=JSON.parse(this.vm.getString(handle)),cookie=this.context.rssCookie?.('get',request.url);
         if(cookie&&!Object.keys(request.headers||{}).some(name=>name.toLowerCase()==='cookie'))request.headers={...request.headers,Cookie:cookie};
         const value=await openSourceBrowser(request);checkSourceCancelled(this.context.trace?.signal);return this.vm.newString(JSON.stringify({value}));
@@ -91,7 +91,7 @@ export class SourceRuntime {
     this.vm.setProp(this.vm.global, '__browser', browser); browser.dispose();
     const clearCookies = this.vm.newAsyncifiedFunction('__clearCookies', async handle => {
       const pausedAt = Date.now();
-      try { if(this.context.ephemeral)throw new Error('调试中不清除浏览器 Cookie');await clearBrowserCookies([this.vm.getString(handle)], this.source.bookSourceUrl); return this.vm.newString('{}'); }
+      try { if(this.context.ephemeral)throw new Error(this.context.trace?.session?'快速校验不清除浏览器 Cookie':'调试中不清除浏览器 Cookie');await clearBrowserCookies([this.vm.getString(handle)], this.source.bookSourceUrl); return this.vm.newString('{}'); }
       catch (error) { return this.vm.newString(JSON.stringify({ error: String(error) })); }
       finally { this.deadline += Date.now() - pausedAt; }
     });

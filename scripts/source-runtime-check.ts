@@ -16,6 +16,7 @@ import {checkSourceDebugger} from './source-debugger-check';
 import {checkSourceOptions} from './source-check-options-check';
 import {checkSourceKeyword} from './source-keyword-check';
 import {checkSourceConcurrency} from './source-concurrency-check';
+import {checkSourceQuickMode} from './source-quick-mode-check';
 
 function equal(actual:unknown,expected:unknown){
   const ordered=(value:any):any=>Array.isArray(value)?value.map(ordered):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,ordered(value[key])])):value;
@@ -23,6 +24,7 @@ function equal(actual:unknown,expected:unknown){
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario==='source-quick-mode')return checkSourceQuickMode();
   if(scenario==='source-concurrency')return checkSourceConcurrency();
   if(scenario==='source-keyword')return checkSourceKeyword();
   if(scenario==='source-check-options')return checkSourceOptions();

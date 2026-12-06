@@ -1,6 +1,6 @@
 import type {SourceCheckTarget} from './source-check-model';
 import {checkSource} from './source-management';
-import {validateSourceCheckOptions,type SourceCheckOptions} from './source-check-options';
+import {sourceCheckConcurrency,validateSourceCheckOptions,type SourceCheckOptions} from './source-check-options';
 import {checkSourceCancelled} from './source-trace';
 import {saveSourceCheck} from './storage';
 
@@ -25,7 +25,7 @@ export async function checkSourceBatch(targets:SourceCheckTarget[],keyword:strin
     }catch(error){if(!controller.signal.aborted){failed=true;failure=error;controller.abort();}}
   };
   try{
-    await Promise.all(Array.from({length:Math.min(options.concurrency,targets.length)},worker));
+    await Promise.all(Array.from({length:Math.min(sourceCheckConcurrency(options),targets.length)},worker));
     if(failed)throw failure;checkSourceCancelled(signal);
     return {saved,skipped};
   }finally{signal.removeEventListener('abort',abort);}
