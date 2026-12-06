@@ -95,9 +95,12 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
   };
   useEffect(()=>{
     setRunning(false);setHasMore(false);setCompleted(false);
+    return()=>{generation.current++;controller.current?.abort();controller.current=null;};
+  },[sources,target,exploreUrl,initialQuery]);
+  useEffect(()=>{
+    if(!ready)return;
     if(exploreUrl!==undefined)void run('',false);
     else if(initialQuery)void run(initialQuery,false);
-    return()=>{generation.current++;controller.current?.abort();controller.current=null;};
   },[sources,target,exploreUrl,initialQuery,ready]);
   const grouped = groupSearchResults(results,searched,options);
   const enabledSources=resolveSearchScope(sources,defaultSearchOptions).sources;
