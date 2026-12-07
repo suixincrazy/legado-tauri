@@ -24,6 +24,7 @@ import {checkSearchSourceResults} from './search-source-results-check';
 import {checkSearchHistory} from './search-history-check';
 import {checkSearchResultsClear} from './search-results-clear-check';
 import {checkSearchSourceLayout} from './search-source-layout-check';
+import {checkSearchResultPreview} from './search-result-preview-check';
 import {checkSearchEmptyRecovery} from './search-empty-recovery-check';
 import {checkSearchScope} from './search-scope-check';
 
@@ -38,6 +39,7 @@ async function runSourceRuntimeCheck(scenario:string){
   if(scenario==='search-history')return checkSearchHistory();
   if(scenario==='search-results-clear')return checkSearchResultsClear();
   if(scenario==='search-source-layout')return checkSearchSourceLayout();
+  if(scenario==='search-result-preview')return checkSearchResultPreview();
   if(scenario==='search-empty-recovery')return checkSearchEmptyRecovery();
   if(scenario==='search-scope')return checkSearchScope();
   if(scenario==='search-relevance')return checkSearchRelevance();

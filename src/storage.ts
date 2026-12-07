@@ -348,6 +348,23 @@ export async function saveBook(book:Book) {
   if(pending.length!==result.detached.length)settings.put(result.detached,'detachedBookmarks');await tx.done;
   return {book:result.books[0],detached:result.detached};
 }
+export async function saveSearchBook(target:SourceCheckTarget,book:Book,changes:Record<string,{value:unknown;expires?:number}>,signal:AbortSignal):Promise<Book>{
+  checkSourceCancelled(signal);const database=await db;checkSourceCancelled(signal);
+  const tx=database.transaction(['books','settings','sources','sourceRevisions','sourceState'],'readwrite');
+  const abort=()=>{try{tx.abort();}catch{/* A committed add is complete. */}};signal.addEventListener('abort',abort,{once:true});
+  try{
+    const key=target.source.bookSourceUrl,current=await tx.objectStore('sources').get(key),revision=await tx.objectStore('sourceRevisions').get(key);
+    if(!current||revision!==target.revision||sourceSnapshot(current)!==sourceSnapshot(target.source))throw Error('书源已变化，请重新搜索');
+    const books=tx.objectStore('books'),existing=(await books.getAll() as Book[]).find(item=>item.url===book.url&&item.sourceUrl===book.sourceUrl);
+    if(existing){await tx.done;return existing;}
+    const settings=tx.objectStore('settings'),pending:DetachedBookmark[]=await settings.get('detachedBookmarks')||[],result=reconcileBookmarks([book],pending);
+    checkSourceCancelled(signal);await books.add(result.books[0],book.id);
+    if(pending.length!==result.detached.length)settings.put(result.detached,'detachedBookmarks');
+    if(Object.keys(changes).length){const states=tx.objectStore('sourceState');await states.put({...await states.get(key),...changes},key);}
+    await tx.done;return result.books[0];
+  }catch(error){abort();await tx.done.catch(()=>{});checkSourceCancelled(signal);throw error;}
+  finally{signal.removeEventListener('abort',abort);}
+}
 export async function addBookCopy(book:Book,signal:AbortSignal,group?:DirectoryImportGroup) {
   const cancelled=()=>{if(signal.aborted)throw new DOMException('操作已取消','AbortError');};
   cancelled();const database=await db;cancelled();

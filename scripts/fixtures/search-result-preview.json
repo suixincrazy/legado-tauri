@@ -1,0 +1,10 @@
+{
+  "query": "Public",
+  "history": ["Public", "Hidden history"],
+  "options": {"precise": false, "markRead": true, "exclusions": "Blocked", "scope": "all", "selected": []},
+  "intro": "<p>Public first paragraph.</p><p>Second &amp; final paragraph.<img src=\"https://invalid.test/never\" onerror=\"window.previewInjected=true\"></p><script>window.previewInjected=true</script>",
+  "sources": [
+    {"id": "alpha", "name": "Alpha Public", "order": 1, "rows": [{"name": "Public shared", "author": "Writer", "url": "/book/alpha", "category": "Public category", "wordCount": "12万字", "latestChapterTitle": "Public latest"}, {"name": "Public shared", "author": "Writer", "url": "/book/alpha-other"}]},
+    {"id": "beta", "name": "Beta Public", "order": 2, "rows": [{"name": "Public shared", "author": "Writer", "url": "/book/beta"}]}
+  ]
+}

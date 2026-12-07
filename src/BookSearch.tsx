@@ -8,9 +8,11 @@ import { sourceGroups, safeSourceError } from './source-management';
 import { defaultSearchOptions, groupSearchResults, mergeSearchResults, searchOriginCount, searchSourceSections, resolveSearchScope, sameSearchScope, type SearchOptions } from './search-model';
 import { Cover, Modal } from './ui';
 import {SearchSourceResults} from './SearchSourceResults';
+import {SearchResultButton,SearchResultPreview} from './SearchResultPreview';
 import * as storage from './storage';
 
-export function BookSearch({ sources, books, records=[], target, exploreUrl, initialQuery, prefill='', toolbarId='search-toolbar', manage, choose, open, notify }: {
+export function BookSearch({ sources, books, records=[], target, exploreUrl, initialQuery, prefill='', toolbarId='search-toolbar', manage, choose, open, notify, onAdded, canAdd=true }: {
+  onAdded?:(book:Book)=>void;canAdd?:boolean;
   sources: Source[]; books: Book[]; records?:ReadingRecord[]; target?: Source | null; exploreUrl?: string;
   initialQuery?:string;
   prefill?:string;
@@ -20,6 +22,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
   const [query, setQuery] = useState(prefill), [searched, setSearched] = useState('');
   const [history, setHistory] = useState<string[]>([]), [options, setOptions] = useState<SearchOptions>(defaultSearchOptions);
+  const [preview,setPreview]=useState<SearchResult[]|null>(null);
   const [layout,setLayout]=useState<'list'|'sources'>('list');
   const layoutScroll=useRef({list:0,sources:0}),restoreLayoutScroll=useRef(false);
   const [results, setResults] = useState<SearchResult[]>([]), [errors, setErrors] = useState<string[]>([]);
@@ -75,7 +78,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
     const token = ++generation.current, nextPage = more ? page + 1 : 1;
     if (!more) {
       layoutScroll.current={list:0,sources:0};
-      setExpanded(null);
+      setExpanded(null);setPreview(null);
       requestSources.current = enabled; exhausted.current.clear(); sourcePages.current.clear(); rows.current = []; setResults([]); setErrors([]); setSearched(key);
       if (key) { const next = [key,...history.filter(item=>item!==key)].slice(0,50); setHistory(next); storage.put('settings','searchHistory',next).catch(error=>notify(String(error))); }
     }
@@ -111,7 +114,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
   };
   const clearResults=()=>{
     layoutScroll.current={list:0,sources:0};
-    generation.current++;controller.current?.abort();controller.current=null;setExpanded(null);
+    generation.current++;controller.current?.abort();controller.current=null;setExpanded(null);setPreview(null);
     rows.current=[];requestSources.current=[];exhausted.current.clear();sourcePages.current.clear();
     setQuery('');setSearched('');setResults([]);setErrors([]);setOrigins([]);setPopup('');
     setPage(0);setHasMore(false);setRunning(false);setCompleted(false);setSucceeded(0);setStopped(false);setFinished(0);setTotal(0);setInputHelp(true);
@@ -121,7 +124,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
   const sourcesSignature=useMemo(()=>JSON.stringify(sources),[sources]);
   const targetSignature=useMemo(()=>target?JSON.stringify(target):'',[target]);
   useEffect(()=>{
-    setExpanded(null);
+    setExpanded(null);setPreview(null);
     setRunning(false);setHasMore(false);setCompleted(false);setStopped(false);setSucceeded(0);
     return()=>{generation.current++;controller.current?.abort();controller.current=null;};
   },[sourcesSignature,targetSignature,exploreUrl,initialQuery]);
@@ -166,8 +169,8 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
       {!target&&exploreUrl===undefined&&layout==='list'&&page>0&&resultSources.length>0&&<nav className="search-source-links" aria-label="按书源查看"><span>按书源查看</span>{resultSources.map(source=><button key={source.bookSourceUrl} onClick={()=>expandSource(source)} aria-label={'查看书源结果 '+source.bookSourceName}>{source.bookSourceName}</button>)}</nav>}
       {layout==='sources'&&exploreUrl===undefined?<div className="search-source-sections" aria-label="按书源分组的搜索结果">{sourceSections.map(section=><section className="search-source-section" key={section.sourceUrl} aria-label={section.sourceName}>
         <header><h3>{section.sourceName}</h3><span className="origin-badge" aria-label={`已显示 ${section.items.length} 个结果`}>{section.items.length}</span>{!target&&resultSources.some(source=>source.bookSourceUrl===section.sourceUrl)&&<button aria-label={'查看书源结果 '+section.sourceName} onClick={()=>expandSource(resultSources.find(source=>source.bookSourceUrl===section.sourceUrl)!)}>查看全部</button>}</header>
-        <div className="search-source-cards" tabIndex={0} aria-label={section.sourceName+'的书籍'}>{section.items.map(result=>{const status=indicator([result],options.markRead);return <button className="search-source-card" key={result.url} onClick={()=>choose(result)}><div className="search-cover"><Cover book={result} restricted/></div><strong>{status&&<i className={status+'-dot'} role="img" aria-label={status==='shelf'?'已在书架':'有阅读记录'}/>}<span>{result.name}</span></strong><small>{result.author}</small></button>;})}</div>
-      </section>)}</div>:grouped.map(items=>{const result=items[0];const status=indicator(items,options.markRead);return <button className="original-search-result" key={JSON.stringify([result.name,result.author])} onClick={()=>items.length>1?setOrigins(items):choose(result)}><div className="search-cover"><Cover book={result} restricted/></div><div className="search-result-info"><h3>{status && <i className={status+'-dot'} role="img" aria-label={status==='shelf'?'已在书架':'有阅读记录'}/>}<span>{result.name}</span><small className="origin-badge">{searchOriginCount(items)}</small></h3><p>{result.author}</p><div className="search-labels">{[result.sourceName,...(result.category||'').split(/[,，]/)].filter(Boolean).map((label,index)=><span key={index}>{label}</span>)}</div>{result.latestChapterTitle && <p>{result.latestChapterTitle}</p>}<p className="search-intro">{result.intro}</p></div></button>;})}
+        <div className="search-source-cards" tabIndex={0} aria-label={section.sourceName+'的书籍'}>{section.items.map(result=>{const status=indicator([result],options.markRead);return <SearchResultButton className="search-source-card" key={result.url} choose={()=>choose(result)} preview={()=>setPreview([result])}><div className="search-cover"><Cover book={result} restricted/></div><strong>{status&&<i className={status+'-dot'} role="img" aria-label={status==='shelf'?'已在书架':'有阅读记录'}/>}<span>{result.name}</span></strong><small>{result.author}</small></SearchResultButton>;})}</div>
+      </section>)}</div>:grouped.map(items=>{const result=items[0];const status=indicator(items,options.markRead);return <SearchResultButton className="original-search-result" key={JSON.stringify([result.name,result.author])} choose={()=>items.length>1?setOrigins(items):choose(result)} preview={()=>setPreview(items)}><div className="search-cover"><Cover book={result} restricted/></div><div className="search-result-info"><h3>{status && <i className={status+'-dot'} role="img" aria-label={status==='shelf'?'已在书架':'有阅读记录'}/>}<span>{result.name}</span><small className="origin-badge">{searchOriginCount(items)}</small></h3><p>{result.author}</p><div className="search-labels">{[result.sourceName,...(result.category||'').split(/[,，]/)].filter(Boolean).map((label,index)=><span key={index}>{label}</span>)}</div>{result.latestChapterTitle && <p>{result.latestChapterTitle}</p>}<p className="search-intro">{result.intro}</p></div></SearchResultButton>;})}
       {!running && page>0 && !grouped.length && <div className="legado-empty search-empty" role="status"><p>{emptyMessage}</p>{recoverable&&(options.precise?<button className="search-load-more" onClick={relaxPrecision}>关闭精准搜索并重搜</button>:options.scope!=='all'&&<button className="search-load-more" onClick={()=>applyScope({...options,scope:'all',selected:[]})}>改用全部书源搜索</button>)}{completed&&succeeded>0&&options.exclusions.trim()&&<button className="search-load-more" onClick={()=>{setFilterDraft(options.exclusions);setPopup('filter');}}>查看屏蔽规则</button>}</div>}
       {hasMore && !running && <button className="search-load-more" onClick={()=>void run(searched,true)}>加载下一页</button>}
       {errors.length>0 && <button className="search-error-link" onClick={()=>setPopup('log')}>{errors.length} 个书源搜索失败，查看日志</button>}
@@ -176,6 +179,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
     {['scope','filter','log'].includes(popup) && <div className="dialog-overlay"><div className="material-dialog search-dialog" role="dialog" aria-modal="true" aria-label={popup==='scope'?'搜索范围':popup==='filter'?'搜索结果屏蔽':'日志'}><h3>{popup==='scope'?'搜索范围':popup==='filter'?'搜索结果屏蔽':'日志'}</h3>{popup==='scope'?<><nav className="toc-tabs">{(['groups','sources'] as const).map(value=><button key={value} className={(scopeDraft.scope==='sources'?'sources':'groups')===value?'selected':''} onClick={()=>{if(scopeDraft.scope!==value)setScopeDraft({...scopeDraft,scope:value,selected:[]});setScopeQuery('');}}>{value==='groups'?'分组':'书源'}</button>)}</nav><input className="search-scope-filter" aria-label="筛选搜索范围" placeholder="筛选分组、书源名称或网址" value={scopeQuery} onChange={event=>setScopeQuery(event.target.value)}/><div className="search-scope-list">{scopeItems.map(({id,name})=><label key={id}><input type="checkbox" checked={scopeDraft.selected.includes(id)} onChange={()=>toggleScope(id)}/><span>{name}</span></label>)}{!scopeItems.length&&<p>没有匹配的分组或书源</p>}</div></>:popup==='filter'?<><p>每行一个关键词，匹配书名、作者或分类，忽略大小写</p><textarea aria-label="屏蔽关键词" value={filterDraft} onChange={e=>setFilterDraft(e.target.value)}/></>:<pre className="source-check-log">{errors.join('\n')||'没有搜索错误'}</pre>}<footer>{popup==='scope' && <button onClick={()=>applyScope({...options,scope:'all',selected:[]})}>全部书源</button>}<button onClick={()=>setPopup('')}>{popup==='log'?'关闭':'取消'}</button>{popup!=='log' && <button onClick={()=>{if(popup==='scope')applyScope(scopeDraft);else{configure({...options,exclusions:filterDraft});setPopup('');}}}>确定</button>}</footer></div></div>}
     {popup==='history'&&<Modal title="清空搜索历史" close={()=>setPopup('')} page={false} centered bodyClassName="search-history-confirm"><p>确定清空全部 {history.length} 条搜索历史？包括当前筛选未显示的记录。</p><div className="source-actions"><button onClick={()=>setPopup('')}>取消</button><button onClick={()=>{setHistory([]);setPopup('');storage.put('settings','searchHistory',[]).catch(error=>notify(String(error)));}}>清空全部</button></div></Modal>}
     {origins.length>0 && <div className="dialog-overlay"><div className="material-dialog" role="dialog" aria-modal="true" aria-label="选择书源"><h3>{origins[0].name}</h3>{origins.map(item=><button className="setting-row" key={JSON.stringify([item.sourceUrl,item.url])} onClick={()=>{setOrigins([]);choose(item);}}><span>{item.sourceName}<small>{item.latestChapterTitle}</small></span></button>)}<footer><button onClick={()=>setOrigins([])}>取消</button></footer></div></div>}
-    {expanded&&<SearchSourceResults key={expanded.source.bookSourceUrl+'\n'+expanded.query} {...expanded} books={books} records={records} markRead={options.markRead} queue={sourcePending} close={()=>setExpanded(old=>old?{...old,visible:false}:null)} choose={choose}/>}
+    {expanded&&<SearchSourceResults key={expanded.source.bookSourceUrl+'\n'+expanded.query} {...expanded} books={books} records={records} markRead={options.markRead} onAdded={onAdded} canAdd={canAdd} queue={sourcePending} close={()=>setExpanded(old=>old?{...old,visible:false}:null)} choose={choose}/>}
+    {preview&&<SearchResultPreview items={preview} sources={sources} books={books} close={()=>setPreview(null)} choose={choose} added={onAdded} canAdd={canAdd}/>}
   </div>;
 }

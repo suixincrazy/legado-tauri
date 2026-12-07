@@ -8,7 +8,7 @@ async function fixture(){
       build.onResolve({filter:/\?raw$/},args=>({path:path.resolve(args.resolveDir,args.path.slice(0,-4)),namespace:'raw-source'}));
       build.onLoad({filter:/.*/,namespace:'raw-source'},args=>({contents:fs.readFileSync(args.path,'utf8'),loader:'text'}));
     }}],
-    external:['fs','node:fs','path','node:path'],define:{'process.env.NODE_ENV':'"production"'},
+    external:['fs','node:fs','path','node:path'],loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"'},
   });
   return '<!doctype html><html><head><meta charset="utf-8"></head><body>Public source runtime checks<script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script></body></html>';
 }
