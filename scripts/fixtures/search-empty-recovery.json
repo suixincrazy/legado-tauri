@@ -1,0 +1,11 @@
+{
+  "sources": [
+    {"id":"Alpha","bookSourceName":"Alpha Public","bookSourceGroup":"Limited","customOrder":1},
+    {"id":"Beta","bookSourceName":"Beta Public","bookSourceGroup":"Other","customOrder":2}
+  ],
+  "options":{"precise":true,"markRead":true,"exclusions":"Blocked","scope":"groups","selected":["Limited"]},
+  "results": {
+    "Alpha":[{"name":"Other result","author":"Writer","id":"other"},{"name":"Blocked Public","author":"Writer","id":"blocked"}],
+    "Beta":[{"name":"Public alternative","author":"Writer","id":"public"}]
+  }
+}

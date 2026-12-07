@@ -26,6 +26,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
   const [popup, setPopup] = useState(''), [origins, setOrigins] = useState<SearchResult[]>([]);
   const [scopeDraft, setScopeDraft] = useState(options), [filterDraft, setFilterDraft] = useState('');
   const [scopeQuery,setScopeQuery]=useState(''),[ready,setReady]=useState(false),[completed,setCompleted]=useState(false);
+  const [succeeded,setSucceeded]=useState(0),[stopped,setStopped]=useState(false);
   const generation = useRef(0), rows = useRef<SearchResult[]>([]), exhausted = useRef(new Set<string>());
   const controller=useRef<AbortController|null>(null),pending=useRef<Promise<unknown>|null>(null);
   const requestSources = useRef<Source[]>([]);
@@ -41,7 +42,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
     return () => { current=false; };
   }, [toolbarId]);
   const configure = (next: SearchOptions) => { setOptions(next); storage.put('settings', 'searchOptions', next).catch(error=>notify(String(error))); };
-  const stop = () => { generation.current++; controller.current?.abort();controller.current=null;setRunning(false);setCompleted(false); setHasMore(requestSources.current.some(s=>!exhausted.current.has(s.bookSourceUrl))); };
+  const stop = () => { generation.current++; controller.current?.abort();controller.current=null;setRunning(false);setCompleted(false);setStopped(true); setHasMore(requestSources.current.some(s=>!exhausted.current.has(s.bookSourceUrl))); };
   useEffect(() => {
     const dialog = toolbar?.closest('[role="dialog"]');
     const back = (event: Event) => {
@@ -69,7 +70,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
       requestSources.current = enabled; exhausted.current.clear(); sourcePages.current.clear(); rows.current = []; setResults([]); setErrors([]); setSearched(key);
       if (key) { const next = [key,...history.filter(item=>item!==key)].slice(0,50); setHistory(next); storage.put('settings','searchHistory',next).catch(error=>notify(String(error))); }
     }
-    setQuery(key); setPage(nextPage); setInputHelp(false); setPopup(''); setRunning(enabled.length>0);setCompleted(false); setFinished(0); setTotal(enabled.length); setHasMore(false);
+    setQuery(key); setPage(nextPage); setInputHelp(false); setPopup(''); setRunning(enabled.length>0);setCompleted(false);setSucceeded(0);setStopped(false); setFinished(0); setTotal(enabled.length); setHasMore(false);
     if(!enabled.length){controller.current=null;notify('没有已启用的书源');return;}
     await Promise.all([pending.current?.catch(()=>{}),sourcePending.current?.catch(()=>{})]);
     if(token!==generation.current||next.signal.aborted)return;
@@ -85,6 +86,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
           const merged = mergeSearchResults(rows.current, items);
           if (!items.length || merged.length === rows.current.length) exhausted.current.add(source.bookSourceUrl);
           rows.current = merged; setResults(merged);
+          setSucceeded(value=>value+1);
         } catch (error) {
           if (token !== generation.current) return;
           setErrors(old=>[...old,`${source.bookSourceName}：${safeSourceError(error)}`]);
@@ -102,7 +104,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
   const targetSignature=useMemo(()=>target?JSON.stringify(target):'',[target]);
   useEffect(()=>{
     setExpanded(null);
-    setRunning(false);setHasMore(false);setCompleted(false);
+    setRunning(false);setHasMore(false);setCompleted(false);setStopped(false);setSucceeded(0);
     return()=>{generation.current++;controller.current?.abort();controller.current=null;};
   },[sourcesSignature,targetSignature,exploreUrl,initialQuery]);
   useEffect(()=>{
@@ -123,6 +125,12 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
     configure(next);setOrigins([]);
     if(searched&&page)void run(searched,false,next);
   };
+  const relaxPrecision=()=>{
+    const next={...options,precise:false};configure(next);setOrigins([]);
+    void run(searched,false,next);
+  };
+  const recoverable=completed&&succeeded>0&&!target&&exploreUrl===undefined;
+  const emptyMessage=stopped?'搜索已停止':!total?'没有已启用的书源':completed&&!succeeded?'书源搜索失败，请查看日志':!completed?'请重新搜索':'没有搜索到书籍';
   const scopeNames=options.scope==='sources'?options.selected.map(url=>sources.find(source=>source.bookSourceUrl===url)?.bookSourceName||url):options.selected;
   const expandSource=(source:Source)=>{
     if(running)stop();setInputHelp(false);setOrigins([]);setPopup('');
@@ -137,7 +145,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
     {inputHelp && exploreUrl === undefined ? <div className="search-help">{local.length>0 && <><h3>书架</h3>{local.map(book=><button className="history-item" key={book.id} onClick={()=>open(book)}><LegadoIcon name="ic_bottom_books_e" size={18}/><span>{book.name}<small>{book.author}</small></span></button>)}</>}<header><h3>搜索历史</h3><button onClick={()=>{setHistory([]);storage.put('settings','searchHistory',[]).catch(error=>notify(String(error)));}}>清空</button></header>{history.map(word=><div className="history-row" key={word}><button className="history-item" onClick={()=>void run(word)}><LegadoIcon name="ic_history" size={18}/><span>{word}</span></button><button className="icon-button" aria-label={`删除搜索历史 ${word}`} onClick={()=>{const next=history.filter(item=>item!==word);setHistory(next);storage.put('settings','searchHistory',next).catch(error=>notify(String(error)));}}>×</button></div>)}</div> : <>
       {!target&&exploreUrl===undefined&&page>0&&resultSources.length>0&&<nav className="search-source-links" aria-label="按书源查看"><span>按书源查看</span>{resultSources.map(source=><button key={source.bookSourceUrl} onClick={()=>expandSource(source)} aria-label={'查看书源结果 '+source.bookSourceName}>{source.bookSourceName}</button>)}</nav>}
       {grouped.map(items=>{const result=items[0];const status=indicator(items,options.markRead);return <button className="original-search-result" key={JSON.stringify([result.name,result.author])} onClick={()=>items.length>1?setOrigins(items):choose(result)}><div className="search-cover"><Cover book={result} restricted/></div><div className="search-result-info"><h3>{status && <i className={status+'-dot'} role="img" aria-label={status==='shelf'?'已在书架':'有阅读记录'}/>}<span>{result.name}</span><small className="origin-badge">{searchOriginCount(items)}</small></h3><p>{result.author}</p><div className="search-labels">{[result.sourceName,...(result.category||'').split(/[,，]/)].filter(Boolean).map((label,index)=><span key={index}>{label}</span>)}</div>{result.latestChapterTitle && <p>{result.latestChapterTitle}</p>}<p className="search-intro">{result.intro}</p></div></button>;})}
-      {!running && page>0 && !grouped.length && <div className="legado-empty">没有搜索到书籍{completed&&!target&&exploreUrl===undefined&&options.scope!=='all'&&<button className="search-load-more" onClick={()=>applyScope({...options,scope:'all',selected:[]})}>改用全部书源搜索</button>}</div>}
+      {!running && page>0 && !grouped.length && <div className="legado-empty search-empty" role="status"><p>{emptyMessage}</p>{recoverable&&(options.precise?<button className="search-load-more" onClick={relaxPrecision}>关闭精准搜索并重搜</button>:options.scope!=='all'&&<button className="search-load-more" onClick={()=>applyScope({...options,scope:'all',selected:[]})}>改用全部书源搜索</button>)}{completed&&succeeded>0&&options.exclusions.trim()&&<button className="search-load-more" onClick={()=>{setFilterDraft(options.exclusions);setPopup('filter');}}>查看屏蔽规则</button>}</div>}
       {hasMore && !running && <button className="search-load-more" onClick={()=>void run(searched,true)}>加载下一页</button>}
       {errors.length>0 && <button className="search-error-link" onClick={()=>setPopup('log')}>{errors.length} 个书源搜索失败，查看日志</button>}
     </>}
