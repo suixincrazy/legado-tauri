@@ -21,6 +21,7 @@ import {checkSourceAnnotations} from './source-check-annotations-check';
 import {checkSearchRelevance} from './search-relevance-check';
 import {checkSearchIndicators} from './search-indicators-check';
 import {checkSearchSourceResults} from './search-source-results-check';
+import {checkSearchHistory} from './search-history-check';
 import {checkSearchEmptyRecovery} from './search-empty-recovery-check';
 import {checkSearchScope} from './search-scope-check';
 
@@ -32,6 +33,7 @@ function equal(actual:unknown,expected:unknown){
 async function runSourceRuntimeCheck(scenario:string){
   if(scenario==='search-indicators')return checkSearchIndicators();
   if(scenario==='search-source-results')return checkSearchSourceResults();
+  if(scenario==='search-history')return checkSearchHistory();
   if(scenario==='search-empty-recovery')return checkSearchEmptyRecovery();
   if(scenario==='search-scope')return checkSearchScope();
   if(scenario==='search-relevance')return checkSearchRelevance();
