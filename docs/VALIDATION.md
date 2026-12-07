@@ -1,5 +1,25 @@
 # 构建与兼容性验证
 
+## 搜索结果按书源分组
+
+构建 26120706 增加可选的“按书源分组”布局：各源显示名称、已显示结果数和横向书籍卡片，保留同名同作者在同一书源中的不同候选地址。“查看全部”复用已有单源分页面板。精准、屏蔽和在架/已读标记继续应用，点击卡片使用其实际书源和地址。默认仍为合并结果列表。
+
+切换布局不重新请求，不改搜索历史、范围、精准或屏蔽设置，仅保存明确选择的布局；主页面分别记住两种布局的纵向位置，新搜索与清空结果重置位置。布局偏好随自身备份恢复。固定书源搜索可使用分组布局；发现结果继续原有展示。
+
+固定 MD3 的 [SearchScreen](https://github.com/HapeLee/legado-with-MD3/blob/222978c5d00aec0f285610e6f3ed0d0936596743/app/src/main/java/io/legado/app/ui/book/search/SearchScreen.kt)、[SearchSourceSection](https://github.com/HapeLee/legado-with-MD3/blob/222978c5d00aec0f285610e6f3ed0d0936596743/app/src/main/java/io/legado/app/ui/book/search/SearchSourceSection.kt) 与 [SearchViewModel](https://github.com/HapeLee/legado-with-MD3/blob/222978c5d00aec0f285610e6f3ed0d0936596743/app/src/main/java/io/legado/app/ui/book/search/SearchViewModel.kt) 提供布局选择、分源横向卡片及布局持久化参考；官方固定 [SearchActivity](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/search/SearchActivity.kt) 的聚合列表保持为默认。此项迁移不表示完整搜索界面、源权重、共享动画及所有原生交互等价。
+
+本地 205 个测试文件、2051 项通过、2 项环境测试跳过，最终单 worker 全量；类型与生产构建通过。WebKit 18 公共运行时 36 场景通过。新布局 WebKit/Chromium 各 10 次真实 HTTP、2 次服务器确认主动中止，各 7 组视口和 7 组注入安全区，并覆盖 44px 触控、长名称、键盘卡片跳转、完整详情、单源入口、分页、切换零重搜、刷新保持与清空结果。另 8 项既有搜索脚本在两引擎分别通过。
+
+原生运行时的候选回调与自身完整快照检查，不等于整页 BookDetails 导航；真实详情和 HTTP 另外由浏览器与 Android 验证。浏览器视口与注入安全区不代替完整原生软键盘、旋转、安全区或真机验收。iOS 15 仍仅为最低部署目标；真机与当版 ARM64/桌面交互未验。
+
+CI 的 verify 作业首轮成功：主测试 2051 通过/2 跳过，JVM 补验 3 项中有 2 项重复，去重 2052 项前端/JVM 通过、1 项可选输入跳过，另 4 项 Rust 通过；WebKit 新布局实际 HTTP 检查也通过。
+
+Android ARMv7 从前版升级后，六份自身系统 ZIP 均经连续相同字节、CRC 及 13 个 JSON 条目解析验证。升级前后仅生成时间不同；切换为分组或列表仅增加布局偏好差异；强停冷启动及恢复后再次冷启动，完整载荷与目标仅生成时间不同。实际页面验证分组计数、同名候选独立详情与目录、单源入口、分页到第三页、切换零重搜与纵向位置、停止和原页重试、清空及重启保持。共 20 次真实请求，14 次响应、2 次主动停止、4 次 30 秒超时关闭；主动请求的 17422/17299 ms 为从请求开始到关闭的全程，包含页面操作，不代表取消延迟。原收藏正文可打开，本轮未禁网。测试词本已位于历史首位，不据此证明历史提升顺序。系统 ZIP 未选 Cookie 与源状态，sourceState 为空，完整持久快照另由公共运行时检查。
+
+首轮 iPhone 42 项通过，iPad 的既有搜索取消等待和空结果恢复条件失败；新增分组场景在 iPad 首轮实际日志中通过。保持代码及测试时限不变重跑。重跑模拟器启动出现数据迁移等待；此现象不能证明首轮失败的根因，根因仍未确定。
+
+最终 [CI 47782912593](https://github.com/suixincrazy/legado-tauri/actions/runs/47782912593) 成功；iOS 18.6 的 iPhone 与 iPad 模拟器各 42 项通过。成功日志仅输出各族最后 35 行，本轮新增 testSearchSourceGroupedLayoutPagingAndPersistence 已注册，iPad 首轮日志单独记录该项通过；成功重跑不能证明此前时序问题已修复。五份构建的 CI 与草稿实际下载字节和 SHA256SUMS 一致；三个 APK 版本/架构及签名，IPA 的两个设备族和最低部署目标，以及 Xcode 的 18 个图标均核对通过。
+
 ## 清空搜索结果与任务重置
 
 构建 26120705 在搜索菜单增加“清空搜索结果”。点击后中止当前主搜索，清除输入、已提交关键词、结果、错误、分页与最近单源缓存，回到历史建议并聚焦输入框。保留搜索历史、范围、精准、已读标记及屏蔽设置；未提交输入也可清空，初始空状态禁用该项。显式单源搜索支持此入口，发现页面保持既有行为。
