@@ -62,6 +62,7 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   func testSearchSourceResultsPagingCancellationNavigationAndPersistence() throws { try checkRuntime("search-source-results") }
   func testSearchSourceGroupedLayoutPagingAndPersistence() throws { try checkRuntime("search-source-layout") }
   func testSearchResultPreviewCandidatesCancellationAndShelfPersistence() throws { try checkRuntime("search-result-preview") }
+  func testSearchPreviewActionsStayVisibleDuringLoadFailureAndScroll() throws { try checkRuntime("search-preview-actions") }
   func testSearchResultsClearCancellationResetAndPersistence() throws { try checkRuntime("search-results-clear") }
   func testSearchHistoryFilteringClearConfirmationAndPersistence() throws { try checkRuntime("search-history") }
   func testSearchEmptyRecoveryPrecisionScopeErrorsAndPersistence() throws { try checkRuntime("search-empty-recovery") }

@@ -41,11 +41,12 @@ export function SearchResultPreview({items,sources,books,close,choose,added,canA
   finally{if(active.current===controller){active.current=null;setBusy(false);}}
  };
  return <div className="search-result-preview"><Modal title="搜索结果预览" page={false} close={dismiss} bodyClassName="search-preview-body">
+  <div className="search-preview-content" tabIndex={0} role="region" aria-label="书籍预览内容">
   <div className="search-preview-heading"><div className="search-preview-cover"><Cover book={result} restricted/></div><div><h3>{result.name}</h3><p>{result.author}</p><p>{result.sourceName}</p>{result.latestChapterTitle&&<p>{result.latestChapterTitle}</p>}{inShelf&&<p role="status">已在书架</p>}</div></div>
   {items.length>1&&<label className="search-preview-candidate">候选书源<select aria-label="预览候选书源" disabled={busy} value={index} onChange={event=>{setIndex(Number(event.target.value));setError('');}}>{items.map((item,i)=><option key={JSON.stringify([item.sourceUrl,item.url])} value={i}>{i+1}. {item.sourceName} · {item.url}</option>)}</select></label>}
   {(result.category||result.wordCount)&&<p className="search-preview-tags">{[result.category,result.wordCount].filter(Boolean).join(' · ')}</p>}
   <div className="search-preview-intro" aria-label="书籍简介">{intro||'暂无简介'}</div>
-  {error&&<p role="alert">{error}</p>}{busy&&<p role="status">正在读取目录…</p>}
-  <div className="search-preview-actions"><button onClick={dismiss}>{busy?'取消加入':'关闭预览'}</button><button disabled={busy} onClick={()=>{dismiss();choose(result);}}>书籍详情</button>{canAdd&&<button disabled={busy||inShelf||!source} onClick={()=>void add()}>{inShelf?'已在书架':'加入书架'}</button>}</div>
+  </div>
+  <div className="search-preview-actions" role="group" aria-label="预览操作">{error&&<p className="search-preview-feedback" role="alert" tabIndex={0}>{error}</p>}{busy&&<p className="search-preview-feedback" role="status">正在读取目录…</p>}<button onClick={dismiss}>{busy?'取消加入':'关闭预览'}</button><button disabled={busy} onClick={()=>{dismiss();choose(result);}}>书籍详情</button>{canAdd&&<button disabled={busy||inShelf||!source} onClick={()=>void add()}>{inShelf?'已在书架':'加入书架'}</button>}</div>
  </Modal></div>;
 }
