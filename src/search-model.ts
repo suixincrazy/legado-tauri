@@ -21,6 +21,16 @@ export function mergeSearchResults(current: SearchResult[], incoming: SearchResu
   return [...map.values()];
 }
 export function searchOriginCount(results: readonly SearchResult[]) { return new Set(results.map(item=>item.sourceUrl)).size; }
+export function searchSourceSections(groups:SearchResult[][],sources:Source[]) {
+  const sections=new Map<string,{sourceUrl:string;sourceName:string;items:SearchResult[]}>();
+  for(const item of groups.flat()) {
+    let section=sections.get(item.sourceUrl);
+    if(!section){section={sourceUrl:item.sourceUrl,sourceName:sources.find(source=>source.bookSourceUrl===item.sourceUrl)?.bookSourceName||item.sourceName||item.sourceUrl,items:[]};sections.set(item.sourceUrl,section);}
+    section.items.push(item);
+  }
+  const order=new Map(sources.map((source,index)=>[source.bookSourceUrl,index]));
+  return [...sections.values()].sort((a,b)=>(order.get(a.sourceUrl)??sources.length)-(order.get(b.sourceUrl)??sources.length));
+}
 export function groupSearchResults(results: SearchResult[], query: string, options: SearchOptions) {
   const normalize = (value: string) => value.trim().toLocaleLowerCase();
   const key=normalize(query);

@@ -1,0 +1,9 @@
+{
+  "history": ["Public", "Hidden history"],
+  "query": "Public",
+  "options": {"precise": true, "markRead": true, "exclusions": "Blocked", "scope": "groups", "selected": ["Limited"]},
+  "sources": [
+    {"id": "beta", "name": "Beta Public", "order": 20, "rows": [{"name": "Public shared", "author": "Writer", "url": "/book/beta"}, {"name": "Public beta", "author": "Writer", "url": "/book/beta-2"}]},
+    {"id": "alpha", "name": "Alpha Public", "order": 10, "rows": [{"name": "Public shared", "author": "Writer", "url": "/book/alpha"}, {"name": "Public shared", "author": "Writer", "url": "/book/alpha-other"}, {"name": "Public alpha", "author": "Writer", "url": "/book/alpha-2"}, {"name": "Unrelated", "author": "Writer", "url": "/book/unrelated"}, {"name": "Public Blocked", "author": "Writer", "url": "/book/blocked"}]}
+  ]
+}
