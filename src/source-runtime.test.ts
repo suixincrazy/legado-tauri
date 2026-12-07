@@ -184,4 +184,13 @@ describe('Legado script compatibility', () => {
     expect(await loadChapter(book.chapters[0],source,book)).toBe('甲\n\n乙\n\n丙');
     expect(vi.mocked(fetchText).mock.calls.filter(([r])=>r.url.endsWith('/c1'))).toHaveLength(1);
   });
+  it('rejects non-2xx HTTP search and discovery responses unless loginCheckJs recovers them', async () => {
+    const source: Source = { bookSourceUrl: 'https://status.test', bookSourceName: 'Status', searchUrl: '/search', exploreUrl: '/explore', ruleSearch: { bookList: '$[*]', name: '$.name', bookUrl: '$.url' } };
+    vi.mocked(fetchText).mockResolvedValue({ url: 'https://status.test/search', body: 'Public failure', status: 503 });
+    await expect(searchSource(source, 'Public')).rejects.toThrow('HTTP 503');
+    await expect(searchSource(source, '', true, '/explore')).rejects.toThrow('HTTP 503');
+    vi.mocked(fetchText).mockImplementation(async req => ({ url: req.url, status: req.headers?.Authorization ? 200 : 401, body: req.headers?.Authorization ? JSON.stringify([{ name: 'Recovered', url: '/book' }]) : 'Unauthorized' }));
+    const recovered = await searchSource({ ...source, loginCheckJs: 'if(result.code()===401){source.putLoginHeader({Authorization:"fixture-token"}); result=java.connect(result.url());} result;' }, 'Public');
+    expect(recovered).toHaveLength(1); expect(recovered[0].name).toBe('Recovered');
+  });
 });

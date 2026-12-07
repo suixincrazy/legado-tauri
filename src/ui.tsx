@@ -13,20 +13,23 @@ export function Modal({ title, close, children, wide = false, page = true, cente
   const requestClose = () => { if (ref.current?.dispatchEvent(new CustomEvent('legado-page-back', { cancelable: true }))) close(); };
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    const focusable = () => Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input, textarea, select, a[href]') || []).filter(node=>!node.hidden);
+    const focusable = (root: HTMLElement | null = ref.current) => Array.from(root?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href]') || []).filter(node=>!node.hidden&&!node.closest('[hidden]')&&node.tabIndex>=0);
     focusable()[0]?.focus();
     const key = (event: KeyboardEvent) => {
       const dialogs = document.querySelectorAll('[role="dialog"]');
-      if (!ref.current || dialogs[dialogs.length - 1]?.closest('.modal') !== ref.current) return;
+      const top = dialogs[dialogs.length - 1] as HTMLElement | undefined;
+      if (!ref.current || !top || top.closest('.modal') !== ref.current) return;
       if (event.key === 'Escape') { event.preventDefault(); if (ref.current.dispatchEvent(new CustomEvent('legado-page-back', { cancelable: true }))) closeRef.current(); }
       if (event.key === 'Tab') {
-        const nodes = focusable(); const first = nodes[0]; const last = nodes[nodes.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        const nodes = focusable(top); const first = nodes[0]; const last = nodes[nodes.length - 1];
+        if (!nodes.length) { event.preventDefault(); return; }
+        if (!top.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first)?.focus(); }
+        else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
       }
     };
     document.addEventListener('keydown', key);
-    return () => { document.removeEventListener('keydown', key); previous?.focus(); };
+    return () => { document.removeEventListener('keydown', key); previous?.focus({ preventScroll: true }); };
   }, []);
   return <div className={`scrim ${page ? 'page-scrim' : centered ? 'center-scrim' : 'sheet-scrim'}`} onClick={event => { if (event.target === event.currentTarget) requestClose(); }}><div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={`modal ${wide ? 'wide' : ''} ${page ? 'activity-page' : centered ? 'center-dialog' : 'bottom-sheet'}`}><header><IconButton hidden={!showClose} label="关闭" onClick={requestClose}>{page ? <ArrowLeft /> : <X />}</IconButton><h2 className={toolbarId ? 'custom-toolbar-title' : undefined}>{title}</h2>{toolbarId && <div className="page-toolbar-content" id={toolbarId} />}{actions&&<div className="dialog-actions">{actions}</div>}</header><div className={bodyClassName?`modal-body ${bodyClassName}`:"modal-body"}>{children}</div></div></div>;
 }

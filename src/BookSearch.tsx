@@ -7,6 +7,7 @@ import { searchSource } from './sources';
 import { sourceGroups, safeSourceError } from './source-management';
 import { defaultSearchOptions, groupSearchResults, mergeSearchResults, searchOriginCount, resolveSearchScope, sameSearchScope, type SearchOptions } from './search-model';
 import { Cover } from './ui';
+import {SearchSourceResults} from './SearchSourceResults';
 import * as storage from './storage';
 
 export function BookSearch({ sources, books, records=[], target, exploreUrl, initialQuery, prefill='', toolbarId='search-toolbar', manage, choose, open, notify }: {
@@ -28,6 +29,8 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
   const generation = useRef(0), rows = useRef<SearchResult[]>([]), exhausted = useRef(new Set<string>());
   const controller=useRef<AbortController|null>(null),pending=useRef<Promise<unknown>|null>(null);
   const requestSources = useRef<Source[]>([]);
+  const [expanded,setExpanded]=useState<{source:Source;query:string;visible:boolean;waitFor:Promise<unknown>|null}|null>(null);
+  const sourcePending=useRef<Promise<unknown>|null>(null);
   const sourcePages = useRef(new Map<string,number>());
   const indicator=useMemo(()=>searchIndicators(books,records),[books,records]);
   useEffect(() => {
@@ -42,6 +45,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
   useEffect(() => {
     const dialog = toolbar?.closest('[role="dialog"]');
     const back = (event: Event) => {
+      if(event.target!==dialog)return;
       if (origins.length) setOrigins([]);
       else if (popup) setPopup('');
       else if (inputHelp && page) setInputHelp(false);
@@ -61,12 +65,13 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
     controller.current?.abort();const next=new AbortController();controller.current=next;
     const token = ++generation.current, nextPage = more ? page + 1 : 1;
     if (!more) {
+      setExpanded(null);
       requestSources.current = enabled; exhausted.current.clear(); sourcePages.current.clear(); rows.current = []; setResults([]); setErrors([]); setSearched(key);
       if (key) { const next = [key,...history.filter(item=>item!==key)].slice(0,50); setHistory(next); storage.put('settings','searchHistory',next).catch(error=>notify(String(error))); }
     }
     setQuery(key); setPage(nextPage); setInputHelp(false); setPopup(''); setRunning(enabled.length>0);setCompleted(false); setFinished(0); setTotal(enabled.length); setHasMore(false);
     if(!enabled.length){controller.current=null;notify('没有已启用的书源');return;}
-    if(pending.current)await pending.current.catch(()=>{});
+    await Promise.all([pending.current?.catch(()=>{}),sourcePending.current?.catch(()=>{})]);
     if(token!==generation.current||next.signal.aborted)return;
     let index = 0;
     const worker = async () => {
@@ -93,17 +98,21 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
     controller.current=null;
     setRunning(false);setCompleted(true); setHasMore(enabled.some(source=>!exhausted.current.has(source.bookSourceUrl)));
   };
+  const sourcesSignature=useMemo(()=>JSON.stringify(sources),[sources]);
+  const targetSignature=useMemo(()=>target?JSON.stringify(target):'',[target]);
   useEffect(()=>{
+    setExpanded(null);
     setRunning(false);setHasMore(false);setCompleted(false);
     return()=>{generation.current++;controller.current?.abort();controller.current=null;};
-  },[sources,target,exploreUrl,initialQuery]);
+  },[sourcesSignature,targetSignature,exploreUrl,initialQuery]);
   useEffect(()=>{
     if(!ready)return;
     if(exploreUrl!==undefined)void run('',false);
     else if(initialQuery)void run(initialQuery,false);
-  },[sources,target,exploreUrl,initialQuery,ready]);
+  },[sourcesSignature,targetSignature,exploreUrl,initialQuery,ready]);
   const grouped = groupSearchResults(results,searched,options);
   const enabledSources=resolveSearchScope(sources,defaultSearchOptions).sources;
+  const resultSources=requestSources.current.map(source=>enabledSources.find(current=>current.bookSourceUrl===source.bookSourceUrl)).filter((source):source is Source=>!!source);
   const groups = [...new Set(enabledSources.flatMap(sourceGroups))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
   const local = query.trim() ? books.filter(book=>`${book.name}\n${book.author}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) : [];
   const toggleScope = (value: string) => setScopeDraft(old=>({...old,scope:old.scope==='all'?'groups':old.scope,selected:old.selected.includes(value)?old.selected.filter(item=>item!==value):[...old.selected,value]}));
@@ -115,6 +124,10 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
     if(searched&&page)void run(searched,false,next);
   };
   const scopeNames=options.scope==='sources'?options.selected.map(url=>sources.find(source=>source.bookSourceUrl===url)?.bookSourceName||url):options.selected;
+  const expandSource=(source:Source)=>{
+    if(running)stop();setInputHelp(false);setOrigins([]);setPopup('');
+    setExpanded(old=>old?.source.bookSourceUrl===source.bookSourceUrl&&old.query===searched?{...old,source,visible:true,waitFor:pending.current}:{source,query:searched,visible:true,waitFor:pending.current});
+  };
   const scopeItems=(scopeDraft.scope==='sources'?enabledSources.map(source=>({id:source.bookSourceUrl,name:source.bookSourceName,match:source.bookSourceName+'\n'+source.bookSourceUrl+'\n'+(source.bookSourceGroup||'')})):groups.map(group=>({id:group,name:group,match:group}))).filter(item=>item.match.toLocaleLowerCase().includes(scopeQuery.trim().toLocaleLowerCase()));
   return <div className="book-search-page">
     {ready && toolbar && createPortal(<><form className="source-toolbar-search search-toolbar-form" onSubmit={event=>{event.preventDefault();void run();}}><input aria-label="书名或作者" placeholder={target ? target.bookSourceName : '搜索'} value={query} onFocus={()=>setInputHelp(true)} onChange={event=>{setQuery(event.target.value);setInputHelp(true);}} enterKeyHint="search"/><button type="submit" aria-label="开始搜索"><LegadoIcon name="ic_search" size={20}/></button></form><button className="icon-button" aria-label="搜索菜单" onClick={()=>setPopup(popup==='menu'?'':'menu')}><LegadoIcon name="ic_more_vert"/></button></>,toolbar)}
@@ -122,6 +135,7 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
     {popup === 'menu' && <><button className="source-panel-dismiss" aria-label="关闭搜索菜单" onClick={()=>setPopup('')}/><div className="source-popup"><label><input type="checkbox" checked={options.precise} onChange={e=>configure({...options,precise:e.target.checked})}/>精准搜索</label><label><input type="checkbox" checked={options.markRead} onChange={e=>configure({...options,markRead:e.target.checked})}/>标记已读书籍</label><button onClick={()=>{setFilterDraft(options.exclusions);setPopup('filter');}}>搜索结果屏蔽</button><button onClick={manage}>书源管理</button>{!target&&exploreUrl===undefined&&<button onClick={openScope}>分组或书源</button>}<button onClick={()=>setPopup('log')}>日志</button></div></>}
     {ready&&!target&&exploreUrl===undefined&&<div className="search-scope-summary"><button aria-label="选择搜索范围" onClick={openScope}><span>搜索范围：{options.scope==='all'?'全部书源':scopeNames.join('、')}</span></button>{options.scope!=='all'&&<button onClick={()=>applyScope({...options,scope:'all',selected:[]})}>重置范围</button>}</div>}
     {inputHelp && exploreUrl === undefined ? <div className="search-help">{local.length>0 && <><h3>书架</h3>{local.map(book=><button className="history-item" key={book.id} onClick={()=>open(book)}><LegadoIcon name="ic_bottom_books_e" size={18}/><span>{book.name}<small>{book.author}</small></span></button>)}</>}<header><h3>搜索历史</h3><button onClick={()=>{setHistory([]);storage.put('settings','searchHistory',[]).catch(error=>notify(String(error)));}}>清空</button></header>{history.map(word=><div className="history-row" key={word}><button className="history-item" onClick={()=>void run(word)}><LegadoIcon name="ic_history" size={18}/><span>{word}</span></button><button className="icon-button" aria-label={`删除搜索历史 ${word}`} onClick={()=>{const next=history.filter(item=>item!==word);setHistory(next);storage.put('settings','searchHistory',next).catch(error=>notify(String(error)));}}>×</button></div>)}</div> : <>
+      {!target&&exploreUrl===undefined&&page>0&&resultSources.length>0&&<nav className="search-source-links" aria-label="按书源查看"><span>按书源查看</span>{resultSources.map(source=><button key={source.bookSourceUrl} onClick={()=>expandSource(source)} aria-label={'查看书源结果 '+source.bookSourceName}>{source.bookSourceName}</button>)}</nav>}
       {grouped.map(items=>{const result=items[0];const status=indicator(items,options.markRead);return <button className="original-search-result" key={JSON.stringify([result.name,result.author])} onClick={()=>items.length>1?setOrigins(items):choose(result)}><div className="search-cover"><Cover book={result} restricted/></div><div className="search-result-info"><h3>{status && <i className={status+'-dot'} role="img" aria-label={status==='shelf'?'已在书架':'有阅读记录'}/>}<span>{result.name}</span><small className="origin-badge">{searchOriginCount(items)}</small></h3><p>{result.author}</p><div className="search-labels">{[result.sourceName,...(result.category||'').split(/[,，]/)].filter(Boolean).map((label,index)=><span key={index}>{label}</span>)}</div>{result.latestChapterTitle && <p>{result.latestChapterTitle}</p>}<p className="search-intro">{result.intro}</p></div></button>;})}
       {!running && page>0 && !grouped.length && <div className="legado-empty">没有搜索到书籍{completed&&!target&&exploreUrl===undefined&&options.scope!=='all'&&<button className="search-load-more" onClick={()=>applyScope({...options,scope:'all',selected:[]})}>改用全部书源搜索</button>}</div>}
       {hasMore && !running && <button className="search-load-more" onClick={()=>void run(searched,true)}>加载下一页</button>}
@@ -130,5 +144,6 @@ export function BookSearch({ sources, books, records=[], target, exploreUrl, ini
     {running && <div className="search-stop"><small>{finished}/{total}</small><button aria-label="停止搜索" onClick={stop}><span/></button></div>}
     {['scope','filter','log'].includes(popup) && <div className="dialog-overlay"><div className="material-dialog search-dialog" role="dialog" aria-modal="true" aria-label={popup==='scope'?'搜索范围':popup==='filter'?'搜索结果屏蔽':'日志'}><h3>{popup==='scope'?'搜索范围':popup==='filter'?'搜索结果屏蔽':'日志'}</h3>{popup==='scope'?<><nav className="toc-tabs">{(['groups','sources'] as const).map(value=><button key={value} className={(scopeDraft.scope==='sources'?'sources':'groups')===value?'selected':''} onClick={()=>{if(scopeDraft.scope!==value)setScopeDraft({...scopeDraft,scope:value,selected:[]});setScopeQuery('');}}>{value==='groups'?'分组':'书源'}</button>)}</nav><input className="search-scope-filter" aria-label="筛选搜索范围" placeholder="筛选分组、书源名称或网址" value={scopeQuery} onChange={event=>setScopeQuery(event.target.value)}/><div className="search-scope-list">{scopeItems.map(({id,name})=><label key={id}><input type="checkbox" checked={scopeDraft.selected.includes(id)} onChange={()=>toggleScope(id)}/><span>{name}</span></label>)}{!scopeItems.length&&<p>没有匹配的分组或书源</p>}</div></>:popup==='filter'?<><p>每行一个关键词，匹配书名、作者或分类，忽略大小写</p><textarea aria-label="屏蔽关键词" value={filterDraft} onChange={e=>setFilterDraft(e.target.value)}/></>:<pre className="source-check-log">{errors.join('\n')||'没有搜索错误'}</pre>}<footer>{popup==='scope' && <button onClick={()=>applyScope({...options,scope:'all',selected:[]})}>全部书源</button>}<button onClick={()=>setPopup('')}>{popup==='log'?'关闭':'取消'}</button>{popup!=='log' && <button onClick={()=>{if(popup==='scope')applyScope(scopeDraft);else{configure({...options,exclusions:filterDraft});setPopup('');}}}>确定</button>}</footer></div></div>}
     {origins.length>0 && <div className="dialog-overlay"><div className="material-dialog" role="dialog" aria-modal="true" aria-label="选择书源"><h3>{origins[0].name}</h3>{origins.map(item=><button className="setting-row" key={JSON.stringify([item.sourceUrl,item.url])} onClick={()=>{setOrigins([]);choose(item);}}><span>{item.sourceName}<small>{item.latestChapterTitle}</small></span></button>)}<footer><button onClick={()=>setOrigins([])}>取消</button></footer></div></div>}
+    {expanded&&<SearchSourceResults key={expanded.source.bookSourceUrl+'\n'+expanded.query} {...expanded} books={books} records={records} markRead={options.markRead} queue={sourcePending} close={()=>setExpanded(old=>old?{...old,visible:false}:null)} choose={choose}/>}
   </div>;
 }

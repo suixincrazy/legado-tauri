@@ -69,6 +69,7 @@ export async function searchSource(source: Source, key: string, explore = false,
     if (explore && template.trim().startsWith('[')) template = JSON.parse(template)[0]?.url;
     if (!template) return [];
     const response = await vm.fetch(template); await vm.setPage(response.url, response.body);
+    if (response.status !== undefined && (response.status < 200 || response.status >= 300)) throw new Error(`${explore ? '发现' : '搜索'}请求失败（HTTP ${response.status}）`);
     const nodes = await vm.rule(response.body, rule.bookList, true);
     const results: SearchResult[] = [];
     for (const node of nodes) {

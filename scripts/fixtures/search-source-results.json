@@ -1,0 +1,11 @@
+{
+  "sources": [
+    {"id":"Alpha","bookSourceName":"Alpha Public","bookSourceGroup":"Public","customOrder":1},
+    {"id":"Beta","bookSourceName":"Beta Public","bookSourceGroup":"Public","customOrder":2}
+  ],
+  "pages": {
+    "1":[{"id":"one","name":"Public One","author":"Writer"},{"id":"two","name":"Public Two","author":"Writer"},{"id":"three","name":"Public Three","author":"Writer"},{"id":"four","name":"Public Four","author":"Writer"},{"id":"five","name":"Public Five","author":"Writer"},{"id":"six","name":"Public Six","author":"Writer"},{"id":"seven","name":"Public Seven","author":"Writer"},{"id":"eight","name":"Public Eight","author":"Writer"}],
+    "2":[{"id":"eight","name":"Public Eight","author":"Writer"},{"id":"nine","name":"Public Nine","author":"Writer"},{"id":"ten","name":"Public Ten","author":"Writer"}],
+    "3":[]
+  }
+}
