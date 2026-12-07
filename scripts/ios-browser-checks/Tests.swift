@@ -60,6 +60,7 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   func testBookSearchAndDiscoveryCancellationAndPersistence() throws { try checkRuntime("book-search-cancel") }
   func testSearchShelfAndReadingRecordIndicators() throws { try checkRuntime("search-indicators") }
   func testSearchSourceResultsPagingCancellationNavigationAndPersistence() throws { try checkRuntime("search-source-results") }
+  func testSearchResultsClearCancellationResetAndPersistence() throws { try checkRuntime("search-results-clear") }
   func testSearchHistoryFilteringClearConfirmationAndPersistence() throws { try checkRuntime("search-history") }
   func testSearchEmptyRecoveryPrecisionScopeErrorsAndPersistence() throws { try checkRuntime("search-empty-recovery") }
   func testSearchScopeCleanupSwitchingAndPersistence() throws { try checkRuntime("search-scope") }

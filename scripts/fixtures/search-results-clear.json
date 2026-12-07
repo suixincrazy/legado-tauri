@@ -1,0 +1,6 @@
+{
+  "history": ["Public", "Hidden history"],
+  "query": "Public",
+  "options": {"precise": false, "markRead": true, "exclusions": "Blocked", "scope": "groups", "selected": ["Limited"]},
+  "rows": [{"name": "Public result", "author": "Writer", "url": "/book/public", "intro": "Public result retained until explicitly cleared."}]
+}
