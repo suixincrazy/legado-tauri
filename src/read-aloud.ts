@@ -3,11 +3,12 @@ import type { Book } from './model';
 import {HTTP_TTS_KEY,type HttpTtsRule} from './http-tts-rules';
 import {httpSpeechEngine,httpSpeechRequest,httpSpeechSnapshot,isHttpSpeechEngine,type SpeechAudioRequest} from './http-read-aloud';
 import {HttpSpeechPlayer} from './http-speech-player';
+import {httpTtsCatalog,type HttpTtsChoice,type HttpTtsSelection} from './http-tts-catalog';
 
 export type SpeechChunk = { text:string; chapter:number; start:number; end:number; title:string };
-export type SpeechSettings = { engine:string; rate:number; followSystem:boolean; timer:number; readAloudStart:'page'|'sentence'; ignoreAudioFocus:boolean; readAloudWakeLock:boolean; mediaButtonPerNext:boolean };
+export type SpeechSettings = { engine:string; rate:number; followSystem:boolean; timer:number; readAloudStart:'page'|'sentence'; ignoreAudioFocus:boolean; readAloudWakeLock:boolean; mediaButtonPerNext:boolean; httpSelections?:Record<string,HttpTtsSelection> };
 export type SpeechState = { state:'idle'|'loading'|'playing'|'paused'|'ended'|'error'; bookId:string; index:number; position:number; total:number; chapter:number; error:string; remaining:number; chapterStop:number; audioSeconds?:number };
-export type SpeechEngine = { id:string; name:string; language?:string; unavailable?:string };
+export type SpeechEngine = { id:string; name:string; language?:string; unavailable?:string; ruleId?:number; login?:boolean; speakers?:HttpTtsChoice[]; emotions?:HttpTtsChoice[] };
 export const defaultSpeechSettings:SpeechSettings = {engine:'',rate:1,followSystem:true,timer:0,readAloudStart:'sentence',ignoreAudioFocus:false,readAloudWakeLock:false,mediaButtonPerNext:false};
 export const idleSpeechState:SpeechState = {state:'idle',bookId:'',index:0,position:0,total:0,chapter:0,error:'',remaining:0,chapterStop:0};
 
@@ -111,18 +112,21 @@ async function selectedHttpRule(settings:SpeechSettings){
   if(matches.length!==1)throw new Error('HTTP 朗读规则已删除或标识重复，请重新选择');
   return matches[0];
 }
-async function invalidateRule(){
+async function invalidateRule(force=false){
   const previous=activeRule;if(!previous)return;
   const generation=commandGeneration;
-  try{const current=await selectedHttpRule(activeSettings);if(generation!==commandGeneration)return;if(httpSpeechSnapshot(current)===httpSpeechSnapshot(previous))return;}
+  try{const current=await selectedHttpRule(activeSettings);if(generation!==commandGeneration)return;if(!force&&httpSpeechSnapshot(current)===httpSpeechSnapshot(previous))return;}
   catch{if(generation!==commandGeneration)return;}
   commandGeneration++;activeRule=undefined;ruleError='HTTP 朗读规则已变化，请重新选择并播放';await rawSpeechCommand('settings',{settings:activeSettings,audioRequests:[]});
 }
-if(typeof window!=='undefined')window.addEventListener('legado-http-tts-change',()=>{rulesEpoch++;void invalidateRule();});
+if(typeof window!=='undefined'){
+  window.addEventListener('legado-http-tts-change',()=>{rulesEpoch++;void invalidateRule(true);});
+  window.addEventListener('legado-http-tts-session-change',event=>{rulesEpoch++;if(activeRule?.id===(event as CustomEvent).detail?.id)void invalidateRule(true);});
+}
 export async function speechCommand<T=SpeechState>(action:string,args:Record<string,unknown>={}):Promise<T> {
   if(action==='engines'){
     const system=await rawSpeechCommand<SpeechEngine[]>('engines');
-    const http=(await rules()).map(rule=>{let unavailable='';try{httpSpeechRequest(rule,'测试',1,true);}catch(error){unavailable=String(error).replace(/^Error: /,'');}return {id:httpSpeechEngine(rule.id),name:rule.name,language:'HTTP 朗读',unavailable};});
+    const http=(await rules()).map(rule=>{let unavailable='',catalog:ReturnType<typeof httpTtsCatalog>={speakers:[],emotions:[]};try{httpSpeechRequest(rule,'测试',1,true);catalog=httpTtsCatalog(rule);if(rule.enabledCookieJar&&!isTauri())throw new Error('登录 Cookie 需要 Android 或 IOS 安装版');}catch(error){unavailable=String(error).replace(/^Error: /,'');}return {id:httpSpeechEngine(rule.id),name:rule.name,language:'HTTP 朗读',ruleId:rule.id,login:!!(rule.loginUrl||rule.loginUi),...catalog,unavailable};});
     return [...system,...http] as T;
   }
   if(action==='status'){await invalidateRule();const status=await rawSpeechCommand<SpeechState>('status');return (ruleError?{...status,state:'error',error:ruleError}:status) as T;}
@@ -134,7 +138,8 @@ export async function speechCommand<T=SpeechState>(action:string,args:Record<str
     else if(activeChunks.length&&(activeRule||settings.engine!==activeSettings.engine))await rawSpeechCommand('pause');
     if(generation!==commandGeneration)return rawSpeechCommand<T>('status');
     const rule=await selectedHttpRule(settings);
-    const audioRequests=rule?chunks.map(chunk=>httpSpeechRequest(rule,chunk.text,settings.rate,settings.followSystem)):[];
+    let audioRequests:SpeechAudioRequest[]=[];
+    if(rule){const {createHttpTtsSession}=await import('./http-tts-session'),session=await createHttpTtsSession(rule);try{audioRequests=chunks.map(chunk=>session.audio(httpSpeechRequest(rule,chunk.text,settings.rate,settings.followSystem,settings.httpSelections?.[settings.engine])));}finally{session.close();}}
     if(generation!==commandGeneration)return rawSpeechCommand<T>('status');
     if(rule&&epoch!==rulesEpoch)throw new Error('HTTP 朗读规则已变化，请重新播放');
     activeRule=rule;activeSettings=settings;activeChunks=chunks;ruleError='';

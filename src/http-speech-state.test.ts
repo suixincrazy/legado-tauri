@@ -3,6 +3,9 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {defaultSpeechSettings,speechChunks,speechCommand,type SpeechEngine} from './read-aloud';
 import {HTTP_TTS_KEY} from './http-tts-rules';
 import * as storage from './storage';
+import {publicHttpTtsRule} from '../scripts/http-tts-login-fixture';
+import {runHttpTtsLogin,clearHttpTtsLogin} from './http-tts-login';
+import {httpTtsSessionKey} from './http-tts-session';
 
 const rule={id:121,name:'Public HTTP voice',url:'https://audio.test/speak?text={{speakText}}&rate={{speakSpeed}}',lastUpdateTime:1};
 const settings={...defaultSpeechSettings,engine:'http:121'},chunks=speechChunks('甲乙\n丙丁',2,'公开章');
@@ -52,4 +55,14 @@ it('keeps HTTP errors on the current paragraph and retries it explicitly',async(
   vi.mocked(fetch).mockResolvedValueOnce(new Response('failed',{status:503,headers:{'content-type':'text/plain'}}));
   await speechCommand('start',{bookId:'public',chunks,settings});await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'error',index:0}));
   await speechCommand('resume');await waitPlaying();expect(await speechCommand('status')).toMatchObject({index:0});
+});
+it('refreshes login and selected voice without synthesis until explicit playback',async()=>{
+  const rule=publicHttpTtsRule('https://audio.test'),prefs={...settings,engine:'http:122',httpSelections:{'http:122':{speaker:'public-female',emotion:'happy'}}};
+  await storage.put('settings',HTTP_TTS_KEY,[rule]);await storage.saveSourceState(httpTtsSessionKey(rule),{'source:loginHeader':{value:'{"Authorization":"Bearer first"}'}});
+  await speechCommand('settings',{settings:prefs});expect(fetch).not.toHaveBeenCalled();await speechCommand('start',{bookId:'public',chunks,settings:prefs});await waitPlaying();
+  expect(vi.mocked(fetch).mock.calls.at(-1)![1]?.headers).toMatchObject({authorization:'Bearer first'});expect(new URL(String(vi.mocked(fetch).mock.calls.at(-1)![0])).searchParams.get('voice')).toBe('public-female');
+  vi.mocked(fetch).mockResolvedValueOnce(new Response('{"token":"new"}',{headers:{'content-type':'application/json'}}));await runHttpTtsLogin(rule.id,{user:'new'});
+  await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'error'}));const count=vi.mocked(fetch).mock.calls.length;
+  await speechCommand('settings',{settings:prefs});expect(fetch).toHaveBeenCalledTimes(count);await speechCommand('resume');await waitPlaying();expect(vi.mocked(fetch).mock.calls.at(-1)![1]?.headers).toMatchObject({authorization:'Bearer new'});
+  await clearHttpTtsLogin(rule.id);await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'error'}));await expect(speechCommand('resume')).rejects.toThrow('变化');
 });

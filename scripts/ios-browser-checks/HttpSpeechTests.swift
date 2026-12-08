@@ -1,5 +1,6 @@
 import XCTest
 import Network
+import WebKit
 @testable import SourceBrowserHost
 
 private final class SpeechHTTPServer {
@@ -11,16 +12,37 @@ private final class SpeechHTTPServer {
   var port = 0
   var requests: Int { lock.lock(); defer { lock.unlock() }; return requestCount }
   var cancellations: Int { lock.lock(); defer { lock.unlock() }; return cancelCount }
+  var fixtureHTML: Data?
   init() throws { listener = try NWListener(using: .tcp, on: .any) }
   func start(_ ready: @escaping () -> Void) {
     listener.stateUpdateHandler = { [weak self] state in if case .ready = state { self?.port = Int(self?.listener.port?.rawValue ?? 0); ready() } }
     listener.newConnectionHandler = { [weak self] connection in
       guard let self = self else { return }; self.lock.lock(); self.connections.append(connection); self.lock.unlock()
       connection.start(queue: self.queue)
-      connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, _, _ in
-        guard let self = self, let data = data, let text = String(data: data, encoding: .utf8) else { return }
-        self.lock.lock(); self.requestCount += 1; self.lock.unlock()
+      self.readRequest(connection) { [weak self] text in
+        guard let self = self else { return }
         let path = text.components(separatedBy: " ").dropFirst().first ?? ""
+        if path == "/fixture", let html = self.fixtureHTML { self.reply(connection, type: "text/html", payload: html); return }
+        if path == "/favicon.ico" || path.hasPrefix("/legado/") { self.reply(connection, status: "204 No Content", type: "text/plain", payload: Data()); return }
+        self.lock.lock(); self.requestCount += 1; self.lock.unlock()
+        if path == "/catalog" {
+          let rule: [String: Any] = ["id": 122, "name": "Public login voice", "lastUpdateTime": 1,
+            "url": "http://127.0.0.1:\(self.port)/protected?text={{speakText}}&speed={{speakSpeed}}&voice={{currentToneID}}&speaker={{currentSpeakerName}}&emotion={{currentEmotionTag}}&emotionName={{currentEmotionName}}",
+            "loginUi": "[{\"name\":\"user\"},{\"name\":\"password\",\"type\":\"password\"}]",
+            "loginUrl": "function login(){var r=java.post('/login',JSON.stringify(result));if(r.code()!==200)throw Error('Login failed');source.putLoginHeader({Authorization:'Bearer '+JSON.parse(r.body()).token});}",
+            "speakersJson": "[{\"speakerName\":\"Public female\",\"toneID\":\"public-female\"}]", "emotionsJson": "[{\"emotionName\":\"Happy\",\"emotionTag\":\"happy\"}]", "contentType": "audio/wav"]
+          self.reply(connection, type: "application/json", payload: (try? JSONSerialization.data(withJSONObject: [rule])) ?? Data()); return
+        }
+        if path == "/login" {
+          let body = text.components(separatedBy: "\r\n\r\n").dropFirst().joined(separator: "\r\n\r\n").data(using: .utf8) ?? Data()
+          let fields = (try? JSONSerialization.jsonObject(with: body)) as? [String: String]
+          let valid = fields?["user"] == "reader" && fields?["password"] == "public-password"
+          self.reply(connection, status: valid ? "200 OK" : "401 Unauthorized", type: "application/json", payload: Data((valid ? "{\"token\":\"public\"}" : "{\"error\":\"invalid login\"}").utf8)); return
+        }
+        if path.hasPrefix("/protected") {
+          let authorized = text.lowercased().contains("authorization: bearer public") && path.contains("voice=public-female") && path.contains("emotion=happy")
+          self.reply(connection, status: authorized ? "200 OK" : "401 Unauthorized", type: authorized ? "audio/wav" : "text/plain", payload: authorized ? self.wave() : Data("unauthorized".utf8)); return
+        }
         if path.hasPrefix("/slow") {
           if path.hasPrefix("/slow-body") { connection.send(content: Data("HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nContent-Length: 160044\r\n\r\nRIFF".utf8), completion: .contentProcessed { _ in }) }
           self.waitForCancel(connection); return
@@ -34,6 +56,22 @@ private final class SpeechHTTPServer {
       }
     }
     listener.start(queue: queue)
+  }
+  private func readRequest(_ connection: NWConnection, bytes: Data = Data(), completion: @escaping (String) -> Void) {
+    connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, complete, error in
+      guard let self = self, error == nil else { connection.cancel(); return }
+      var all = bytes; if let data = data { all.append(data) }
+      guard all.count <= 131072 else { connection.cancel(); return }
+      if let boundary = all.range(of: Data("\r\n\r\n".utf8)), let header = String(data: all[..<boundary.lowerBound], encoding: .utf8) {
+        let size = header.components(separatedBy: "\r\n").first { $0.lowercased().hasPrefix("content-length:") }.flatMap { Int($0.dropFirst(15).trimmingCharacters(in: .whitespaces)) } ?? 0
+        if all.count - boundary.upperBound >= size, let text = String(data: all, encoding: .utf8) { completion(text); return }
+      }
+      if complete { connection.cancel() } else { self.readRequest(connection, bytes: all, completion: completion) }
+    }
+  }
+  private func reply(_ connection: NWConnection, status: String = "200 OK", type: String, payload: Data) {
+    var output = Data("HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(payload.count)\r\nConnection: close\r\n\r\n".utf8); output.append(payload)
+    connection.send(content: output, completion: .contentProcessed { _ in connection.cancel() })
   }
   private func waitForCancel(_ connection: NWConnection) {
     connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] _, _, complete, error in
@@ -56,12 +94,18 @@ private final class SpeechHTTPServer {
 }
 
 @MainActor
-final class HttpSpeechTests: XCTestCase {
+final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHandler {
   private var server: SpeechHTTPServer!, reader: ReadAloud!
+  private var webView: WKWebView?, fixtureLoaded: XCTestExpectation?, fixtureResult: (([String: Any]) -> Void)?
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { fixtureLoaded?.fulfill(); fixtureLoaded = nil }
+  func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) { fixtureResult?(message.body as? [String: Any] ?? [:]) }
   override func setUpWithError() throws {
     server = try SpeechHTTPServer(); let ready = expectation(description: "public HTTP server ready"); server.start { ready.fulfill() }; wait(for: [ready], timeout: 5); reader = ReadAloud()
   }
-  override func tearDownWithError() throws { _ = reader.command(["action": "stop"]); reader = nil; server.stop(); server = nil }
+  override func tearDownWithError() throws {
+    webView?.configuration.userContentController.removeScriptMessageHandler(forName: "httpLogin"); webView?.stopLoading(); webView?.navigationDelegate = nil; webView?.removeFromSuperview(); webView = nil; fixtureLoaded = nil; fixtureResult = nil
+    _ = reader.command(["action": "stop"]); reader = nil; server.stop(); server = nil
+  }
   private func start(_ path: String = "/audio", two: Bool = false) {
     let chunks: [[String: Any]] = [["text": "Public first", "chapter": 0, "start": 0, "end": 12, "title": "Public chapter"]] + (two ? [["text": "Public second", "chapter": 1, "start": 14, "end": 27, "title": "Second chapter"]] : [])
     let request: [String: Any] = ["url": "http://127.0.0.1:\(server.port)\(path)", "method": "GET", "headers": [String: String](), "contentType": "audio/wav"]
@@ -96,5 +140,34 @@ final class HttpSpeechTests: XCTestCase {
     let count = server.requests
     _ = reader.command(["action": "settings", "settings": ["engine": ""]]); XCTAssertEqual(reader.snapshot()["state"] as? String, "paused"); XCTAssertEqual(server.requests, count)
     _ = reader.command(["action": "stop"]); XCTAssertEqual(reader.snapshot()["state"] as? String, "idle"); XCTAssertEqual(reader.snapshot()["total"] as? Int, 0)
+  }
+  func testRealLoginCatalogEncryptedRestoreAndNativeAudio() throws {
+    let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "http-login", withExtension: "html")); server.fixtureHTML = try Data(contentsOf: file)
+    let configuration = WKWebViewConfiguration(); configuration.websiteDataStore = .nonPersistent(); configuration.userContentController.add(self, name: "httpLogin")
+    let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: configuration); webView = view; view.navigationDelegate = self
+    UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.windows.first?.rootViewController?.view.addSubview(view)
+    let loaded = expectation(description: "HTTP login fixture loaded"); fixtureLoaded = loaded
+    view.load(URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)/fixture")!)); wait(for: [loaded], timeout: 60)
+    let result = expectation(description: "real catalog login and encrypted restore"), invoked = expectation(description: "login JS invocation")
+    var prepared: [String: Any] = [:]
+    fixtureResult = { value in prepared = value; result.fulfill() }
+    view.evaluateJavaScript("window.httpLoginNativeFlow('http://127.0.0.1:\(server.port)').then(value=>window.webkit.messageHandlers.httpLogin.postMessage(value),error=>window.webkit.messageHandlers.httpLogin.postMessage({error:String(error)})); null") { _, error in XCTAssertNil(error); invoked.fulfill() }
+    wait(for: [invoked, result], timeout: 20); XCTAssertNil(prepared["error"], "\(prepared)")
+    let request = try XCTUnwrap(prepared["request"] as? [String: Any]), chunks = try XCTUnwrap(prepared["chunks"] as? [[String: Any]])
+    XCTAssertEqual((request["headers"] as? [String: String])?["authorization"], "Bearer public")
+    XCTAssertEqual((prepared["backup"] as? [String: Any])?["restored"] as? Bool, true)
+    let baseline = server.requests
+    _ = reader.command(["action": "start", "bookId": "public", "chunks": chunks, "settings": ["engine": "http:122"], "audioRequests": chunks.map { _ in request }])
+    until("authenticated native audio advances", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }); XCTAssertEqual(server.requests, baseline + 1)
+    _ = reader.command(["action": "pause"]); _ = reader.command(["action": "resume"]); XCTAssertEqual(server.requests, baseline + 1)
+    until("authenticated second paragraph", { self.reader.snapshot()["index"] as? Int == 1 }); until("authenticated queue ended", { self.reader.snapshot()["state"] as? String == "ended" })
+    XCTAssertEqual(server.requests, baseline + 2)
+  }
+  func testExpiredLoginCookieRejectedBeforeNetwork() {
+    let baseline = server.requests
+    let request: [String: Any] = ["url": "http://127.0.0.1:\(server.port)/audio", "method": "GET", "headers": ["Cookie": "sid=expired"], "credentialsExpireAt": Date().timeIntervalSince1970 * 1000 - 1000]
+    _ = reader.command(["action": "start", "bookId": "public", "chunks": [["text": "Public", "start": 0, "end": 6, "chapter": 0]], "settings": ["engine": "http:122"], "audioRequests": [request]])
+    XCTAssertEqual(reader.snapshot()["state"] as? String, "error"); XCTAssertEqual(server.requests, baseline)
+    XCTAssertTrue((reader.snapshot()["error"] as? String ?? "").contains("过期"))
   }
 }

@@ -13,6 +13,7 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
   }
   func start(_ value: [String: Any]) {
     stop()
+    if let expires = value["credentialsExpireAt"] as? Double, Date().timeIntervalSince1970 * 1000 >= expires { failed("HTTP 朗读登录 Cookie 已过期，请重新登录并播放"); return }
     guard let text = value["url"] as? String, let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.user == nil, url.password == nil else { failed("HTTP 朗读 URL 无效"); return }
     var request = URLRequest(url: url, timeoutInterval: 30)
     request.httpMethod = value["method"] as? String ?? "GET"

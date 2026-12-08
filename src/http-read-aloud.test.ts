@@ -16,7 +16,7 @@ describe('HTTP speech request templates',()=>{
     expect(httpSpeechRequest({...rule,url:'https://audio.test/speak,'+JSON.stringify({method:'POST',body:'text={{encodeURIComponent(speakText)}}'})},'甲&乙',1,true).body).toBe('text=%E7%94%B2%26%E4%B9%99');
   });
   it.each([
-    {...rule,jsLib:'throw Error()'}, {...rule,loginUi:[{name:'login'}]}, {...rule,enabledCookieJar:true},
+    {...rule,jsLib:'throw Error()'}, {...rule,loginCheckJs:'result'}, {...rule,voiceListUrl:'https://audio.test/voices'},
     {...rule,url:'https://audio.test?text={{java.ajax("x")}}'}, {...rule,url:'https://audio.test,{"method":"POST","bodyJs":"result"}'},
     {...rule,url:'https://audio.test,{"method":"GET","body":"x"}'}, {...rule,header:'{"Cookie":"a=b"}'},
     {...rule,contentType:'(a+)+$'}, {...rule,concurrentRate:'10/1000'}, {...rule,pauseDuration:500},

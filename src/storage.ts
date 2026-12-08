@@ -21,6 +21,8 @@ import { parseThemes,dayTheme,nightTheme,defaultCover,defaultThemes,mergeThemeIm
 import { mergeDictRules, parseDictRules, type DictRule } from './dictionary';
 import { parseHighlightRules } from './highlight-engine';
 import {HTTP_TTS_KEY,parseHttpTtsRules,mergeHttpTtsImport,type HttpTtsRule} from './http-tts-rules';
+import {httpSpeechSnapshot} from './http-read-aloud';
+import {validateHttpTtsSelections} from './http-tts-catalog';
 import { parseTxtRules,defaultTxtRules,mergeTxtRuleImport } from './txt-rules-engine';
 import {strFromU8,unzipSync} from 'fflate';
 import {copyBackupData} from './backup-json';
@@ -308,11 +310,13 @@ export async function removeRssFavorites(target:FavoriteRemoval){
 export async function all<T>(store: string): Promise<T[]> { return (await db).getAll(store); }
 export async function get<T>(store:string,key:string):Promise<T|undefined>{return (await db).get(store,key);}
 export async function put(store: string, key: string, value: unknown) {
+  if(store==='settings'&&key===HTTP_TTS_KEY){const tx=(await db).transaction(['settings','sourceState'],'readwrite');await clearChangedHttpTtsSessions(tx,value as HttpTtsRule[]);const result=await tx.objectStore('settings').put(value,key);await tx.done;window.dispatchEvent(new Event('legado-http-tts-change'));return result;}
   if(store!=='sources'){const result=await (await db).put(store,value,key);if(store==='settings'&&key===HTTP_TTS_KEY)window.dispatchEvent(new Event('legado-http-tts-change'));return result;}
   const tx=(await db).transaction(['sources','sourceRevisions'],'readwrite');
   const result=await tx.objectStore('sources').put(value,key);tx.objectStore('sourceRevisions').put(createId(),key);await tx.done;await clearExploreCache([key]);return result;
 }
 export async function remove(store: string, key: string) {
+  if(store==='settings'&&key===HTTP_TTS_KEY){const tx=(await db).transaction(['settings','sourceState'],'readwrite');await clearChangedHttpTtsSessions(tx,[]);await tx.objectStore('settings').delete(key);await tx.done;window.dispatchEvent(new Event('legado-http-tts-change'));return;}
   if(store!=='sources'){await (await db).delete(store,key);if(store==='settings'&&key===HTTP_TTS_KEY)window.dispatchEvent(new Event('legado-http-tts-change'));return;}
   const tx=(await db).transaction(['sources','sourceRevisions'],'readwrite');tx.objectStore('sources').delete(key);tx.objectStore('sourceRevisions').delete(key);await tx.done;await clearExploreCache([key]);
 }
@@ -570,13 +574,29 @@ export async function deleteSourceSubscriptions(targets:SourceSubscription[],que
     await tx.done;return {entries,deletedKeys};
   }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
 }
+async function clearChangedHttpTtsSessions(tx:any,next:HttpTtsRule[]){
+  const previous:HttpTtsRule[]=await tx.objectStore('settings').get(HTTP_TTS_KEY)||[];
+  const changed=previous.filter(rule=>httpSpeechSnapshot(rule)!==httpSpeechSnapshot(next.find(row=>row.id===rule.id)));
+  if(!changed.length)return;
+  const state=tx.objectStore('sourceState');for(const key of await state.getAllKeys())if(typeof key==='string'&&changed.some(rule=>key.startsWith(`http-tts:${rule.id}:`)))await state.delete(key);
+}
 export async function removeHttpTtsRule(id:number){
-  const tx=(await db).transaction('settings','readwrite');
-  const rules:HttpTtsRule[]=await tx.store.get(HTTP_TTS_KEY)??[],next=rules.filter(row=>row.id!==id);
-  await tx.store.put(next,HTTP_TTS_KEY);await tx.done;window.dispatchEvent(new Event('legado-http-tts-change'));return next;
+  const tx=(await db).transaction(['settings','sourceState'],'readwrite'),settings=tx.objectStore('settings');
+  const rules:HttpTtsRule[]=await settings.get(HTTP_TTS_KEY)??[],next=rules.filter(row=>row.id!==id);
+  await clearChangedHttpTtsSessions(tx,next);await settings.put(next,HTTP_TTS_KEY);await tx.done;window.dispatchEvent(new Event('legado-http-tts-change'));return next;
+}
+export async function commitHttpTtsSession(rule:HttpTtsRule,key:string,original:Record<string,unknown>,state:Record<string,unknown>,valid:()=>boolean,signal:AbortSignal){
+  const tx=(await db).transaction(['settings','sourceState'],'readwrite'),abort=()=>{try{tx.abort();}catch{/* Already settled. */}};
+  signal.addEventListener('abort',abort,{once:true});
+  try{
+    checkSourceCancelled(signal);
+    const rules:HttpTtsRule[]=await tx.objectStore('settings').get(HTTP_TTS_KEY)||[],matches=rules.filter(row=>row.id===rule.id),current=await tx.objectStore('sourceState').get(key)||{};
+    if(!valid()||matches.length!==1||httpSpeechSnapshot(matches[0])!==httpSpeechSnapshot(rule)||httpSpeechSnapshot(current)!==httpSpeechSnapshot(original))throw new Error('HTTP 朗读规则或登录状态已变化，请重新登录');
+    checkSourceCancelled(signal);await tx.objectStore('sourceState').put(state,key);await tx.done;
+  }catch(error){abort();await tx.done.catch(()=>{});checkSourceCancelled(signal);throw error;}finally{signal.removeEventListener('abort',abort);}
 }
 export async function importSubscribedRules(incoming:RuleSubscriptionImport,selected:Set<string>,key:string,preserve:boolean,baseline?:SourceSubscription,overwrite=true) {
-  const tx=(await db).transaction(['settings','feeds','sources','sourceRevisions'],'readwrite'),settings=tx.objectStore('settings');
+  const tx=(await db).transaction(['settings','feeds','sources','sourceRevisions','sourceState'],'readwrite'),settings=tx.objectStore('settings');
   try{
     const current=await readSubscriptionsInTx(settings),matches=current.filter(row=>subscriptionKey(row)===key);
     if(!matches.length)throw new Error(SUBSCRIPTION_ERRORS.notFound);
@@ -593,7 +613,7 @@ export async function importSubscribedRules(incoming:RuleSubscriptionImport,sele
       for(const source of incoming.items)if(selected.has(source.sourceUrl)){await feeds.put(rssFeed(source,await feeds.get(source.sourceUrl),preserve),source.sourceUrl);count++;}
     }else if(incoming.type==='tts'){
       const result=mergeHttpTtsImport(await settings.get(HTTP_TTS_KEY)??[],incoming.items.filter(rule=>selected.has(String(rule.id))),overwrite);
-      count=result.count;await settings.put(result.rules,HTTP_TTS_KEY);
+      count=result.count;await clearChangedHttpTtsSessions(tx,result.rules);await settings.put(result.rules,HTTP_TTS_KEY);
     }else if(incoming.type==='txt'){
       const result=mergeTxtRuleImport(await settings.get('txtTocRules')??defaultTxtRules,incoming.items.filter(rule=>selected.has(String(rule.id))),overwrite,preserve);
       count=result.count;await settings.put(result.rules,'txtTocRules');
@@ -720,11 +740,14 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   if (preferences.highlightRules) preferences.highlightRules = parseHighlightRules(JSON.stringify(preferences.highlightRules));
   if (preferences.dictRules) preferences.dictRules = parseDictRules(JSON.stringify(preferences.dictRules));
   if (preferences[HTTP_TTS_KEY]!==undefined){if(!Array.isArray(preferences[HTTP_TTS_KEY]))throw new Error('备份 HTTP 朗读规则列表损坏');preferences[HTTP_TTS_KEY]=parseHttpTtsRules(JSON.stringify(preferences[HTTP_TTS_KEY]));}
+  if(preferences.speechSettings?.httpSelections!==undefined)validateHttpTtsSelections(preferences.speechSettings.httpSelections);
   if (preferences.txtTocRules) preferences.txtTocRules = parseTxtRules(JSON.stringify(preferences.txtTocRules));
   if (preferences.bookGroups && (!Array.isArray(preferences.bookGroups) || preferences.bookGroups.some((g: any) => !g || typeof g.id !== 'string' || typeof g.name !== 'string'||g.onlyUpdateRead!==undefined&&typeof g.onlyUpdateRead!=='boolean'||g.bookSort!==undefined&&(!Number.isInteger(g.bookSort)||g.bookSort<-1||g.bookSort>5)))) throw new Error('备份书籍分组损坏');
   for(const group of preferences.bookGroups||[])validateGroupCover(group.cover);
   const currentSubscriptions=preferences.sourceSubscriptions!==undefined?await sourceSubscriptions():[];
+  window.dispatchEvent(new Event('legado-http-tts-change'));
   const transaction = (await db).transaction(['books', 'sources', 'sourceRevisions', 'records', 'feeds', 'settings', 'sourceState','rssFavorites','rssHistory'], 'readwrite');
+  if(preferences[HTTP_TTS_KEY]!==undefined)await clearChangedHttpTtsSessions(transaction,preferences[HTTP_TTS_KEY]);
   for (const book of data.books) {
     if(ignore.includes('localBooks')&&book.kind!=='online')continue;
     const old=await transaction.objectStore('books').get(book.id);

@@ -44,7 +44,7 @@ async function main(){
   await page.evaluate(()=>window.showSpeechApp());await page.locator('[data-book-id="public-reader"] .book-open').click();
   await page.locator('.chapter-body').waitFor();
   await page.getByRole('button',{name:'朗读',exact:true}).click({button:'right'});
-  const choose=async name=>{await page.getByRole('button',{name:/^朗读引擎:/}).click();await page.getByRole('radio',{name,exact:false}).click();await page.getByRole('dialog',{name:'朗读引擎',exact:true}).waitFor({state:'hidden'});};
+  const choose=async name=>{await page.getByRole('button',{name:/^朗读引擎:/}).click();await page.getByRole('radio',{name,exact:false}).click();if(name.startsWith('Public'))await page.getByRole('button',{name:'完成选择',exact:true}).click();await page.getByRole('dialog',{name:'朗读引擎',exact:true}).waitFor({state:'hidden'});};
   const play=()=>page.getByRole('button',{name:'播放',exact:true}).click();
   const appBaseline=requests.length;await choose('Public HTTP voice');assert.equal(requests.length,appBaseline);
   await play();await state({state:'playing',index:0});await page.getByRole('button',{name:'暂停',exact:true}).click();await state({state:'paused'});

@@ -31,6 +31,7 @@ class HttpSpeechAudio(private val context: Context, private val playing: () -> U
   fun start(value: JSONObject) {
     stop(); val token = generation
     try {
+      require(!value.has("credentialsExpireAt") || System.currentTimeMillis() < value.getLong("credentialsExpireAt")) { "HTTP 朗读登录 Cookie 已过期，请重新登录并播放" }
       val headers = value.optJSONObject("headers") ?: JSONObject()
       val method = value.optString("method", "GET")
       require(method == "GET" || method == "POST") { "HTTP 朗读只支持 GET/POST" }

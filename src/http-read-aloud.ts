@@ -1,6 +1,7 @@
 import type {HttpTtsRule} from './http-tts-rules';
+import {httpTtsBindings,type HttpTtsSelection} from './http-tts-catalog';
 
-export type SpeechAudioRequest={url:string;method:'GET'|'POST';headers:Record<string,string>;body?:string;contentType:string};
+export type SpeechAudioRequest={url:string;method:'GET'|'POST';headers:Record<string,string>;body?:string;contentType:string;credentialsExpireAt?:number};
 export const HTTP_AUDIO_LIMIT=8*1024*1024;
 export const httpSpeechEngine=(id:number)=>`http:${id}`;
 export const isHttpSpeechEngine=(id:string)=>id.startsWith('http:');
@@ -8,14 +9,13 @@ export function httpSpeechSnapshot(value:unknown):string {
   if(value&&typeof value==='object')return Array.isArray(value)?'['+value.map(httpSpeechSnapshot).join(',')+']':'{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+httpSpeechSnapshot((value as Record<string,unknown>)[key])).join(',')+'}';
   return JSON.stringify(value);
 }
-function substitute(template:string,text:string,speed:number,url=false):string {
+function substitute(template:string,bindings:Record<string,string|number>,url=false):string {
   if(/\{\{|\}\}|<js>|@js:/i.test(template.replace(/\{\{[\s\S]*?\}\}/g,'')))throw new Error('HTTP 朗读暂不支持动态脚本');
   const output=template.replace(/\{\{([\s\S]*?)\}\}/g,(_,input:string)=>{
     const expression=input.trim();
-    if(expression==='speakText')return url?encodeURIComponent(text):text;
-    if(expression==='speakSpeed')return String(speed);
-    if(/^encodeURIComponent\(\s*speakText\s*\)$/.test(expression))return encodeURIComponent(text);
-    if(/^JSON\.stringify\(\s*speakText\s*\)$/.test(expression))return JSON.stringify(text);
+    if(Object.hasOwn(bindings,expression))return url?encodeURIComponent(String(bindings[expression])):String(bindings[expression]);
+    const encoded=/^(encodeURIComponent|JSON\.stringify)\(\s*(\w+)\s*\)$/.exec(expression);
+    if(encoded&&Object.hasOwn(bindings,encoded[2]))return encoded[1]==='encodeURIComponent'?encodeURIComponent(String(bindings[encoded[2]])):JSON.stringify(bindings[encoded[2]]);
     throw new Error('HTTP 朗读暂不支持此模板表达式：'+expression.slice(0,80));
   });
   return output;
@@ -24,9 +24,9 @@ function object(value:unknown,label:string):Record<string,unknown>{
   if(!value||typeof value!=='object'||Array.isArray(value))throw new Error(label+'必须为 JSON 对象');
   return value as Record<string,unknown>;
 }
-export function httpSpeechRequest(rule:HttpTtsRule,text:string,rate:number,followSystem:boolean):SpeechAudioRequest {
-  for(const key of ['jsLib','loginUrl','loginUi','loginCheckJs','voiceList','voiceListUrl','emotionList','emotionListUrl'])if(rule[key]!=null&&rule[key]!==''&&(!Array.isArray(rule[key])||rule[key].length))throw new Error('此 HTTP 朗读规则需要尚未支持的登录、脚本或动态语音目录');
-  if(rule.enabledCookieJar)throw new Error('HTTP 朗读暂不支持登录 Cookie');
+export function httpSpeechRequest(rule:HttpTtsRule,text:string,rate:number,followSystem:boolean,selection?:HttpTtsSelection):SpeechAudioRequest {
+  for(const key of ['loginCheckJs','voiceList','voiceListUrl','emotionList','emotionListUrl','speakersUrl','emotionsUrl'])if(rule[key]!=null&&rule[key]!==''&&(!Array.isArray(rule[key])||rule[key].length))throw new Error('此 HTTP 朗读规则需要尚未支持的音频响应脚本或远程语音目录');
+  if(rule.jsLib&&!rule.loginUrl&&!rule.loginUi)throw new Error('HTTP 脚本库目前只用于明确登录，合成请求不执行脚本库');
   if(rule.concurrentRate&&rule.concurrentRate!=='0')throw new Error('HTTP 朗读暂不支持规则限流表达式');
   if(rule.pauseDuration!=null&&rule.pauseDuration!==0)throw new Error('HTTP 朗读暂不支持规则段间停顿');
   const expected=(rule.contentType||'').trim().toLowerCase();
@@ -35,7 +35,8 @@ export function httpSpeechRequest(rule:HttpTtsRule,text:string,rate:number,follo
   const options=split?object(JSON.parse(rule.url.slice(split.index+1)),'请求选项'):{};
   for(const key of Object.keys(options))if(!['method','headers','header','body'].includes(key))throw new Error('HTTP 朗读暂不支持请求选项：'+key);
   const speed=followSystem?(rule.speed??5)+5:Math.round(Math.max(.5,Math.min(5,rate))*10);
-  const url=new URL(substitute(template.trim(),text,speed,true));
+  const bindings={speakText:text,speakSpeed:speed,...httpTtsBindings(rule,selection)};
+  const url=new URL(substitute(template.trim(),bindings,true));
   if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new Error('HTTP 朗读需要无内嵌账号的 HTTP(S) 地址');
   const method=String(options.method||'GET').toUpperCase();
   if(method!=='GET'&&method!=='POST')throw new Error('HTTP 朗读只支持 GET 或 POST');
@@ -45,17 +46,17 @@ export function httpSpeechRequest(rule:HttpTtsRule,text:string,rate:number,follo
     for(const [name,value] of Object.entries(object(typeof raw==='string'?JSON.parse(raw):raw,'请求头'))){
       if(typeof value!=='string'||!/^[-!#$%&'*+.^_`|~0-9A-Za-z]+$/.test(name)||/[\r\n]/.test(value))throw new Error('HTTP 朗读请求头无效');
       if(/^(cookie|host|content-length|connection|proxy-.*|sec-.*)$/i.test(name))throw new Error('HTTP 朗读不支持请求头：'+name);
-      const expanded=substitute(value,text,speed);if(/[\r\n]/.test(expanded))throw new Error('HTTP 朗读请求头不能包含换行');
+      const expanded=substitute(value,bindings);if(/[\r\n\0]/.test(expanded))throw new Error('HTTP 朗读请求头不能包含换行');
       headers[name.toLowerCase()]=expanded;
     }
   }
-  const replaceJson=(value:unknown):unknown=>typeof value==='string'?substitute(value,text,speed):Array.isArray(value)?value.map(replaceJson):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,replaceJson(item)])):value;
+  const replaceJson=(value:unknown):unknown=>typeof value==='string'?substitute(value,bindings):Array.isArray(value)?value.map(replaceJson):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,replaceJson(item)])):value;
   let body:string|undefined;
   if(options.body!==undefined){
     if(method!=='POST')throw new Error('HTTP 朗读 GET 请求不能包含正文');
     if(typeof options.body==='string'){
       let parsed:unknown;try{parsed=JSON.parse(options.body);}catch{/* Plain form/text bodies are supported. */}
-      body=parsed!==undefined?JSON.stringify(replaceJson(parsed)):substitute(options.body,text,speed);
+      body=parsed!==undefined?JSON.stringify(replaceJson(parsed)):substitute(options.body,bindings);
     }else body=JSON.stringify(replaceJson(options.body));
     if(!headers['content-type'])headers['content-type']=typeof options.body==='object'||/^[\[{]/.test(body)?'application/json':'application/x-www-form-urlencoded';
   }
@@ -72,6 +73,7 @@ export async function fetchSpeechAudio(request:SpeechAudioRequest,signal:AbortSi
   signal.addEventListener('abort',abort,{once:true});let reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
   try{
     if(signal.aborted)throw new DOMException('朗读已停止','AbortError');
+    if(request.credentialsExpireAt!==undefined&&Date.now()>=request.credentialsExpireAt)throw new Error('HTTP 朗读登录 Cookie 已过期，请重新登录并播放');
     const response=await fetch(request.url,{method:request.method,headers:request.headers,body:request.body,credentials:'omit',redirect:'error',signal:controller.signal});
     if(!response.ok)throw new Error('HTTP 朗读请求失败：'+response.status);
     const type=checkSpeechAudioType(response.headers.get('content-type')||'',request.contentType);
