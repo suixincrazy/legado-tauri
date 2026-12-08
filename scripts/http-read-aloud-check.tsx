@@ -1,4 +1,5 @@
 import React from 'react';
+import './speech-timing-fixture';
 import {createRoot} from 'react-dom/client';
 import {ReadAloudPanel,useReadAloud} from '../src/ReadAloud';
 import App from '../src/App';
@@ -16,6 +17,11 @@ const rule=(path='/audio')=>({id:121,name:'Public HTTP voice',url:location.origi
 async function seed(path='/audio'){await speechCommand('stop');await storage.put('settings',HTTP_TTS_KEY,[rule(path)]);await storage.put('settings','speechSettings',settings);}
 let root:ReturnType<typeof createRoot>|undefined;
 const ignore=()=>{};
+const audioEvents:{type:string;at:number}[]=[];
+class ObservedAudio extends Audio {
+  constructor(src?:string){super(src);for(const type of ['playing','ended'])this.addEventListener(type,()=>audioEvents.push({type,at:Date.now()}));}
+}
+Object.assign(window,{Audio:ObservedAudio,speechTimingAudioEvents:audioEvents});
 function Panel(){const controller=useReadAloud(ignore);return <ReadAloudPanel controller={controller} bookId="public" start={()=>controller.start('public','Public book',chunks)} close={ignore} toc={ignore} menu={ignore} background={ignore} navigate={ignore} notify={ignore}/>;}
 Object.assign(window,{
   speechCommand,seedSpeech:seed,

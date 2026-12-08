@@ -6,15 +6,15 @@ async function main(){
  const script=build.outputFiles.find(x=>x.path.endsWith('.js')).text,css=build.outputFiles.find(x=>x.path.endsWith('.css')).text,requests=[],cancelled=[];
  const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://public.test');if(url.pathname==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+css+'</style></head><body><div id="root"></div><script type="module">'+script.replaceAll('</script','<\\/script')+'</script></body></html>');return;}
-  if(!['/audio','/retry','/slow','/slow-body','/error','/empty','/text','/large','/invalid'].includes(url.pathname)){res.writeHead(404);res.end();return;}
-  requests.push({path:url.pathname,text:url.searchParams.get('text'),speed:url.searchParams.get('speed')});let done=false;res.on('finish',()=>done=true);res.on('close',()=>{if(!done)cancelled.push(url.pathname);});
+  if(!['/audio','/retry','/slow','/slow-body','/error','/empty','/text','/large','/invalid','/timing','/timing-retry'].includes(url.pathname)){res.writeHead(404);res.end();return;}
+  requests.push({path:url.pathname,text:url.searchParams.get('text'),speed:url.searchParams.get('speed'),at:Date.now()});let done=false;res.on('finish',()=>done=true);res.on('close',()=>{if(!done)cancelled.push(url.pathname);});
   if(url.pathname==='/slow')return;
   if(url.pathname==='/slow-body'){res.writeHead(200,{'Content-Type':'audio/wav'});res.write(wave(1).subarray(0,80));return;}
-  if(url.pathname==='/error'||url.pathname==='/retry'&&requests.filter(r=>r.path==='/retry').length===1){res.writeHead(503,{'Content-Type':'text/plain'});res.end('public error');return;}
+  if(url.pathname==='/error'||['/retry','/timing-retry'].includes(url.pathname)&&requests.filter(r=>r.path===url.pathname).length===1){res.writeHead(503,{'Content-Type':'text/plain'});res.end('public error');return;}
   if(url.pathname==='/empty'){res.writeHead(200,{'Content-Type':'audio/wav'});res.end();return;}
   if(url.pathname==='/text'){res.writeHead(200,{'Content-Type':'text/html'});res.end('not audio');return;}
   if(url.pathname==='/large'){res.writeHead(200,{'Content-Type':'audio/wav','Content-Length':String(8*1024*1024+1)});res.end();return;}
-  res.writeHead(200,{'Content-Type':'audio/wav'});res.end(url.pathname==='/invalid'?Buffer.from('invalid audio'):wave());
+  res.writeHead(200,{'Content-Type':'audio/wav'});res.end(url.pathname==='/invalid'?Buffer.from('invalid audio'):wave(url.pathname.startsWith('/timing')?.24:2));
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
  try{
@@ -57,6 +57,7 @@ async function main(){
   await choose('Public retry voice');assert.equal(requests.length,beforeEngine);await play();await state({state:'error'});
   await page.getByRole('dialog',{name:'朗读',exact:true}).getByRole('alert').filter({hasText:'503'}).waitFor();await play();await state({state:'playing'});
   await page.getByRole('button',{name:'停止',exact:true}).click();await state({state:'idle'});
+  await page.reload();console.log('HTTP speech timing '+JSON.stringify(await require('./check-speech-timing.cjs')(page,requests,command,state)));
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({engine,actualAudioDecodedAndPlayed:true,pauseResumeWithoutFetch:true,continuousParagraphs:true,failures,serverConfirmedHeaderAndBodyCancellation:true,skipAndRuleInvalidation:true,layouts,syntheticSafeAreas:safeAreas,ownBackup:restored,fullReaderUI:true,explicitEngineSelection:true,retryCurrentParagraph:true,menuDismissKeepsPlayback:true,requests:requests.length,cancelled}));
  }finally{await browser?.close();server.closeAllConnections();server.close();}

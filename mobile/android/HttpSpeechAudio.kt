@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -18,6 +19,18 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 class HttpSpeechAudio(private val context: Context, private val playing: () -> Unit, private val ended: () -> Unit, private val failed: (String) -> Unit) {
+  private data class Window(val until: Long, val count: Int, val interval: Int, var used: Int)
+  private companion object { val windows = mutableMapOf<String, Window>() }
+  private fun admit(limit: JSONObject): Long {
+    val key = limit.getString("key"); val count = limit.getInt("count"); val interval = limit.getInt("interval")
+    require(count > 0 && interval > 0) { "HTTP 朗读请求限流无效" }
+    val now = SystemClock.elapsedRealtime()
+    windows.entries.removeAll { it.value.until <= now }
+    val row = windows[key]
+    if (row == null || row.count != count || row.interval != interval) { windows[key] = Window(now + interval, count, interval, 1); return 0 }
+    if (row.used < count) { row.used++; return 0 }
+    return row.until - now
+  }
   private val handler = Handler(Looper.getMainLooper())
   private val client = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
   private val temporary = File(context.cacheDir, "http-read-aloud").also { directory -> directory.mkdirs(); directory.listFiles()?.filter { it.isFile && it.name.startsWith("speech-") }?.forEach { it.delete() } }
@@ -26,10 +39,30 @@ class HttpSpeechAudio(private val context: Context, private val playing: () -> U
   private var file: File? = null
   private var generation = 0
   private var prepared = false
+  private var pendingWait: Runnable? = null
+  private var gapUntil = 0L
+  private var remainingGap = 0L
+  var waitingFor = ""
+    private set
   val retained: Boolean get() = player != null && prepared
   val seconds: Double get() = try { (player?.currentPosition ?: 0) / 1000.0 } catch (_: Exception) { 0.0 }
-  fun start(value: JSONObject) {
+  fun start(value: JSONObject, gap: Long = remainingGap) {
     stop(); val token = generation
+    fun schedule(ms: Long, block: () -> Unit) {
+      val work = Runnable { if (token == generation) { pendingWait = null; block() } }
+      pendingWait = work; handler.postDelayed(work, ms)
+    }
+    fun requestWhenReady() {
+      gapUntil = 0
+      val delay = try { value.optJSONObject("rateLimit")?.let { admit(it) } ?: 0L }
+        catch (error: Exception) { stop(); failed(error.message ?: "HTTP 朗读请求限流无效"); return }
+      if (delay > 0) { waitingFor = "rate"; schedule(delay, ::requestWhenReady); return }
+      waitingFor = ""; fetch(value, token)
+    }
+    if (gap > 0) { waitingFor = "paragraph"; gapUntil = SystemClock.elapsedRealtime() + gap; schedule(gap, ::requestWhenReady) }
+    else requestWhenReady()
+  }
+  private fun fetch(value: JSONObject, token: Int) {
     try {
       require(!value.has("credentialsExpireAt") || System.currentTimeMillis() < value.getLong("credentialsExpireAt")) { "HTTP 朗读登录 Cookie 已过期，请重新登录并播放" }
       val headers = value.optJSONObject("headers") ?: JSONObject()
@@ -87,7 +120,11 @@ class HttpSpeechAudio(private val context: Context, private val playing: () -> U
       })
     } catch (error: Exception) { stop(); failed(error.message ?: "HTTP 朗读请求无效") }
   }
-  fun pause() { if (call != null || !prepared) stop() else try { player?.pause() } catch (_: Exception) { stop() } }
+  fun pause() {
+    if (gapUntil != 0L) { val left = maxOf(0L, gapUntil - SystemClock.elapsedRealtime()); stop(); remainingGap = left; return }
+    if (remainingGap > 0) return
+    if (call != null || !prepared) stop() else try { player?.pause() } catch (_: Exception) { stop() }
+  }
   fun resume() { try { player?.start(); if (player != null) playing() } catch (error: Exception) { stop(); failed("HTTP 朗读播放失败：${error.message}") } }
-  fun stop() { generation++; call?.cancel(); call = null; player?.release(); player = null; prepared = false; file?.delete(); file = null }
+  fun stop() { generation++; pendingWait?.let { handler.removeCallbacks(it) }; pendingWait = null; gapUntil = 0; remainingGap = 0; waitingFor = ""; call?.cancel(); call = null; player?.release(); player = null; prepared = false; file?.delete(); file = null }
 }

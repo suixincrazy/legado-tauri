@@ -7,7 +7,7 @@ import {httpTtsCatalog,type HttpTtsChoice,type HttpTtsSelection} from './http-tt
 
 export type SpeechChunk = { text:string; chapter:number; start:number; end:number; title:string; pending?:boolean };
 export type SpeechSettings = { engine:string; rate:number; followSystem:boolean; timer:number; readAloudStart:'page'|'sentence'; ignoreAudioFocus:boolean; readAloudWakeLock:boolean; mediaButtonPerNext:boolean; httpSelections?:Record<string,HttpTtsSelection> };
-export type SpeechState = { state:'idle'|'loading'|'playing'|'paused'|'ended'|'error'; bookId:string; index:number; position:number; total:number; chapter:number; error:string; remaining:number; chapterStop:number; audioSeconds?:number; queueId?:string; chapterToken?:number; loadingChapter?:boolean };
+export type SpeechState = { state:'idle'|'loading'|'playing'|'paused'|'ended'|'error'; bookId:string; index:number; position:number; total:number; chapter:number; error:string; remaining:number; chapterStop:number; audioSeconds?:number; queueId?:string; chapterToken?:number; loadingChapter?:boolean; waitingFor?:'paragraph'|'rate'|'' };
 export type SpeechChapterLoader=(chapter:number,signal:AbortSignal,check:()=>Promise<void>)=>Promise<SpeechChunk[]>;
 export type SpeechPositionWriter=(state:SpeechState,valid:()=>boolean)=>Promise<void>;
 export type SpeechEngine = { id:string; name:string; language?:string; unavailable?:string; ruleId?:number; login?:boolean; speakers?:HttpTtsChoice[]; emotions?:HttpTtsChoice[] };
@@ -49,12 +49,12 @@ let webState={...idleSpeechState},webQueue:SpeechChunk[]=[],webPrefs={...default
 let webRequests:SpeechAudioRequest[]=[],webQueueId='',webChapterToken=0;
 const httpPlayer=new HttpSpeechPlayer(()=>{webState.state='playing';},()=>webNext(),error=>{webState.state='error';webState.error=error;stopWebTimer();});
 function webNext(){
-  const next=webQueue[webState.index+1];webState.index++;webState.position=next?.start||0;
+  const next=webQueue[webState.index+1],gap=webRequests[webState.index]?.pauseAfterMs;webState.index++;webState.position=next?.start||0;
   if(webStopChapter>=0&&(!next||next.chapter>=webStopChapter)){webState.chapter=next?.chapter??webState.chapter;webState.state='paused';stopWebTimer();return;}
-  webSpeak();
+  webSpeak(gap);
 }
 function stopWebTimer(){if(webTimer)clearTimeout(webTimer);webTimer=undefined;webDeadline=0;webStopChapter=-1;webState.chapterStop=0;}
-function webSpeak(){
+function webSpeak(gap?:number){
   webChapterToken++;
   const chunk=webQueue[webState.index];if(!chunk){webState.state='ended';stopWebTimer();return;}
   const generation=++webGeneration;globalThis.speechSynthesis?.cancel();
@@ -62,7 +62,7 @@ function webSpeak(){
   if(isHttpSpeechEngine(webPrefs.engine)){
     webState={...webState,state:'loading',chapter:chunk.chapter,position:chunk.start,error:''};
     if(!webRequests[webState.index]){webState.state='error';webState.error='HTTP 朗读请求已失效，请重新播放';return;}
-    void httpPlayer.start(webRequests[webState.index]);return;
+    void httpPlayer.start(webRequests[webState.index],gap);return;
   }
   httpPlayer.stop();
   const position=Math.max(chunk.start,Math.min(chunk.end,webState.position));
@@ -76,7 +76,7 @@ function webSpeak(){
   speechSynthesis.speak(utterance);
 }
 async function webCommand(action:string,args:Record<string,unknown>):Promise<SpeechState|SpeechEngine[]> {
-  if(action==='status'){webState.remaining=Math.max(0,Math.ceil((webDeadline-Date.now())/1000));return {...webState,audioSeconds:httpPlayer.seconds,queueId:webQueueId,chapterToken:webChapterToken,loadingChapter:!!webQueue[webState.index]?.pending};}
+  if(action==='status'){webState.remaining=Math.max(0,Math.ceil((webDeadline-Date.now())/1000));return {...webState,audioSeconds:httpPlayer.seconds,queueId:webQueueId,chapterToken:webChapterToken,loadingChapter:!!webQueue[webState.index]?.pending,waitingFor:httpPlayer.waitingFor};}
   if(action==='engines')return globalThis.speechSynthesis?.getVoices().map(voice=>({id:voice.voiceURI,name:voice.name,language:voice.lang}))||[];
   if(action==='start'){
     if(!isHttpSpeechEngine((args.settings as SpeechSettings|undefined)?.engine||'')&&!globalThis.speechSynthesis)throw new Error('当前浏览器没有系统朗读引擎');
@@ -94,7 +94,7 @@ async function webCommand(action:string,args:Record<string,unknown>):Promise<Spe
   else if(action==='skip'){
     const direction=Number(args.direction)||1;let index=webState.index+direction;
     if(args.chapter){const previous=webQueue.filter(chunk=>chunk.chapter<webState.chapter).slice(-1)[0]?.chapter;index=direction>0?webQueue.findIndex(chunk=>chunk.chapter>webState.chapter):webQueue.findIndex(chunk=>chunk.chapter===previous);}
-    if(index>=0&&index<webQueue.length){webState.index=index;webState.position=webQueue[index].start;webSpeak();}
+    if(index>=0&&index<webQueue.length){httpPlayer.stop();webState.index=index;webState.position=webQueue[index].start;webSpeak();}
   }else if(action==='settings'){
     const next={...webPrefs,...args.settings as SpeechSettings},changed=next.engine!==webPrefs.engine||isHttpSpeechEngine(next.engine);
     webPrefs=next;webRequests=args.audioRequests as SpeechAudioRequest[]||[];
@@ -122,7 +122,10 @@ function clearChapterQueue(){cancelChapter();chapterLoader=undefined;positionWri
 async function audioRequestsFor(chunks:SpeechChunk[],settings:SpeechSettings,rule?:HttpTtsRule){
   if(!rule)return [];
   const {createHttpTtsSession}=await import('./http-tts-session'),session=await createHttpTtsSession(rule);
-  try{return chunks.map(chunk=>chunk.pending?{} as SpeechAudioRequest:session.audio(httpSpeechRequest(rule,chunk.text,settings.rate,settings.followSystem,settings.httpSelections?.[settings.engine])));}finally{session.close();}
+  try{return chunks.map((chunk,i)=>{
+    const next=chunks[i+1],paragraphEnd=!!next&&!next.pending&&next.chapter===chunk.chapter&&next.start>chunk.end;
+    return chunk.pending?{} as SpeechAudioRequest:session.audio(httpSpeechRequest(rule,chunk.text,settings.rate,settings.followSystem,settings.httpSelections?.[settings.engine],paragraphEnd));
+  });}finally{session.close();}
 }
 async function pollChapter(){
   if(pollBusy||chapterCommands||!chapterLoader)return;pollBusy=true;const generation=commandGeneration;

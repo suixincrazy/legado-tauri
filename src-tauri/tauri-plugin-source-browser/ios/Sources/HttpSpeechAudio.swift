@@ -2,6 +2,21 @@ import AVFoundation
 import Foundation
 
 final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDelegate {
+  private struct Window { let until: TimeInterval, count: Int, interval: Int; var used: Int }
+  private static var windows = [String: Window]()
+  private var pendingWait: DispatchWorkItem?, generation = 0
+  private var gapUntil: TimeInterval = 0, remainingGap = 0
+  private(set) var waitingFor = ""
+  private var nowMs: TimeInterval { ProcessInfo.processInfo.systemUptime * 1000 }
+  private func admit(_ key: String, _ count: Int, _ interval: Int) -> Int {
+    let now = nowMs
+    Self.windows = Self.windows.filter { $0.value.until > now }
+    guard var row = Self.windows[key], row.count == count, row.interval == interval else {
+      Self.windows[key] = Window(until: now + Double(interval), count: count, interval: interval, used: 1); return 0
+    }
+    if row.used < count { row.used += 1; Self.windows[key] = row; return 0 }
+    return Int(ceil(row.until - now))
+  }
   private var session: URLSession?, task: URLSessionDataTask?, player: AVAudioPlayer?
   private var bytes = Data(), expected = "", responseError: String?
   private let playing: () -> Void, ended: () -> Void, failed: (String) -> Void
@@ -11,8 +26,29 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
     self.playing = playing; self.ended = ended; self.failed = failed
     super.init()
   }
-  func start(_ value: [String: Any]) {
+  func start(_ value: [String: Any], gap: Int? = nil) {
+    let delay = gap ?? remainingGap
     stop()
+    if delay > 0 {
+      waitingFor = "paragraph"; gapUntil = nowMs + Double(delay)
+      schedule(delay) { [weak self] in self?.requestWhenReady(value) }
+    } else { requestWhenReady(value) }
+  }
+  private func schedule(_ delay: Int, _ action: @escaping () -> Void) {
+    let token = generation
+    let work = DispatchWorkItem { [weak self] in
+      guard let self = self, self.generation == token else { return }; self.pendingWait = nil; action()
+    }
+    pendingWait = work; DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(delay), execute: work)
+  }
+  private func requestWhenReady(_ value: [String: Any]) {
+    gapUntil = 0
+    if let limit = value["rateLimit"] as? [String: Any] {
+      guard let key = limit["key"] as? String, let count = limit["count"] as? Int, let interval = limit["interval"] as? Int, count > 0, interval > 0, interval <= Int(Int32.max) else { stop(); failed("HTTP 朗读请求限流无效"); return }
+      let delay = admit(key, count, interval)
+      if delay > 0 { waitingFor = "rate"; schedule(delay) { [weak self] in self?.requestWhenReady(value) }; return }
+    }
+    waitingFor = ""
     if let expires = value["credentialsExpireAt"] as? Double, Date().timeIntervalSince1970 * 1000 >= expires { failed("HTTP 朗读登录 Cookie 已过期，请重新登录并播放"); return }
     guard let text = value["url"] as? String, let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.user == nil, url.password == nil else { failed("HTTP 朗读 URL 无效"); return }
     var request = URLRequest(url: url, timeoutInterval: 30)
@@ -63,7 +99,11 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
   func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
     guard player === self.player else { return }; stop(); failed("HTTP 朗读音频无法解码")
   }
-  func pause() { if task != nil { stop() } else { player?.pause() } }
+  func pause() {
+    if gapUntil > 0 { let left = max(0, Int(ceil(gapUntil - nowMs))); stop(); remainingGap = left; return }
+    if remainingGap > 0 { return }
+    if pendingWait != nil || task != nil { stop() } else { player?.pause() }
+  }
   func resume() { if player?.play() == true { playing() } else { stop(); failed("HTTP 朗读播放失败，请重试") } }
-  func stop() { task?.cancel(); task = nil; session?.invalidateAndCancel(); session = nil; player?.delegate = nil; player?.stop(); player = nil; bytes = Data(); responseError = nil }
+  func stop() { generation += 1; pendingWait?.cancel(); pendingWait = nil; gapUntil = 0; remainingGap = 0; waitingFor = ""; task?.cancel(); task = nil; session?.invalidateAndCancel(); session = nil; player?.delegate = nil; player?.stop(); player = nil; bytes = Data(); responseError = nil }
 }

@@ -63,9 +63,9 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     return snapshot()
   }
   func snapshot() -> [String: Any] {
-    ["queueId": queueId, "chapterToken": chapterToken, "loadingChapter": chunks.indices.contains(index) && chunks[index]["pending"] as? Bool == true, "state": state, "bookId": bookId, "index": index, "position": position, "chapter": chapter, "total": chunks.count, "error": error, "remaining": max(0, Int(ceil(deadline?.timeIntervalSinceNow ?? 0))), "chapterStop": chapterCount, "audioSeconds": isHttp ? httpAudio.seconds : 0]
+    ["queueId": queueId, "chapterToken": chapterToken, "waitingFor": isHttp ? httpAudio.waitingFor : "", "loadingChapter": chunks.indices.contains(index) && chunks[index]["pending"] as? Bool == true, "state": state, "bookId": bookId, "index": index, "position": position, "chapter": chapter, "total": chunks.count, "error": error, "remaining": max(0, Int(ceil(deadline?.timeIntervalSinceNow ?? 0))), "chapterStop": chapterCount, "audioSeconds": isHttp ? httpAudio.seconds : 0]
   }
-  private func speak() {
+  private func speak(gap: Int? = nil) {
     chapterToken += 1
     guard chunks.indices.contains(index) else { httpAudio.stop(); state = "ended"; clearTimer(); publish(); deactivate(); return }
     if chunks[index]["pending"] as? Bool == true { utterance = nil; speech.stopSpeaking(at: .immediate); httpAudio.stop(); state = "loading"; error = ""; position = 0; publish(); return }
@@ -76,7 +76,7 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     if isHttp {
       if state == "paused" && httpAudio.retained { httpAudio.resume(); return }
       guard audioRequests.indices.contains(index) else { fail("HTTP 朗读请求已失效，请重新播放"); return }
-      position = start; state = "loading"; error = ""; publish(); httpAudio.start(audioRequests[index]); return
+      position = start; state = "loading"; error = ""; publish(); httpAudio.start(audioRequests[index], gap: gap); return
     }
     httpAudio.stop()
     position = max(start, min(start + text.length, position)); utteranceStart = position
@@ -119,8 +119,9 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
   }
   private func nextChunk() {
     let next = index + 1
+    let gap = audioRequests.indices.contains(index) ? audioRequests[index]["pauseAfterMs"] as? Int : nil
     if stopChapter >= 0 && (!chunks.indices.contains(next) || (chunks[next]["chapter"] as? Int ?? 0) >= stopChapter) { index = next; position = chunks.indices.contains(index) ? chunks[index]["start"] as? Int ?? 0 : 0; pause(); clearTimer(); return }
-    index = next; position = chunks.indices.contains(index) ? chunks[index]["start"] as? Int ?? 0 : 0; speak()
+    index = next; position = chunks.indices.contains(index) ? chunks[index]["start"] as? Int ?? 0 : 0; speak(gap: gap)
   }
   @objc private func interruption(_ notification: Notification) {
     guard let kind = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }

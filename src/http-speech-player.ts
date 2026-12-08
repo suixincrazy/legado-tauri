@@ -1,4 +1,19 @@
-import {fetchSpeechAudio,type SpeechAudioRequest} from './http-read-aloud';
+import {fetchSpeechAudio,type SpeechAudioRequest,type SpeechRateLimit} from './http-read-aloud';
+
+const windows=new Map<string,{until:number;used:number;count:number;interval:number}>();
+function admit(limit:SpeechRateLimit){
+  const now=performance.now();
+  for(const [key,value] of windows)if(value.until<=now)windows.delete(key);
+  const entry=windows.get(limit.key);
+  if(!entry||entry.count!==limit.count||entry.interval!==limit.interval){windows.set(limit.key,{until:now+limit.interval,used:1,count:limit.count,interval:limit.interval});return 0;}
+  if(entry.used<limit.count){entry.used++;return 0;}
+  return Math.ceil(entry.until-now);
+}
+function sleep(ms:number,signal:AbortSignal){return new Promise<void>((resolve,reject)=>{
+  const abort=()=>{clearTimeout(timer);reject(new DOMException('朗读已停止','AbortError'));};
+  const timer=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve();},ms);
+  if(signal.aborted)abort();else signal.addEventListener('abort',abort,{once:true});
+});}
 
 export class HttpSpeechPlayer {
   private audio:HTMLAudioElement|undefined;
@@ -6,12 +21,21 @@ export class HttpSpeechPlayer {
   private objectUrl='';
   private generation=0;
   private started=false;
+  private gapUntil=0;
+  private remainingGap=0;
+  waitingFor:'paragraph'|'rate'|''='';
   constructor(private playing:()=>void,private ended:()=>void,private failed:(error:string)=>void){}
   get retained(){return !!this.audio;}
   get seconds(){return this.audio?.currentTime||0;}
-  async start(request:SpeechAudioRequest){
+  async start(request:SpeechAudioRequest,gap=this.remainingGap){
     this.stop();const generation=this.generation,controller=new AbortController();this.controller=controller;
     try{
+      if(gap>0){this.waitingFor='paragraph';this.gapUntil=performance.now()+gap;await sleep(gap,controller.signal);if(generation!==this.generation)return;this.gapUntil=0;}
+      if(request.rateLimit){
+        let delay:number;
+        while((delay=admit(request.rateLimit))>0){this.waitingFor='rate';await sleep(delay,controller.signal);if(generation!==this.generation)return;}
+      }
+      this.waitingFor='';
       const data=await fetchSpeechAudio(request,controller.signal);
       if(generation!==this.generation)return;
       this.controller=undefined;this.objectUrl=URL.createObjectURL(data);const audio=new Audio(this.objectUrl);this.audio=audio;
@@ -23,6 +47,8 @@ export class HttpSpeechPlayer {
     }catch(error){if(generation===this.generation&&!controller.signal.aborted){this.stop();this.failed('HTTP 朗读失败：'+String(error));}}
   }
   pause(){
+    if(this.gapUntil){const remaining=Math.max(0,Math.ceil(this.gapUntil-performance.now()));this.stop();this.remainingGap=remaining;return;}
+    if(this.remainingGap)return;
     if(this.controller||!this.started){this.stop();return;}
     this.audio?.pause();
   }
@@ -31,6 +57,7 @@ export class HttpSpeechPlayer {
     try{await this.audio?.play();}catch(error){if(generation===this.generation){this.stop();this.failed('HTTP 朗读播放失败：'+String(error));}}
   }
   stop(){
+    this.gapUntil=0;this.remainingGap=0;this.waitingFor='';
     this.generation++;this.controller?.abort();this.controller=undefined;
     this.started=false;
     if(this.audio){this.audio.onplaying=null;this.audio.onended=null;this.audio.onerror=null;this.audio.pause();this.audio.removeAttribute('src');this.audio.load();this.audio=undefined;}

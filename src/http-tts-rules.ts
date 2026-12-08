@@ -1,6 +1,6 @@
-export type HttpTtsRule={id:number;name:string;url:string;lastUpdateTime:number;contentType?:string|null;concurrentRate?:string|null;loginUrl?:string|null;loginUi?:string|unknown[]|null;header?:string|null;jsLib?:string|null;enabledCookieJar?:boolean|null;loginCheckJs?:string|null;speed?:number|null;synthesisThreadCount?:number;[key:string]:unknown};
+export type HttpTtsRule={id:number;name:string;url:string;lastUpdateTime:number;contentType?:string|null;concurrentRate?:string|null;pauseDuration?:number|null;loginUrl?:string|null;loginUi?:string|unknown[]|null;header?:string|null;jsLib?:string|null;enabledCookieJar?:boolean|null;loginCheckJs?:string|null;speed?:number|null;synthesisThreadCount?:number;[key:string]:unknown};
 export const HTTP_TTS_KEY='httpTtsRules';
-export const HTTP_TTS_NOTICE='可在阅读页的朗读引擎中选择 HTTP 规则及导入的语音、情绪，播放已缓存正文。规则登录需主动操作；登录脚本库仅在登录时运行。合成支持文本、语速、语音及情绪模板和 GET/POST，暂不执行请求脚本或音频响应检查脚本。';
+export const HTTP_TTS_NOTICE='可在阅读页选择 HTTP 规则、语音和情绪，跨章连续播放。规则可指定合成请求频率和章内段间停顿。登录需主动操作，脚本库仅在登录时运行；合成支持静态 GET/POST 模板，暂不执行合成或音频响应脚本。';
 export function parseHttpTtsRules(text:string):HttpTtsRule[]{
   const data=JSON.parse(text),rows=Array.isArray(data)?data:[data];
   return rows.map(row=>{

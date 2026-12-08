@@ -22,8 +22,15 @@ describe('HTTP speech request templates',()=>{
     {...rule,jsLib:'throw Error()'}, {...rule,loginCheckJs:'result'}, {...rule,voiceListUrl:'https://audio.test/voices'},
     {...rule,url:'https://audio.test?text={{java.ajax("x")}}'}, {...rule,url:'https://audio.test,{"method":"POST","bodyJs":"result"}'},
     {...rule,url:'https://audio.test,{"method":"GET","body":"x"}'}, {...rule,header:'{"Cookie":"a=b"}'},
-    {...rule,contentType:'(a+)+$'}, {...rule,concurrentRate:'10/1000'}, {...rule,pauseDuration:500},
+    {...rule,contentType:'(a+)+$'}, {...rule,concurrentRate:'0/1000'}, {...rule,concurrentRate:'1/2147483648'}, {...rule,pauseDuration:1.5},
   ])('rejects unsupported execution instead of silently dropping it: %j',value=>expect(()=>httpSpeechRequest(value,'测试',1,true)).toThrow());
+  it('parses rule windows separately from chapter paragraph pauses',()=>{
+    const timed=(concurrentRate:string,pauseDuration:number,end:boolean)=>httpSpeechRequest({...rule,concurrentRate,pauseDuration},'甲',1,true,undefined,end);
+    expect(timed('2/1000',12000,true)).toMatchObject({rateLimit:{key:'http:121',count:2,interval:1000},pauseAfterMs:10000});
+    expect(timed('800',500,false).rateLimit).toEqual({key:'http:121',count:1,interval:800});
+    expect(timed('800',500,false).pauseAfterMs).toBeUndefined();expect(timed('0',-1,true).pauseAfterMs).toBeUndefined();
+    expect(timed('',0,true).rateLimit).toBeUndefined();
+  });
   it('rejects text substituted into request headers with line breaks',()=>expect(()=>httpSpeechRequest({...rule,header:'{"X-Text":"{{speakText}}"}'},'a\nb',1,true)).toThrow('换行'));
 });
 describe('bounded audio transport',()=>{

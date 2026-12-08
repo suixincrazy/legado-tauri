@@ -11,6 +11,8 @@ private final class SpeechHTTPServer {
   private var requestCount = 0, cancelCount = 0
   private var chapterCount = 0, retryCount = 0
   private var speechTexts = [String]()
+  private var timingEvents = [(String, TimeInterval)]()
+  var timing: [(String, TimeInterval)] { lock.lock(); defer { lock.unlock() }; return timingEvents }
   var port = 0
   var requests: Int { lock.lock(); defer { lock.unlock() }; return requestCount }
   var cancellations: Int { lock.lock(); defer { lock.unlock() }; return cancelCount }
@@ -29,6 +31,11 @@ private final class SpeechHTTPServer {
         if path == "/fixture", let html = self.fixtureHTML { self.reply(connection, type: "text/html", payload: html); return }
         if path == "/favicon.ico" || path.hasPrefix("/legado/") { self.reply(connection, status: "204 No Content", type: "text/plain", payload: Data()); return }
         self.lock.lock(); self.requestCount += 1; self.lock.unlock()
+        if path.hasPrefix("/timing") {
+          let value = URLComponents(string: "http://127.0.0.1" + path)?.queryItems?.first { $0.name == "text" }?.value ?? ""
+          self.lock.lock(); self.timingEvents.append((value, ProcessInfo.processInfo.systemUptime)); self.lock.unlock()
+          self.reply(connection, type: "audio/wav", payload: self.wave(3200)); return
+        }
         if path.hasPrefix("/chapter") || path.hasPrefix("/retry-chapter") {
           self.lock.lock(); self.chapterCount += 1; let failed = path.hasPrefix("/retry-chapter") && self.retryCount == 0; if path.hasPrefix("/retry-chapter") { self.retryCount += 1 }; self.lock.unlock()
           let authorized = text.lowercased().contains("authorization: bearer public-source")
@@ -93,12 +100,11 @@ private final class SpeechHTTPServer {
       else { self.waitForCancel(connection) }
     }
   }
-  private func wave() -> Data {
+  private func wave(_ count: Int = 24000) -> Data {
     var value = Data()
     func text(_ text: String) { value.append(contentsOf: text.utf8) }
     func u16(_ number: UInt16) { var n = number.littleEndian; withUnsafeBytes(of: &n) { value.append(contentsOf: $0) } }
     func u32(_ number: UInt32) { var n = number.littleEndian; withUnsafeBytes(of: &n) { value.append(contentsOf: $0) } }
-    let count = 24000
     text("RIFF"); u32(UInt32(36 + count * 2)); text("WAVEfmt "); u32(16); u16(1); u16(1); u32(8000); u32(16000); u16(2); u16(16); text("data"); u32(UInt32(count * 2))
     for i in 0..<count { u16(UInt16(bitPattern: Int16(sin(Double(i) * 2 * .pi * 440 / 8000) * 1000))) }
     return value
@@ -133,7 +139,7 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     webView?.evaluateJavaScript("Promise.resolve().then(async()=>\(expression)).then(value=>window.webkit.messageHandlers.httpLogin.postMessage(value||{}),error=>window.webkit.messageHandlers.httpLogin.postMessage({error:String(error)})); null") { _, error in XCTAssertNil(error); invoked.fulfill() }
     wait(for: [invoked, result], timeout: timeout); if value["state"] == nil { XCTAssertNil(value["error"], "\(value)") }; fixtureResult = nil; return value
   }
-  func testUncachedChapterHTTPWorkersAndNativePlayback() throws {
+  private func openSpeechFixture() throws {
     let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "uncached-speech", withExtension: "html")); server.fixtureHTML = try Data(contentsOf: file)
     let configuration = WKWebViewConfiguration(); configuration.websiteDataStore = .nonPersistent(); configuration.userContentController.add(self, name: "httpLogin")
     configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "speechNative")
@@ -151,6 +157,9 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: configuration); webView = view; view.navigationDelegate = self
     UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.windows.first?.rootViewController?.view.addSubview(view)
     let loaded = expectation(description: "uncached fixture loaded"); fixtureLoaded = loaded; view.load(URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)/fixture")!)); wait(for: [loaded], timeout: 60)
+  }
+  func testUncachedChapterHTTPWorkersAndNativePlayback() throws {
+    try openSpeechFixture()
     _ = javascript("window.seedUncachedSpeech('/chapter').then(()=>window.startUncachedSpeech())")
     until("missing chapter reaches real native audio", { self.reader.snapshot()["chapter"] as? Int == 2 && (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 20)
     _ = reader.command(["action": "pause"]); let count = server.requests; XCTAssertGreaterThan(reader.snapshot()["remaining"] as? Int ?? 0, 270)
@@ -168,6 +177,47 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     until("slow request begins", { self.reader.snapshot()["loadingChapter"] as? Bool == true && self.reader.snapshot()["state"] as? String == "loading" });
     _ = javascript("new Promise(resolve=>setTimeout(()=>resolve({}),500))"); _ = reader.command(["action": "pause"]); until("native pause cancels text fetch", { self.server.cancellations == 1 })
     _ = javascript("window.speechCommand('stop')")
+  }
+  func testNativeRequestWindowAndParagraphPauseAfterBackupRestore() throws {
+    try openSpeechFixture()
+    _ = javascript("window.seedSpeechTiming('/timing','2/6500',1800,124)")
+    let backup = javascript("window.timingRestore()")
+    XCTAssertEqual(backup["restored"] as? Bool, true)
+    XCTAssertEqual((backup["rule"] as? [String: Any])?["pauseDuration"] as? Int, 1800)
+    XCTAssertTrue(server.timing.isEmpty)
+    _ = javascript("window.startTimedSpeech()")
+    func observe(_ description: String, _ test: () -> Bool, _ seconds: TimeInterval = 9) {
+      let end = ProcessInfo.processInfo.systemUptime + seconds
+      while !test() && ProcessInfo.processInfo.systemUptime < end { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+      XCTAssertTrue(test(), description)
+    }
+    func waiting(_ kind: String) -> Bool { reader.snapshot()["waitingFor"] as? String == kind }
+    func plays(_ index: Int) -> Bool { reader.snapshot()["index"] as? Int == index && (reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.04 }
+    observe("AVAudioPlayer advances", { plays(0) }); observe("paragraph pause", { waiting("paragraph") })
+    let gapStart = ProcessInfo.processInfo.systemUptime
+    _ = reader.command(["action": "pause"])
+    RunLoop.main.run(until: Date().addingTimeInterval(1.85))
+    XCTAssertEqual(server.timing.count, 1); XCTAssertEqual(reader.snapshot()["state"] as? String, "paused")
+    _ = reader.command(["action": "resume"]); XCTAssertTrue(waiting("paragraph"))
+    observe("second paragraph plays after remaining pause", { plays(1) })
+    let second = try XCTUnwrap(server.timing.last); XCTAssertGreaterThanOrEqual(second.1 - gapStart, 3.43)
+    observe("next chapter waits for the rule's window", { waiting("rate") && self.reader.snapshot()["chapter"] as? Int == 1 })
+    XCTAssertGreaterThan(reader.snapshot()["remaining"] as? Int ?? 0, 0)
+    observe("first paragraph of next chapter plays", { plays(2) })
+    let first = try XCTUnwrap(server.timing.first), third = try XCTUnwrap(server.timing.last)
+    XCTAssertGreaterThanOrEqual(third.1 - first.1, 6.35)
+    observe("last paragraph pause", { waiting("paragraph") }); let lastGap = ProcessInfo.processInfo.systemUptime
+    observe("last paragraph plays", { plays(3) }); let fourth = try XCTUnwrap(server.timing.last)
+    XCTAssertGreaterThanOrEqual(fourth.1 - lastGap, 1.65)
+    observe("no trailing pause", { self.reader.snapshot()["state"] as? String == "ended" })
+    XCTAssertEqual(server.timing.map { $0.0 }, ["甲。","乙。","丙。","丁。"])
+    _ = javascript("window.startTimedSpeech()"); observe("same rule still held after restart", { waiting("rate") })
+    _ = reader.command(["action":"skip","direction":1,"chapter":true])
+    observe("skip changes target without bypassing rule", { waiting("rate") && self.reader.snapshot()["chapter"] as? Int == 1 })
+    _ = javascript("window.speechCommand('settings',{settings:{engine:''}})")
+    let remaining = max(0, 6.5 - (ProcessInfo.processInfo.systemUptime - third.1))
+    RunLoop.main.run(until: Date().addingTimeInterval(remaining + 0.15))
+    XCTAssertEqual(server.timing.count, 4); XCTAssertEqual(reader.snapshot()["state"] as? String, "paused")
   }
   private func start(_ path: String = "/audio", two: Bool = false) {
     let chunks: [[String: Any]] = [["text": "Public first", "chapter": 0, "start": 0, "end": 12, "title": "Public chapter"]] + (two ? [["text": "Public second", "chapter": 1, "start": 14, "end": 27, "title": "Second chapter"]] : [])

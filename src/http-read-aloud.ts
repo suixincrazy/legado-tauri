@@ -1,7 +1,8 @@
 import type {HttpTtsRule} from './http-tts-rules';
 import {httpTtsBindings,type HttpTtsSelection} from './http-tts-catalog';
 
-export type SpeechAudioRequest={url:string;method:'GET'|'POST';headers:Record<string,string>;body?:string;contentType:string;credentialsExpireAt?:number};
+export type SpeechRateLimit={key:string;count:number;interval:number};
+export type SpeechAudioRequest={url:string;method:'GET'|'POST';headers:Record<string,string>;body?:string;contentType:string;credentialsExpireAt?:number;rateLimit?:SpeechRateLimit;pauseAfterMs?:number};
 export const HTTP_AUDIO_LIMIT=8*1024*1024;
 export const httpSpeechEngine=(id:number)=>`http:${id}`;
 export const isHttpSpeechEngine=(id:string)=>id.startsWith('http:');
@@ -24,11 +25,21 @@ function object(value:unknown,label:string):Record<string,unknown>{
   if(!value||typeof value!=='object'||Array.isArray(value))throw new Error(label+'必须为 JSON 对象');
   return value as Record<string,unknown>;
 }
-export function httpSpeechRequest(rule:HttpTtsRule,text:string,rate:number,followSystem:boolean,selection?:HttpTtsSelection):SpeechAudioRequest {
+function speechTiming(rule:HttpTtsRule,paragraphEnd:boolean){
+  const raw=rule.concurrentRate?.trim();let rateLimit:SpeechRateLimit|undefined;
+  if(raw&&raw!=='0'){
+    const match=/^(?:(\d+)\/)?(\d+)$/.exec(raw),count=Number(match?.[1]??1),interval=Number(match?.[2]);
+    if(!match||![count,interval].every(n=>Number.isInteger(n)&&n>0&&n<=2147483647))throw new Error('HTTP 朗读限流应为正整数毫秒或 次数/毫秒，0 表示不限流');
+    rateLimit={key:httpSpeechEngine(rule.id),count,interval};
+  }
+  const pause=rule.pauseDuration??0;
+  if(!Number.isSafeInteger(pause))throw new Error('HTTP 朗读段间停顿必须为整数毫秒');
+  return {...rateLimit&&{rateLimit},...paragraphEnd&&pause>0&&{pauseAfterMs:Math.min(10000,pause)}};
+}
+export function httpSpeechRequest(rule:HttpTtsRule,text:string,rate:number,followSystem:boolean,selection?:HttpTtsSelection,paragraphEnd=false):SpeechAudioRequest {
   for(const key of ['loginCheckJs','voiceList','voiceListUrl','emotionList','emotionListUrl','speakersUrl','emotionsUrl'])if(rule[key]!=null&&rule[key]!==''&&(!Array.isArray(rule[key])||rule[key].length))throw new Error('此 HTTP 朗读规则需要尚未支持的音频响应脚本或远程语音目录');
   if(rule.jsLib&&!rule.loginUrl&&!rule.loginUi)throw new Error('HTTP 脚本库目前只用于明确登录，合成请求不执行脚本库');
-  if(rule.concurrentRate&&rule.concurrentRate!=='0')throw new Error('HTTP 朗读暂不支持规则限流表达式');
-  if(rule.pauseDuration!=null&&rule.pauseDuration!==0)throw new Error('HTTP 朗读暂不支持规则段间停顿');
+  const timing=speechTiming(rule,paragraphEnd);
   const expected=(rule.contentType||'').trim().toLowerCase();
   if(expected&&!/^(?:audio\/(?:[a-z0-9.+-]+|\*|\.\*)|application\/octet-stream)$/.test(expected))throw new Error('HTTP 朗读响应类型只支持具体音频 MIME、audio/.* 或 application/octet-stream');
   const split=/,\s*(?=\{)/.exec(rule.url),template=split?rule.url.slice(0,split.index):rule.url;
@@ -60,7 +71,7 @@ export function httpSpeechRequest(rule:HttpTtsRule,text:string,rate:number,follo
     }else body=JSON.stringify(replaceJson(options.body));
     if(!headers['content-type'])headers['content-type']=typeof options.body==='object'||/^[\[{]/.test(body)?'application/json':'application/x-www-form-urlencoded';
   }
-  return {url:url.href,method,headers,...body!==undefined?{body}:{},contentType:expected};
+  return {url:url.href,method,headers,...body!==undefined?{body}:{},contentType:expected,...timing};
 }
 export function checkSpeechAudioType(type:string,expected:string){
   const mime=type.split(';')[0].trim().toLowerCase();

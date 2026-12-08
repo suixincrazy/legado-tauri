@@ -106,6 +106,7 @@ class ReadAloudService : Service() {
     .put("position", position).put("chapter", chunk()?.optInt("chapter") ?: 0).put("total", chunks.length())
     .put("error", error).put("remaining", if (deadline == 0L) 0 else maxOf(0L, (deadline - SystemClock.elapsedRealtime() + 999) / 1000))
     .put("queueId", queueId).put("chapterToken", chapterToken).put("loadingChapter", chunk()?.optBoolean("pending") == true)
+    .put("waitingFor", if (isHttp) httpAudio.waitingFor else "")
     .put("chapterStop", chapterCount).put("audioSeconds", if (isHttp) httpAudio.seconds else 0.0)
   fun apply(request: JSONObject) {
     when (request.optString("action")) {
@@ -183,10 +184,11 @@ class ReadAloudService : Service() {
   private var utteranceStart = 0
   private fun nextChunk() {
     val next = chunks.optJSONObject(index + 1)
+    val gap = audioRequests.optJSONObject(index)?.optLong("pauseAfterMs") ?: 0L
     if (stopChapter >= 0 && (next == null || next.optInt("chapter") >= stopChapter)) { index++; position = chunk()?.optInt("start") ?: 0; pause(); clearTimer(); return }
-    index++; position = chunk()?.optInt("start") ?: 0; speak()
+    index++; position = chunk()?.optInt("start") ?: 0; speak(gap)
   }
-  private fun speak() {
+  private fun speak(gap: Long? = null) {
     chapterToken++
     if (!ready && !isHttp) return
     val current = chunk()
@@ -198,7 +200,8 @@ class ReadAloudService : Service() {
       if (httpAudio.retained && state == "paused") { httpAudio.resume(); return }
       val request = audioRequests.optJSONObject(index)
       if (request == null) { fail("HTTP 朗读请求已失效，请重新播放"); return }
-      position = current.optInt("start"); state = "loading"; publish(); startForeground(73, notification()); httpAudio.start(request); return
+      position = current.optInt("start"); state = "loading"; publish(); startForeground(73, notification())
+      if (gap == null) httpAudio.start(request) else httpAudio.start(request, gap); return
     }
     httpAudio.stop()
     val rate = if (prefs.optBoolean("followSystem", true)) Settings.Secure.getInt(contentResolver, Settings.Secure.TTS_DEFAULT_RATE, 100) / 100f else prefs.optDouble("rate", 1.0).toFloat()

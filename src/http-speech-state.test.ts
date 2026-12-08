@@ -24,6 +24,27 @@ beforeEach(async()=>{
 });
 afterEach(async()=>{await speechCommand('stop');vi.unstubAllGlobals();});
 const waitPlaying=async()=>vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'playing'}));
+it('freezes a paragraph gap on pause and omits gaps between fragments or chapters',async()=>{
+  const timed={...rule,id:1241,pauseDuration:850},prefs={...settings,engine:'http:1241'};
+  await storage.put('settings',HTTP_TTS_KEY,[timed]);
+  const text=speechChunks('甲'.repeat(1502)+'\n乙',2,'公开章');
+  await speechCommand('start',{bookId:'public',chunks:[...text,...speechChunks('丙',3,'三')],settings:prefs,timer:{minutes:1}});await waitPlaying();
+  audios[0].onended?.();await waitPlaying();expect(fetch).toHaveBeenCalledTimes(2);
+  audios[1].onended?.();expect(await speechCommand('status')).toMatchObject({state:'loading',waitingFor:'paragraph',index:2});
+  await speechCommand('pause');await speechCommand('pause');await new Promise(r=>setTimeout(r,900));expect(fetch).toHaveBeenCalledTimes(2);
+  await speechCommand('resume');expect(await speechCommand('status')).toMatchObject({waitingFor:'paragraph'});expect((await speechCommand('status')).remaining).toBeGreaterThan(0);
+  await vi.waitFor(()=>expect(audios.length).toBe(3),{timeout:1500});audios[2].onended?.();await waitPlaying();expect(await speechCommand('status')).toMatchObject({chapter:3,index:3});
+  audios[3].onended?.();expect(await speechCommand('status')).toMatchObject({state:'ended',waitingFor:''});
+});
+it('charges failed requests, preserves the window across restarts, and gives another rule its own window',async()=>{
+  const first={...rule,id:1242,concurrentRate:'2/1600'},other={...first,id:1243};
+  await storage.put('settings',HTTP_TTS_KEY,[first,other]);
+  const start=(id:number)=>speechCommand('start',{bookId:'public',chunks,settings:{...settings,engine:'http:'+id}});
+  vi.mocked(fetch).mockResolvedValueOnce(new Response('',{status:503}));await start(first.id);await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'error',index:0}));
+  await speechCommand('resume');await waitPlaying();await start(first.id);expect(await speechCommand('status')).toMatchObject({waitingFor:'rate'});expect(fetch).toHaveBeenCalledTimes(2);
+  await start(other.id);await waitPlaying();expect(fetch).toHaveBeenCalledTimes(3);
+  await new Promise(r=>setTimeout(r,1650));expect(fetch).toHaveBeenCalledTimes(3);
+});
 it('lists and selects rules without network or writes, then plays paragraphs and pauses in-place',async()=>{
   const before=await storage.backupData();expect((await speechCommand<SpeechEngine[]>('engines')).find(row=>row.id===settings.engine)?.unavailable).toBe('');
   await speechCommand('settings',{settings});expect(fetch).not.toHaveBeenCalled();expect({...await storage.backupData(),created:before.created}).toEqual(before);
