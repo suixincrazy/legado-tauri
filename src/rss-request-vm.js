@@ -20,13 +20,13 @@
   cookie.getCookie=function(url,name){const all=callHost('rssCookie','get',url);return name?this.cookieToMap(all)[name]||'':all;};
   cookie.setCookie=(url,value)=>callHost('rssCookie','set',url,String(value||''));
   cookie.removeCookie=url=>callHost('rssCookie','set',url,'');
-  __makeRequest=function(template,extra){
+  __makeRequest=function(template,extra,resolved=false){
     let value=String(template).trim();
     if(!value||value.length>65536)throw new Error('订阅地址为空或超过 64 Ki 字符上限');
-    if(/^@js:/i.test(value))value=(0,eval)(value.slice(4));
-    else if(value.startsWith('<js>')&&value.endsWith('</js>'))value=(0,eval)(value.slice(4,-5));
+    if(!resolved&&/^@js:/i.test(value))value=(0,eval)(value.slice(4));
+    else if(!resolved&&value.startsWith('<js>')&&value.endsWith('</js>'))value=(0,eval)(value.slice(4,-5));
     if(typeof value!=='string')throw new Error('地址脚本需要返回文本');
-    value=value.replace(/\{\{([\s\S]*?)\}\}/g,(_,code)=>{const v=(0,eval)(code);return v==null?'':code.trim()==='key'?encodeURIComponent(String(v)):String(v);});
+    if(!resolved)value=value.replace(/\{\{([\s\S]*?)\}\}/g,(_,code)=>{const v=(0,eval)(code);return v==null?'':code.trim()==='key'?encodeURIComponent(String(v)):String(v);});
     if(value.length>65536)throw new Error('动态地址超过 64 Ki 字符上限');
     const split=value.search(/,\s*\{/),options=split<0?{}:object(value.slice(split+1),'请求选项');
     let address=split<0?value:value.slice(0,split);

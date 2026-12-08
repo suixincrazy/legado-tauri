@@ -7,6 +7,7 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
   private var pendingWait: DispatchWorkItem?, generation = 0
   private var gapUntil: TimeInterval = 0, remainingGap = 0
   private(set) var waitingFor = ""
+  private(set) var needsRequest = false
   private var nowMs: TimeInterval { ProcessInfo.processInfo.systemUptime * 1000 }
   private func admit(_ key: String, _ count: Int, _ interval: Int) -> Int {
     let now = nowMs
@@ -43,6 +44,7 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
   }
   private func requestWhenReady(_ value: [String: Any]) {
     gapUntil = 0
+    if value["deferred"] as? Bool == true { waitingFor = ""; needsRequest = true; return }
     if let limit = value["rateLimit"] as? [String: Any] {
       guard let key = limit["key"] as? String, let count = limit["count"] as? Int, let interval = limit["interval"] as? Int, count > 0, interval > 0, interval <= Int(Int32.max) else { stop(); failed("HTTP 朗读请求限流无效"); return }
       let delay = admit(key, count, interval)
@@ -105,5 +107,5 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
     if pendingWait != nil || task != nil { stop() } else { player?.pause() }
   }
   func resume() { if player?.play() == true { playing() } else { stop(); failed("HTTP 朗读播放失败，请重试") } }
-  func stop() { generation += 1; pendingWait?.cancel(); pendingWait = nil; gapUntil = 0; remainingGap = 0; waitingFor = ""; task?.cancel(); task = nil; session?.invalidateAndCancel(); session = nil; player?.delegate = nil; player?.stop(); player = nil; bytes = Data(); responseError = nil }
+  func stop() { generation += 1; pendingWait?.cancel(); pendingWait = nil; gapUntil = 0; remainingGap = 0; waitingFor = ""; needsRequest = false; task?.cancel(); task = nil; session?.invalidateAndCancel(); session = nil; player?.delegate = nil; player?.stop(); player = nil; bytes = Data(); responseError = nil }
 }

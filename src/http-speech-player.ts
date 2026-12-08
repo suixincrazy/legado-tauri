@@ -23,6 +23,7 @@ export class HttpSpeechPlayer {
   private started=false;
   private gapUntil=0;
   private remainingGap=0;
+  needsRequest=false;
   waitingFor:'paragraph'|'rate'|''='';
   constructor(private playing:()=>void,private ended:()=>void,private failed:(error:string)=>void){}
   get retained(){return !!this.audio;}
@@ -31,6 +32,7 @@ export class HttpSpeechPlayer {
     this.stop();const generation=this.generation,controller=new AbortController();this.controller=controller;
     try{
       if(gap>0){this.waitingFor='paragraph';this.gapUntil=performance.now()+gap;await sleep(gap,controller.signal);if(generation!==this.generation)return;this.gapUntil=0;}
+      if(request.deferred){this.waitingFor='';this.needsRequest=true;return;}
       if(request.rateLimit){
         let delay:number;
         while((delay=admit(request.rateLimit))>0){this.waitingFor='rate';await sleep(delay,controller.signal);if(generation!==this.generation)return;}
@@ -57,7 +59,7 @@ export class HttpSpeechPlayer {
     try{await this.audio?.play();}catch(error){if(generation===this.generation){this.stop();this.failed('HTTP 朗读播放失败：'+String(error));}}
   }
   stop(){
-    this.gapUntil=0;this.remainingGap=0;this.waitingFor='';
+    this.gapUntil=0;this.remainingGap=0;this.waitingFor='';this.needsRequest=false;
     this.generation++;this.controller?.abort();this.controller=undefined;
     this.started=false;
     if(this.audio){this.audio.onplaying=null;this.audio.onended=null;this.audio.onerror=null;this.audio.pause();this.audio.removeAttribute('src');this.audio.load();this.audio=undefined;}

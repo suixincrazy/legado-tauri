@@ -12,6 +12,11 @@ private final class SpeechHTTPServer {
   private var chapterCount = 0, retryCount = 0
   private var speechTexts = [String]()
   private var timingEvents = [(String, TimeInterval)]()
+  private var dynamicAudio = [String](), dynamicLibraries = 0, dynamicTokens = 0, dynamicRetry = 0, dynamicSlow = 0
+  var scriptAudio: [String] { lock.lock(); defer { lock.unlock() }; return dynamicAudio }
+  var scriptLibraries: Int { lock.lock(); defer { lock.unlock() }; return dynamicLibraries }
+  var scriptTokens: Int { lock.lock(); defer { lock.unlock() }; return dynamicTokens }
+  var scriptSlowRequests: Int { lock.lock(); defer { lock.unlock() }; return dynamicSlow }
   var timing: [(String, TimeInterval)] { lock.lock(); defer { lock.unlock() }; return timingEvents }
   var port = 0
   var requests: Int { lock.lock(); defer { lock.unlock() }; return requestCount }
@@ -31,6 +36,23 @@ private final class SpeechHTTPServer {
         if path == "/fixture", let html = self.fixtureHTML { self.reply(connection, type: "text/html", payload: html); return }
         if path == "/favicon.ico" || path.hasPrefix("/legado/") { self.reply(connection, status: "204 No Content", type: "text/plain", payload: Data()); return }
         self.lock.lock(); self.requestCount += 1; self.lock.unlock()
+        if path == "/script-library" {
+          self.lock.lock(); self.dynamicLibraries += 1; self.lock.unlock()
+          self.reply(connection, type: "text/plain", payload: Data("function speechEndpoint(base,text,token){return base+'/script-audio?text='+encodeURIComponent(text)+'&token='+encodeURIComponent(token)}".utf8)); return
+        }
+        if path == "/script-token" || path == "/script-retry" {
+          self.lock.lock(); self.dynamicTokens += 1; let fail = path == "/script-retry" && self.dynamicRetry == 0; if path == "/script-retry" { self.dynamicRetry += 1 }; self.lock.unlock()
+          self.reply(connection, type: "text/plain", payload: Data((fail ? "retry-once" : "public-token").utf8)); return
+        }
+        if path.hasPrefix("/script-audio") {
+          let items = URLComponents(string: "http://127.0.0.1" + path)?.queryItems ?? []
+          let spoken = items.first { $0.name == "text" }?.value ?? ""
+          let body = text.components(separatedBy: "\r\n\r\n").dropFirst().joined(separator: "\r\n\r\n").data(using: .utf8) ?? Data()
+          let fields = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+          let valid = items.first { $0.name == "token" }?.value == "public-token" && fields?["speed"] as? Int == 10 && fields?["voice"] as? String == "voice" && fields?["emotion"] as? String == "calm"
+          if valid { self.lock.lock(); self.dynamicAudio.append(spoken); self.lock.unlock() }
+          self.reply(connection, status: valid ? "200 OK" : "503 Unavailable", type: valid ? "audio/wav" : "text/plain", payload: valid ? self.wave(4800) : Data("public error".utf8)); return
+        }
         if path.hasPrefix("/timing") {
           let value = URLComponents(string: "http://127.0.0.1" + path)?.queryItems?.first { $0.name == "text" }?.value ?? ""
           self.lock.lock(); self.timingEvents.append((value, ProcessInfo.processInfo.systemUptime)); self.lock.unlock()
@@ -64,6 +86,7 @@ private final class SpeechHTTPServer {
           self.reply(connection, status: authorized ? "200 OK" : "401 Unauthorized", type: authorized ? "audio/wav" : "text/plain", payload: authorized ? self.wave() : Data("unauthorized".utf8)); return
         }
         if path.hasPrefix("/slow") {
+          if path == "/slow-script" { self.lock.lock(); self.dynamicSlow += 1; self.lock.unlock() }
           if path.hasPrefix("/slow-body") { connection.send(content: Data("HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nContent-Length: 160044\r\n\r\nRIFF".utf8), completion: .contentProcessed { _ in }) }
           self.waitForCancel(connection); return
         }
@@ -221,6 +244,35 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     let remaining = max(0, 6.5 - (ProcessInfo.processInfo.systemUptime - third.1))
     RunLoop.main.run(until: Date().addingTimeInterval(remaining + 0.15))
     XCTAssertEqual(server.timing.count, 4); XCTAssertEqual(reader.snapshot()["state"] as? String, "paused")
+  }
+  func testDynamicRequestLibraryNativeAudioRestoreAndCancellation() throws {
+    try openSpeechFixture()
+    XCTAssertEqual(javascript("window.seedScriptSpeech()")["unavailable"] as? String, "")
+    XCTAssertEqual(server.requests, 0)
+    _ = javascript("window.startScriptSpeech()")
+    until("dynamic native audio advances", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 15)
+    _ = reader.command(["action":"pause"]); let count = server.requests
+    RunLoop.main.run(until: Date().addingTimeInterval(0.9)); XCTAssertEqual(server.requests, count)
+    _ = reader.command(["action":"resume"])
+    until("dynamic paragraphs finish", { self.reader.snapshot()["state"] as? String == "ended" }, timeout: 15)
+    XCTAssertEqual(server.scriptAudio, ["甲&乙。", "第二段。", "第三段。"])
+    XCTAssertEqual(server.scriptLibraries, 3); XCTAssertEqual(server.scriptTokens, 3)
+    _ = javascript("new Promise(resolve=>setTimeout(()=>resolve({}),250))")
+    XCTAssertEqual(javascript("window.restoreScriptSpeech()")["restored"] as? Bool, true)
+    _ = javascript("window.startScriptSpeech()")
+    until("restored dynamic audio", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 })
+    _ = javascript("window.speechCommand('stop')")
+    _ = javascript("window.seedScriptSpeech('/slow-script').then(()=>window.startScriptSpeech())")
+    let tokens = server.scriptTokens, cancels = server.cancellations, audio = server.scriptAudio.count
+    until("script waits for response", { self.reader.snapshot()["loadingRequest"] as? Bool == true && self.server.scriptSlowRequests == 1 })
+    _ = reader.command(["action":"pause"]); until("native pause cancels script transport", { self.server.cancellations > cancels })
+    XCTAssertEqual(server.scriptTokens, tokens); XCTAssertEqual(server.scriptAudio.count, audio)
+    _ = javascript("window.seedScriptSpeech('/script-retry').then(()=>window.startScriptSpeech())")
+    until("generated audio fails", { self.reader.snapshot()["state"] as? String == "error" }, timeout: 12)
+    _ = javascript("window.speechCommand('resume')")
+    until("same paragraph script retry plays", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 12)
+    XCTAssertEqual(server.scriptAudio.last, "甲&乙。")
+    _ = javascript("window.speechCommand('stop')")
   }
   private func start(_ path: String = "/audio", two: Bool = false) {
     let chunks: [[String: Any]] = [["text": "Public first", "chapter": 0, "start": 0, "end": 12, "title": "Public chapter"]] + (two ? [["text": "Public second", "chapter": 1, "start": 14, "end": 27, "title": "Second chapter"]] : [])

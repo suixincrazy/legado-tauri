@@ -1,13 +1,13 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import type { Book } from './model';
 import {HTTP_TTS_KEY,type HttpTtsRule} from './http-tts-rules';
-import {httpSpeechEngine,httpSpeechRequest,httpSpeechSnapshot,isHttpSpeechEngine,type SpeechAudioRequest} from './http-read-aloud';
+import {dynamicHttpSpeech,httpSpeechMetadata,httpSpeechEngine,httpSpeechRequest,httpSpeechSnapshot,isHttpSpeechEngine,type SpeechAudioRequest} from './http-read-aloud';
 import {HttpSpeechPlayer} from './http-speech-player';
 import {httpTtsCatalog,type HttpTtsChoice,type HttpTtsSelection} from './http-tts-catalog';
 
 export type SpeechChunk = { text:string; chapter:number; start:number; end:number; title:string; pending?:boolean };
 export type SpeechSettings = { engine:string; rate:number; followSystem:boolean; timer:number; readAloudStart:'page'|'sentence'; ignoreAudioFocus:boolean; readAloudWakeLock:boolean; mediaButtonPerNext:boolean; httpSelections?:Record<string,HttpTtsSelection> };
-export type SpeechState = { state:'idle'|'loading'|'playing'|'paused'|'ended'|'error'; bookId:string; index:number; position:number; total:number; chapter:number; error:string; remaining:number; chapterStop:number; audioSeconds?:number; queueId?:string; chapterToken?:number; loadingChapter?:boolean; waitingFor?:'paragraph'|'rate'|'' };
+export type SpeechState = { state:'idle'|'loading'|'playing'|'paused'|'ended'|'error'; bookId:string; index:number; position:number; total:number; chapter:number; error:string; remaining:number; chapterStop:number; audioSeconds?:number; queueId?:string; chapterToken?:number; playedRequest?:string; loadingChapter?:boolean; loadingRequest?:boolean; waitingFor?:'paragraph'|'rate'|'' };
 export type SpeechChapterLoader=(chapter:number,signal:AbortSignal,check:()=>Promise<void>)=>Promise<SpeechChunk[]>;
 export type SpeechPositionWriter=(state:SpeechState,valid:()=>boolean)=>Promise<void>;
 export type SpeechEngine = { id:string; name:string; language?:string; unavailable?:string; ruleId?:number; login?:boolean; speakers?:HttpTtsChoice[]; emotions?:HttpTtsChoice[] };
@@ -46,8 +46,8 @@ export function sentenceStart(text:string,position:number):number {
 }
 
 let webState={...idleSpeechState},webQueue:SpeechChunk[]=[],webPrefs={...defaultSpeechSettings},webGeneration=0,webDeadline=0,webTimer:ReturnType<typeof setTimeout>|undefined,webStopChapter=-1;
-let webRequests:SpeechAudioRequest[]=[],webQueueId='',webChapterToken=0;
-const httpPlayer=new HttpSpeechPlayer(()=>{webState.state='playing';},()=>webNext(),error=>{webState.state='error';webState.error=error;stopWebTimer();});
+let webRequests:SpeechAudioRequest[]=[],webQueueId='',webChapterToken=0,webPlayedRequest='';
+const httpPlayer=new HttpSpeechPlayer(()=>{webState.state='playing';webPlayedRequest=`${webQueueId}:${webChapterToken}:${webState.index}`;},()=>webNext(),error=>{webState.state='error';webState.error=error;stopWebTimer();});
 function webNext(){
   const next=webQueue[webState.index+1],gap=webRequests[webState.index]?.pauseAfterMs;webState.index++;webState.position=next?.start||0;
   if(webStopChapter>=0&&(!next||next.chapter>=webStopChapter)){webState.chapter=next?.chapter??webState.chapter;webState.state='paused';stopWebTimer();return;}
@@ -76,7 +76,7 @@ function webSpeak(gap?:number){
   speechSynthesis.speak(utterance);
 }
 async function webCommand(action:string,args:Record<string,unknown>):Promise<SpeechState|SpeechEngine[]> {
-  if(action==='status'){webState.remaining=Math.max(0,Math.ceil((webDeadline-Date.now())/1000));return {...webState,audioSeconds:httpPlayer.seconds,queueId:webQueueId,chapterToken:webChapterToken,loadingChapter:!!webQueue[webState.index]?.pending,waitingFor:httpPlayer.waitingFor};}
+  if(action==='status'){webState.remaining=Math.max(0,Math.ceil((webDeadline-Date.now())/1000));return {...webState,audioSeconds:httpPlayer.seconds,queueId:webQueueId,chapterToken:webChapterToken,playedRequest:webPlayedRequest,loadingChapter:!!webQueue[webState.index]?.pending,loadingRequest:httpPlayer.needsRequest,waitingFor:httpPlayer.waitingFor};}
   if(action==='engines')return globalThis.speechSynthesis?.getVoices().map(voice=>({id:voice.voiceURI,name:voice.name,language:voice.lang}))||[];
   if(action==='start'){
     if(!isHttpSpeechEngine((args.settings as SpeechSettings|undefined)?.engine||'')&&!globalThis.speechSynthesis)throw new Error('当前浏览器没有系统朗读引擎');
@@ -86,6 +86,11 @@ async function webCommand(action:string,args:Record<string,unknown>):Promise<Spe
   }else if(action==='pause'){webChapterToken++;webGeneration++;globalThis.speechSynthesis?.cancel();httpPlayer.pause();webState.state='paused';}
   else if(action==='resume'){if(webState.state==='ended'){webState.index=0;webState.position=webQueue[0]?.start||0;}if(isHttpSpeechEngine(webPrefs.engine)&&httpPlayer.retained)void httpPlayer.resume();else webSpeak();}
   else if(action==='stop'){webChapterToken++;webGeneration++;globalThis.speechSynthesis?.cancel();httpPlayer.stop();stopWebTimer();webState={...idleSpeechState};webQueue=[];webRequests=[];webQueueId='';}
+  else if(action==='request'||action==='requestError'){
+    if(args.queueId!==webQueueId||args.chapterToken!==webChapterToken||args.index!==webState.index||webState.state!=='loading'||!httpPlayer.needsRequest)return webCommand('status',{});
+    if(action==='requestError'){httpPlayer.stop();webState.state='error';webState.error=String(args.error);stopWebTimer();}
+    else void httpPlayer.start(args.audioRequest as SpeechAudioRequest,0);
+  }
   else if(action==='chapter'||action==='chapterError'){
     if(args.queueId!==webQueueId||args.chapterToken!==webChapterToken||webState.state!=='loading'||!webQueue[webState.index]?.pending)return webCommand('status',{});
     if(action==='chapterError'){webState.state='error';webState.error=String(args.error);stopWebTimer();}
@@ -117,27 +122,61 @@ async function rawSpeechCommand<T=SpeechState>(action:string,args:Record<string,
 let commandGeneration=0,rulesEpoch=0,activeRule:HttpTtsRule|undefined,activeChunks:SpeechChunk[]=[],activeSettings={...defaultSpeechSettings},ruleError='';
 let chapterLoader:SpeechChapterLoader|undefined,positionWriter:SpeechPositionWriter|undefined,lastPosition='',queueId='',queueSerial=0,chapterPoll:ReturnType<typeof setInterval>|undefined,pollBusy=false,chapterCommands=0;
 let chapterJob:{key:string;controller:AbortController}|undefined;
-function cancelChapter(){chapterJob?.controller.abort();chapterJob=undefined;}
+let requestJob:{key:string;controller:AbortController;prepared?:Awaited<ReturnType<typeof import('./http-speech-script').prepareHttpSpeech>>}|undefined;
+function cancelRequest(){requestJob?.controller.abort();requestJob?.prepared?.close();requestJob=undefined;}
+function cancelChapter(){chapterJob?.controller.abort();chapterJob=undefined;cancelRequest();}
+const needsPolling=()=>!!chapterLoader||!!activeRule&&dynamicHttpSpeech(activeRule);
+function startPolling(){if(needsPolling()&&!chapterPoll)chapterPoll=setInterval(()=>{void pollChapter().catch(()=>{});},100);}
 function clearChapterQueue(){cancelChapter();chapterLoader=undefined;positionWriter=undefined;lastPosition='';queueId='';if(chapterPoll)clearInterval(chapterPoll);chapterPoll=undefined;}
 async function audioRequestsFor(chunks:SpeechChunk[],settings:SpeechSettings,rule?:HttpTtsRule){
   if(!rule)return [];
+  if(dynamicHttpSpeech(rule))return chunks.map((chunk,i)=>{
+    const next=chunks[i+1],paragraphEnd=!!next&&!next.pending&&next.chapter===chunk.chapter&&next.start>chunk.end;
+    return chunk.pending?{} as SpeechAudioRequest:{url:'',method:'GET' as const,headers:{},deferred:true,...httpSpeechMetadata(rule,paragraphEnd)};
+  });
   const {createHttpTtsSession}=await import('./http-tts-session'),session=await createHttpTtsSession(rule);
   try{return chunks.map((chunk,i)=>{
     const next=chunks[i+1],paragraphEnd=!!next&&!next.pending&&next.chapter===chunk.chapter&&next.start>chunk.end;
     return chunk.pending?{} as SpeechAudioRequest:session.audio(httpSpeechRequest(rule,chunk.text,settings.rate,settings.followSystem,settings.httpSelections?.[settings.engine],paragraphEnd));
   });}finally{session.close();}
 }
+async function pollRequest(status:SpeechState){
+  const key=`${status.queueId}:${status.chapterToken}:${status.index}`,job=requestJob;
+  if(requestJob?.prepared&&status.playedRequest===requestJob.key){
+    const current=requestJob;try{await current.prepared!.commit(()=>current===requestJob&&status.queueId===queueId);}
+    finally{current.prepared!.close();if(current===requestJob)requestJob=undefined;}return;
+  }
+  if(job&&job.key!==key)cancelRequest();
+  if(!status.loadingRequest||status.state!=='loading'){if(status.state!=='loading')cancelRequest();return;}
+  if(requestJob?.key===key||!activeRule)return;
+  const rule=activeRule,settings=activeSettings,chunk=activeChunks[status.index];if(!chunk||chunk.pending)return;
+  const controller=new AbortController(),current:{key:string;controller:AbortController;prepared?:Awaited<ReturnType<typeof import('./http-speech-script').prepareHttpSpeech>>}={key,controller};requestJob=current;
+  const token=commandGeneration,valid=()=>current===requestJob&&!controller.signal.aborted&&token===commandGeneration;
+  void (async()=>{
+    try{
+      const {prepareHttpSpeech}=await import('./http-speech-script');
+      const prepared=await prepareHttpSpeech(rule,chunk.text,settings.rate,settings.followSystem,settings.httpSelections?.[settings.engine],controller.signal);current.prepared=prepared;
+      const latest=await rawSpeechCommand<SpeechState>('status');
+      if(!valid()||latest.queueId!==status.queueId||latest.chapterToken!==status.chapterToken||latest.index!==status.index||latest.state!=='loading'||!latest.loadingRequest){controller.abort();prepared.close();if(requestJob===current)requestJob=undefined;return;}
+      await rawSpeechCommand('request',{queueId:status.queueId,chapterToken:status.chapterToken,index:status.index,audioRequest:prepared.request});
+    }catch(error){
+      if(valid()&&(error as Error).name!=='AbortError')await rawSpeechCommand('requestError',{queueId:status.queueId,chapterToken:status.chapterToken,index:status.index,error:String(error).replace(/^Error: /,'')});
+      current.prepared?.close();if(requestJob===current)requestJob=undefined;
+    }
+  })();
+}
 async function pollChapter(){
-  if(pollBusy||chapterCommands||!chapterLoader)return;pollBusy=true;const generation=commandGeneration;
+  if(pollBusy||chapterCommands||!needsPolling())return;pollBusy=true;const generation=commandGeneration;
   try{
     await invalidateRule();const status=await rawSpeechCommand<SpeechState>('status'),key=`${status.queueId}:${status.chapterToken}`;
-    if(chapterCommands||generation!==commandGeneration||!chapterLoader)return;
+    if(chapterCommands||generation!==commandGeneration||!needsPolling())return;
+    if(status.queueId===queueId&&!ruleError)await pollRequest(status);else cancelRequest();
     if(status.queueId===queueId&&status.state==='playing'&&positionWriter){
       const position=`${status.chapter}:${status.index}`;
       if(position!==lastPosition){const token=commandGeneration,id=queueId;await positionWriter(status,()=>token===commandGeneration&&id===queueId);if(token===commandGeneration)lastPosition=position;}
     }
-    if(chapterCommands||generation!==commandGeneration||!chapterLoader)return;
-    if(status.queueId!==queueId||status.state!=='loading'||!status.loadingChapter||ruleError){cancelChapter();if(status.state==='idle')clearChapterQueue();if(status.state==='ended'&&chapterPoll){clearInterval(chapterPoll);chapterPoll=undefined;}return;}
+    if(chapterCommands||generation!==commandGeneration||!needsPolling())return;
+    if(status.queueId!==queueId||status.state!=='loading'||!status.loadingChapter||ruleError){chapterJob?.controller.abort();chapterJob=undefined;if(status.state==='idle')clearChapterQueue();if(status.state==='ended'&&chapterPoll){clearInterval(chapterPoll);chapterPoll=undefined;}return;}
     if(chapterJob?.key===key)return;cancelChapter();
     const controller=new AbortController(),job={key,controller},loader=chapterLoader,token=commandGeneration;chapterJob=job;
     const check=async()=>{const current=await rawSpeechCommand<SpeechState>('status');if(controller.signal.aborted||token!==commandGeneration||current.queueId!==status.queueId||current.chapterToken!==status.chapterToken||current.state!=='loading'||!current.loadingChapter)throw new DOMException('章节加载已取消','AbortError');};
@@ -174,7 +213,7 @@ if(typeof window!=='undefined'){
 async function runSpeechCommand<T=SpeechState>(action:string,args:Record<string,unknown>={}):Promise<T> {
   if(action==='engines'){
     const system=await rawSpeechCommand<SpeechEngine[]>('engines');
-    const http=(await rules()).map(rule=>{let unavailable='',catalog:ReturnType<typeof httpTtsCatalog>={speakers:[],emotions:[]};try{httpSpeechRequest(rule,'测试',1,true);catalog=httpTtsCatalog(rule);if(rule.enabledCookieJar&&!isTauri())throw new Error('登录 Cookie 需要 Android 或 IOS 安装版');}catch(error){unavailable=String(error).replace(/^Error: /,'');}return {id:httpSpeechEngine(rule.id),name:rule.name,language:'HTTP 朗读',ruleId:rule.id,login:!!(rule.loginUrl||rule.loginUi),...catalog,unavailable};});
+    const http=(await rules()).map(rule=>{let unavailable='',catalog:ReturnType<typeof httpTtsCatalog>={speakers:[],emotions:[]};try{if(dynamicHttpSpeech(rule))httpSpeechMetadata(rule);else httpSpeechRequest(rule,'测试',1,true);catalog=httpTtsCatalog(rule);if(rule.enabledCookieJar&&!isTauri())throw new Error('登录 Cookie 需要 Android 或 IOS 安装版');}catch(error){unavailable=String(error).replace(/^Error: /,'');}return {id:httpSpeechEngine(rule.id),name:rule.name,language:'HTTP 朗读',ruleId:rule.id,login:!!(rule.loginUrl||rule.loginUi),...catalog,unavailable};});
     return [...system,...http] as T;
   }
   if(action==='status'){await invalidateRule();const status=await rawSpeechCommand<SpeechState>('status');return (ruleError?{...status,state:'error',error:ruleError}:status) as T;}
@@ -194,10 +233,10 @@ async function runSpeechCommand<T=SpeechState>(action:string,args:Record<string,
     const {chapterLoader:loader,onPosition,...payload}=args;
     if(action==='start'){queueId=`${Date.now()}:${++queueSerial}`;chapterLoader=loader as SpeechChapterLoader|undefined;positionWriter=onPosition as SpeechPositionWriter|undefined;}
     const result=await rawSpeechCommand<T>(action,{...payload,queueId,audioRequests});
-    if(chapterLoader&&!chapterPoll)chapterPoll=setInterval(()=>{void pollChapter().catch(()=>{});},200);
+    startPolling();
     return result;
   }
-  if(action==='resume'||action==='skip'){await invalidateRule();if(ruleError)throw new Error(ruleError);if(chapterLoader&&!chapterPoll)chapterPoll=setInterval(()=>{void pollChapter().catch(()=>{});},200);}
+  if(action==='resume'||action==='skip'){await invalidateRule();if(ruleError)throw new Error(ruleError);startPolling();}
   return rawSpeechCommand<T>(action,args);
 }
 export async function speechCommand<T=SpeechState>(action:string,args:Record<string,unknown>={}):Promise<T> {

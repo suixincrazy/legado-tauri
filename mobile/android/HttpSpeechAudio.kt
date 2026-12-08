@@ -44,6 +44,8 @@ class HttpSpeechAudio(private val context: Context, private val playing: () -> U
   private var remainingGap = 0L
   var waitingFor = ""
     private set
+  var needsRequest = false
+    private set
   val retained: Boolean get() = player != null && prepared
   val seconds: Double get() = try { (player?.currentPosition ?: 0) / 1000.0 } catch (_: Exception) { 0.0 }
   fun start(value: JSONObject, gap: Long = remainingGap) {
@@ -54,6 +56,7 @@ class HttpSpeechAudio(private val context: Context, private val playing: () -> U
     }
     fun requestWhenReady() {
       gapUntil = 0
+      if (value.optBoolean("deferred")) { waitingFor = ""; needsRequest = true; return }
       val delay = try { value.optJSONObject("rateLimit")?.let { admit(it) } ?: 0L }
         catch (error: Exception) { stop(); failed(error.message ?: "HTTP 朗读请求限流无效"); return }
       if (delay > 0) { waitingFor = "rate"; schedule(delay, ::requestWhenReady); return }
@@ -126,5 +129,5 @@ class HttpSpeechAudio(private val context: Context, private val playing: () -> U
     if (call != null || !prepared) stop() else try { player?.pause() } catch (_: Exception) { stop() }
   }
   fun resume() { try { player?.start(); if (player != null) playing() } catch (error: Exception) { stop(); failed("HTTP 朗读播放失败：${error.message}") } }
-  fun stop() { generation++; pendingWait?.let { handler.removeCallbacks(it) }; pendingWait = null; gapUntil = 0; remainingGap = 0; waitingFor = ""; call?.cancel(); call = null; player?.release(); player = null; prepared = false; file?.delete(); file = null }
+  fun stop() { generation++; pendingWait?.let { handler.removeCallbacks(it) }; pendingWait = null; gapUntil = 0; remainingGap = 0; waitingFor = ""; needsRequest = false; call?.cancel(); call = null; player?.release(); player = null; prepared = false; file?.delete(); file = null }
 }

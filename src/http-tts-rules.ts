@@ -1,6 +1,6 @@
 export type HttpTtsRule={id:number;name:string;url:string;lastUpdateTime:number;contentType?:string|null;concurrentRate?:string|null;pauseDuration?:number|null;loginUrl?:string|null;loginUi?:string|unknown[]|null;header?:string|null;jsLib?:string|null;enabledCookieJar?:boolean|null;loginCheckJs?:string|null;speed?:number|null;synthesisThreadCount?:number;[key:string]:unknown};
 export const HTTP_TTS_KEY='httpTtsRules';
-export const HTTP_TTS_NOTICE='可在阅读页选择 HTTP 规则、语音和情绪，跨章连续播放。规则可指定合成请求频率和章内段间停顿。登录需主动操作，脚本库仅在登录时运行；合成支持静态 GET/POST 模板，暂不执行合成或音频响应脚本。';
+export const HTTP_TTS_NOTICE='可在阅读页选择 HTTP 规则、语音和情绪，跨章连续播放。规则可指定合成请求频率和章内段间停顿。登录需主动操作；播放时按需运行请求脚本和脚本库，支持 GET/POST。选择或恢复规则不会自动合成，音频响应脚本暂未支持。';
 export function parseHttpTtsRules(text:string):HttpTtsRule[]{
   const data=JSON.parse(text),rows=Array.isArray(data)?data:[data];
   return rows.map(row=>{

@@ -22,10 +22,11 @@ export function rssRuntimeSource(feed:Feed):Source{
   const text=(key:string)=>typeof feed.legacy?.[key]==='string'?feed.legacy[key] as string:undefined;
   return {bookSourceUrl:rssSessionKey(feed),bookSourceName:feed.name,enabledCookieJar:feed.legacy?.enabledCookieJar===true,header:text('header'),loginUrl:text('loginUrl'),loginUi:text('loginUi'),loginCheckJs:text('loginCheckJs')};
 }
-export async function initializeRssRuntime(vm:SourceRuntime,library?:unknown){
+export async function initializeRssRuntime(vm:SourceRuntime,library?:unknown,prepare?:()=>Promise<void>){
   const scripts=rssLibraryScripts(library);
   await vm.initialize(async()=>{
     await vm.evaluate(bootstrap);
+    await prepare?.();
     let remaining=RSS_LIBRARY_BODY_LIMIT;
     for(const script of scripts){
       const code=script.url?await vm.loadLibraryScript(script.url,remaining):script.code!;

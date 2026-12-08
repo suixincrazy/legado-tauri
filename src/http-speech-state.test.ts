@@ -23,7 +23,43 @@ beforeEach(async()=>{
   await speechCommand('stop');await storage.put('settings',HTTP_TTS_KEY,[rule]);
 });
 afterEach(async()=>{await speechCommand('stop');vi.unstubAllGlobals();});
-const waitPlaying=async()=>vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'playing'}));
+const waitPlaying=async()=>vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'playing'}),{timeout:4000});
+const dynamicRule=(id=1251)=>({...rule,id,jsLib:'function endpoint(text){return "https://audio.test/audio?text="+encodeURIComponent(text)}',url:'@js:source.put("lastSpeech",speakText);endpoint(speakText)'});
+it('does not execute dynamic libraries on listing or selection and prepares only the playing paragraph',async()=>{
+  const dynamic=dynamicRule(),prefs={...settings,engine:'http:'+dynamic.id};await storage.put('settings',HTTP_TTS_KEY,[dynamic]);
+  const before=await storage.backupData();expect((await speechCommand<SpeechEngine[]>('engines')).find(row=>row.id===prefs.engine)?.unavailable).toBe('');
+  await speechCommand('settings',{settings:prefs});expect(fetch).not.toHaveBeenCalled();expect({...await storage.backupData(),created:before.created}).toEqual(before);
+  await speechCommand('start',{bookId:'public',chunks,settings:prefs});await waitPlaying();expect(fetch).toHaveBeenCalledTimes(1);expect(new URL(String(vi.mocked(fetch).mock.calls[0][0])).searchParams.get('text')).toBe('甲乙');
+  await vi.waitFor(async()=>expect((await storage.sourceState(httpTtsSessionKey(dynamic)))['source:lastSpeech']).toEqual({value:'甲乙'}));
+  audios[0].onended?.();await vi.waitFor(()=>expect(audios).toHaveLength(2));expect(new URL(String(vi.mocked(fetch).mock.calls[1][0])).searchParams.get('text')).toBe('丙丁');
+});
+it('cancels dynamic request preparation on pause and ignores a late script response before retry',async()=>{
+  const dynamic={...dynamicRule(1252),url:'@js:java.ajax("https://audio.test/token");endpoint(speakText)'};await storage.put('settings',HTTP_TTS_KEY,[dynamic]);
+  let observed:AbortSignal|undefined,finish:(r:Response)=>void=()=>{};
+  vi.mocked(fetch).mockImplementationOnce((_url,init)=>{observed=init!.signal as AbortSignal;return new Promise(resolve=>finish=resolve);});
+  await speechCommand('start',{bookId:'public',chunks,settings:{...settings,engine:'http:1252'}});await vi.waitFor(()=>expect(observed).toBeDefined());
+  await speechCommand('pause');expect(observed?.aborted).toBe(true);finish(new Response('late'));await new Promise(r=>setTimeout(r,150));expect(audios).toHaveLength(0);
+  await speechCommand('resume');await waitPlaying();expect(fetch).toHaveBeenCalledTimes(3);expect(audios).toHaveLength(1);
+});
+it('reexecutes dynamic code on failed audio retry and discards the failed script state',async()=>{
+  const dynamic=dynamicRule(1253);await storage.put('settings',HTTP_TTS_KEY,[dynamic]);vi.mocked(fetch).mockResolvedValueOnce(new Response('fail',{status:503}));
+  await speechCommand('start',{bookId:'public',chunks,settings:{...settings,engine:'http:1253'}});await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'error',index:0}));
+  expect(await storage.sourceState(httpTtsSessionKey(dynamic))).toEqual({});await speechCommand('resume');await waitPlaying();expect(fetch).toHaveBeenCalledTimes(2);
+});
+it('saves a successfully played short dynamic segment even when it finishes between status polls',async()=>{
+  const dynamic=dynamicRule(1255);await storage.put('settings',HTTP_TTS_KEY,[dynamic]);
+  class ShortAudio extends FakeAudio {async play(){this.onplaying?.();this.onended?.();}}
+  vi.stubGlobal('Audio',ShortAudio);
+  await speechCommand('start',{bookId:'public',chunks:[chunks[0]],settings:{...settings,engine:'http:1255'}});
+  await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'ended'}),{timeout:4000});
+  await vi.waitFor(async()=>expect((await storage.sourceState(httpTtsSessionKey(dynamic)))['source:lastSpeech']).toEqual({value:'甲乙'}));
+});
+it('preserves paragraph wait before running the next dynamic script and cancels that wait on engine changes',async()=>{
+  const dynamic={...dynamicRule(1254),pauseDuration:850};await storage.put('settings',HTTP_TTS_KEY,[dynamic]);
+  await speechCommand('start',{bookId:'public',chunks,settings:{...settings,engine:'http:1254'}});await waitPlaying();audios[0].onended?.();
+  expect(await speechCommand('status')).toMatchObject({state:'loading',waitingFor:'paragraph'});await speechCommand('pause');await new Promise(r=>setTimeout(r,900));expect(fetch).toHaveBeenCalledTimes(1);
+  await speechCommand('resume');await speechCommand('settings',{settings:{...settings,engine:''}});await new Promise(r=>setTimeout(r,950));expect(fetch).toHaveBeenCalledTimes(1);
+});
 it('freezes a paragraph gap on pause and omits gaps between fragments or chapters',async()=>{
   const timed={...rule,id:1241,pauseDuration:850},prefs={...settings,engine:'http:1241'};
   await storage.put('settings',HTTP_TTS_KEY,[timed]);

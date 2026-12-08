@@ -180,9 +180,9 @@ export class SourceRuntime {
     this.context.chapter = value; this.set('__chapter', value || {}); this.set('__hasChapter', !!value);
     await this.evaluate('chapter = wrapEntity(__chapter, "chapter"); title = chapter.title || ""');
   }
-  async makeRequest(template: string, base?: string): Promise<TextRequest> {
+  async makeRequest(template: string, base?: string, resolved=false): Promise<TextRequest> {
     if (base) this.set('baseUrl', base);
-    this.set('__templateText', template); return this.evaluate('__makeRequest(__templateText)');
+    this.set('__templateText', template); return this.evaluate(`__makeRequest(__templateText,undefined,${resolved})`);
   }
   async loadLibraryScript(url:string,maxLength:number):Promise<string> {
     const response=await this.request({url,cookieJar:false},false);

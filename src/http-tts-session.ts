@@ -20,7 +20,9 @@ export function httpTtsRuntimeSource(rule:HttpTtsRule):Source{
   return {bookSourceUrl:httpTtsSessionKey(rule),bookSourceName:rule.name,enabledCookieJar:rule.enabledCookieJar===true,header:rule.header||undefined,loginUrl:rule.loginUrl||undefined,loginUi:Array.isArray(rule.loginUi)?JSON.stringify(rule.loginUi):rule.loginUi||undefined,loginCheckJs:rule.loginCheckJs||undefined};
 }
 export function httpTtsBaseUrl(rule:HttpTtsRule){
-  try{const url=new URL(rule.url.split(/,\s*(?=\{)/)[0].replace(/\{\{[\s\S]*?\}\}/g,''));if(!/^https?:$/.test(url.protocol)||url.username||url.password)throw Error();return url.href;}catch{throw new Error('HTTP 朗读登录需要静态 HTTP(S) 基础地址');}
+  for(const candidate of [rule.url,rule.loginUrl||''])try{const url=new URL(candidate.split(/,\s*(?=\{)/)[0].replace(/\{\{[\s\S]*?\}\}/g,''));if(!/^https?:$/.test(url.protocol)||url.username||url.password)continue;return url.href;}catch{/* A fully scripted rule must use absolute request URLs. */}
+  if(/^\s*(?:@js:|<js>)/i.test(rule.url))return 'https://http-tts.invalid/';
+  throw new Error('HTTP 朗读登录需要静态 HTTP(S) 基础地址');
 }
 export async function createHttpTtsSession(rule:HttpTtsRule,signal?:AbortSignal){
   const key=httpTtsSessionKey(rule),epoch=revision,controller=new AbortController(),abort=()=>controller.abort();
@@ -40,6 +42,7 @@ export async function createHttpTtsSession(rule:HttpTtsRule,signal?:AbortSignal)
     };
     const request=async(value:TextRequest)=>{
       checkSourceCancelled(controller.signal);const scoped=value.sourceKey===key,headers={...value.headers};
+      if(new URL(value.url).hostname==='http-tts.invalid')throw new Error('动态 HTTP 朗读规则需要绝对请求地址');
       if(scoped&&enabled&&!Object.keys(headers).some(name=>name.toLowerCase()==='cookie')){const text=cookie('get',value.url);if(text)headers.cookie=text;}
       const response=await fetchRssText({...value,headers,cookieJar:false,redirect:'manual'},controller.signal);
       if([301,302,303,307,308].includes(response.status||0))throw new Error('HTTP 朗读登录暂不支持重定向，请使用最终地址');
@@ -47,20 +50,24 @@ export async function createHttpTtsSession(rule:HttpTtsRule,signal?:AbortSignal)
       return response;
     };
     const audio=(request:SpeechAudioRequest):SpeechAudioRequest=>{
+      if(new URL(request.url).hostname==='http-tts.invalid')throw new Error('动态 HTTP 朗读规则需要绝对音频地址');
       const raw=state['source:loginHeader']?.value,login=raw?JSON.parse(String(raw)):{};
       if(!login||typeof login!=='object'||Array.isArray(login))throw new Error('HTTP 朗读登录请求头无效');
       const headers:Record<string,string>={};
       for(const [name,value] of Object.entries(login)){if(typeof value!=='string'||!/^[-!#$%&'*+.^_`|~0-9A-Za-z]+$/.test(name)||/[\r\n\0]/.test(value)||/^(host|content-length|connection|proxy-.*|sec-.*)$/i.test(name))throw new Error('HTTP 朗读登录请求头无效');headers[name.toLowerCase()]=value;}
-      Object.assign(headers,request.headers);
+      for(const [name,value] of Object.entries(request.headers)){
+        if(typeof value!=='string'||!/^[-!#$%&'*+.^_`|~0-9A-Za-z]+$/.test(name)||/[\r\n\0]/.test(value)||/^(host|content-length|connection|proxy-.*|sec-.*)$/i.test(name))throw new Error('HTTP 朗读请求头无效');
+        headers[name.toLowerCase()]=value;
+      }
       if(enabled&&!headers.cookie){const text=cookie('get',request.url);if(text)headers.cookie=text;}
       rssTransportRequest({...request,headers});
       const expires=enabled?jar.getCookiesSync(request.url).map(item=>item.expiryTime()).filter((value):value is number=>typeof value==='number'&&Number.isFinite(value)):[];
       return {...request,headers,...expires.length?{credentialsExpireAt:Math.min(...expires)}:{}};
     };
-    const commit=async()=>{
+    const commit=async(announce=true,valid=()=>true)=>{
       checkSourceCancelled(controller.signal);
-      await storage.commitHttpTtsSession(rule,key,original,state,()=>epoch===revision,controller.signal);
-      window.dispatchEvent(new CustomEvent('legado-http-tts-session-change',{detail:{id:rule.id}}));
+      await storage.commitHttpTtsSession(rule,key,original,state,()=>epoch===revision&&valid(),controller.signal);
+      if(announce)window.dispatchEvent(new CustomEvent('legado-http-tts-session-change',{detail:{id:rule.id}}));
     };
     return {key,session,cookie,request,audio,commit,close,signal:controller.signal};
   }catch(error){close();throw error;}

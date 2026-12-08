@@ -7,10 +7,11 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
   private var chunks = [[String: Any]](), settings = [String: Any]()
   private var audioRequests = [[String: Any]]()
   private var isHttp: Bool { (settings["engine"] as? String ?? "").hasPrefix("http:") }
-  private lazy var httpAudio = HttpSpeechAudio(playing: { [weak self] in self?.state = "playing"; self?.publish() }, ended: { [weak self] in self?.nextChunk() }, failed: { [weak self] message in self?.fail(message) })
+  private lazy var httpAudio = HttpSpeechAudio(playing: { [weak self] in guard let self = self else { return }; self.state = "playing"; self.playedRequest = "\(self.queueId):\(self.chapterToken):\(self.index)"; self.publish() }, ended: { [weak self] in self?.nextChunk() }, failed: { [weak self] message in self?.fail(message) })
   private var bookId = "", bookName = "", state = "idle", error = ""
   private var queueId = ""
   private var chapterToken = 0
+  private var playedRequest = ""
   private var index = 0, position = 0, utteranceStart = 0, chapterCount = 0
   private var stopChapter = -1
   private var utterance: AVSpeechUtterance?
@@ -49,6 +50,10 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
       chunks.replaceSubrange(index...index, with: replacement)
       position = chunks.indices.contains(index) ? chunks[index]["start"] as? Int ?? 0 : 0; speak()
     case "pause": pause()
+    case "request", "requestError":
+      guard request["queueId"] as? String == queueId, request["chapterToken"] as? Int == chapterToken, request["index"] as? Int == index, state == "loading", httpAudio.needsRequest else { return snapshot() }
+      if request["action"] as? String == "requestError" { fail(request["error"] as? String ?? "朗读请求准备失败"); return snapshot() }
+      httpAudio.start(request["audioRequest"] as? [String: Any] ?? [:], gap: 0)
     case "resume": if state == "ended" { index = 0; position = chunks.first?["start"] as? Int ?? 0 }; speak()
     case "stop": stop()
     case "skip": skip(request["direction"] as? Int ?? 1, request["chapter"] as? Bool ?? false)
@@ -63,7 +68,7 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     return snapshot()
   }
   func snapshot() -> [String: Any] {
-    ["queueId": queueId, "chapterToken": chapterToken, "waitingFor": isHttp ? httpAudio.waitingFor : "", "loadingChapter": chunks.indices.contains(index) && chunks[index]["pending"] as? Bool == true, "state": state, "bookId": bookId, "index": index, "position": position, "chapter": chapter, "total": chunks.count, "error": error, "remaining": max(0, Int(ceil(deadline?.timeIntervalSinceNow ?? 0))), "chapterStop": chapterCount, "audioSeconds": isHttp ? httpAudio.seconds : 0]
+    ["queueId": queueId, "chapterToken": chapterToken, "playedRequest": playedRequest, "waitingFor": isHttp ? httpAudio.waitingFor : "", "loadingRequest": isHttp && httpAudio.needsRequest, "loadingChapter": chunks.indices.contains(index) && chunks[index]["pending"] as? Bool == true, "state": state, "bookId": bookId, "index": index, "position": position, "chapter": chapter, "total": chunks.count, "error": error, "remaining": max(0, Int(ceil(deadline?.timeIntervalSinceNow ?? 0))), "chapterStop": chapterCount, "audioSeconds": isHttp ? httpAudio.seconds : 0]
   }
   private func speak(gap: Int? = nil) {
     chapterToken += 1

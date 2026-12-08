@@ -51,6 +51,7 @@ class ReadAloudService : Service() {
   private var bookName = ""
   private var queueId = ""
   private var chapterToken = 0
+  private var playedRequest = ""
   private var index = 0
   private var position = 0
   private var generation = 0
@@ -63,7 +64,7 @@ class ReadAloudService : Service() {
   private var wakeLock: PowerManager.WakeLock? = null
   private var interruptionResume = false
   private var sessionSound: MediaPlayer? = null
-  private val httpAudio by lazy { HttpSpeechAudio(this, { state = "playing"; publish() }, { nextChunk() }, { fail(it) }) }
+  private val httpAudio by lazy { HttpSpeechAudio(this, { state = "playing"; playedRequest = "$queueId:$chapterToken:$index"; publish() }, { nextChunk() }, { fail(it) }) }
   private val isHttp: Boolean get() = prefs.optString("engine").startsWith("http:")
   private lateinit var media: MediaSession
   private lateinit var audio: AudioManager
@@ -107,6 +108,8 @@ class ReadAloudService : Service() {
     .put("error", error).put("remaining", if (deadline == 0L) 0 else maxOf(0L, (deadline - SystemClock.elapsedRealtime() + 999) / 1000))
     .put("queueId", queueId).put("chapterToken", chapterToken).put("loadingChapter", chunk()?.optBoolean("pending") == true)
     .put("waitingFor", if (isHttp) httpAudio.waitingFor else "")
+    .put("loadingRequest", isHttp && httpAudio.needsRequest)
+    .put("playedRequest", playedRequest)
     .put("chapterStop", chapterCount).put("audioSeconds", if (isHttp) httpAudio.seconds else 0.0)
   fun apply(request: JSONObject) {
     when (request.optString("action")) {
@@ -135,6 +138,11 @@ class ReadAloudService : Service() {
         position = chunk()?.optInt("start") ?: 0; speak()
       }
       "pause" -> pause()
+      "request", "requestError" -> {
+        if (request.optString("queueId") != queueId || request.optInt("chapterToken", -1) != chapterToken || request.optInt("index", -1) != index || state != "loading" || !httpAudio.needsRequest) return
+        if (request.optString("action") == "requestError") { fail(request.optString("error")); return }
+        httpAudio.start(request.getJSONObject("audioRequest"), 0L)
+      }
       "resume" -> { if (state == "ended") { index = 0; position = chunk()?.optInt("start") ?: 0 }; if (isHttp && httpAudio.retained) httpAudio.resume() else if (!ready && !isHttp) { state = "loading"; initialize() } else speak() }
       "stop" -> stopReading()
       "skip" -> skip(request.optInt("direction", 1), request.optBoolean("chapter"))
