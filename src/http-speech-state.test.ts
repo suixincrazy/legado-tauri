@@ -1,0 +1,55 @@
+import 'fake-indexeddb/auto';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {defaultSpeechSettings,speechChunks,speechCommand,type SpeechEngine} from './read-aloud';
+import {HTTP_TTS_KEY} from './http-tts-rules';
+import * as storage from './storage';
+
+const rule={id:121,name:'Public HTTP voice',url:'https://audio.test/speak?text={{speakText}}&rate={{speakSpeed}}',lastUpdateTime:1};
+const settings={...defaultSpeechSettings,engine:'http:121'},chunks=speechChunks('甲乙\n丙丁',2,'公开章');
+const audios:FakeAudio[]=[];
+class FakeAudio {
+  onplaying:(()=>void)|null=null;onended:(()=>void)|null=null;onerror:(()=>void)|null=null;currentTime=0;preload='';
+  constructor(public src:string){audios.push(this);}
+  async play(){this.onplaying?.();}pause(){}removeAttribute(){}load(){}
+}
+beforeEach(async()=>{
+  audios.length=0;vi.stubGlobal('Audio',FakeAudio);vi.stubGlobal('SpeechSynthesisUtterance',class{constructor(public text:string){}});
+  vi.stubGlobal('speechSynthesis',{cancel:vi.fn(),getVoices:()=>[],speak:vi.fn()});
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response('public-audio',{headers:{'content-type':'audio/wav'}})));
+  vi.stubGlobal('URL',Object.assign(URL,{createObjectURL:vi.fn(()=> 'blob:public-audio'),revokeObjectURL:vi.fn()}));
+  await speechCommand('stop');await storage.put('settings',HTTP_TTS_KEY,[rule]);
+});
+afterEach(async()=>{await speechCommand('stop');vi.unstubAllGlobals();});
+const waitPlaying=async()=>vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'playing'}));
+it('lists and selects rules without network or writes, then plays paragraphs and pauses in-place',async()=>{
+  const before=await storage.backupData();expect((await speechCommand<SpeechEngine[]>('engines')).find(row=>row.id===settings.engine)?.unavailable).toBe('');
+  await speechCommand('settings',{settings});expect(fetch).not.toHaveBeenCalled();expect({...await storage.backupData(),created:before.created}).toEqual(before);
+  await speechCommand('start',{bookId:'public',chunks,settings});await waitPlaying();audios[0].currentTime=.5;
+  await speechCommand('pause');expect(await speechCommand('status')).toMatchObject({state:'paused',index:0,position:0,audioSeconds:.5});
+  await speechCommand('resume');await waitPlaying();expect(fetch).toHaveBeenCalledTimes(1);
+  audios[0].onended?.();await waitPlaying();expect(await speechCommand('status')).toMatchObject({index:1,chapter:2,position:3});expect(fetch).toHaveBeenCalledTimes(2);
+  audios[1].onended?.();expect(await speechCommand('status')).toMatchObject({state:'ended'});
+});
+it('cancels in-flight loading and ignores a late response before a clean retry',async()=>{
+  let finish:(value:Response)=>void=()=>{};let signal:AbortSignal|undefined;
+  vi.mocked(fetch).mockImplementationOnce((_url,init)=>{signal=init!.signal as AbortSignal;return new Promise(resolve=>finish=resolve);});
+  await speechCommand('start',{bookId:'public',chunks,settings});expect(await speechCommand('status')).toMatchObject({state:'loading'});
+  await speechCommand('pause');expect(signal?.aborted).toBe(true);finish(new Response('late',{headers:{'content-type':'audio/wav'}}));await new Promise(resolve=>setTimeout(resolve,0));expect(audios).toHaveLength(0);
+  await speechCommand('resume');await waitPlaying();expect(audios).toHaveLength(1);
+});
+it('pauses engine changes without another synthesis and preserves system playback',async()=>{
+  await speechCommand('start',{bookId:'public',chunks,settings});await waitPlaying();await speechCommand('settings',{settings:{...settings,engine:''}});
+  expect(await speechCommand('status')).toMatchObject({state:'paused'});expect(speechSynthesis.speak).not.toHaveBeenCalled();
+  await speechCommand('resume');expect(speechSynthesis.speak).toHaveBeenCalledTimes(1);expect(fetch).toHaveBeenCalledTimes(1);
+});
+it('cancels an active rule changed in storage and rejects resuming the old queue',async()=>{
+  await speechCommand('start',{bookId:'public',chunks,settings});await waitPlaying();await storage.removeHttpTtsRule(rule.id);
+  await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'error',error:expect.stringContaining('规则已变化')}));
+  await expect(speechCommand('resume')).rejects.toThrow('规则已变化');expect(fetch).toHaveBeenCalledTimes(1);
+  await storage.put('settings',HTTP_TTS_KEY,[rule]);await speechCommand('settings',{settings});expect(fetch).toHaveBeenCalledTimes(1);await speechCommand('resume');await waitPlaying();expect(fetch).toHaveBeenCalledTimes(2);
+});
+it('keeps HTTP errors on the current paragraph and retries it explicitly',async()=>{
+  vi.mocked(fetch).mockResolvedValueOnce(new Response('failed',{status:503,headers:{'content-type':'text/plain'}}));
+  await speechCommand('start',{bookId:'public',chunks,settings});await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'error',index:0}));
+  await speechCommand('resume');await waitPlaying();expect(await speechCommand('status')).toMatchObject({index:0});
+});

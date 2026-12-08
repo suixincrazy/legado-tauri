@@ -308,12 +308,12 @@ export async function removeRssFavorites(target:FavoriteRemoval){
 export async function all<T>(store: string): Promise<T[]> { return (await db).getAll(store); }
 export async function get<T>(store:string,key:string):Promise<T|undefined>{return (await db).get(store,key);}
 export async function put(store: string, key: string, value: unknown) {
-  if(store!=='sources')return (await db).put(store,value,key);
+  if(store!=='sources'){const result=await (await db).put(store,value,key);if(store==='settings'&&key===HTTP_TTS_KEY)window.dispatchEvent(new Event('legado-http-tts-change'));return result;}
   const tx=(await db).transaction(['sources','sourceRevisions'],'readwrite');
   const result=await tx.objectStore('sources').put(value,key);tx.objectStore('sourceRevisions').put(createId(),key);await tx.done;await clearExploreCache([key]);return result;
 }
 export async function remove(store: string, key: string) {
-  if(store!=='sources'){await (await db).delete(store,key);return;}
+  if(store!=='sources'){await (await db).delete(store,key);if(store==='settings'&&key===HTTP_TTS_KEY)window.dispatchEvent(new Event('legado-http-tts-change'));return;}
   const tx=(await db).transaction(['sources','sourceRevisions'],'readwrite');tx.objectStore('sources').delete(key);tx.objectStore('sourceRevisions').delete(key);await tx.done;await clearExploreCache([key]);
 }
 export async function saveShelfOrder(orderedIds:string[],direction?:Settings['shelfSortDirection']) {
@@ -573,7 +573,7 @@ export async function deleteSourceSubscriptions(targets:SourceSubscription[],que
 export async function removeHttpTtsRule(id:number){
   const tx=(await db).transaction('settings','readwrite');
   const rules:HttpTtsRule[]=await tx.store.get(HTTP_TTS_KEY)??[],next=rules.filter(row=>row.id!==id);
-  await tx.store.put(next,HTTP_TTS_KEY);await tx.done;return next;
+  await tx.store.put(next,HTTP_TTS_KEY);await tx.done;window.dispatchEvent(new Event('legado-http-tts-change'));return next;
 }
 export async function importSubscribedRules(incoming:RuleSubscriptionImport,selected:Set<string>,key:string,preserve:boolean,baseline?:SourceSubscription,overwrite=true) {
   const tx=(await db).transaction(['settings','feeds','sources','sourceRevisions'],'readwrite'),settings=tx.objectStore('settings');
@@ -613,6 +613,7 @@ export async function importSubscribedRules(incoming:RuleSubscriptionImport,sele
     if(!count)throw new Error('没有可导入的规则，请检查选择和更新选项');
     const entries=recordSubscriptionImport(current,key,count);
     await settings.put(entries,'sourceSubscriptions');await settings.put(1,'sourceSubscriptionsVersion');await tx.done;
+    if(incoming.type==='tts')window.dispatchEvent(new Event('legado-http-tts-change'));
     if(incoming.type===0)await clearExploreCache(incoming.items.filter(source=>selected.has(source.bookSourceUrl)).map(source=>source.bookSourceUrl));
     return entries;
   }catch(error){try{tx.abort();}catch{/* The transaction may already have completed. */}await tx.done.catch(()=>{});throw error;}
@@ -816,6 +817,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   }
   await transaction.done;
   await clearExploreCache();
+  window.dispatchEvent(new Event('legado-http-tts-change'));
 }
 export async function restoreFile(bytes:Uint8Array) {
   if(bytes[0]===0x50&&bytes[1]===0x4b){

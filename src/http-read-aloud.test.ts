@@ -1,0 +1,42 @@
+import {afterEach,describe,expect,it,vi} from 'vitest';
+import {checkSpeechAudioType,fetchSpeechAudio,httpSpeechRequest,HTTP_AUDIO_LIMIT} from './http-read-aloud';
+
+const rule={id:121,name:'Public HTTP voice',url:'https://audio.test/speak?text={{speakText}}&rate={{speakSpeed}}',lastUpdateTime:1};
+afterEach(()=>vi.unstubAllGlobals());
+describe('HTTP speech request templates',()=>{
+  it('encodes text once and uses the explicit or rule default speed',()=>{
+    const request=httpSpeechRequest(rule,'引号"&😀{{literal}}',1.6,false),url=new URL(request.url);
+    expect(url.searchParams.get('text')).toBe('引号"&😀{{literal}}');expect(url.searchParams.get('rate')).toBe('16');
+    expect(new URL(httpSpeechRequest({...rule,speed:8},'文',2,true).url).searchParams.get('rate')).toBe('13');
+  });
+  it('substitutes JSON values before serialization and merges explicit headers',()=>{
+    const options={method:'POST',headers:{'X-Public':'{{speakSpeed}}'},body:{text:'{{speakText}}',speed:'{{speakSpeed}}'}};
+    const request=httpSpeechRequest({...rule,url:'https://audio.test/speak,'+JSON.stringify(options),header:'{"Content-Type":"application/json","X-Public":"old"}'},'引号"\n下一行',1.2,false);
+    expect(request.headers).toEqual({'content-type':'application/json','x-public':'12'});expect(JSON.parse(request.body!)).toEqual({text:'引号"\n下一行',speed:'12'});
+    expect(httpSpeechRequest({...rule,url:'https://audio.test/speak,'+JSON.stringify({method:'POST',body:'text={{encodeURIComponent(speakText)}}'})},'甲&乙',1,true).body).toBe('text=%E7%94%B2%26%E4%B9%99');
+  });
+  it.each([
+    {...rule,jsLib:'throw Error()'}, {...rule,loginUi:[{name:'login'}]}, {...rule,enabledCookieJar:true},
+    {...rule,url:'https://audio.test?text={{java.ajax("x")}}'}, {...rule,url:'https://audio.test,{"method":"POST","bodyJs":"result"}'},
+    {...rule,url:'https://audio.test,{"method":"GET","body":"x"}'}, {...rule,header:'{"Cookie":"a=b"}'},
+    {...rule,contentType:'(a+)+$'}, {...rule,concurrentRate:'10/1000'}, {...rule,pauseDuration:500},
+  ])('rejects unsupported execution instead of silently dropping it: %j',value=>expect(()=>httpSpeechRequest(value,'测试',1,true)).toThrow());
+  it('rejects text substituted into request headers with line breaks',()=>expect(()=>httpSpeechRequest({...rule,header:'{"X-Text":"{{speakText}}"}'},'a\nb',1,true)).toThrow('换行'));
+});
+describe('bounded audio transport',()=>{
+  it('accepts explicit audio and rejects text, missing and mismatched types',()=>{
+    expect(checkSpeechAudioType('audio/wav; charset=binary','audio/.*')).toBe('audio/wav');
+    for(const type of ['text/html','application/json',''])expect(()=>checkSpeechAudioType(type,'')).toThrow('不是音频');
+    expect(()=>checkSpeechAudioType('audio/wav','audio/mpeg')).toThrow('不符');
+  });
+  it.each([503,'empty','type','limit'] as const)('rejects %s responses without returning audio',async kind=>{
+    vi.stubGlobal('fetch',vi.fn(async()=>new Response(kind==='empty'?null:'bad',{status:kind===503?503:200,headers:{'content-type':kind==='type'?'text/plain':'audio/wav',...kind==='limit'?{'content-length':String(HTTP_AUDIO_LIMIT+1)}:{}}})));
+    await expect(fetchSpeechAudio(httpSpeechRequest(rule,'文',1,true),new AbortController().signal)).rejects.toThrow();
+  });
+  it('aborts response-body reads and never returns partial data',async()=>{
+    let aborted=false;
+    vi.stubGlobal('fetch',vi.fn(async(_url,init)=>new Response(new ReadableStream({start(controller){controller.enqueue(new Uint8Array([1,2,3]));init.signal.addEventListener('abort',()=>{aborted=true;controller.error(new DOMException('cancelled','AbortError'));});}}),{headers:{'content-type':'audio/wav'}})));
+    const controller=new AbortController(),pending=fetchSpeechAudio(httpSpeechRequest(rule,'文',1,true),controller.signal);await Promise.resolve();controller.abort();
+    await expect(pending).rejects.toThrow();expect(aborted).toBe(true);
+  });
+});

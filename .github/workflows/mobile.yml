@@ -24,6 +24,7 @@ jobs:
           node "$RUNNER_TEMP/reader-webkit18/node_modules/playwright/cli.js" install --with-deps webkit
           READER_PLAYWRIGHT="$RUNNER_TEMP/reader-webkit18/node_modules/playwright" node scripts/check-reader-pagination.cjs
           READER_PLAYWRIGHT="$RUNNER_TEMP/reader-webkit18/node_modules/playwright" node scripts/check-source-runtime.cjs
+          READER_PLAYWRIGHT="$RUNNER_TEMP/reader-webkit18/node_modules/playwright" node scripts/check-http-read-aloud.cjs
           for attempt in 1 2 3; do
             READER_PLAYWRIGHT="$RUNNER_TEMP/reader-webkit18/node_modules/playwright" node scripts/check-rss-debugger.cjs
           done
@@ -134,7 +135,7 @@ jobs:
         run: npm run tauri -- android build --target armv7 aarch64 x86_64 --split-per-abi --apk
       - uses: actions/upload-artifact@v4
         with:
-          name: legado_app_3.26120801-android-release
+          name: legado_app_3.26120802-android-release
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
   ios:
     runs-on: macos-15
@@ -167,11 +168,11 @@ jobs:
           node scripts/prepare-ios.mjs --check
           IPA=$(find src-tauri/gen/apple -type f -name '*.ipa' | head -1)
           test -n "$IPA"
-          cp "$IPA" artifacts/legado_app_3.26120801-ios-unsigned.ipa
-          ditto -c -k --sequesterRsrc --keepParent src-tauri/gen/apple artifacts/legado_app_3.26120801-xcode-project.zip
+          cp "$IPA" artifacts/legado_app_3.26120802-ios-unsigned.ipa
+          ditto -c -k --sequesterRsrc --keepParent src-tauri/gen/apple artifacts/legado_app_3.26120802-xcode-project.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: legado_app_3.26120801-ios
+          name: legado_app_3.26120802-ios
           path: artifacts/*
   release-assets:
     needs: [android, ios]

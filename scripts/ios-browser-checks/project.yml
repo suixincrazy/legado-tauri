@@ -15,15 +15,19 @@ targets:
     sources:
       - App.swift
       - ../../src-tauri/tauri-plugin-source-browser/ios/Sources/SourceBrowserController.swift
+      - ../../src-tauri/tauri-plugin-source-browser/ios/Sources/ReadAloud.swift
+      - ../../src-tauri/tauri-plugin-source-browser/ios/Sources/HttpSpeechAudio.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.legado.browser-checks
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_FILE: Info.plist
   SourceBrowserTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - Tests.swift
+      - HttpSpeechTests.swift
       - path: Fixtures
         buildPhase: resources
     dependencies:

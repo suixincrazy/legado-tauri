@@ -1,6 +1,6 @@
 export type HttpTtsRule={id:number;name:string;url:string;lastUpdateTime:number;contentType?:string|null;concurrentRate?:string|null;loginUrl?:string|null;loginUi?:string|unknown[]|null;header?:string|null;jsLib?:string|null;enabledCookieJar?:boolean|null;loginCheckJs?:string|null;speed?:number|null;synthesisThreadCount?:number;[key:string]:unknown};
 export const HTTP_TTS_KEY='httpTtsRules';
-export const HTTP_TTS_NOTICE='仅保存 HTTP 朗读规则，暂不支持合成播放、登录或脚本执行；当前系统朗读不受影响。';
+export const HTTP_TTS_NOTICE='可在阅读页的朗读引擎中选择 HTTP 规则，播放已缓存正文。支持文本/语速模板及 GET/POST 请求；登录、动态语音/情绪目录和脚本规则暂不可播放。';
 export function parseHttpTtsRules(text:string):HttpTtsRule[]{
   const data=JSON.parse(text),rows=Array.isArray(data)?data:[data];
   return rows.map(row=>{
