@@ -9,6 +9,9 @@ describe('HTTP speech request templates',()=>{
     expect(url.searchParams.get('text')).toBe('引号"&😀{{literal}}');expect(url.searchParams.get('rate')).toBe('16');
     expect(new URL(httpSpeechRequest({...rule,speed:8},'文',2,true).url).searchParams.get('rate')).toBe('13');
   });
+  it('builds templates on Android WebViews without Object.hasOwn',()=>{
+    const saved=Object.hasOwn;try{Object.hasOwn=undefined as any;const request=httpSpeechRequest({...rule,url:'https://audio.test/?text={{encodeURIComponent(speakText)}}&speed={{speakSpeed}}'},'甲&乙',1,true);expect(new URL(request.url).searchParams.get('text')).toBe('甲&乙');}finally{Object.hasOwn=saved;}
+  });
   it('substitutes JSON values before serialization and merges explicit headers',()=>{
     const options={method:'POST',headers:{'X-Public':'{{speakSpeed}}'},body:{text:'{{speakText}}',speed:'{{speakSpeed}}'}};
     const request=httpSpeechRequest({...rule,url:'https://audio.test/speak,'+JSON.stringify(options),header:'{"Content-Type":"application/json","X-Public":"old"}'},'引号"\n下一行',1.2,false);

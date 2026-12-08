@@ -13,9 +13,9 @@ function substitute(template:string,bindings:Record<string,string|number>,url=fa
   if(/\{\{|\}\}|<js>|@js:/i.test(template.replace(/\{\{[\s\S]*?\}\}/g,'')))throw new Error('HTTP 朗读暂不支持动态脚本');
   const output=template.replace(/\{\{([\s\S]*?)\}\}/g,(_,input:string)=>{
     const expression=input.trim();
-    if(Object.hasOwn(bindings,expression))return url?encodeURIComponent(String(bindings[expression])):String(bindings[expression]);
+    if(Object.prototype.hasOwnProperty.call(bindings,expression))return url?encodeURIComponent(String(bindings[expression])):String(bindings[expression]);
     const encoded=/^(encodeURIComponent|JSON\.stringify)\(\s*(\w+)\s*\)$/.exec(expression);
-    if(encoded&&Object.hasOwn(bindings,encoded[2]))return encoded[1]==='encodeURIComponent'?encodeURIComponent(String(bindings[encoded[2]])):JSON.stringify(bindings[encoded[2]]);
+    if(encoded&&Object.prototype.hasOwnProperty.call(bindings,encoded[2]))return encoded[1]==='encodeURIComponent'?encodeURIComponent(String(bindings[encoded[2]])):JSON.stringify(bindings[encoded[2]]);
     throw new Error('HTTP 朗读暂不支持此模板表达式：'+expression.slice(0,80));
   });
   return output;
