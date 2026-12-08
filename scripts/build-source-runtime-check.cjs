@@ -10,7 +10,7 @@ async function fixture(){
     }}],
     external:['fs','node:fs','path','node:path'],loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"'},
   });
-  return '<!doctype html><html><head><meta charset="utf-8"></head><body>Public source runtime checks<script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script></body></html>';
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>Public source runtime checks<script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script></body></html>';
 }
 module.exports=fixture;
 if(require.main===module)fixture().then(html=>{
