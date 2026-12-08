@@ -52,7 +52,7 @@ async function main(){
   await page.getByRole('button',{name:'下一段',exact:true}).click();await state({state:'playing',index:1});
   await page.getByRole('button',{name:'上一段',exact:true}).click();await state({state:'playing',index:0});
   await page.getByRole('button',{name:'关闭朗读菜单',exact:true}).click();await state({state:'playing'});
-  await page.locator('.reader-viewport').click({position:{x:180,y:200}});await page.getByRole('button',{name:'朗读',exact:true}).click();
+  await page.getByRole('button',{name:'显示阅读菜单',exact:true}).click();await page.getByRole('button',{name:'朗读',exact:true}).click();
   const beforeEngine=requests.length;await choose('系统默认');await state({state:'paused'});assert.equal(requests.length,beforeEngine);
   await choose('Public retry voice');assert.equal(requests.length,beforeEngine);await play();await state({state:'error'});
   await page.getByRole('dialog',{name:'朗读',exact:true}).getByRole('alert').filter({hasText:'503'}).waitFor();await play();await state({state:'playing'});
