@@ -2,6 +2,8 @@
 
 ## 最新迁移与全域复核
 
+构建 26120801 对照固定 MD3 `SearchBookPreviewSheet.kt` 的 `heightIn(max = 160.dp)` 简介独立滚动，将新版预览的完整信息与下方操作分离；固定官方 `SearchAdapter.kt` 仍仅提供点击详情。修复长简介和加载反馈使取消操作离开视口的问题，保留准确候选和保存事务。双引擎各 7 组布局/安全区、直接坐标取消、键盘与尺寸变化，以及 Android ARMv7 升级、六份稳定自身系统 ZIP 和恢复冷启动已通过。最终主分支 IOS 18.5 原生测试两族各 44 项通过，IOS 构建与五份 CI 构建核对完成；五份构建实际 CI/草稿下载字节与 SHA256SUMS 一致，三份中文文档附件已下载核对，见[验证详情](VALIDATION.md#搜索预览操作与内容滚动)。
+
 构建 26120707 对照固定 MD3 `SearchScreen.kt`、`SearchBookPreviewSheet.kt` 和 `BookshelfConflictController.kt` 的真实长按预览、详情与加入入口；固定官方 `SearchAdapter.kt` 仅有点击详情。新版在三种搜索结果入口提供纯文本完整简介与准确候选，明确加入才加载，取消中止请求，事务保护书源修订、重复书籍与临时脚本状态。同名不同候选保存为独立副本，未实现上游换源冲突的进度迁移选项。2062 项本地测试、37 个 WebKit 运行时、双引擎真实 HTTP/布局、两族 iOS 各 43 项、ARMv7 升级与七份稳定系统 ZIP/恢复冷启动通过；五构建与草稿字节一致。首次既有调试器超时同提交重跑通过，根因未定；平台与复验边界见[验证详情](VALIDATION.md#搜索结果长按预览)。
 
 构建 26120508 对照固定官方 CheckSource.kt、CheckSourceConfig.kt 与 MD3 CheckSourceBottomSheet.kt、CheckSourceSettingsGateway.kt、CheckSourceSettingsRepository.kt、BookSourceCheckUseCases.kt、BookSourceCheckRepository.kt，补独立阶段、发现校验、持久设置及每源总超时。超时范围采用 MD3 的 1–300 秒，阶段依赖参考官方；域名采用可跨平台的无 Cookie HTTP HEAD，明确区别于上游端口探测。结果保持新版校验元数据及修订保护，不改原版失效分组/注释或扩展旧格式兼容。CI 去重 1887 项前端/JVM、4 项 Rust、WebKit 24 场景、iPhone/iPad 各 30 项原生检查通过；ARMv7 独立阶段、80 次请求/1 次总超时/4 次主动取消、九份有效系统 ZIP 及恢复重启通过。五构建 CI/草稿字节一致，完整原生交互等边界见[验证详情](VALIDATION.md#书源校验选项与发现检查)。
