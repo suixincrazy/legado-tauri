@@ -550,7 +550,7 @@ legado,preference,app/src/main/res/xml/pref_config_aloud.xml,readAloudFollowManu
 legado,preference,app/src/main/res/xml/pref_config_aloud.xml,streamReadAloudAudio,流式播放音频,即边下边播，网络不好时播放会断断续续，仅TTS源有效,false,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_aloud.xml,readAloudStart,首次朗读起始设置,,sentence,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_aloud.xml,readAloudControls,朗读播放控件设置,,,,未逐项验收,,
-legado,preference,app/src/main/res/xml/pref_config_aloud.xml,appTtsEngine,朗读引擎,TTS,,,未逐项验收,,
+legado,preference,app/src/main/res/xml/pref_config_aloud.xml,appTtsEngine,朗读引擎,TTS,,,部分验收：缓存正文静态HTTP播放与系统切换；动态目录/登录未验,src/ReadAloud.tsx;src/read-aloud.ts;src/http-read-aloud.ts,docs/VALIDATION.md#缓存正文的-http-朗读
 legado,preference,app/src/main/res/xml/pref_config_aloud.xml,sysTtsConfig,系统 TTS 设置,打开系统 TTS 设置界面,,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_aloud_controls.xml,readAloudControlsRealtime,显示朗读实时状态,,true,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_aloud_controls.xml,readAloudControlsPause,显示暂停/继续控件,,true,,未逐项验收,,
@@ -776,7 +776,7 @@ md3,preference,app/src/main/res/xml/pref_config_aloud.xml,mediaButtonPerNext,媒
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,readAloudByPage,按页朗读,及时翻页，翻页时会停顿一下,false,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,systemMediaControlCompatibilityChange,使用媒体通道,使用OEM厂商提供的媒体通道，可能解决一些通知无法显示的问题,false,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,streamReadAloudAudio,流式播放音频,即边下边播，网络不好时播放会断断续续，仅TTS源有效,false,,未逐项验收,,
-md3,preference,app/src/main/res/xml/pref_config_aloud.xml,appTtsEngine,朗读引擎,TTS,,,未逐项验收,,
+md3,preference,app/src/main/res/xml/pref_config_aloud.xml,appTtsEngine,朗读引擎,TTS,,,部分验收：缓存正文静态HTTP播放与系统切换；动态目录/登录未验,src/ReadAloud.tsx;src/read-aloud.ts;src/http-read-aloud.ts,docs/VALIDATION.md#缓存正文的-http-朗读
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,sysTtsConfig,系统 TTS 设置,打开系统 TTS 设置界面,,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,audioPreDownloadNum,听书预加载数量,%d,,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,audioCacheCleanTime,音频缓存保留时间(分钟),"当前%1$d, 输入 0 代表退出即刻清理。",,,未逐项验收,,
