@@ -115,7 +115,7 @@ async function rawSpeechCommand<T=SpeechState>(action:string,args:Record<string,
   const result=JSON.parse(response.json);if(result.error&&typeof result.state!=='string')throw new Error(result.error);return result as T;
 }
 let commandGeneration=0,rulesEpoch=0,activeRule:HttpTtsRule|undefined,activeChunks:SpeechChunk[]=[],activeSettings={...defaultSpeechSettings},ruleError='';
-let chapterLoader:SpeechChapterLoader|undefined,positionWriter:SpeechPositionWriter|undefined,lastPosition='',queueId='',queueSerial=0,chapterPoll:ReturnType<typeof setInterval>|undefined,pollBusy=false;
+let chapterLoader:SpeechChapterLoader|undefined,positionWriter:SpeechPositionWriter|undefined,lastPosition='',queueId='',queueSerial=0,chapterPoll:ReturnType<typeof setInterval>|undefined,pollBusy=false,chapterCommands=0;
 let chapterJob:{key:string;controller:AbortController}|undefined;
 function cancelChapter(){chapterJob?.controller.abort();chapterJob=undefined;}
 function clearChapterQueue(){cancelChapter();chapterLoader=undefined;positionWriter=undefined;lastPosition='';queueId='';if(chapterPoll)clearInterval(chapterPoll);chapterPoll=undefined;}
@@ -125,13 +125,15 @@ async function audioRequestsFor(chunks:SpeechChunk[],settings:SpeechSettings,rul
   try{return chunks.map(chunk=>chunk.pending?{} as SpeechAudioRequest:session.audio(httpSpeechRequest(rule,chunk.text,settings.rate,settings.followSystem,settings.httpSelections?.[settings.engine])));}finally{session.close();}
 }
 async function pollChapter(){
-  if(pollBusy||!chapterLoader)return;pollBusy=true;
+  if(pollBusy||chapterCommands||!chapterLoader)return;pollBusy=true;const generation=commandGeneration;
   try{
     await invalidateRule();const status=await rawSpeechCommand<SpeechState>('status'),key=`${status.queueId}:${status.chapterToken}`;
+    if(chapterCommands||generation!==commandGeneration||!chapterLoader)return;
     if(status.queueId===queueId&&status.state==='playing'&&positionWriter){
       const position=`${status.chapter}:${status.index}`;
       if(position!==lastPosition){const token=commandGeneration,id=queueId;await positionWriter(status,()=>token===commandGeneration&&id===queueId);if(token===commandGeneration)lastPosition=position;}
     }
+    if(chapterCommands||generation!==commandGeneration||!chapterLoader)return;
     if(status.queueId!==queueId||status.state!=='loading'||!status.loadingChapter||ruleError){cancelChapter();if(status.state==='idle')clearChapterQueue();if(status.state==='ended'&&chapterPoll){clearInterval(chapterPoll);chapterPoll=undefined;}return;}
     if(chapterJob?.key===key)return;cancelChapter();
     const controller=new AbortController(),job={key,controller},loader=chapterLoader,token=commandGeneration;chapterJob=job;
@@ -166,7 +168,7 @@ if(typeof window!=='undefined'){
   window.addEventListener('legado-http-tts-session-change',event=>{rulesEpoch++;if(activeRule?.id===(event as CustomEvent).detail?.id)void invalidateRule(true);});
   window.addEventListener('legado-data-restore',()=>{clearChapterQueue();void speechCommand('stop');});
 }
-export async function speechCommand<T=SpeechState>(action:string,args:Record<string,unknown>={}):Promise<T> {
+async function runSpeechCommand<T=SpeechState>(action:string,args:Record<string,unknown>={}):Promise<T> {
   if(action==='engines'){
     const system=await rawSpeechCommand<SpeechEngine[]>('engines');
     const http=(await rules()).map(rule=>{let unavailable='',catalog:ReturnType<typeof httpTtsCatalog>={speakers:[],emotions:[]};try{httpSpeechRequest(rule,'测试',1,true);catalog=httpTtsCatalog(rule);if(rule.enabledCookieJar&&!isTauri())throw new Error('登录 Cookie 需要 Android 或 IOS 安装版');}catch(error){unavailable=String(error).replace(/^Error: /,'');}return {id:httpSpeechEngine(rule.id),name:rule.name,language:'HTTP 朗读',ruleId:rule.id,login:!!(rule.loginUrl||rule.loginUi),...catalog,unavailable};});
@@ -194,4 +196,9 @@ export async function speechCommand<T=SpeechState>(action:string,args:Record<str
   }
   if(action==='resume'||action==='skip'){await invalidateRule();if(ruleError)throw new Error(ruleError);if(chapterLoader&&!chapterPoll)chapterPoll=setInterval(()=>{void pollChapter().catch(()=>{});},200);}
   return rawSpeechCommand<T>(action,args);
+}
+export async function speechCommand<T=SpeechState>(action:string,args:Record<string,unknown>={}):Promise<T> {
+  const changing=['start','stop','pause','resume','skip','settings'].includes(action);
+  if(changing)chapterCommands++;
+  try{return await runSpeechCommand<T>(action,args);}finally{if(changing)chapterCommands--;}
 }

@@ -12,7 +12,7 @@ beforeEach(async()=>{
   await speechCommand('stop');
   await storage.put('settings',HTTP_TTS_KEY,[{id:121,name:'Public voice',url:'https://audio.test/?text={{speakText}}',lastUpdateTime:1}]);
 });
-afterEach(()=>vi.unstubAllGlobals());
+afterEach(async()=>{await speechCommand('stop');vi.unstubAllGlobals();});
 it('switches from a native engine error through paused state and retries with fresh HTTP requests',async()=>{
   const calls:Record<string,any>[]=[];
   bridge.invoke.mockImplementation(async(_command,args)=>{
@@ -28,4 +28,21 @@ it('switches from a native engine error through paused state and retries with fr
 it('still rejects a native bridge error without a speech state',async()=>{
   bridge.invoke.mockResolvedValue({json:JSON.stringify({error:'Native bridge unavailable'})});
   await expect(speechCommand('pause')).rejects.toThrow('Native bridge unavailable');
+  bridge.invoke.mockResolvedValue({json:JSON.stringify({state:'idle',error:''})});
+});
+it.each(['pause','skip','settings'])('does not reload an aborted chapter while native %s is pending',async action=>{
+  let state:Record<string,any>={state:'idle'},hold=false,release=()=>{};
+  const entered=vi.fn(),loader=vi.fn((_chapter:number,signal:AbortSignal)=>new Promise<ReturnType<typeof speechChunks>>((_resolve,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Cancelled','AbortError')))));
+  bridge.invoke.mockImplementation(async(_command,args)=>{
+    const request=JSON.parse(args.payload);
+    if(request.action==='start')state={state:'loading',queueId:request.queueId,chapterToken:1,loadingChapter:true,chapter:0,index:0};
+    if(hold&&request.action!=='status'){entered();await new Promise<void>(resolve=>release=resolve);hold=false;state={...state,state:'paused',chapterToken:2};}
+    return {json:JSON.stringify(state)};
+  });
+  await speechCommand('start',{bookId:'public',chunks:[{text:'',chapter:0,start:0,end:0,title:'Public',pending:true}],chapterLoader:loader,settings:{...defaultSpeechSettings,engine:'http:121'}});
+  await vi.waitFor(()=>expect(loader).toHaveBeenCalledTimes(1));hold=true;
+  const pending=speechCommand(action,action==='settings'?{settings:{...defaultSpeechSettings,engine:''}}:{direction:1,chapter:true});
+  await vi.waitFor(()=>expect(entered).toHaveBeenCalled());
+  try{await new Promise(resolve=>setTimeout(resolve,450));expect(loader).toHaveBeenCalledTimes(1);}
+  finally{release();await pending;}
 });
