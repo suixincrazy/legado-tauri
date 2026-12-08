@@ -9,7 +9,6 @@ import previewCss from '../src/search-result-preview.css?raw';
 
 export async function checkSearchPreviewActions(){
  const original=await backupData(),oldFetch=window.fetch,host=document.createElement('div'),style=document.createElement('style');
- const viewport=document.querySelector<HTMLMetaElement>('meta[name="viewport"]'),oldViewport=viewport?.content,meta=viewport||document.createElement('meta');meta.name='viewport';meta.content='width=device-width, initial-scale=1';if(!viewport)document.head.append(meta);
  style.textContent=baseCss+'\n'+classicCss+'\n'+previewCss;document.head.append(style);document.body.append(host);const root=createRoot(host);
  const source:Source={bookSourceName:'Public preview actions',bookSourceUrl:'https://preview-actions.example.com',ruleBookInfo:{name:'h1@text',author:'p@text',intro:'section@text'},ruleToc:{chapterList:'a',chapterName:'text',chapterUrl:'href'}};
  const items:SearchResult[]=[0,1].map(index=>({name:'Public preview actions',author:'Public Writer',sourceUrl:source.bookSourceUrl,sourceName:source.bookSourceName,url:source.bookSourceUrl+'/book/'+index,intro:'<p>'+('Public long introduction. '.repeat(160))+'</p><p>Public final line.</p>'}));
@@ -42,5 +41,5 @@ export async function checkSearchPreviewActions(){
   mode='error';await mount();click('加入书架');await ready(()=>!!host.querySelector('[role="alert"]'));await frame();visible();ensure(await snapshot()===before,'failure writes nothing');
   flushSync(()=>{const select=host.querySelector('select')!;select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));});mode='normal';click('加入书架');await ready(()=>!!added);await frame();visible();ensure(added!.url===items[1].url,'exact candidate saved');ensure(button('已在书架').disabled&&requests===3,'duplicate disabled');click('书籍详情');ensure(chosen===items[1].url&&closed===2,'details keeps candidate');
   return {scenario:'search-preview-actions',passed:true};
- }finally{flushSync(()=>root.unmount());host.remove();style.remove();if(viewport)viewport.content=oldViewport!;else meta.remove();window.fetch=oldFetch;if(added)await remove('books',added.id);await remove('sources',source.bookSourceUrl);await remove('sourceState',source.bookSourceUrl);await restoreData(original);}
+ }finally{flushSync(()=>root.unmount());host.remove();style.remove();window.fetch=oldFetch;if(added)await remove('books',added.id);await remove('sources',source.bookSourceUrl);await remove('sourceState',source.bookSourceUrl);await restoreData(original);}
 }
