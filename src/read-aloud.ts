@@ -101,7 +101,7 @@ async function rawSpeechCommand<T=SpeechState>(action:string,args:Record<string,
   if(!isTauri())return await webCommand(action,args) as T;
   const request={operation:'readAloud',mode:'readAloud',action,...args};
   const response=/Android/i.test(navigator.userAgent)?await invoke<{json:string}>('java_bridge',{payload:JSON.stringify(request)}):await invoke<{json:string}>('source_browser',{request});
-  const result=JSON.parse(response.json);if(result.error&&result.state!=='error')throw new Error(result.error);return result as T;
+  const result=JSON.parse(response.json);if(result.error&&typeof result.state!=='string')throw new Error(result.error);return result as T;
 }
 let commandGeneration=0,rulesEpoch=0,activeRule:HttpTtsRule|undefined,activeChunks:SpeechChunk[]=[],activeSettings={...defaultSpeechSettings},ruleError='';
 async function rules(){return (await import('./storage')).preference<HttpTtsRule[]>(HTTP_TTS_KEY,[]);}
