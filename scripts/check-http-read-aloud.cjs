@@ -2,15 +2,15 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const root=path.resolve(__dirname,'..'),engines=require(process.env.READER_PLAYWRIGHT||'playwright');
 function wave(seconds=2){const rate=8000,count=rate*seconds,data=Buffer.alloc(44+count*2);data.write('RIFF');data.writeUInt32LE(data.length-8,4);data.write('WAVEfmt ',8);data.writeUInt32LE(16,16);data.writeUInt16LE(1,20);data.writeUInt16LE(1,22);data.writeUInt32LE(rate,24);data.writeUInt32LE(rate*2,28);data.writeUInt16LE(2,32);data.writeUInt16LE(16,34);data.write('data',36);data.writeUInt32LE(count*2,40);for(let i=0;i<count;i++)data.writeInt16LE(Math.round(Math.sin(i*2*Math.PI*440/rate)*1500),44+i*2);return data;}
 async function main(){
- const build=await require('esbuild').build({entryPoints:[path.join(__dirname,'http-read-aloud-check.tsx')],bundle:true,write:false,outdir:'out',platform:'browser',format:'iife',target:['es2021','safari15'],minify:true,external:['node:fs','fs','path','/legado/*'],define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'raw',setup(b){b.onResolve({filter:/\?raw$/},a=>({path:path.resolve(a.resolveDir,a.path.slice(0,-4)),namespace:'raw'}));b.onLoad({filter:/.*/,namespace:'raw'},a=>({contents:fs.readFileSync(a.path,'utf8'),loader:'text'}));b.onLoad({filter:/legacy-settings\.ts$/},a=>({contents:fs.readFileSync(a.path,'utf8').replace(/import\.meta\.glob<string>\([^;]+\)/,'{}'),loader:'ts'}));}}]});
+ const build=await require('esbuild').build({entryPoints:[path.join(__dirname,'http-read-aloud-check.tsx')],bundle:true,write:false,outdir:'out',platform:'browser',format:'esm',target:['es2021','safari15'],minify:true,external:['node:fs','fs','path','/legado/*'],define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'raw',setup(b){b.onResolve({filter:/\?raw$/},a=>({path:path.resolve(a.resolveDir,a.path.slice(0,-4)),namespace:'raw'}));b.onLoad({filter:/.*/,namespace:'raw'},a=>({contents:fs.readFileSync(a.path,'utf8'),loader:'text'}));b.onLoad({filter:/legacy-settings\.ts$/},a=>({contents:fs.readFileSync(a.path,'utf8').replace(/import\.meta\.glob<string>\([^;]+\)/,'{}'),loader:'ts'}));}}]});
  const script=build.outputFiles.find(x=>x.path.endsWith('.js')).text,css=build.outputFiles.find(x=>x.path.endsWith('.css')).text,requests=[],cancelled=[];
  const server=http.createServer((req,res)=>{
-  const url=new URL(req.url,'http://public.test');if(url.pathname==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+css+'</style></head><body><div id="root"></div><script>'+script.replaceAll('</script','<\\/script')+'</script></body></html>');return;}
-  if(!['/audio','/slow','/slow-body','/error','/empty','/text','/large','/invalid'].includes(url.pathname)){res.writeHead(404);res.end();return;}
+  const url=new URL(req.url,'http://public.test');if(url.pathname==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+css+'</style></head><body><div id="root"></div><script type="module">'+script.replaceAll('</script','<\\/script')+'</script></body></html>');return;}
+  if(!['/audio','/retry','/slow','/slow-body','/error','/empty','/text','/large','/invalid'].includes(url.pathname)){res.writeHead(404);res.end();return;}
   requests.push({path:url.pathname,text:url.searchParams.get('text'),speed:url.searchParams.get('speed')});let done=false;res.on('finish',()=>done=true);res.on('close',()=>{if(!done)cancelled.push(url.pathname);});
   if(url.pathname==='/slow')return;
   if(url.pathname==='/slow-body'){res.writeHead(200,{'Content-Type':'audio/wav'});res.write(wave(1).subarray(0,80));return;}
-  if(url.pathname==='/error'){res.writeHead(503,{'Content-Type':'text/plain'});res.end('public error');return;}
+  if(url.pathname==='/error'||url.pathname==='/retry'&&requests.filter(r=>r.path==='/retry').length===1){res.writeHead(503,{'Content-Type':'text/plain'});res.end('public error');return;}
   if(url.pathname==='/empty'){res.writeHead(200,{'Content-Type':'audio/wav'});res.end();return;}
   if(url.pathname==='/text'){res.writeHead(200,{'Content-Type':'text/html'});res.end('not audio');return;}
   if(url.pathname==='/large'){res.writeHead(200,{'Content-Type':'audio/wav','Content-Length':String(8*1024*1024+1)});res.end();return;}
@@ -41,7 +41,24 @@ async function main(){
    }
   }
   await page.setViewportSize({width:390,height:844});const restored=await page.evaluate(()=>window.restoreSpeech());assert.equal(restored.restored,true);assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({engine,actualAudioDecodedAndPlayed:true,pauseResumeWithoutFetch:true,continuousParagraphs:true,failures,serverConfirmedHeaderAndBodyCancellation:true,skipAndRuleInvalidation:true,layouts,syntheticSafeAreas:safeAreas,ownBackup:restored,requests:requests.length,cancelled}));
+  await page.evaluate(()=>window.showSpeechApp());await page.locator('[data-book-id="public-reader"] .book-open').click();
+  await page.locator('.chapter-body').waitFor();
+  await page.getByRole('button',{name:'朗读',exact:true}).click({button:'right'});
+  const choose=async name=>{await page.getByRole('button',{name:/^朗读引擎:/}).click();await page.getByRole('radio',{name,exact:false}).click();await page.getByRole('dialog',{name:'朗读引擎',exact:true}).waitFor({state:'hidden'});};
+  const play=()=>page.getByRole('button',{name:'播放',exact:true}).click();
+  const appBaseline=requests.length;await choose('Public HTTP voice');assert.equal(requests.length,appBaseline);
+  await play();await state({state:'playing',index:0});await page.getByRole('button',{name:'暂停',exact:true}).click();await state({state:'paused'});
+  const pausedRequests=requests.length;await play();await state({state:'playing'});assert.equal(requests.length,pausedRequests);
+  await page.getByRole('button',{name:'下一段',exact:true}).click();await state({state:'playing',index:1});
+  await page.getByRole('button',{name:'上一段',exact:true}).click();await state({state:'playing',index:0});
+  await page.getByRole('button',{name:'关闭朗读菜单',exact:true}).click();await state({state:'playing'});
+  await page.locator('.reader-viewport').click({position:{x:180,y:200}});await page.getByRole('button',{name:'朗读',exact:true}).click();
+  const beforeEngine=requests.length;await choose('系统默认');await state({state:'paused'});assert.equal(requests.length,beforeEngine);
+  await choose('Public retry voice');assert.equal(requests.length,beforeEngine);await play();await state({state:'error'});
+  await page.getByRole('dialog',{name:'朗读',exact:true}).getByRole('alert').filter({hasText:'503'}).waitFor();await play();await state({state:'playing'});
+  await page.getByRole('button',{name:'停止',exact:true}).click();await state({state:'idle'});
+  assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({engine,actualAudioDecodedAndPlayed:true,pauseResumeWithoutFetch:true,continuousParagraphs:true,failures,serverConfirmedHeaderAndBodyCancellation:true,skipAndRuleInvalidation:true,layouts,syntheticSafeAreas:safeAreas,ownBackup:restored,fullReaderUI:true,explicitEngineSelection:true,retryCurrentParagraph:true,menuDismissKeepsPlayback:true,requests:requests.length,cancelled}));
  }finally{await browser?.close();server.closeAllConnections();server.close();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
