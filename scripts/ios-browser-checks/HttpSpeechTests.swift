@@ -185,6 +185,7 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     XCTAssertEqual(backup["restored"] as? Bool, true)
     XCTAssertEqual((backup["rule"] as? [String: Any])?["pauseDuration"] as? Int, 1800)
     XCTAssertTrue(server.timing.isEmpty)
+    let startedAt = ProcessInfo.processInfo.systemUptime
     _ = javascript("window.startTimedSpeech()")
     func observe(_ description: String, _ test: () -> Bool, _ seconds: TimeInterval = 9) {
       let end = ProcessInfo.processInfo.systemUptime + seconds
@@ -205,7 +206,9 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     XCTAssertGreaterThan(reader.snapshot()["remaining"] as? Int ?? 0, 0)
     observe("first paragraph of next chapter plays", { plays(2) })
     let first = try XCTUnwrap(server.timing.first), third = try XCTUnwrap(server.timing.last)
-    XCTAssertGreaterThanOrEqual(third.1 - first.1, 6.35)
+    // Admission precedes URLSession connection setup and server receipt.
+    XCTAssertLessThan(first.1 - startedAt, 1)
+    XCTAssertGreaterThanOrEqual(third.1 - startedAt, 6.5)
     observe("last paragraph pause", { waiting("paragraph") }); let lastGap = ProcessInfo.processInfo.systemUptime
     observe("last paragraph plays", { plays(3) }); let fourth = try XCTUnwrap(server.timing.last)
     XCTAssertGreaterThanOrEqual(fourth.1 - lastGap, 1.65)
