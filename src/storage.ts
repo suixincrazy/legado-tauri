@@ -1,4 +1,6 @@
 import { openDB } from 'idb';
+import {speechBookIdentity,speechChapterIdentity,speechSessionIdentity} from './speech-book-model';
+import {withChapterContent} from './chapter-word-count';
 import {applySourceCheckResult} from './source-check-annotations';
 import {FILENAME_RULE_KEY,validateFilenameRule} from './filename-rule-model';
 import {validateRemoteBooksConfig} from './remote-books-model';
@@ -368,6 +370,35 @@ export async function saveSearchBook(target:SourceCheckTarget,book:Book,changes:
     await tx.done;return result.books[0];
   }catch(error){abort();await tx.done.catch(()=>{});checkSourceCancelled(signal);throw error;}
   finally{signal.removeEventListener('abort',abort);}
+}
+export async function commitSpeechChapter(request:Book,index:number,text:string,target:SourceCheckTarget|undefined,original:Record<string,unknown>,changes:Record<string,unknown>,signal:AbortSignal):Promise<Book>{
+  checkSourceCancelled(signal);const database=await db;checkSourceCancelled(signal);
+  const tx=database.transaction(['books','settings','sources','sourceRevisions','sourceState'],'readwrite');
+  const abort=()=>{try{tx.abort();}catch{/* The completed chapter is already committed. */}};signal.addEventListener('abort',abort,{once:true});
+  try{
+    const books=tx.objectStore('books'),current:Book|undefined=await books.get(request.id);
+    if(!current||speechBookIdentity(current)!==speechBookIdentity(request)||speechChapterIdentity(current.chapters[index])!==speechChapterIdentity(request.chapters[index]))throw Error('书籍或章节已变化，请重新开始朗读');
+    if(target){
+      const key=target.source.bookSourceUrl,source=await tx.objectStore('sources').get(key),revision=await tx.objectStore('sourceRevisions').get(key);
+      if(!source||revision!==target.revision||sourceSnapshot(source)!==sourceSnapshot(target.source))throw Error('书源已变化，请重新开始朗读');
+      const shared=await tx.objectStore('settings').get('legacySourceState'),saved=await tx.objectStore('sourceState').get(key)||{},merged={...(shared?.sources?.includes(key)?shared.state:{}),...saved};
+      if(speechSessionIdentity(merged)!==speechSessionIdentity(original))throw Error('书源登录或脚本状态已变化，请重新开始朗读');
+      if(speechSessionIdentity(changes)!==speechSessionIdentity(original))await tx.objectStore('sourceState').put({...saved,...changes},key);
+    }
+    const prefs=await tx.objectStore('settings').get('reader'),next={...current,chapters:current.chapters.map((chapter,i)=>i===index?withChapterContent(chapter,text,prefs?.tocCountWords??true):chapter)};
+    checkSourceCancelled(signal);await books.put(next,next.id);await tx.done;return next;
+  }catch(error){abort();await tx.done.catch(()=>{});checkSourceCancelled(signal);throw error;}
+  finally{signal.removeEventListener('abort',abort);}
+}
+export async function saveSpeechPosition(request:Book,chapter:number,anchor:{position:number;indent:number;titleVisible:boolean},valid=()=>true):Promise<Book>{
+  const tx=(await db).transaction('books','readwrite');
+  try{
+    const current:Book|undefined=await tx.store.get(request.id);
+    if(!valid())throw new DOMException('朗读已取消','AbortError');
+    if(!current||speechBookIdentity(current)!==speechBookIdentity(request)||!current.chapters[chapter])throw new Error('书籍或目录已变化，请重新开始朗读');
+    const next={...current,chapter,offset:0,lastRead:Date.now(),legacyPosition:{chapter,...anchor},syncPosition:{chapter,position:anchor.position}};
+    await tx.store.put(next,next.id);await tx.done;return next;
+  }catch(error){try{tx.abort();}catch{/* The transaction may already have aborted. */}await tx.done.catch(()=>{});throw error;}
 }
 export async function addBookCopy(book:Book,signal:AbortSignal,group?:DirectoryImportGroup) {
   const cancelled=()=>{if(signal.aborted)throw new DOMException('操作已取消','AbortError');};
@@ -745,6 +776,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   if (preferences.bookGroups && (!Array.isArray(preferences.bookGroups) || preferences.bookGroups.some((g: any) => !g || typeof g.id !== 'string' || typeof g.name !== 'string'||g.onlyUpdateRead!==undefined&&typeof g.onlyUpdateRead!=='boolean'||g.bookSort!==undefined&&(!Number.isInteger(g.bookSort)||g.bookSort<-1||g.bookSort>5)))) throw new Error('备份书籍分组损坏');
   for(const group of preferences.bookGroups||[])validateGroupCover(group.cover);
   const currentSubscriptions=preferences.sourceSubscriptions!==undefined?await sourceSubscriptions():[];
+  window.dispatchEvent(new Event('legado-data-restore'));
   window.dispatchEvent(new Event('legado-http-tts-change'));
   const transaction = (await db).transaction(['books', 'sources', 'sourceRevisions', 'records', 'feeds', 'settings', 'sourceState','rssFavorites','rssHistory'], 'readwrite');
   if(preferences[HTTP_TTS_KEY]!==undefined)await clearChangedHttpTtsSessions(transaction,preferences[HTTP_TTS_KEY]);

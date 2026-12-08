@@ -50,7 +50,7 @@ export class SourceRuntime {
     this.state = this.context.ephemeral?.state??await storage.sourceState(this.source.bookSourceUrl);
     checkSourceCancelled(this.context.trace?.signal);
     if(this.context.ephemeral)this.context.ephemeral.state=this.state;
-    for (const key of Object.keys(this.state).filter(k => k.startsWith('cookie:')&&k!=='cookie:rss')) {
+    for (const key of Object.keys(this.state).filter(k => k.startsWith('cookie:')&&k!=='cookie:rss'&&!k.startsWith('cookie:speech'))) {
       try { const canonical = `cookie:${cookieStorageKey(key.slice(7))}`; if (!this.state[canonical]) { this.state[canonical] = this.state[key]; this.dirty.add(canonical); } } catch { /* Keep legacy invalid keys isolated. */ }
     }
     const { default: variant } = await import('./source-runtime-variant');
@@ -107,6 +107,7 @@ export class SourceRuntime {
     });
     this.vm.setProp(this.vm.global, '__jvm', jvm); jvm.dispose();
     await this.evaluate(bootstrap);
+    if(this.context.rssCookie)await this.evaluate("cookie.getCookie=function(url,name){var all=callHost('rssCookie','get',url);return name?this.cookieToMap(all)[name]||'':all;};cookie.setCookie=(url,value)=>callHost('rssCookie','set',url,String(value||''));cookie.removeCookie=url=>callHost('rssCookie','set',url,'');");
     await prepare?.();
     const library = this.source.jsLib;
     if (library) {

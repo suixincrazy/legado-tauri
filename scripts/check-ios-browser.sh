@@ -3,6 +3,7 @@ set -euo pipefail
 
 node scripts/build-source-runtime-check.cjs
 node scripts/build-http-tts-login-check.cjs
+node scripts/build-uncached-speech-check.cjs
 xcodegen generate --spec scripts/ios-browser-checks/project.yml
 uname -m
 xcodebuild -version

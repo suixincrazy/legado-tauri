@@ -42,7 +42,8 @@ import { ReaderSelection } from './ReaderSelection';
 import { ContentEditor } from './ContentEditor';
 import { reverseChapter } from './content-processing';
 import { ReadAloudPanel, useReadAloud } from './ReadAloud';
-import { cachedSpeechQueue, sentenceStart, speechChunks } from './read-aloud';
+import { sentenceStart, speechChunks, speechCommand } from './read-aloud';
+import {speechBookQueue} from './speech-book';
 import { revealTextPosition, visibleTextPosition, visiblePageTextRange } from './reader-position';
 import { bindReaderTouch } from './reader-touch';
 import {ReaderSearch,markSearchText} from './ReaderSearch';
@@ -164,6 +165,7 @@ export default function App() {
   },[ready,notify]);
   const task = async (label: string, action: () => Promise<void>) => { setBusy(label); try { await action(); } catch (error) { notify(error instanceof Error ? error.message : String(error)); } finally { setBusy(''); } };
   const saveBook = useCallback(async (book: Book) => { const saved=await storage.saveBook(book);book=saved.book;setDetachedBookmarks(saved.detached);setBooks(old => { const index = old.findIndex(b => b.id === book.id); return index < 0 ? [...old, book] : old.map(b => b.id === book.id ? book : b); }); }, []);
+  useEffect(()=>{const loaded=(event:Event)=>{const book=(event as CustomEvent<{book:Book}>).detail.book;setBooks(old=>old.map(row=>row.id===book.id?book:row));};window.addEventListener('legado-speech-chapter',loaded);window.addEventListener('legado-speech-position',loaded);return()=>{window.removeEventListener('legado-speech-chapter',loaded);window.removeEventListener('legado-speech-position',loaded);};},[]);
   const savePrefs = (next: Settings) => { setPrefs(next); storage.put('settings', 'reader', next).catch(error => notify(String(error))); };
   const localImport = () => task('正在导入书籍', async () => {
     const files = await pickFiles(['txt', 'epub'], true); let imported = 0; const errors: string[] = [];
@@ -173,6 +175,7 @@ export default function App() {
     if (files.length) notify(`已导入 ${imported} 本${errors.length ? `；${errors.join('；')}` : ''}`); setMenu(false);
   });
   const openBook = async (book: Book, mark?:Bookmark,fromFolder?:string) => { folderReadReturn.current=fromFolder?{groupId:fromFolder,bookId:book.id,scroll:shelfMain.current?.scrollTop||0,horizontalScroll:Array.from(shelfMain.current?.querySelectorAll<HTMLElement>('.shelf-folder-row')||[]).find(row=>row.querySelector<HTMLElement>('[data-shelf-group]')?.dataset.shelfGroup===fromFolder)?.querySelector('.shelf-folder-books')?.scrollLeft||0}:null;await task('正在打开书籍',async()=>{
+    const speech=await speechCommand('status');if(speech.bookId&&speech.bookId!==book.id)await speechCommand('stop');
     if(!book.chapters.length){
       if(book.kind==='online'){
         const source=sources.find(item=>item.bookSourceUrl===book.sourceUrl);if(!source||!book.url)throw new Error('请先恢复对应书源');
@@ -419,6 +422,7 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
   const aloud=useReadAloud(notify);const [aloudOpen,setAloudOpen]=useState(false);
   const [pageInfo, setPageInfo] = useState({ current: 1, total: 1 });
   const viewport = useRef<HTMLDivElement>(null); const bookRef = useRef(book); bookRef.current = book;
+  useEffect(()=>{const loaded=(event:Event)=>{const next=(event as CustomEvent<{book:Book}>).detail.book;if(next.id===bookRef.current.id)bookRef.current=next;};window.addEventListener('legado-speech-chapter',loaded);return()=>window.removeEventListener('legado-speech-chapter',loaded);},[]);
   const offset = useRef(book.offset); const prefsRef = useRef(prefs); prefsRef.current = prefs;
   const restorePending = useRef(true); const stopReadingTime=useRef<(()=>void)|null>(null);
   const pendingPosition=useRef<{chapter:number;position:number}|null>(null);
@@ -427,6 +431,7 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
   const positionRef=useRef({title:renderedTitle,paragraphs,prefs});positionRef.current={title:renderedTitle,paragraphs,prefs};
   const persist = useCallback(async () => {
     if(bookmarkPending.current)return bookRef.current;
+    const speech=await speechCommand('status');if(speech.bookId===bookRef.current.id&&speech.queueId&&['playing','loading'].includes(speech.state))return bookRef.current;
     const current=bookRef.current,view=positionRef.current;
     const syncPosition=viewport.current&&!restorePending.current?{chapter:current.chapter,position:toLegacyPosition(visibleTextPosition(viewport.current),view.title,view.paragraphs,view.prefs.textIndent,view.prefs.titleAlign!=='hidden')}:current.syncPosition;
     const next={...current,offset:offset.current,lastRead:Date.now(),syncPosition};await save(next);bookRef.current=next;return next;
@@ -503,6 +508,7 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
   const navigate = useCallback(async (index: number, position = 0,hit?:ReaderSearchResult) => {
     const current = bookRef.current;
     if (index < 0 || index >= current.chapters.length) { notify(index < 0 ? '已经是第一章' : '已经是最后一章'); return; }
+    const speech=await speechCommand('status');if(speech.bookId===current.id&&speech.queueId)await speechCommand('pause');
     findRequest.current=hit??null;setSearchHit(null);
     offset.current = position;
     await save({ ...current, chapter: index, offset: position, legacyPosition:undefined, lastRead: Date.now() }); if (index === current.chapter) setRetry(value => value + 1); setDrawer(null);
@@ -556,10 +562,20 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
   },[newMark,deletePageMarks,autoPage,drawer,replaceOpen,readerDialog,menuConfigOpen,loading,prefs.autoPageSeconds,turn,dictWord,highlightManager,activeHighlight,contentEditor,readerExtra,aloudOpen]);
   const onScroll = () => { if (restorePending.current) return; const node = viewport.current; if (!node) return; if (prefs.pageMode === 'pages') { const info = pagination(node, node.querySelector('.chapter-body')!); offset.current = (info.current - 1) / Math.max(1, info.total - 1); setPageInfo(info); } else {offset.current=node.scrollTop/Math.max(1,node.scrollHeight-node.clientHeight);setPageInfo({current:Math.floor(node.scrollTop/Math.max(1,node.clientHeight))+1,total:Math.max(1,Math.ceil(node.scrollHeight/Math.max(1,node.clientHeight)))});} offset.current = Math.max(0, Math.min(1, offset.current)); };
   const seekPage=(page:number)=>{const node=viewport.current,article=node?.querySelector<HTMLElement>('.chapter-body');if(!node||!article)return;restorePending.current=false;if(prefs.pageMode==='pages'){const info=pagination(node,article);node.scrollLeft=Math.min(info.total-1,Math.max(0,page))*info.stride;}else node.scrollTop=page*node.clientHeight;onScroll();void persist().catch(error=>notify(String(error)));};
+  useEffect(()=>{
+    const follow=(event:Event)=>{const {book:next,position}=(event as CustomEvent<{book:Book;position:number}>).detail;if(next.id!==bookRef.current.id)return;
+      const same=next.chapter===bookRef.current.chapter;bookRef.current=next;
+      if(same&&viewport.current&&!loading){revealTextPosition(viewport.current,position,prefsRef.current.pageMode==='pages');onScroll();}
+      else pendingPosition.current={chapter:next.chapter,position};
+    };
+    window.addEventListener('legado-speech-position',follow);return()=>window.removeEventListener('legado-speech-position',follow);
+  },[loading]);
   const startSpeech = async(start?:number,end?:number) => {
     setAloudOpen(true);setControls(false);
     if(start===undefined){start=viewport.current?visibleTextPosition(viewport.current):0;if(aloud.settings.readAloudStart==='sentence')start=sentenceStart(renderedText,start);}
-    return aloud.start(book.id,book.name,end===undefined?cachedSpeechQueue(book,renderedText,start):speechChunks(renderedText,book.chapter,chapter.title,start,end));
+    if(loading||error){notify('请等待当前正文加载完成后朗读');return;}
+    if(end!==undefined)return aloud.start(book.id,book.name,speechChunks(renderedText,book.chapter,chapter.title,start,end));
+    try{const queue=await speechBookQueue(bookRef.current,renderedText,start);return aloud.start(book.id,book.name,queue.chunks,queue);}catch(error){notify(String(error));}
   };
   const addBookmark = (start?:number,text?:string) => {
     if(loading||error||!chapter)return;

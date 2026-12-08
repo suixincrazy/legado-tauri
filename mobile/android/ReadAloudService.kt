@@ -49,6 +49,8 @@ class ReadAloudService : Service() {
   private var prefs = JSONObject()
   private var bookId = ""
   private var bookName = ""
+  private var queueId = ""
+  private var chapterToken = 0
   private var index = 0
   private var position = 0
   private var generation = 0
@@ -103,6 +105,7 @@ class ReadAloudService : Service() {
   fun snapshot(): JSONObject = JSONObject().put("state", state).put("bookId", bookId).put("index", index)
     .put("position", position).put("chapter", chunk()?.optInt("chapter") ?: 0).put("total", chunks.length())
     .put("error", error).put("remaining", if (deadline == 0L) 0 else maxOf(0L, (deadline - SystemClock.elapsedRealtime() + 999) / 1000))
+    .put("queueId", queueId).put("chapterToken", chapterToken).put("loadingChapter", chunk()?.optBoolean("pending") == true)
     .put("chapterStop", chapterCount).put("audioSeconds", if (isHttp) httpAudio.seconds else 0.0)
   fun apply(request: JSONObject) {
     when (request.optString("action")) {
@@ -110,9 +113,25 @@ class ReadAloudService : Service() {
         generation++; tts?.stop(); httpAudio.stop(); clearTimer()
         chunks = request.optJSONArray("chunks") ?: JSONArray(); prefs = request.optJSONObject("settings") ?: JSONObject()
         audioRequests = request.optJSONArray("audioRequests") ?: JSONArray()
-        bookId = request.optString("bookId"); bookName = request.optString("bookName"); index = 0; position = chunk()?.optInt("start") ?: 0
+        bookId = request.optString("bookId"); bookName = request.optString("bookName"); queueId = request.optString("queueId"); index = request.optInt("startIndex"); position = chunk()?.optInt("start") ?: 0
         val timer = request.optJSONObject("timer")
         error = ""; state = "loading"; setTimer(timer?.optInt("minutes") ?: prefs.optInt("timer"), timer?.optInt("chapters") ?: 0); initialize()
+      }
+      "chapter", "chapterError" -> {
+        if (request.optString("queueId") != queueId || request.optInt("chapterToken", -1) != chapterToken || state != "loading" || chunk()?.optBoolean("pending") != true) return
+        if (request.optString("action") == "chapterError") { fail(request.optString("error")); return }
+        val replacement = request.optJSONArray("chunks") ?: JSONArray()
+        val audio = request.optJSONArray("audioRequests") ?: JSONArray()
+        fun replace(values: JSONArray, inserted: JSONArray): JSONArray {
+          val out = JSONArray()
+          for (i in 0 until index) out.put(values.opt(i) ?: JSONObject())
+          for (i in 0 until inserted.length()) out.put(inserted.get(i))
+          for (i in index + 1 until chunks.length()) out.put(values.opt(i) ?: JSONObject())
+          return out
+        }
+        val nextAudio = replace(audioRequests, audio)
+        chunks = replace(chunks, replacement); audioRequests = nextAudio
+        position = chunk()?.optInt("start") ?: 0; speak()
       }
       "pause" -> pause()
       "resume" -> { if (state == "ended") { index = 0; position = chunk()?.optInt("start") ?: 0 }; if (isHttp && httpAudio.retained) httpAudio.resume() else if (!ready && !isHttp) { state = "loading"; initialize() } else speak() }
@@ -126,7 +145,7 @@ class ReadAloudService : Service() {
         prefs = updated
         audioRequests = request.optJSONArray("audioRequests") ?: JSONArray()
         if (changed || wasHttp || isHttp) {
-          generation++; engineGeneration++; tts?.stop(); httpAudio.stop(); state = "paused"; error = ""; ready = false; publish()
+          chapterToken++; generation++; engineGeneration++; tts?.stop(); httpAudio.stop(); state = "paused"; error = ""; ready = false; publish()
         } else if (state == "playing") speak()
       }
     }
@@ -168,9 +187,11 @@ class ReadAloudService : Service() {
     index++; position = chunk()?.optInt("start") ?: 0; speak()
   }
   private fun speak() {
+    chapterToken++
     if (!ready && !isHttp) return
     val current = chunk()
     if (current == null) { httpAudio.stop(); state = "ended"; clearTimer(); audio.abandonAudioFocusRequest(focus); publish(); stopForeground(STOP_FOREGROUND_REMOVE); return }
+    if (current.optBoolean("pending")) { generation++; tts?.stop(); httpAudio.stop(); state = "loading"; error = ""; position = 0; publish(); startForeground(73, notification()); return }
     if (!prefs.optBoolean("ignoreAudioFocus") && audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { fail("无法获取音频播放权限"); return }
     generation++; tts?.stop(); error = ""
     if (isHttp) {
@@ -196,24 +217,28 @@ class ReadAloudService : Service() {
     }
     if (tts?.speak(text.substring(position - start), TextToSpeech.QUEUE_FLUSH, null, generation.toString()) == TextToSpeech.ERROR) fail("朗读引擎无法播放此段正文")
   }
-  private fun pause() { generation++; tts?.stop(); httpAudio.pause(); state = "paused"; publish() }
+  private fun pause() { chapterToken++; generation++; tts?.stop(); httpAudio.pause(); state = "paused"; publish() }
   private fun skip(direction: Int, chapter: Boolean) {
     var next = index + direction
     if (chapter) {
       val currentChapter = chunk()?.optInt("chapter") ?: 0
       next = -1
       if (direction > 0) { for (i in index + 1 until chunks.length()) if (chunks.getJSONObject(i).optInt("chapter") > currentChapter) { next = i; break } }
-      else { for (i in 0 until chunks.length()) if (chunks.getJSONObject(i).optInt("chapter") == currentChapter - 1) { next = i; break } }
+      else {
+        var previous = -1
+        for (i in 0 until index) { val value = chunks.getJSONObject(i).optInt("chapter"); if (value < currentChapter) previous = value }
+        for (i in 0 until index) if (chunks.getJSONObject(i).optInt("chapter") == previous) { next = i; break }
+      }
     }
     if (next in 0 until chunks.length()) { httpAudio.stop(); index = next; position = chunk()?.optInt("start") ?: 0; if (!ready && !isHttp) { state = "loading"; initialize() } else speak() }
   }
   private fun clearTimer() { handler.removeCallbacks(timer); deadline = 0; stopChapter = -1; chapterCount = 0 }
   private fun setTimer(minutes: Int, chapters: Int) {
     clearTimer(); chapterCount = chapters.coerceAtLeast(0)
-    if (chapterCount > 0) stopChapter = (chunk()?.optInt("chapter") ?: 0) + chapterCount
+    if (chapterCount > 0) stopChapter = (index until chunks.length()).map { chunks.getJSONObject(it).optInt("chapter") }.distinct().getOrNull(chapterCount) ?: Int.MAX_VALUE
     if (minutes > 0) { val delay = minutes.coerceAtMost(180) * 60000L; deadline = SystemClock.elapsedRealtime() + delay; handler.postDelayed(timer, delay) }
   }
-  private fun stopReading() { generation++; engineGeneration++; tts?.stop(); httpAudio.stop(); clearTimer(); chunks = JSONArray(); audioRequests = JSONArray(); state = "idle"; error = ""; lastState = snapshot(); publish(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+  private fun stopReading() { chapterToken++; queueId = ""; generation++; engineGeneration++; tts?.stop(); httpAudio.stop(); clearTimer(); chunks = JSONArray(); audioRequests = JSONArray(); state = "idle"; error = ""; lastState = snapshot(); publish(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
   private fun fail(message: String) { generation++; tts?.stop(); httpAudio.stop(); state = "error"; error = message; clearTimer(); audio.abandonAudioFocusRequest(focus); publish(); stopForeground(STOP_FOREGROUND_REMOVE) }
   private fun publish() {
     if (state == "playing" && prefs.optBoolean("readAloudWakeLock")) {

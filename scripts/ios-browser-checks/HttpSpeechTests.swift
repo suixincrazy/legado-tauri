@@ -9,9 +9,13 @@ private final class SpeechHTTPServer {
   private let lock = NSLock()
   private var connections = [NWConnection]()
   private var requestCount = 0, cancelCount = 0
+  private var chapterCount = 0, retryCount = 0
+  private var speechTexts = [String]()
   var port = 0
   var requests: Int { lock.lock(); defer { lock.unlock() }; return requestCount }
   var cancellations: Int { lock.lock(); defer { lock.unlock() }; return cancelCount }
+  var chapters: Int { lock.lock(); defer { lock.unlock() }; return chapterCount }
+  var texts: [String] { lock.lock(); defer { lock.unlock() }; return speechTexts }
   var fixtureHTML: Data?
   init() throws { listener = try NWListener(using: .tcp, on: .any) }
   func start(_ ready: @escaping () -> Void) {
@@ -25,6 +29,15 @@ private final class SpeechHTTPServer {
         if path == "/fixture", let html = self.fixtureHTML { self.reply(connection, type: "text/html", payload: html); return }
         if path == "/favicon.ico" || path.hasPrefix("/legado/") { self.reply(connection, status: "204 No Content", type: "text/plain", payload: Data()); return }
         self.lock.lock(); self.requestCount += 1; self.lock.unlock()
+        if path.hasPrefix("/chapter") || path.hasPrefix("/retry-chapter") {
+          self.lock.lock(); self.chapterCount += 1; let failed = path.hasPrefix("/retry-chapter") && self.retryCount == 0; if path.hasPrefix("/retry-chapter") { self.retryCount += 1 }; self.lock.unlock()
+          let authorized = text.lowercased().contains("authorization: bearer public-source")
+          self.reply(connection, status: !authorized ? "401 Unauthorized" : failed ? "503 Unavailable" : "200 OK", type: "text/plain;charset=utf-8", payload: Data((authorized && !failed ? "下一章\n我來到\n窗前。" : "public error").utf8)); return
+        }
+        if path.hasPrefix("/audio?") {
+          let value = URLComponents(string: "http://127.0.0.1" + path)?.queryItems?.first { $0.name == "text" }?.value ?? ""
+          self.lock.lock(); self.speechTexts.append(value); self.lock.unlock()
+        }
         if path == "/catalog" {
           let rule: [String: Any] = ["id": 122, "name": "Public login voice", "lastUpdateTime": 1,
             "url": "http://127.0.0.1:\(self.port)/protected?text={{speakText}}&speed={{speakSpeed}}&voice={{currentToneID}}&speaker={{currentSpeakerName}}&emotion={{currentEmotionTag}}&emotionName={{currentEmotionName}}",
@@ -94,17 +107,67 @@ private final class SpeechHTTPServer {
 }
 
 @MainActor
-final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHandler {
+final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
   private var server: SpeechHTTPServer!, reader: ReadAloud!
   private var webView: WKWebView?, fixtureLoaded: XCTestExpectation?, fixtureResult: (([String: Any]) -> Void)?
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { fixtureLoaded?.fulfill(); fixtureLoaded = nil }
   func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) { fixtureResult?(message.body as? [String: Any] ?? [:]) }
+  func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    guard let request = message.body as? [String: Any] else { replyHandler(nil, "Invalid public speech command"); return }
+    let result = reader.command(request)
+    do { let data = try JSONSerialization.data(withJSONObject: result); replyHandler(["json": String(data: data, encoding: .utf8) ?? "{}"], nil) }
+    catch { replyHandler(nil, String(describing: error)) }
+  }
   override func setUpWithError() throws {
     server = try SpeechHTTPServer(); let ready = expectation(description: "public HTTP server ready"); server.start { ready.fulfill() }; wait(for: [ready], timeout: 5); reader = ReadAloud()
   }
   override func tearDownWithError() throws {
+    webView?.configuration.userContentController.removeScriptMessageHandler(forName: "speechNative", contentWorld: .page)
     webView?.configuration.userContentController.removeScriptMessageHandler(forName: "httpLogin"); webView?.stopLoading(); webView?.navigationDelegate = nil; webView?.removeFromSuperview(); webView = nil; fixtureLoaded = nil; fixtureResult = nil
     _ = reader.command(["action": "stop"]); reader = nil; server.stop(); server = nil
+  }
+  private func javascript(_ expression: String, timeout: TimeInterval = 25) -> [String: Any] {
+    let result = expectation(description: "public speech JavaScript result"), invoked = expectation(description: "public speech JavaScript dispatch")
+    var value = [String: Any]()
+    fixtureResult = { next in value = next; result.fulfill() }
+    webView?.evaluateJavaScript("Promise.resolve().then(async()=>\(expression)).then(value=>window.webkit.messageHandlers.httpLogin.postMessage(value||{}),error=>window.webkit.messageHandlers.httpLogin.postMessage({error:String(error)})); null") { _, error in XCTAssertNil(error); invoked.fulfill() }
+    wait(for: [invoked, result], timeout: timeout); if value["state"] == nil { XCTAssertNil(value["error"], "\(value)") }; fixtureResult = nil; return value
+  }
+  func testUncachedChapterHTTPWorkersAndNativePlayback() throws {
+    let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "uncached-speech", withExtension: "html")); server.fixtureHTML = try Data(contentsOf: file)
+    let configuration = WKWebViewConfiguration(); configuration.websiteDataStore = .nonPersistent(); configuration.userContentController.add(self, name: "httpLogin")
+    configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "speechNative")
+    // Text uses WKWebView fetch; speech commands reach the production ReadAloud/AVAudioPlayer.
+    let bridge = """
+    window.isTauri=true;const requests=new Map();
+    window.__TAURI_INTERNALS__={invoke:async(name,args)=>{
+      if(name==='source_browser')return window.webkit.messageHandlers.speechNative.postMessage(args.request);
+      if(name==='text_request_control'){if(args.operation==='prepare')requests.set(args.id,new AbortController());if(args.operation==='cancel')requests.get(args.id)?.abort();if(args.operation==='discard')requests.delete(args.id);return null;}
+      if(name==='fetch_text'){const r=args.request,c=requests.get(r.requestId),response=await fetch(r.url,{method:r.method||'GET',headers:r.headers,body:r.body,credentials:'omit',redirect:r.redirect,signal:c?.signal});return {url:response.url,body:await response.text(),status:response.status,headers:Object.fromEntries(response.headers)};}
+      throw Error('Unsupported fixture command '+name);
+    }};
+    """
+    configuration.userContentController.addUserScript(WKUserScript(source: bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: configuration); webView = view; view.navigationDelegate = self
+    UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.windows.first?.rootViewController?.view.addSubview(view)
+    let loaded = expectation(description: "uncached fixture loaded"); fixtureLoaded = loaded; view.load(URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)/fixture")!)); wait(for: [loaded], timeout: 60)
+    _ = javascript("window.seedUncachedSpeech('/chapter').then(()=>window.startUncachedSpeech())")
+    until("missing chapter reaches real native audio", { self.reader.snapshot()["chapter"] as? Int == 2 && (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 20)
+    _ = reader.command(["action": "pause"]); let count = server.requests; XCTAssertGreaterThan(reader.snapshot()["remaining"] as? Int ?? 0, 270)
+    _ = reader.command(["action": "resume"]); until("chapter audio resumes", { self.reader.snapshot()["state"] as? String == "playing" }); XCTAssertEqual(server.requests, count)
+    until("all chapters finish", { self.reader.snapshot()["state"] as? String == "ended" }, timeout: 25)
+    XCTAssertEqual(server.chapters, 1); XCTAssertEqual(server.texts, ["缓存章", "已有正文。", "下一章", "净化成功。", "末章", "净化成功。"])
+    let data = javascript("window.uncachedData()"), books = data["books"] as? [[String: Any]], book = books?.first { $0["id"] as? String == "public-uncached-speech" }
+    XCTAssertEqual(book?["chapter"] as? Int, 3); XCTAssertEqual((book?["chapters"] as? [[String: Any]])?[2]["content"] as? String, "下一章\n我來到\n窗前。")
+    XCTAssertEqual(javascript("window.uncachedRestore()")["defaultExcluded"] as? Bool, true)
+    _ = javascript("window.startUncachedSpeech()"); until("restored cached chapter plays", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }); _ = javascript("window.speechCommand('stop')"); XCTAssertEqual(server.chapters, 1)
+    _ = javascript("window.seedUncachedSpeech('/retry-chapter').then(()=>window.startUncachedSpeech()).then(()=>window.speechCommand('skip',{direction:1,chapter:true}))")
+    until("missing chapter fails", { self.reader.snapshot()["state"] as? String == "error" }); XCTAssertEqual(reader.snapshot()["chapter"] as? Int, 2)
+    _ = javascript("window.speechCommand('resume')"); until("retry actual native audio", { self.reader.snapshot()["chapter"] as? Int == 2 && (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 })
+    _ = javascript("window.seedUncachedSpeech('/slow-chapter').then(()=>window.startUncachedSpeech()).then(()=>window.speechCommand('skip',{direction:1,chapter:true}))")
+    until("slow request begins", { self.reader.snapshot()["loadingChapter"] as? Bool == true && self.reader.snapshot()["state"] as? String == "loading" });
+    _ = javascript("new Promise(resolve=>setTimeout(()=>resolve({}),500))"); _ = reader.command(["action": "pause"]); until("native pause cancels text fetch", { self.server.cancellations == 1 })
+    _ = javascript("window.speechCommand('stop')")
   }
   private func start(_ path: String = "/audio", two: Bool = false) {
     let chunks: [[String: Any]] = [["text": "Public first", "chapter": 0, "start": 0, "end": 12, "title": "Public chapter"]] + (two ? [["text": "Public second", "chapter": 1, "start": 14, "end": 27, "title": "Second chapter"]] : [])

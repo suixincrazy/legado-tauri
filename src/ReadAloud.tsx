@@ -8,7 +8,7 @@ import {HttpTtsLogin} from './HttpTtsLogin';
 import {savedHttpTtsRule} from './http-tts-session';
 import type {HttpTtsRule} from './http-tts-rules';
 import * as storage from './storage';
-import { defaultSpeechSettings, idleSpeechState, speechCommand, type SpeechChunk, type SpeechEngine, type SpeechSettings, type SpeechState } from './read-aloud';
+import { defaultSpeechSettings, idleSpeechState, speechCommand, type SpeechChunk, type SpeechChapterLoader, type SpeechPositionWriter, type SpeechEngine, type SpeechSettings, type SpeechState } from './read-aloud';
 
 export function useReadAloud(notify:(text:string)=>void) {
   const [state,setState]=useState({...idleSpeechState}),[settings,setSettings]=useState({...defaultSpeechSettings});
@@ -21,7 +21,7 @@ export function useReadAloud(notify:(text:string)=>void) {
   },[notify]);
   const command=useCallback(async(action:string,args:Record<string,unknown>={})=>{try{if(action==='timer')timerOverride.current=args;const next=await speechCommand(action,args);setState({...idleSpeechState,...next});return next;}catch(error){notify(String(error));return null;}},[notify]);
   const update=async(patch:Partial<SpeechSettings>)=>{const next={...settingsRef.current,...patch};await storage.put('settings','speechSettings',next);setSettings(next);settingsRef.current=next;if(['playing','paused','loading','error'].includes(state.state))await command('settings',{settings:next});};
-  const start=async(bookId:string,bookName:string,chunks:SpeechChunk[])=>{if(!chunks.length){notify('没有可朗读的正文');return;}reported.current='';return command('start',{bookId,bookName,chunks,settings:settingsRef.current,timer:timerOverride.current});};
+  const start=async(bookId:string,bookName:string,chunks:SpeechChunk[],continuation?:{startIndex:number;chapterLoader:SpeechChapterLoader;onPosition:SpeechPositionWriter})=>{if(!chunks.length){notify('没有可朗读的正文');return;}reported.current='';return command('start',{bookId,bookName,chunks,...continuation,settings:settingsRef.current,timer:timerOverride.current});};
   return {state,settings,update,command,start};
 }
 export function ReadAloudPanel({controller,bookId,start,close,toc,menu,background,navigate,notify}:{controller:ReturnType<typeof useReadAloud>;bookId:string;start:()=>Promise<unknown>;close:()=>void;toc:()=>void;menu:()=>void;background:()=>void;navigate:(direction:number)=>void;notify:(text:string)=>void}) {
@@ -41,7 +41,7 @@ export function ReadAloudPanel({controller,bookId,start,close,toc,menu,backgroun
   const icon=(name:string,label:string,action:()=>unknown,disabled=false)=><button type="button" aria-label={label} title={label} onClick={action} disabled={disabled}><LegadoIcon name={name} size={30}/></button>;
   return <><button className="aloud-dismiss" aria-label="关闭朗读菜单" onClick={close}/><section className="read-aloud-panel" role="dialog" aria-label="朗读" aria-modal="false">
     <button className="aloud-engine" onClick={()=>setEngineOpen(true)} aria-label={`朗读引擎: ${engineName}`}><LegadoIcon name="ic_volume_up" size={20}/><span>{engineName}</span><LegadoIcon name="ic_arrow_drop_down" size={20}/></button>
-    {state.bookId===bookId&&state.state==='loading'&&<p className="aloud-feedback" role="status">正在合成朗读音频</p>}
+    {state.bookId===bookId&&state.state==='loading'&&<p className="aloud-feedback" role="status">{state.loadingChapter?'正在加载朗读章节':'正在合成朗读音频'}</p>}
     {state.state==='error'&&<p className="aloud-feedback" role="alert">{state.error}，可点击播放重试。</p>}
     <div className="aloud-transport"><button className="aloud-chapter" onClick={()=>move(-1,true)}>上一章</button><span/>{icon('ic_skip_previous','上一段',()=>move(-1))}{icon(playing?'ic_pause_24dp':'ic_play_24dp',playing?'暂停':'播放',play)}{icon('ic_stop_black_24dp','停止',async()=>{await command('stop');close();})}{icon('ic_skip_next','下一段',()=>move(1))}<span/><button className="aloud-chapter" onClick={()=>move(1,true)}>下一章</button></div>
     <div className="aloud-timer">{icon('ic_time_add_24dp','保存定时时间',async()=>{await update({timer:minutes});notify('保存设定时间成功！');})}<input type="range" aria-label="朗读定时分钟" min={0} max={180} value={minutes} onChange={event=>{const value=+event.target.value;setMinutes(value);void command('timer',{minutes:value});}}/><button onClick={()=>setTimerOpen(true)}>{timerText}</button></div>

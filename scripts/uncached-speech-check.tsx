@@ -1,0 +1,38 @@
+import React from 'react';
+import App from '../src/App';
+import {createRoot} from 'react-dom/client';
+import * as storage from '../src/storage';
+import {newBook,type Book,type Source} from '../src/model';
+import {newReplaceRule} from '../src/replacement-engine';
+import {speechBookQueue} from '../src/speech-book';
+import {speechCommand,defaultSpeechSettings} from '../src/read-aloud';
+import {ReadAloudPanel,useReadAloud} from '../src/ReadAloud';
+import {createBackupArchive,readBackupArchive,defaultContent} from '../src/backup-archive';
+import '../src/styles.css';
+import '../src/legado.css';
+const prefs={...defaultSpeechSettings,engine:'http:123'},id='public-uncached-speech';
+let base=location.origin,root:ReturnType<typeof createRoot>|undefined;
+const notify=(text:string)=>{document.documentElement.dataset.notice=text;};
+async function start(){const book=(await storage.get<Book>('books',id))!,chapter=book.chapters[book.chapter],queue=await speechBookQueue(book,chapter.title+'\n'+(chapter.content||''),0);return speechCommand('start',{bookId:id,bookName:book.name,...queue,settings:prefs,timer:{minutes:5}});}
+function Panel(){const controller=useReadAloud(notify);return <ReadAloudPanel controller={controller} bookId={id} start={start} close={()=>{}} toc={()=>{}} menu={()=>{}} background={()=>{}} navigate={()=>{}} notify={notify}/>;}
+async function seed(path='/chapter',address=location.origin){
+  base=address;await speechCommand('stop');
+  const source:Source={bookSourceUrl:base+'/source',bookSourceName:'公开连续朗读书源',mainJs:"function getContent(chapter){cache.put('chapter','temporary');return java.ajax(chapter.url);}"};
+  const book={...newBook('公开连续朗读','online',[{title:'缓存章',content:'已有正文。'},{title:'分卷',isVolume:true},{title:'下一章',url:base+path},{title:'末章',content:'末章\n我來到\n窗前。'}]),id,url:base+'/book',sourceUrl:source.bookSourceUrl,reSegment:true};
+  await storage.put('sources',source.bookSourceUrl,source);await storage.remove('sourceState',source.bookSourceUrl);await storage.saveSourceState(source.bookSourceUrl,{'source:loginHeader':{value:'{"Authorization":"Bearer public-source"}'}});
+  await storage.saveBook(book);await storage.put('settings','reader',{chineseConversion:'simple',replaceEnableDefault:true});
+  await storage.put('settings','replaceRules',[{...newReplaceRule(),id:123,pattern:'我来到窗前',replacement:'净化成功',isRegex:false}]);
+  await storage.put('settings','httpTtsRules',[{id:123,name:'公开连续语音',url:base+'/audio?text={{speakText}}',header:'{"X-Public-Audio":"voice"}',lastUpdateTime:1}]);
+  await storage.put('settings','speechSettings',prefs);
+}
+async function backupRestore(){
+  await speechCommand('stop');const before=await storage.backupData(),plain=await readBackupArchive(await createBackupArchive());
+  if(JSON.stringify(plain).includes('public-source'))throw Error('Default ZIP contains source login');
+  const bytes=await createBackupArchive({...defaultContent,sourceState:true,cookies:true},'public-speech-password'),saved=await readBackupArchive(bytes,'public-speech-password');
+  await storage.remove('books',id);await storage.remove('sourceState',base+'/source');await storage.restoreData(saved);
+  const after=await storage.backupData();if(JSON.stringify({...before,created:''})!==JSON.stringify({...after,created:''}))throw Error('Own chapter restore differs');return {bytes:bytes.length,defaultExcluded:true};
+}
+Object.assign(window,{speechCommand,seedUncachedSpeech:seed,startUncachedSpeech:start,showUncachedPanel:()=>{root??=createRoot(document.getElementById('root')!);root.render(<Panel/>);},showUncachedApp:()=>{root??=createRoot(document.getElementById('root')!);root.render(<App/>);},uncachedData:()=>storage.backupData(),uncachedRestore:backupRestore,
+  changeUncachedSource:async()=>{const source=(await storage.get<Source>('sources',base+'/source'))!;await storage.put('sources',source.bookSourceUrl,{...source,bookSourceName:'Changed public source'});},
+  uncachedReady:true,
+});

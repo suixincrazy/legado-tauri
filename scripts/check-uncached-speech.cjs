@@ -1,0 +1,43 @@
+const http=require('node:http'),assert=require('node:assert/strict');
+const engines=require(process.env.READER_PLAYWRIGHT||'playwright');
+function wave(){const count=5600,data=Buffer.alloc(44+count*2);data.write('RIFF');data.writeUInt32LE(data.length-8,4);data.write('WAVEfmt ',8);data.writeUInt32LE(16,16);data.writeUInt16LE(1,20);data.writeUInt16LE(1,22);data.writeUInt32LE(8000,24);data.writeUInt32LE(16000,28);data.writeUInt16LE(2,32);data.writeUInt16LE(16,34);data.write('data',36);data.writeUInt32LE(count*2,40);for(let i=0;i<count;i++)data.writeInt16LE(Math.round(Math.sin(i*2*Math.PI*440/8000)*1500),44+i*2);return data;}
+async function main(){
+ const {html,css}=await require('./build-uncached-speech-check.cjs')(),requests=[],cancellations=[];let retry=0;
+ const server=http.createServer((req,res)=>{
+  const url=new URL(req.url,'http://127.0.0.1');if(url.pathname==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}if(url.pathname==='/favicon.ico'||url.pathname.startsWith('/legado/')){res.writeHead(204);res.end();return;}
+  const entry={path:url.pathname,text:url.searchParams.get('text'),authorization:req.headers.authorization,audio:req.headers['x-public-audio']};requests.push(entry);let done=false;res.on('finish',()=>done=true);res.on('close',()=>{if(!done)cancellations.push(url.pathname);});
+  if(url.pathname==='/slow-chapter')return;
+  if(url.pathname==='/chapter'||url.pathname==='/retry-chapter'){
+   const ok=req.headers.authorization==='Bearer public-source',failed=url.pathname==='/retry-chapter'&&retry++===0;
+   res.writeHead(!ok?401:failed?503:200,{'Content-Type':'text/plain;charset=utf-8'});res.end(ok&&!failed?'下一章\n我來到\n窗前。':'public error');return;
+  }
+  if(url.pathname==='/audio'){res.writeHead(entry.audio==='voice'?200:401,{'Content-Type':'audio/wav'});res.end(wave());return;}
+  res.writeHead(404);res.end();
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
+ try{
+  const engine=process.env.RSS_CHECK_ENGINE||'webkit',options={headless:true};
+  if(engine==='chromium'){const defaults=process.env.RSS_CHROMIUM_DEFAULT_DISABLE_FEATURES;assert.ok(defaults);options.executablePath=process.env.RSS_CHROMIUM_PATH;options.ignoreDefaultArgs=['--disable-features='+defaults];options.args=['--disable-features='+[...new Set([...defaults.split(','),'AutofillAiWalletPrivatePasses'])].join(','),'--autoplay-policy=no-user-gesture-required'];}
+  browser=await engines[engine].launch(options);const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port);
+  const command=(action,args={})=>page.evaluate(({action,args})=>window.speechCommand(action,args),{action,args});
+  const until=async test=>{const end=Date.now()+20000;while(!await test()){if(Date.now()>end)throw Error('Uncached speech timed out '+JSON.stringify({state:await command('status'),requests,errors}));await page.waitForTimeout(20);}};
+  const seed=path=>page.evaluate(path=>window.seedUncachedSpeech(path),path),start=()=>page.evaluate(()=>window.startUncachedSpeech()),data=()=>page.evaluate(()=>window.uncachedData());
+  await seed('/chapter');await page.evaluate(()=>window.showUncachedPanel());assert.equal(requests.length,0);await page.getByRole('button',{name:'播放',exact:true}).click();await until(async()=>(await command('status')).audioSeconds>.1);await until(async()=>(await command('status')).chapter===2&&(await command('status')).audioSeconds>.1);
+  await command('pause');const paused=await command('status');assert.ok(paused.remaining>280);const count=requests.length;await page.waitForTimeout(120);assert.equal((await command('status')).audioSeconds,paused.audioSeconds);await command('resume');await until(async()=>(await command('status')).state==='playing');assert.equal(requests.length,count);await until(async()=>(await command('status')).state==='ended');
+  assert.deepEqual(requests.filter(r=>r.path==='/audio').map(r=>r.text),['缓存章','已有正文。','下一章','净化成功。','末章','净化成功。']);assert.equal(requests.filter(r=>r.path==='/chapter').length,1);
+  const saved=(await data()).books.find(b=>b.id==='public-uncached-speech');assert.equal(saved.chapters[2].content,'下一章\n我來到\n窗前。');assert.equal(saved.chapter,3);assert.ok(saved.syncPosition.position>0);
+  const backup=await page.evaluate(()=>window.uncachedRestore());await page.reload();await start();await until(async()=>(await command('status')).audioSeconds>.1);await command('stop');assert.equal(requests.filter(r=>r.path==='/chapter').length,1);
+  await seed('/retry-chapter');await start();await command('skip',{direction:1,chapter:true});await until(async()=>(await command('status')).state==='error');assert.equal((await command('status')).chapter,2);assert.ok(!(await data()).books.find(b=>b.id==='public-uncached-speech').chapters[2].content);await command('resume');await until(async()=>(await command('status')).chapter===2&&(await command('status')).audioSeconds>.1);await command('stop');
+  await seed('/slow-chapter');await start();await command('skip',{direction:1,chapter:true});await until(()=>requests.some(r=>r.path==='/slow-chapter'));const before=await data();await command('pause');await until(()=>cancellations.length===1);assert.deepEqual({...await data(),created:before.created},before);
+  await page.evaluate(()=>window.showUncachedPanel());let layouts=0,safeAreas=0;
+  for(const [width,height] of [[320,568],[390,844],[844,390],[834,1194],[1194,834],[640,360],[507,1194]]){
+   await page.setViewportSize({width,height});const insets=width>height?{top:0,right:47,bottom:21,left:47}:{top:47,right:0,bottom:34,left:0};
+   for(const safe of [false,true]){const style=safe?await page.addStyleTag({content:css.replace(/env\(safe-area-inset-(top|right|bottom|left)\)/g,(_,side)=>insets[side]+'px')}):null;const panel=page.getByRole('dialog',{name:'朗读',exact:true});assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1));for(const name of ['上一章','上一段','播放','停止','下一段','下一章']){const b=await panel.getByRole('button',{name,exact:true}).boundingBox();assert.ok(b.width>=44&&b.height>=44&&b.x>=-1&&b.x+b.width<=width+1,JSON.stringify(b));}if(style){await style.evaluate(e=>e.remove());safeAreas++;}else layouts++;}
+  }
+  await command('resume');await until(()=>requests.filter(r=>r.path==='/slow-chapter').length===2);await command('skip',{direction:1,chapter:true});await until(()=>cancellations.length===2);await until(async()=>(await command('status')).chapter===3&&(await command('status')).audioSeconds>.1);await command('stop');
+  await seed('/chapter');await start();await command('timer',{chapters:1});await until(async()=>(await command('status')).state==='paused');assert.equal((await command('status')).chapter,2);await command('resume');await until(async()=>(await command('status')).chapter===2&&(await command('status')).audioSeconds>.1);await command('stop');
+  await seed('/chapter');await page.setViewportSize({width:390,height:844});await page.evaluate(()=>window.showUncachedApp());await page.getByText('公开连续朗读',{exact:true}).first().click();await page.locator('.chapter-body').waitFor();if(!await page.getByRole('button',{name:'朗读',exact:true}).isVisible())await page.locator('.chapter-body').click();await page.getByRole('button',{name:'朗读',exact:true}).click({button:'right'});await page.getByRole('button',{name:'播放',exact:true}).click();await until(async()=>(await command('status')).chapter===2&&(await command('status')).audioSeconds>.1);assert.ok((await page.locator('.chapter-body').innerText()).includes('净化成功'));await page.getByRole('button',{name:'后台',exact:true}).click();await until(async()=>(await command('status')).chapter===3&&(await command('status')).audioSeconds>.1);await command('stop');
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,bodyHTTPToActualAudio:true,realContentWorkers:true,sourceHeader:true,continuousCachedAndMissingChapters:true,retrySameChapter:true,cancelledBodyRequests:cancellations,chapterAndMinuteTimer:true,paragraphPosition:true,backup,coldRestoredPlayback:true,fullReaderAndShelfContinuation:true,layouts,syntheticSafeAreas:safeAreas,requests:requests.length}));
+ }finally{await browser?.close();server.closeAllConnections();server.close();}
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

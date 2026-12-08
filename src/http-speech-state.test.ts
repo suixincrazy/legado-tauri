@@ -56,6 +56,43 @@ it('keeps HTTP errors on the current paragraph and retries it explicitly',async(
   await speechCommand('start',{bookId:'public',chunks,settings});await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'error',index:0}));
   await speechCommand('resume');await waitPlaying();expect(await speechCommand('status')).toMatchObject({index:0});
 });
+const pending=(chapter:number)=>({text:'',chapter,start:0,end:0,title:`Chapter ${chapter}`,pending:true});
+it('loads a missing chapter at its boundary, keeps the minute timer and skips volume gaps backwards',async()=>{
+  const loader=vi.fn(async(chapter:number)=>speechChunks('正文甲\n正文乙',chapter,'Next'));
+  await speechCommand('start',{bookId:'public',chunks:[chunks[0],pending(4)],chapterLoader:loader,settings,timer:{minutes:5}});await waitPlaying();expect(loader).not.toHaveBeenCalled();
+  audios[0].onended?.();await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'playing',chapter:4,loadingChapter:false}));
+  expect(loader).toHaveBeenCalledTimes(1);expect((await speechCommand('status')).remaining).toBeGreaterThan(290);
+  await speechCommand('skip',{direction:-1,chapter:true});await waitPlaying();expect((await speechCommand('status')).chapter).toBe(2);
+  await speechCommand('skip',{direction:1,chapter:true});await waitPlaying();expect((await speechCommand('status')).chapter).toBe(4);expect(loader).toHaveBeenCalledTimes(1);
+});
+it('pauses before a chapter-count boundary without fetching, then resumes explicitly',async()=>{
+  const loader=vi.fn(async()=>speechChunks('Next',3,'Next'));
+  await speechCommand('start',{bookId:'public',chunks:[chunks[0],pending(3)],chapterLoader:loader,settings,timer:{chapters:1}});await waitPlaying();audios[0].onended?.();
+  expect(await speechCommand('status')).toMatchObject({state:'paused',chapter:3});await new Promise(resolve=>setTimeout(resolve,250));expect(loader).not.toHaveBeenCalled();
+  await speechCommand('resume');await vi.waitFor(()=>expect(loader).toHaveBeenCalledTimes(1));await waitPlaying();
+});
+it('counts readable chapters rather than volume rows for a multi-chapter timer',async()=>{
+  const loader=vi.fn(async(chapter:number)=>speechChunks('Next',chapter,'Next'));
+  await speechCommand('start',{bookId:'public',chunks:[chunks[0],pending(4),pending(7)],chapterLoader:loader,settings,timer:{chapters:2}});await waitPlaying();audios[0].onended?.();
+  await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'playing',chapter:4}));audios[1].onended?.();
+  expect(await speechCommand('status')).toMatchObject({state:'paused',chapter:7});expect(loader).toHaveBeenCalledTimes(1);
+});
+it('retries the failed chapter and cancels a pending chapter on pause without late audio',async()=>{
+  let finish:(value:ReturnType<typeof speechChunks>)=>void=()=>{},signal:AbortSignal|undefined;
+  const loader=vi.fn().mockRejectedValueOnce(new Error('正文 HTTP 503')).mockImplementationOnce((_chapter:number,abort:AbortSignal)=>{signal=abort;return new Promise(resolve=>finish=resolve);}).mockResolvedValue(speechChunks('Retry',3,'Next'));
+  await speechCommand('start',{bookId:'public',chunks:[pending(3)],chapterLoader:loader,settings});
+  await vi.waitFor(async()=>expect(await speechCommand('status')).toMatchObject({state:'error',chapter:3,error:'正文 HTTP 503'}));expect(fetch).not.toHaveBeenCalled();
+  await speechCommand('resume');await vi.waitFor(()=>expect(loader).toHaveBeenCalledTimes(2));await speechCommand('pause');expect(signal?.aborted).toBe(true);
+  finish(speechChunks('Late',3,'Next'));await new Promise(resolve=>setTimeout(resolve,20));expect(fetch).not.toHaveBeenCalled();
+  await speechCommand('resume');await waitPlaying();expect(loader).toHaveBeenCalledTimes(3);expect(fetch).toHaveBeenCalledTimes(1);
+});
+it('rejects a pending chapter from the replaced book and cancels on restore',async()=>{
+  let signal:AbortSignal|undefined,finish:(value:ReturnType<typeof speechChunks>)=>void=()=>{};
+  const loader=vi.fn((_chapter:number,abort:AbortSignal)=>{signal=abort;return new Promise<ReturnType<typeof speechChunks>>(resolve=>finish=resolve);});
+  await speechCommand('start',{bookId:'old',chunks:[pending(3)],chapterLoader:loader,settings});await vi.waitFor(()=>expect(loader).toHaveBeenCalled());
+  await speechCommand('start',{bookId:'new',chunks,settings});expect(signal?.aborted).toBe(true);finish(speechChunks('Late',3,'Next'));await waitPlaying();expect(await speechCommand('status')).toMatchObject({bookId:'new',chapter:2});
+  window.dispatchEvent(new Event('legado-data-restore'));expect((await speechCommand('status')).state).toBe('idle');
+});
 it('refreshes login and selected voice without synthesis until explicit playback',async()=>{
   const rule=publicHttpTtsRule('https://audio.test'),prefs={...settings,engine:'http:122',httpSelections:{'http:122':{speaker:'public-female',emotion:'happy'}}};
   await storage.put('settings',HTTP_TTS_KEY,[rule]);await storage.saveSourceState(httpTtsSessionKey(rule),{'source:loginHeader':{value:'{"Authorization":"Bearer first"}'}});

@@ -1,4 +1,5 @@
 import type {RuntimeSession} from './source-runtime';
+import type {fetchText} from './network';
 export type SourcePhase = 'search' | 'explore' | 'info' | 'toc' | 'content';
 export type SourceEvent = { phase: SourcePhase; time: number } & (
   { type: 'response'; url: string; body: string; status?: number; origin?: 'page' | 'request' } |
@@ -6,7 +7,7 @@ export type SourceEvent = { phase: SourcePhase; time: number } & (
   { type: 'call'; name: string; value: string } |
   { type: 'log'; text: string }
 );
-export type SourceExecution = { signal?: AbortSignal; deadline?:number; session?:RuntimeSession; onPhase?: (phase:SourcePhase)=>void; onEvent?: (event: SourceEvent) => void };
+export type SourceExecution = { signal?: AbortSignal; deadline?:number; session?:RuntimeSession; request?:typeof fetchText; cookie?:(operation:string,url:string,value?:string)=>string; onPhase?: (phase:SourcePhase)=>void; onEvent?: (event: SourceEvent) => void };
 export type RuntimeTrace = SourceExecution & { phase: SourcePhase };
 export function checkSourceCancelled(signal?: AbortSignal) {
   if (signal?.aborted) throw new DOMException('已停止调试', 'AbortError');

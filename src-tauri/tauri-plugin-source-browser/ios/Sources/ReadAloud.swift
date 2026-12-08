@@ -9,6 +9,8 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
   private var isHttp: Bool { (settings["engine"] as? String ?? "").hasPrefix("http:") }
   private lazy var httpAudio = HttpSpeechAudio(playing: { [weak self] in self?.state = "playing"; self?.publish() }, ended: { [weak self] in self?.nextChunk() }, failed: { [weak self] message in self?.fail(message) })
   private var bookId = "", bookName = "", state = "idle", error = ""
+  private var queueId = ""
+  private var chapterToken = 0
   private var index = 0, position = 0, utteranceStart = 0, chapterCount = 0
   private var stopChapter = -1
   private var utterance: AVSpeechUtterance?
@@ -22,7 +24,7 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     let remote = MPRemoteCommandCenter.shared()
     remote.playCommand.addTarget { [weak self] _ in self?.speak(); return .success }
     remote.pauseCommand.addTarget { [weak self] _ in self?.pause(); return .success }
-    remote.togglePlayPauseCommand.addTarget { [weak self] _ in if self?.state == "playing" { self?.pause() } else { self?.speak() }; return .success }
+    remote.togglePlayPauseCommand.addTarget { [weak self] _ in if self?.state == "playing" || self?.state == "loading" { self?.pause() } else { self?.speak() }; return .success }
     remote.stopCommand.addTarget { [weak self] _ in self?.stop(); return .success }
     remote.nextTrackCommand.addTarget { [weak self] _ in self?.skip(1, self?.settings["mediaButtonPerNext"] as? Bool ?? false); return .success }
     remote.previousTrackCommand.addTarget { [weak self] _ in self?.skip(-1, self?.settings["mediaButtonPerNext"] as? Bool ?? false); return .success }
@@ -34,10 +36,18 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
       utterance = nil; speech.stopSpeaking(at: .immediate); httpAudio.stop(); clearTimer()
       chunks = request["chunks"] as? [[String: Any]] ?? []; settings = request["settings"] as? [String: Any] ?? [:]
       audioRequests = request["audioRequests"] as? [[String: Any]] ?? []
-      bookId = request["bookId"] as? String ?? ""; bookName = request["bookName"] as? String ?? ""; index = 0
-      position = chunks.first?["start"] as? Int ?? 0; error = ""
+      bookId = request["bookId"] as? String ?? ""; bookName = request["bookName"] as? String ?? ""; queueId = request["queueId"] as? String ?? ""; index = request["startIndex"] as? Int ?? 0
+      position = chunks.indices.contains(index) ? chunks[index]["start"] as? Int ?? 0 : 0; error = ""
       let requestedTimer = request["timer"] as? [String: Int]
       setTimer(requestedTimer?["minutes"] ?? (settings["timer"] as? Int ?? 0), requestedTimer?["chapters"] ?? 0); speak()
+    case "chapter", "chapterError":
+      guard request["queueId"] as? String == queueId, request["chapterToken"] as? Int == chapterToken, state == "loading", chunks.indices.contains(index), chunks[index]["pending"] as? Bool == true else { return snapshot() }
+      if request["action"] as? String == "chapterError" { fail(request["error"] as? String ?? "正文加载失败"); return snapshot() }
+      let replacement = request["chunks"] as? [[String: Any]] ?? [], audio = request["audioRequests"] as? [[String: Any]] ?? []
+      if audioRequests.count < chunks.count { audioRequests += Array(repeating: [:], count: chunks.count - audioRequests.count) }
+      audioRequests.replaceSubrange(index...index, with: audio)
+      chunks.replaceSubrange(index...index, with: replacement)
+      position = chunks.indices.contains(index) ? chunks[index]["start"] as? Int ?? 0 : 0; speak()
     case "pause": pause()
     case "resume": if state == "ended" { index = 0; position = chunks.first?["start"] as? Int ?? 0 }; speak()
     case "stop": stop()
@@ -47,16 +57,18 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
       let updated = request["settings"] as? [String: Any] ?? settings
       let changed = (updated["engine"] as? String) != (settings["engine"] as? String) || isHttp || (updated["engine"] as? String ?? "").hasPrefix("http:")
       settings = updated; audioRequests = request["audioRequests"] as? [[String: Any]] ?? []
-      if changed { utterance = nil; speech.stopSpeaking(at: .immediate); httpAudio.stop(); state = "paused"; error = ""; publish() } else if state == "playing" { speak() }
+      if changed { chapterToken += 1; utterance = nil; speech.stopSpeaking(at: .immediate); httpAudio.stop(); state = "paused"; error = ""; publish() } else if state == "playing" { speak() }
     default: break
     }
     return snapshot()
   }
   func snapshot() -> [String: Any] {
-    ["state": state, "bookId": bookId, "index": index, "position": position, "chapter": chapter, "total": chunks.count, "error": error, "remaining": max(0, Int(ceil(deadline?.timeIntervalSinceNow ?? 0))), "chapterStop": chapterCount, "audioSeconds": isHttp ? httpAudio.seconds : 0]
+    ["queueId": queueId, "chapterToken": chapterToken, "loadingChapter": chunks.indices.contains(index) && chunks[index]["pending"] as? Bool == true, "state": state, "bookId": bookId, "index": index, "position": position, "chapter": chapter, "total": chunks.count, "error": error, "remaining": max(0, Int(ceil(deadline?.timeIntervalSinceNow ?? 0))), "chapterStop": chapterCount, "audioSeconds": isHttp ? httpAudio.seconds : 0]
   }
   private func speak() {
+    chapterToken += 1
     guard chunks.indices.contains(index) else { httpAudio.stop(); state = "ended"; clearTimer(); publish(); deactivate(); return }
+    if chunks[index]["pending"] as? Bool == true { utterance = nil; speech.stopSpeaking(at: .immediate); httpAudio.stop(); state = "loading"; error = ""; position = 0; publish(); return }
     do { try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio); try AVAudioSession.sharedInstance().setActive(true) }
     catch { fail("无法启用朗读：\(error.localizedDescription)"); return }
     utterance = nil; speech.stopSpeaking(at: .immediate)
@@ -75,18 +87,24 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     value.rate = min(AVSpeechUtteranceMaximumSpeechRate, max(AVSpeechUtteranceMinimumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * Float(rate)))
     utterance = value; state = "playing"; error = ""; publish(); speech.speak(value)
   }
-  private func pause() { utterance = nil; speech.stopSpeaking(at: .immediate); httpAudio.pause(); state = "paused"; publish() }
-  private func stop() { utterance = nil; speech.stopSpeaking(at: .immediate); httpAudio.stop(); state = "idle"; error = ""; chunks = []; audioRequests = []; clearTimer(); MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; deactivate() }
+  private func pause() { chapterToken += 1; utterance = nil; speech.stopSpeaking(at: .immediate); httpAudio.pause(); state = "paused"; publish() }
+  private func stop() { chapterToken += 1; queueId = ""; utterance = nil; speech.stopSpeaking(at: .immediate); httpAudio.stop(); state = "idle"; error = ""; chunks = []; audioRequests = []; clearTimer(); MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; deactivate() }
   private func fail(_ message: String) { utterance = nil; speech.stopSpeaking(at: .immediate); httpAudio.stop(); state = "error"; error = message; clearTimer(); publish(); deactivate() }
   private func deactivate() { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
   private func skip(_ direction: Int, _ byChapter: Bool) {
-    let next = byChapter ? chunks.firstIndex { (($0["chapter"] as? Int ?? 0) == chapter - 1 && direction < 0) || (($0["chapter"] as? Int ?? 0) > chapter && direction > 0) } : index + direction
+    let previous = chunks.prefix(max(0, min(index, chunks.count))).last { ($0["chapter"] as? Int ?? 0) < chapter }?["chapter"] as? Int
+    let next = byChapter ? chunks.firstIndex { (($0["chapter"] as? Int ?? 0) == previous && direction < 0) || (($0["chapter"] as? Int ?? 0) > chapter && direction > 0) } : index + direction
     guard let next = next, chunks.indices.contains(next) else { return }
     httpAudio.stop(); index = next; position = chunks[index]["start"] as? Int ?? 0; speak()
   }
   private func clearTimer() { timer?.invalidate(); timer = nil; deadline = nil; stopChapter = -1; chapterCount = 0 }
   private func setTimer(_ minutes: Int, _ chapters: Int) {
-    clearTimer(); chapterCount = max(0, chapters); if chapters > 0 { stopChapter = chapter + chapters }
+    clearTimer(); chapterCount = max(0, chapters)
+    if chapters > 0 {
+      var values = [Int]()
+      for item in chunks.dropFirst(max(0, index)) { let value = item["chapter"] as? Int ?? 0; if values.last != value { values.append(value) } }
+      stopChapter = values.indices.contains(chapters) ? values[chapters] : Int.max
+    }
     if minutes > 0 { let duration = Double(min(180, minutes) * 60); deadline = Date().addingTimeInterval(duration); timer = Timer.scheduledTimer(withTimeInterval: duration, repeats: false) { [weak self] _ in self?.pause(); self?.clearTimer() } }
   }
   private func publish() {
