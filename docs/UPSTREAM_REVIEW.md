@@ -2,11 +2,13 @@
 
 ## 最新迁移与全域复核
 
+构建 26120901 对照固定官方与 MD3 的 `ConcurrentRateLimiter`，按规则实现固定请求窗口，保留正整数毫秒及“次数/毫秒”语义，使用单调时钟跨章和重试计量。官方 `HttpReadAloudService` 的 `pauseDuration` 限 0–10000 毫秒，只在独立段之间插入停顿；固定 MD3 的 HttpTTS 实体没有该字段，其 `synthesisThreadCount` 属于另一套合成并发配额。新版段间等待可暂停/继续，跳段章、停止、规则或引擎变更取消旧等待，等候结束重查 Cookie。三端实际音频、两族 IOS 和自身恢复通过；尚未实现 MD3 合成预取并发、动态合成、流式和持久后台队列。[验收与平台边界](VALIDATION.md#http-朗读请求限流与段间停顿)。
+
 构建 26120804 对照固定官方 BaseReadAloudService 与 MD3 ReadAloudBookSession、ReaderReadAloudChapter 的章节取得、正文处理、队列位置和取消边界。新版在现有三端播放器中使用按需章节占位，获取成功后经净化/分段再交接音频；正文原文与临时脚本/Cookie 会话原子保存，进度按段落保存。分卷不计正文或章定时，分钟定时跨章节保留，失败同章重试；暂停、跳章、换书/引擎及恢复隔离旧请求，手动阅读导航重新建立队列。WebView 运行期间可返回书架继续，系统挂起后未取正文无持久执行保证；普通 Reader 全部取文链路、动态合成与专用媒体仍不据此完成。[验收与平台边界](VALIDATION.md#未缓存章节与连续朗读)。
 
-构建 26120803 继续对照固定官方及 MD3 的 HttpTTS、登录基类、登录界面与 HTTP 合成调用链。MD3 的 speakersJson/emotionsJson 是随规则导入的 JSON 字符串，支持平铺/分组及字段别名，不是远程目录 URL。新版增加目录选择和 currentToneID/currentSpeakerName/currentEmotionName/currentEmotionTag 静态请求绑定，明确登录时才运行受限脚本库、动态表单与登录动作。会话按完整规则定义隔离，原生 Cookie 按作用域及有效期使用，选择源状态/Cookie 必须加密备份；失败、取消和规则失效隔离迟到结果。二进制 loginCheckJs、动态合成脚本、限流/停顿、未缓存章节及持久后台队列仍缺。最终 CI 去重 2106 项前端/JVM、4 项 Rust、38 个 WebKit 场景，两族 IOS 各 50 项、双浏览器真实登录到音频、ARMv7 六份自身 ZIP/恢复冷启及五构建实际字节核对通过。[验收与平台边界](VALIDATION.md#http-朗读登录与语音情绪选择)。
+构建 26120803 继续对照固定官方及 MD3 的 HttpTTS、登录基类、登录界面与 HTTP 合成调用链。MD3 的 speakersJson/emotionsJson 是随规则导入的 JSON 字符串，支持平铺/分组及字段别名，不是远程目录 URL。新版增加目录选择和 currentToneID/currentSpeakerName/currentEmotionName/currentEmotionTag 静态请求绑定，明确登录时才运行受限脚本库、动态表单与登录动作。会话按完整规则定义隔离，原生 Cookie 按作用域及有效期使用，选择源状态/Cookie 必须加密备份；失败、取消和规则失效隔离迟到结果。当时缺少的未缓存章节由 26120804 补充，限流/停顿由 26120901 补充；二进制 loginCheckJs、动态合成脚本及持久后台队列仍缺。最终 CI 去重 2106 项前端/JVM、4 项 Rust、38 个 WebKit 场景，两族 IOS 各 50 项、双浏览器真实登录到音频、ARMv7 六份自身 ZIP/恢复冷启及五构建实际字节核对通过。[验收与平台边界](VALIDATION.md#http-朗读登录与语音情绪选择)。
 
-构建 26120802 对照固定官方 HttpTTS.kt、HttpReadAloudService.kt、HttpTtsDownload.kt、AnalyzeUrl.kt 以及固定 MD3 HttpTtsAudioSynthesizer.kt，将 HTTP 定义接入缓存正文的实际合成与播放。先支持明确的文本/语速和静态 GET/POST 请求子集，分别接通浏览器 Audio、Android MediaPlayer 与 IOS AVAudioPlayer；显式播放、连续段落/缓存章、暂停继续、跳段/章、停止重试、系统切换、规则失效和自身设置恢复已验。没有字级时间戳时只按段定位；登录、动态语音/情绪目录、脚本、限流表达式、未缓存章节及持久后台队列继续列缺项。最终 CI 去重 2089 项前端/JVM、4 项 Rust、38 个 WebKit 场景、两族 IOS 各 48 项，双浏览器实际音频、ARMv7 七份系统 ZIP/恢复冷启及五构建字节核对通过，具体平台边界见[验收](VALIDATION.md#缓存正文的-http-朗读)。
+构建 26120802 对照固定官方 HttpTTS.kt、HttpReadAloudService.kt、HttpTtsDownload.kt、AnalyzeUrl.kt 以及固定 MD3 HttpTtsAudioSynthesizer.kt，将 HTTP 定义接入缓存正文的实际合成与播放。先支持明确的文本/语速和静态 GET/POST 请求子集，分别接通浏览器 Audio、Android MediaPlayer 与 IOS AVAudioPlayer；显式播放、连续段落/缓存章、暂停继续、跳段/章、停止重试、系统切换、规则失效和自身设置恢复已验。没有字级时间戳时只按段定位；当时缺少的规则登录/导入语音情绪、未缓存章节及限流/停顿随后由 26120803–26120901 补充；动态合成脚本、远程语音目录及持久后台队列继续列缺项。最终 CI 去重 2089 项前端/JVM、4 项 Rust、38 个 WebKit 场景、两族 IOS 各 48 项，双浏览器实际音频、ARMv7 七份系统 ZIP/恢复冷启及五构建字节核对通过，具体平台边界见[验收](VALIDATION.md#缓存正文的-http-朗读)。
 
 2026-12-08 的[23 域全域复核](audit/REVIEW-20261208.md)以 main `969b7f3` 和固定官方/MD3 为依据，复核第 101–119 轮子范围。实际取消、发现缓存、校验修订/阶段/并发及近期搜索操作不再列为整体缺失；完整搜索页面、源权重、同名换源进度迁移仍未等价。源码还确认 TXT replacement 已支持 java.putVolume，独立 volumeRule 未执行，不能将两者合称未实现。六份 CSV 和旧报告保持快照，本轮不构建或重跑验收。
 

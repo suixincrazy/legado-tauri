@@ -550,7 +550,7 @@ legado,preference,app/src/main/res/xml/pref_config_aloud.xml,readAloudFollowManu
 legado,preference,app/src/main/res/xml/pref_config_aloud.xml,streamReadAloudAudio,流式播放音频,即边下边播，网络不好时播放会断断续续，仅TTS源有效,false,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_aloud.xml,readAloudStart,首次朗读起始设置,,sentence,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_aloud.xml,readAloudControls,朗读播放控件设置,,,,未逐项验收,,
-legado,preference,app/src/main/res/xml/pref_config_aloud.xml,appTtsEngine,朗读引擎,TTS,,,部分验收：HTTP播放/登录/语音情绪/未缓存取章净化分段/取消与重试/换章重播/加密恢复实播；动态合成与持久后台队列未验,src/ReadAloud.tsx;src/read-aloud.ts;src/http-read-aloud.ts;src/HttpTtsLogin.tsx;src/http-tts-catalog.ts;src/speech-book.ts;src/speech-source-session.ts,docs/VALIDATION.md#未缓存章节与连续朗读
+legado,preference,app/src/main/res/xml/pref_config_aloud.xml,appTtsEngine,朗读引擎,TTS,,,部分验收：HTTP播放/登录/语音情绪/未缓存取章净化分段/取消与重试/换章重播/规则窗口限流与段间停顿/暂停等待和取消/加密恢复实播；动态合成与持久后台队列未验,src/ReadAloud.tsx;src/read-aloud.ts;src/http-read-aloud.ts;src/HttpTtsLogin.tsx;src/http-tts-catalog.ts;src/speech-book.ts;src/speech-source-session.ts,docs/VALIDATION.md#http-朗读请求限流与段间停顿
 legado,preference,app/src/main/res/xml/pref_config_aloud.xml,sysTtsConfig,系统 TTS 设置,打开系统 TTS 设置界面,,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_aloud_controls.xml,readAloudControlsRealtime,显示朗读实时状态,,true,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_aloud_controls.xml,readAloudControlsPause,显示暂停/继续控件,,true,,未逐项验收,,
@@ -776,7 +776,7 @@ md3,preference,app/src/main/res/xml/pref_config_aloud.xml,mediaButtonPerNext,媒
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,readAloudByPage,按页朗读,及时翻页，翻页时会停顿一下,false,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,systemMediaControlCompatibilityChange,使用媒体通道,使用OEM厂商提供的媒体通道，可能解决一些通知无法显示的问题,false,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,streamReadAloudAudio,流式播放音频,即边下边播，网络不好时播放会断断续续，仅TTS源有效,false,,未逐项验收,,
-md3,preference,app/src/main/res/xml/pref_config_aloud.xml,appTtsEngine,朗读引擎,TTS,,,部分验收：HTTP播放/登录/语音情绪/未缓存取章净化分段/取消与重试/换章重播/加密恢复实播；动态合成与持久后台队列未验,src/ReadAloud.tsx;src/read-aloud.ts;src/http-read-aloud.ts;src/HttpTtsLogin.tsx;src/http-tts-catalog.ts;src/speech-book.ts;src/speech-source-session.ts,docs/VALIDATION.md#未缓存章节与连续朗读
+md3,preference,app/src/main/res/xml/pref_config_aloud.xml,appTtsEngine,朗读引擎,TTS,,,部分验收：HTTP播放/登录/语音情绪/未缓存取章净化分段/取消与重试/换章重播/规则窗口限流与段间停顿/暂停等待和取消/加密恢复实播；动态合成与持久后台队列未验,src/ReadAloud.tsx;src/read-aloud.ts;src/http-read-aloud.ts;src/HttpTtsLogin.tsx;src/http-tts-catalog.ts;src/speech-book.ts;src/speech-source-session.ts,docs/VALIDATION.md#http-朗读请求限流与段间停顿
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,sysTtsConfig,系统 TTS 设置,打开系统 TTS 设置界面,,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,audioPreDownloadNum,听书预加载数量,%d,,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_aloud.xml,audioCacheCleanTime,音频缓存保留时间(分钟),"当前%1$d, 输入 0 代表退出即刻清理。",,,未逐项验收,,
