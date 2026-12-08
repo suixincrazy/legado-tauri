@@ -508,7 +508,7 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
   const navigate = useCallback(async (index: number, position = 0,hit?:ReaderSearchResult) => {
     const current = bookRef.current;
     if (index < 0 || index >= current.chapters.length) { notify(index < 0 ? '已经是第一章' : '已经是最后一章'); return; }
-    const speech=await speechCommand('status');if(speech.bookId===current.id&&speech.queueId)await speechCommand('pause');
+    const speech=await speechCommand('status');if(speech.bookId===current.id&&speech.queueId)await speechCommand('stop');
     findRequest.current=hit??null;setSearchHit(null);
     offset.current = position;
     await save({ ...current, chapter: index, offset: position, legacyPosition:undefined, lastRead: Date.now() }); if (index === current.chapter) setRetry(value => value + 1); setDrawer(null);
