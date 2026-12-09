@@ -2,6 +2,8 @@
 
 ## 最新迁移与全域复核
 
+构建 26120903 对照固定官方 [HttpReadAloudService.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/service/HttpReadAloudService.kt) 与固定 MD3 [HttpTtsAudioSynthesizer.kt](https://github.com/HapeLee/legado-with-MD3/blob/222978c5d00aec0f285610e6f3ed0d0936596743/app/src/main/java/io/legado/app/help/readaloud/playback/HttpTtsAudioSynthesizer.kt) 的音频响应 `loginCheckJs` 调用链。两者将实际 Response 交给脚本；MD3 允许替换响应并关闭旧正文，官方还在传输异常时构造错误响应。新版明确只接受原始 `result`，提供实际状态、响应头和最多完整 64 KiB 正文，检查通过后才播放，保持会话仅在实际播放后提交；失败取消隔离并通过显式登录恢复。响应替换与异常合成响应不宣称等价。[验收与平台边界](VALIDATION.md#http-音频响应校验)。对其他混合脚本、请求选项、远程目录、流式/预取、合成并发及持久后台仍分项推进；下列旧记录保留各版本历史边界。
+
 构建 26120902 对照固定官方 [AnalyzeUrl.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/model/analyzeRule/AnalyzeUrl.kt) 的请求脚本、共享库和 speakText/speakSpeed，以及固定 MD3 [HttpTtsAudioSynthesizer.kt](https://github.com/HapeLee/legado-with-MD3/blob/222978c5d00aec0f285610e6f3ed0d0936596743/app/src/main/java/io/legado/app/help/readaloud/playback/HttpTtsAudioSynthesizer.kt) 的语音/情绪参数。新版明确播放后按段准备受限动态请求，请求头在共享沙箱展开，生成正文不二次执行；临时会话在实际开始播放后提交，取消和失效结果丢弃，选择及恢复不执行网络。上游的二进制响应 loginCheckJs、混合地址脚本链、其他请求选项和独立合成并发未在本次等价实现；远程目录、流式/预取和持久后台仍缺。双浏览器实际音频、两族 IOS 各 53 项、ARMv7 升级/五份加密系统 ZIP/恢复冷启实播及五构建实际字节核对通过。[验收与平台边界](VALIDATION.md#http-动态合成请求)。下列旧版本记录保持各自历史范围，动态请求的当前范围以上述验收为准。
 
 构建 26120901 对照固定官方与 MD3 的 `ConcurrentRateLimiter`，按规则实现固定请求窗口，保留正整数毫秒及“次数/毫秒”语义，使用单调时钟跨章和重试计量。官方 `HttpReadAloudService` 的 `pauseDuration` 限 0–10000 毫秒，只在独立段之间插入停顿；固定 MD3 的 HttpTTS 实体没有该字段，其 `synthesisThreadCount` 属于另一套合成并发配额。新版段间等待可暂停/继续，跳段章、停止、规则或引擎变更取消旧等待，等候结束重查 Cookie。三端实际音频、两族 IOS 和自身恢复通过；尚未实现 MD3 合成预取并发、动态合成、流式和持久后台队列。[验收与平台边界](VALIDATION.md#http-朗读请求限流与段间停顿)。
