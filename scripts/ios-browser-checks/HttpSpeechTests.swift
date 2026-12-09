@@ -14,6 +14,10 @@ private final class SpeechHTTPServer {
   private var timingEvents = [(String, TimeInterval)]()
   private var dynamicAudio = [String](), dynamicLibraries = 0, dynamicTokens = 0, dynamicRetry = 0, dynamicSlow = 0
   private var responseEvents = [String](), responseRetry = 0, responseSlow = 0
+  private var requestEvents = [String](), requestRetry = 0, requestSlow = 0, invalidRequests = 0
+  var chainAudio: [String] { lock.lock(); defer { lock.unlock() }; return requestEvents }
+  var chainSlowRequests: Int { lock.lock(); defer { lock.unlock() }; return requestSlow }
+  var chainInvalidRequests: Int { lock.lock(); defer { lock.unlock() }; return invalidRequests }
   var checkedAudio: [String] { lock.lock(); defer { lock.unlock() }; return responseEvents }
   var checkSlowRequests: Int { lock.lock(); defer { lock.unlock() }; return responseSlow }
   var scriptAudio: [String] { lock.lock(); defer { lock.unlock() }; return dynamicAudio }
@@ -39,6 +43,21 @@ private final class SpeechHTTPServer {
         if path == "/fixture", let html = self.fixtureHTML { self.reply(connection, type: "text/html", payload: html); return }
         if path == "/favicon.ico" || path.hasPrefix("/legado/") { self.reply(connection, status: "204 No Content", type: "text/plain", payload: Data()); return }
         self.lock.lock(); self.requestCount += 1; self.lock.unlock()
+        if path.hasPrefix("/request-") {
+          if path == "/request-slow" { self.lock.lock(); self.requestSlow += 1; self.lock.unlock(); self.waitForCancel(connection); return }
+          let items = URLComponents(string: "http://127.0.0.1" + path)?.queryItems ?? []
+          let mode = items.first { $0.name == "mode" }?.value ?? "normal"
+          let spoken = items.first { $0.name == "text" }?.value ?? ""
+          let body = text.components(separatedBy: "\r\n\r\n").dropFirst().joined(separator: "\r\n\r\n")
+          var fields = (try? JSONSerialization.jsonObject(with: Data(body.utf8))) as? [String: Any]
+          if mode == "form" { fields = Dictionary(uniqueKeysWithValues: (URLComponents(string: "http://public.test/?" + body)?.queryItems ?? []).map { ($0.name, $0.value ?? "") }) }
+          let speed = (fields?["speed"] as? Int) ?? Int(fields?["speed"] as? String ?? "")
+          let valid = path.hasPrefix("/request-audio?") && items.first { $0.name == "rewrite" }?.value == "yes" && text.hasPrefix("POST ") && text.lowercased().contains("x-request-speed: 10") && text.lowercased().contains("x-request-chain: shared") && fields?["text"] as? String == spoken && speed == 10
+          self.lock.lock(); if valid { self.requestEvents.append(spoken) } else { self.invalidRequests += 1 }; let retryFailed = mode == "retry" && self.requestRetry == 0; if mode == "retry" { self.requestRetry += 1 }; self.lock.unlock()
+          let expired = mode == "login" && !text.lowercased().contains("authorization: bearer public-request")
+          let status = !valid ? "422 Invalid" : expired ? "401 Unauthorized" : retryFailed ? "503 Unavailable" : "200 OK"
+          self.reply(connection, status: status, type: status == "200 OK" ? "audio/wav" : "application/json", payload: status == "200 OK" ? self.wave(4800) : Data("{}".utf8), headers: "X-Public: request\r\n"); return
+        }
         if path.hasPrefix("/response-") {
           if path == "/response-slow" { self.lock.lock(); self.responseSlow += 1; self.lock.unlock(); self.waitForCancel(connection); return }
           let items = URLComponents(string: "http://127.0.0.1" + path)?.queryItems ?? []
@@ -258,6 +277,42 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     let remaining = max(0, 6.5 - (ProcessInfo.processInfo.systemUptime - third.1))
     RunLoop.main.run(until: Date().addingTimeInterval(remaining + 0.15))
     XCTAssertEqual(server.timing.count, 4); XCTAssertEqual(reader.snapshot()["state"] as? String, "paused")
+  }
+  func testMixedRequestChainOptionsNativeAudioRestoreAndCancellation() throws {
+    try openSpeechFixture()
+    XCTAssertEqual(javascript("window.seedRequestSpeech()")["unavailable"] as? String, "")
+    XCTAssertEqual(server.requests, 0)
+    _ = javascript("window.startRequestSpeech()")
+    until("request chain native audio", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 15)
+    _ = reader.command(["action":"pause"]); let count = server.requests
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5)); XCTAssertEqual(server.requests, count)
+    _ = reader.command(["action":"resume"])
+    until("both request chain segments end", { self.reader.snapshot()["state"] as? String == "ended" }, timeout: 10)
+    XCTAssertEqual(server.chainAudio, ["请求甲&乙。", "请求第二段。"])
+    _ = javascript("new Promise(resolve=>setTimeout(()=>resolve({}),250))")
+    XCTAssertEqual(javascript("window.restoreRequestSpeech()")["restored"] as? Bool, true)
+    _ = javascript("window.startRequestSpeech()")
+    until("restored request chain audio", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 12)
+    _ = javascript("window.seedRequestSpeech('form').then(()=>window.startRequestSpeech())")
+    until("form request audio", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 12)
+    _ = javascript("window.seedRequestSpeech('login').then(()=>window.startRequestSpeech())")
+    until("request login expired", { (self.reader.snapshot()["error"] as? String ?? "").contains("登录已失效") })
+    XCTAssertTrue(javascript("window.requestSpeechState()").isEmpty)
+    _ = javascript("window.loginRequestSpeech().then(()=>window.speechCommand('settings',{settings:{engine:'http:127'}})).then(()=>window.speechCommand('resume'))")
+    until("request login recovered", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 12)
+    _ = javascript("window.seedRequestSpeech('retry').then(()=>window.startRequestSpeech())")
+    until("request retry needed", { (self.reader.snapshot()["error"] as? String ?? "").contains("503") })
+    XCTAssertTrue(javascript("window.requestSpeechState()").isEmpty)
+    _ = javascript("window.speechCommand('resume')")
+    until("request same segment retry", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 12)
+    let cancelled = server.cancellations, audio = server.chainAudio.count
+    _ = javascript("window.seedRequestSpeech('cancel').then(()=>window.startRequestSpeech())")
+    until("request js waits on server", { self.server.chainSlowRequests == 1 })
+    _ = reader.command(["action":"pause"])
+    until("request js actually cancelled", { self.server.cancellations > cancelled })
+    XCTAssertEqual(server.chainAudio.count, audio); XCTAssertEqual(server.chainInvalidRequests, 0)
+    XCTAssertTrue(javascript("window.requestSpeechState()").isEmpty)
+    _ = javascript("window.speechCommand('stop')")
   }
   func testBinaryResponseCheckLoginRestoreAndCancellation() throws {
     try openSpeechFixture()

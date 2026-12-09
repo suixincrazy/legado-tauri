@@ -20,7 +20,7 @@ export function httpTtsRuntimeSource(rule:HttpTtsRule):Source{
   return {bookSourceUrl:httpTtsSessionKey(rule),bookSourceName:rule.name,enabledCookieJar:rule.enabledCookieJar===true,header:rule.header||undefined,loginUrl:rule.loginUrl||undefined,loginUi:Array.isArray(rule.loginUi)?JSON.stringify(rule.loginUi):rule.loginUi||undefined,loginCheckJs:rule.loginCheckJs||undefined};
 }
 export function httpTtsBaseUrl(rule:HttpTtsRule){
-  for(const candidate of [rule.url,rule.loginUrl||''])try{const url=new URL(candidate.split(/,\s*(?=\{)/)[0].replace(/\{\{[\s\S]*?\}\}/g,''));if(!/^https?:$/.test(url.protocol)||url.username||url.password)continue;return url.href;}catch{/* A fully scripted rule must use absolute request URLs. */}
+  for(const candidate of [rule.url,rule.loginUrl||''])try{const url=new URL(candidate.split(/,\s*(?=\{)|<js>|@js:/i)[0].replace(/\{\{[\s\S]*?\}\}/g,''));if(!/^https?:$/.test(url.protocol)||url.username||url.password)continue;return url.href;}catch{/* A fully scripted rule must use absolute request URLs. */}
   if(/^\s*(?:@js:|<js>)/i.test(rule.url))return 'https://http-tts.invalid/';
   throw new Error('HTTP 朗读登录需要静态 HTTP(S) 基础地址');
 }

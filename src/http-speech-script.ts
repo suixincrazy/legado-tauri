@@ -5,6 +5,8 @@ import {createHttpTtsSession,httpTtsRuntimeSource,httpTtsBaseUrl} from './http-t
 import {initializeRssRuntime} from './rss-request';
 import {checkSourceCancelled} from './source-trace';
 import {checkHttpSpeechResponse,type SpeechAudioResponse} from './http-speech-response';
+import requestBootstrap from './http-speech-request-vm.js?raw';
+import type {TextRequest} from './network';
 
 export async function prepareHttpSpeech(rule:HttpTtsRule,text:string,rate:number,followSystem:boolean,selection:HttpTtsSelection|undefined,signal:AbortSignal){
   const metadata=httpSpeechMetadata(rule),controller=new AbortController(),abort=()=>controller.abort();
@@ -23,17 +25,22 @@ export async function prepareHttpSpeech(rule:HttpTtsRule,text:string,rate:number
     if(header&&!/^@js:/i.test(header))source.header=header.startsWith('<js>')&&header.endsWith('</js>')?'@js:'+header.slice(4,-5):'@js:Object.fromEntries(Object.entries(JSON.parse('+JSON.stringify(header)+')).map(([name,value])=>[name,value.replace(/\\{\\{([\\s\\S]*?)\\}\\}/g,(_,code)=>{const result=(0,eval)(code);return result==null?"":String(result);})]))';
     vm=new SourceRuntime(source,{baseUrl:httpTtsBaseUrl(rule),trace:{phase:'content',signal:session.signal,deadline},ephemeral:session.session,rssCookie:session.cookie},value=>session.request(value));
     const bindings={speakText:text,speakSpeed:followSystem?(rule.speed??5)+5:Math.round(Math.max(.5,Math.min(5,rate))*10),...httpTtsBindings(rule,selection)};
-    await initializeRssRuntime(vm,rule.jsLib,async()=>{await vm!.evaluate(`Object.assign(globalThis,${JSON.stringify(bindings)});`);});
+    await initializeRssRuntime(vm,rule.jsLib,async()=>{await vm!.evaluate(requestBootstrap);await vm!.evaluate(`Object.assign(globalThis,${JSON.stringify(bindings)});`);});
     const staticRule={...rule,jsLib:null,header:null,loginCheckJs:null},script=rule.url.trim();
+    let rewrite:unknown;
+    const split=script.search(/,\s*\{/);
+    if(split>=0)try{
+      const options=JSON.parse(script.slice(split+1));
+      if(Object.prototype.hasOwnProperty.call(options,'js')){
+        rewrite=options.js;delete options.js;staticRule.url=script.slice(0,split)+','+JSON.stringify(options);
+      }
+    }catch{/* Address scripts may generate the JSON options later. */}
     let value;
-    if(/^@js:/i.test(script)||script.startsWith('<js>')&&script.endsWith('</js>')){
-      const generated=await vm.evaluate(/^@js:/i.test(script)?script.slice(4):script.slice(4,-5));
-      if(typeof generated!=='string')throw new Error('HTTP 朗读请求脚本需要返回文本');
-      value=await vm.makeRequest(generated,undefined,true);
-    }else if(!dynamicHttpSpeech(staticRule)){
+    if(!dynamicHttpSpeech(staticRule)){
       const request=httpSpeechRequest(staticRule,text,rate,followSystem,selection),{url,method,headers,body}=request;
-      value=await vm.makeRequest(url+','+JSON.stringify({method,headers,...body!==undefined?{body}:{}}),undefined,true);
-    }else value=await vm.makeRequest(rule.url);
+      const generated=url+','+JSON.stringify({method,headers,...body!==undefined?{body}:{},...rewrite!==undefined?{js:rewrite}:{}});
+      value=await vm.evaluate(`__makeSpeechRequest(${JSON.stringify(generated)},true)`) as TextRequest;
+    }else value=await vm.evaluate(`__makeSpeechRequest(${JSON.stringify(script)})`) as TextRequest;
     checkSourceCancelled(session.signal);
     if(value.method&&value.method!=='GET'&&value.method!=='POST')throw new Error('HTTP 朗读只支持 GET 或 POST');
     const request=session.audio({...value,method:value.method==='POST'?'POST':'GET',headers:value.headers||{},...metadata,...rule.loginCheckJs?.trim()?{responseCheck:true}:{}} as SpeechAudioRequest);

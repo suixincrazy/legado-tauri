@@ -4,6 +4,7 @@ import {prepareHttpSpeech} from './http-speech-script';
 import {HTTP_TTS_KEY} from './http-tts-rules';
 import {httpTtsSessionKey} from './http-tts-session';
 import {fetchText} from './network';
+import {dynamicHttpSpeech,httpSpeechRequest} from './http-read-aloud';
 import * as storage from './storage';
 import {publicHttpTtsRule} from '../scripts/http-tts-login-fixture';
 
@@ -73,4 +74,66 @@ it('reports an overall preparation timeout so playback cannot retry it automatic
 });
 it.each(['@js:"file:///audio.wav"','@js:"https://u:p@audio.test/"','@js:"https://audio.test/,{\\"method\\":\\"DELETE\\"}"','@js:42','@js:java.ajax("/relative");"https://audio.test/audio"'])('rejects invalid generated requests: %s',async url=>{
   const changed={...rule,url};await storage.put('settings',HTTP_TTS_KEY,[changed]);await expect(prepareHttpSpeech(changed,'甲',1,true,undefined,new AbortController().signal)).rejects.toThrow();
+});
+it('passes the preceding fragment through ordered mixed scripts and a literal tail',async()=>{
+  const changed={...rule,url:'https://audio.test/start<JS>result+"/first"</JS>@result/second<js>result+"/third"</js>@result?speed={{speakSpeed}}'};
+  await storage.put('settings',HTTP_TTS_KEY,[changed]);
+  const prepared=await prepareHttpSpeech(changed,'甲',1.2,false,undefined,new AbortController().signal);
+  try{expect(prepared.request.url).toBe('https://audio.test/start/first/second/third?speed=12');}finally{prepared.close();}
+});
+it('initializes a leading script result with the original template and supports trailing @js',async()=>{
+  const changed={...rule,url:'<js>result.startsWith("<js>")?"https://audio.test/start":"bad"</js>@result/path@js:result+"?last=yes"'};
+  await storage.put('settings',HTTP_TTS_KEY,[changed]);
+  const prepared=await prepareHttpSpeech(changed,'甲',1,true,undefined,new AbortController().signal);
+  try{expect(prepared.request.url).toBe('https://audio.test/start/path?last=yes');}finally{prepared.close();}
+});
+it('rewrites the absolute URL in a js option with shared library, bindings and generated body data',async()=>{
+  const text='甲{{source.put("injected","yes")}}"&😀';
+  const changed={...rule,url:'https://audio.test/base<js>result+","+JSON.stringify({method:"POST",charset:"UTF-8",body:{text:speakText},headers:{"X-Test":"value"},js:"source.put(\\"address\\",result); audioPath(speakText)+\\"&speed=\\"+speakSpeed"})</js>'};
+  await storage.put('settings',HTTP_TTS_KEY,[changed]);
+  const prepared=await prepareHttpSpeech(changed,text,1.2,false,undefined,new AbortController().signal);
+  try{
+    expect(new URL(prepared.request.url).searchParams.get('text')).toBe(text);expect(new URL(prepared.request.url).searchParams.get('speed')).toBe('12');
+    expect(prepared.request.headers).toMatchObject({'x-test':'value'});expect(JSON.parse(prepared.request.body!)).toEqual({text});
+    expect(await storage.sourceState(httpTtsSessionKey(changed))).toEqual({});await prepared.commit(()=>true);
+    const state=await storage.sourceState(httpTtsSessionKey(changed));expect(state['source:address']).toEqual({value:'https://audio.test/base'});expect(state['source:injected']).toBeUndefined();
+  }finally{prepared.close();}
+});
+it('routes a plain js option through deferred preparation and uses the resolved origin',async()=>{
+  const changed={...rule,jsLib:null,url:'https://audio.test/path,'+JSON.stringify({js:'baseUrl+"/final?original="+encodeURIComponent(result)',charset:'utf8'})};
+  expect(dynamicHttpSpeech(changed)).toBe(true);await storage.put('settings',HTTP_TTS_KEY,[changed]);
+  const prepared=await prepareHttpSpeech(changed,'甲',1,true,undefined,new AbortController().signal);
+  try{expect(prepared.request.url).toBe('https://audio.test/final?original=https%3A%2F%2Faudio.test%2Fpath');}finally{prepared.close();}
+});
+it('keeps original tail expressions single-pass when inserting generated data',async()=>{
+  const text='{{source.put("injected","yes")}}',changed={...rule,url:'<js>"https://audio.test/audio,"+JSON.stringify({method:"POST",body:{text:speakText}})</js>@result'};
+  await storage.put('settings',HTTP_TTS_KEY,[changed]);const prepared=await prepareHttpSpeech(changed,text,1,true,undefined,new AbortController().signal);
+  try{expect(JSON.parse(prepared.request.body!).text).toBe(text);await prepared.commit(()=>true);expect((await storage.sourceState(httpTtsSessionKey(changed)))['source:injected']).toBeUndefined();}finally{prepared.close();}
+});
+it('preserves quoted static body and header bindings alongside a js option',async()=>{
+  const text='"{{source.put("injected","yes")}}&甲',changed={...rule,jsLib:null,url:'https://audio.test/path?text={{speakText}},'+JSON.stringify({method:'POST',body:{text:'{{speakText}}'},headers:{'X-Text':'{{speakText}}'},js:'result+"&rewritten=yes"'})};
+  await storage.put('settings',HTTP_TTS_KEY,[changed]);const prepared=await prepareHttpSpeech(changed,text,1,true,undefined,new AbortController().signal);
+  try{expect(new URL(prepared.request.url).searchParams.get('text')).toBe(text);expect(JSON.parse(prepared.request.body!).text).toBe(text);expect(prepared.request.headers['x-text']).toBe(text);await prepared.commit(()=>true);expect((await storage.sourceState(httpTtsSessionKey(changed)))['source:injected']).toBeUndefined();}finally{prepared.close();}
+});
+it('cancels an in-flight js option and discards earlier chain state',async()=>{
+  const changed={...rule,url:'https://audio.test/start<js>source.put("partial","yes");result+","+JSON.stringify({js:"java.ajax(\\"https://audio.test/wait\\");result"})</js>'};
+  await storage.put('settings',HTTP_TTS_KEY,[changed]);let observed:AbortSignal|undefined;
+  vi.mocked(fetchText).mockImplementation((_value,signal)=>new Promise((_resolve,reject)=>{observed=signal;signal!.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError')));}));
+  const controller=new AbortController(),pending=prepareHttpSpeech(changed,'甲',1,true,undefined,controller.signal),rejected=expect(pending).rejects.toThrow();
+  await vi.waitFor(()=>expect(observed).toBeDefined());controller.abort();await rejected;
+  expect(observed?.aborted).toBe(true);expect(await storage.sourceState(httpTtsSessionKey(changed))).toEqual({});
+});
+it.each([
+  {js:'"file:///private"'}, {js:'"https://user:secret@audio.test/"'}, {js:'42'}, {js:42},
+  {js:'result',bodyJs:'source.put("unexpected","yes")'}, {js:'result',retry:2},
+  {js:'result',charset:'GBK'}, {js:'result',method:'HEAD'}, {js:'"a".repeat(65537)'}
+])('rejects invalid rewritten requests or unsupported options: %j',async options=>{
+  const changed={...rule,jsLib:null,url:'https://audio.test/audio,'+JSON.stringify(options)};await storage.put('settings',HTTP_TTS_KEY,[changed]);
+  await expect(prepareHttpSpeech(changed,'甲',1,true,undefined,new AbortController().signal)).rejects.toThrow();
+  expect(await storage.sourceState(httpTtsSessionKey(changed))).toEqual({});
+});
+it('accepts explicit UTF-8 for static requests without changing text escaping',()=>{
+  const changed={...rule,jsLib:null,url:'https://audio.test/audio?text={{speakText}},'+JSON.stringify({charset:'UTF-8'})};
+  expect(dynamicHttpSpeech(changed)).toBe(false);expect(new URL(httpSpeechRequest(changed,'甲&乙',1,true).url).searchParams.get('text')).toBe('甲&乙');
+  expect(()=>httpSpeechRequest({...changed,url:changed.url.replace('UTF-8','GBK')},'甲',1,true)).toThrow('UTF-8');
 });

@@ -2,6 +2,7 @@ import React from 'react';
 import './speech-timing-fixture';
 import './speech-script-fixture';
 import './speech-response-fixture';
+import './speech-request-fixture';
 import {createRoot} from 'react-dom/client';
 import {ReadAloudPanel,useReadAloud} from '../src/ReadAloud';
 import App from '../src/App';

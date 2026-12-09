@@ -40,6 +40,8 @@ function speechTiming(rule:HttpTtsRule,paragraphEnd:boolean){
 }
 export function dynamicHttpSpeech(rule:HttpTtsRule){
   const binding='(?:speakText|speakSpeed|currentToneID|currentSpeakerName|currentEmotionName|currentEmotionTag)',simple=new RegExp(`^(?:${binding}|(?:encodeURIComponent|JSON\\.stringify)\\(\\s*${binding}\\s*\\))$`);
+  const split=rule.url.search(/,\s*\{/);
+  if(split>=0)try{if(Object.prototype.hasOwnProperty.call(JSON.parse(rule.url.slice(split+1)),'js'))return true;}catch{/* Template scripts may generate the options later. */}
   return !!rule.loginCheckJs?.trim()||!!rule.jsLib?.trim()||[rule.url,rule.header||''].some(value=>/@js:|<\/?js>/i.test(value)||[...value.matchAll(/\{\{([\s\S]*?)\}\}/g)].some(([,code])=>!simple.test(code.trim())));
 }
 export function httpSpeechMetadata(rule:HttpTtsRule,paragraphEnd=false){
@@ -57,7 +59,8 @@ export function httpSpeechRequest(rule:HttpTtsRule,text:string,rate:number,follo
   if(dynamicHttpSpeech(rule))throw new Error('HTTP 朗读动态请求需要在播放时准备');
   const split=/,\s*(?=\{)/.exec(rule.url),template=split?rule.url.slice(0,split.index):rule.url;
   const options=split?object(JSON.parse(rule.url.slice(split.index+1)),'请求选项'):{};
-  for(const key of Object.keys(options))if(!['method','headers','header','body'].includes(key))throw new Error('HTTP 朗读暂不支持请求选项：'+key);
+  for(const key of Object.keys(options))if(!['method','headers','header','body','charset'].includes(key))throw new Error('HTTP 朗读暂不支持请求选项：'+key);
+  if(options.charset!=null&&(typeof options.charset!=='string'||!/^utf-?8$/i.test(options.charset)))throw new Error('HTTP 朗读请求选项目前仅支持 UTF-8 编码');
   const speed=followSystem?(rule.speed??5)+5:Math.round(Math.max(.5,Math.min(5,rate))*10);
   const bindings={speakText:text,speakSpeed:speed,...httpTtsBindings(rule,selection)};
   const url=new URL(substitute(template.trim(),bindings,true));
