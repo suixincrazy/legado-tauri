@@ -393,7 +393,7 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
   func testActualAudioPauseResumeAndParagraphCompletion() {
     start(two: true); until("audio progresses", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 })
     _ = reader.command(["action": "pause"]); let paused = reader.snapshot(); XCTAssertEqual(paused["state"] as? String, "paused"); XCTAssertEqual(paused["position"] as? Int, 0); XCTAssertEqual(server.requests, 1)
-    _ = reader.command(["action": "resume"]); until("second paragraph", { self.reader.snapshot()["index"] as? Int == 1 }); XCTAssertEqual(server.requests, 2)
+    _ = reader.command(["action": "resume"]); until("second paragraph plays", { self.reader.snapshot()["index"] as? Int == 1 && self.reader.snapshot()["state"] as? String == "playing" && (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }); XCTAssertEqual(server.requests, 2)
     until("audio completes", { self.reader.snapshot()["state"] as? String == "ended" }); XCTAssertEqual(reader.snapshot()["error"] as? String, "")
   }
   func testHeaderAndBodyCancellationReleaseTheConnection() {
