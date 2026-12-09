@@ -125,7 +125,7 @@ it('cancels an in-flight js option and discards earlier chain state',async()=>{
 });
 it.each([
   {js:'"file:///private"'}, {js:'"https://user:secret@audio.test/"'}, {js:'42'}, {js:42},
-  {js:'result',bodyJs:'source.put("unexpected","yes")'}, {js:'result',retry:2},
+  {js:'result',bodyJs:'source.put("unexpected","yes")'}, {js:'result',retry:4},
   {js:'result',charset:'GBK'}, {js:'result',method:'HEAD'}, {js:'"a".repeat(65537)'}
 ])('rejects invalid rewritten requests or unsupported options: %j',async options=>{
   const changed={...rule,jsLib:null,url:'https://audio.test/audio,'+JSON.stringify(options)};await storage.put('settings',HTTP_TTS_KEY,[changed]);
@@ -136,4 +136,14 @@ it('accepts explicit UTF-8 for static requests without changing text escaping',(
   const changed={...rule,jsLib:null,url:'https://audio.test/audio?text={{speakText}},'+JSON.stringify({charset:'UTF-8'})};
   expect(dynamicHttpSpeech(changed)).toBe(false);expect(new URL(httpSpeechRequest(changed,'甲&乙',1,true).url).searchParams.get('text')).toBe('甲&乙');
   expect(()=>httpSpeechRequest({...changed,url:changed.url.replace('UTF-8','GBK')},'甲',1,true)).toThrow('UTF-8');
+});
+
+it.each([0,1,3,-2])('preserves bounded retry in static and generated audio requests: %s',async retry=>{
+  for(const generated of [false,true]){
+    const options={retry,method:'POST',body:{text:'甲'}};
+    const url=generated?'@js:'+JSON.stringify('https://audio.test/audio,'+JSON.stringify(options)):'https://audio.test/audio,'+JSON.stringify(options);
+    const changed={...rule,url};await storage.put('settings',HTTP_TTS_KEY,[changed]);
+    const prepared=await prepareHttpSpeech(changed,'甲',1,true,undefined,new AbortController().signal);
+    try{expect(prepared.request.retry??0).toBe(Math.max(0,retry));expect(JSON.parse(prepared.request.body!)).toEqual({text:'甲'});}finally{prepared.close();}
+  }
 });

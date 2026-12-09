@@ -14,6 +14,9 @@ private final class SpeechHTTPServer {
   private var timingEvents = [(String, TimeInterval)]()
   private var dynamicAudio = [String](), dynamicLibraries = 0, dynamicTokens = 0, dynamicRetry = 0, dynamicSlow = 0
   private var responseEvents = [String](), responseRetry = 0, responseSlow = 0
+  private var autoEvents = [(String, String, String, TimeInterval)](), autoPreparations = 0
+  var retries: [(String, String, String, TimeInterval)] { lock.lock(); defer { lock.unlock() }; return autoEvents }
+  var retryPreparations: Int { lock.lock(); defer { lock.unlock() }; return autoPreparations }
   private var requestEvents = [String](), requestRetry = 0, requestSlow = 0, invalidRequests = 0
   var chainAudio: [String] { lock.lock(); defer { lock.unlock() }; return requestEvents }
   var chainSlowRequests: Int { lock.lock(); defer { lock.unlock() }; return requestSlow }
@@ -43,6 +46,31 @@ private final class SpeechHTTPServer {
         if path == "/fixture", let html = self.fixtureHTML { self.reply(connection, type: "text/html", payload: html); return }
         if path == "/favicon.ico" || path.hasPrefix("/legado/") { self.reply(connection, status: "204 No Content", type: "text/plain", payload: Data()); return }
         self.lock.lock(); self.requestCount += 1; self.lock.unlock()
+        if path.hasPrefix("/auto-prepare") {
+          self.lock.lock(); self.autoPreparations += 1; self.lock.unlock()
+          self.reply(connection, type: "text/plain", payload: Data("prepared".utf8)); return
+        }
+        if path.hasPrefix("/auto-audio") {
+          let mode = URLComponents(string: "http://public.test" + path)?.queryItems?.first { $0.name == "mode" }?.value ?? "normal"
+          let body = text.components(separatedBy: "\r\n\r\n").dropFirst().joined(separator: "\r\n\r\n")
+          let prepared = text.components(separatedBy: "\r\n").first { $0.lowercased().hasPrefix("x-retry-prepared:") }?.components(separatedBy: ":").last?.trimmingCharacters(in: .whitespaces) ?? ""
+          self.lock.lock(); self.autoEvents.append((mode, body, prepared, ProcessInfo.processInfo.systemUptime)); let count = self.autoEvents.filter { $0.0 == mode }.count; self.lock.unlock()
+          if mode == "cancel" || mode == "invalidate" {
+            connection.send(content: Data("HTTP/1.1 503 Unavailable\r\nContent-Type: text/plain\r\nContent-Length: 100000\r\n\r\npartial".utf8), completion: .contentProcessed { _ in })
+            self.waitForCancel(connection); return
+          }
+          if mode == "network" {
+            connection.send(content: Data("HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nContent-Length: 10000\r\n\r\nRIFF".utf8), completion: .contentProcessed { _ in connection.cancel() }); return
+          }
+          if mode == "redirect" { self.reply(connection, status: "302 Found", type: "text/plain", payload: Data(), headers: "Location: /auto-unexpected\r\n"); return }
+          if mode == "deadline" {
+            self.queue.asyncAfter(deadline: .now() + 16) { self.reply(connection, status: "503 Unavailable", type: "text/plain", payload: Data("late".utf8)) }; return
+          }
+          let expired = mode == "login" && !text.lowercased().contains("authorization: bearer public-retry")
+          let status = expired ? "401 Unauthorized" : mode == "exhausted" || mode == "limit" || mode == "normal" && count <= 2 ? "503 Unavailable" : "200 OK"
+          let payload = mode == "limit" ? Data(repeating: 0, count: 5 * 1024 * 1024) : status == "200 OK" ? self.wave(6400) : Data("discarded intermediate".utf8)
+          self.reply(connection, status: status, type: status == "200 OK" ? "audio/wav" : "text/plain", payload: payload, headers: "X-Public: retry\r\n" + (status == "503 Unavailable" ? "Retry-After: 0\r\n" : "")); return
+        }
         if path.hasPrefix("/request-") {
           if path == "/request-slow" { self.lock.lock(); self.requestSlow += 1; self.lock.unlock(); self.waitForCancel(connection); return }
           let items = URLComponents(string: "http://127.0.0.1" + path)?.queryItems ?? []
@@ -213,6 +241,53 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: configuration); webView = view; view.navigationDelegate = self
     UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.windows.first?.rootViewController?.view.addSubview(view)
     let loaded = expectation(description: "uncached fixture loaded"); fixtureLoaded = loaded; view.load(URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)/fixture")!)); wait(for: [loaded], timeout: 60)
+  }
+  func testBoundedRetryWithFinalCheckAndRestore() throws {
+    try openSpeechFixture()
+    _ = javascript("window.seedRetrySpeech('normal')"); XCTAssertEqual(server.requests, 0)
+    _ = javascript("window.startRetrySpeech()")
+    until("retry plays audio", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 })
+    _ = javascript("new Promise((resolve,reject)=>{const end=Date.now()+4000;const check=async()=>{if((await window.retrySpeechState())['source:checked']?.value===1)resolve({});else if(Date.now()>end)reject(Error('No committed response'));else setTimeout(check,20)};check()})")
+    _ = javascript("window.speechCommand('pause')")
+    let seconds = reader.snapshot()["audioSeconds"] as? Double ?? 0
+    RunLoop.main.run(until: Date().addingTimeInterval(0.2)); XCTAssertEqual(reader.snapshot()["audioSeconds"] as? Double, seconds)
+    _ = javascript("window.speechCommand('resume')"); until("retry finishes", { self.reader.snapshot()["state"] as? String == "ended" })
+    let rows = server.retries; XCTAssertEqual(rows.count, 3); XCTAssertEqual(server.retryPreparations, 1)
+    XCTAssertTrue(rows.allSatisfy { $0.1 == rows.first?.1 && $0.2 == "1" }); XCTAssertLessThan((rows.last?.3 ?? 0) - (rows.first?.3 ?? 0), 3)
+    let state = javascript("window.retrySpeechState()")
+    XCTAssertEqual((state["source:checked"] as? [String: Any])?["value"] as? Int, 1)
+    let count = server.requests; XCTAssertEqual(javascript("window.restoreRetrySpeech()")["restored"] as? Bool, true); XCTAssertEqual(server.requests, count)
+    _ = javascript("window.startRetrySpeech()"); until("restored retry plays", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 10)
+    _ = javascript("window.speechCommand('stop')"); XCTAssertEqual(server.retries.count, 4)
+    for mode in ["exhausted", "login", "network", "redirect", "limit"] {
+      _ = javascript("window.seedRetrySpeech('\(mode)').then(()=>window.startRetrySpeech())")
+      until("retry error \(mode)", { self.reader.snapshot()["state"] as? String == "error" })
+      XCTAssertTrue(javascript("window.retrySpeechState()").isEmpty)
+      XCTAssertEqual(server.retries.filter { $0.0 == mode }.count, mode == "network" || mode == "redirect" ? 1 : mode == "limit" ? 2 : 3)
+      if mode == "login" {
+        XCTAssertTrue((reader.snapshot()["error"] as? String ?? "").contains("登录失效"))
+        _ = javascript("window.loginRetrySpeech().then(()=>window.speechCommand('settings',{settings:{engine:'http:128'}})).then(()=>window.speechCommand('resume'))")
+        until("login recovery plays", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 })
+        _ = javascript("window.speechCommand('stop')"); XCTAssertEqual(server.retries.filter { $0.0 == mode }.count, 4)
+      }
+    }
+    for mode in ["cancel", "invalidate"] {
+      _ = javascript("window.seedRetrySpeech('\(mode)').then(()=>window.startRetrySpeech())")
+      until("error response begins", { self.server.retries.contains { $0.0 == mode } })
+      let cancelled = server.cancellations
+      _ = javascript(mode == "cancel" ? "window.speechCommand('pause')" : "window.invalidateRetrySpeech()")
+      until("error body cancelled", { self.server.cancellations > cancelled })
+      XCTAssertEqual(server.retries.filter { $0.0 == mode }.count, 1); XCTAssertTrue(javascript("window.retrySpeechState()").isEmpty)
+    }
+    _ = javascript("window.speechCommand('stop')")
+  }
+  func testRetryUsesOneThirtySecondTransferBudget() throws {
+    let request: [String: Any] = ["url": "http://127.0.0.1:\(server.port)/auto-audio?mode=deadline", "method": "POST", "headers": [:], "body": "{}", "retry": 3]
+    let start = ProcessInfo.processInfo.systemUptime
+    _ = reader.command(["action": "start", "bookId": "public", "chunks": [["text": "Public", "start": 0, "end": 6, "chapter": 0]], "settings": ["engine": "http:128"], "audioRequests": [request]])
+    until("one total deadline", { self.reader.snapshot()["state"] as? String == "error" }, timeout: 33)
+    XCTAssertGreaterThan(ProcessInfo.processInfo.systemUptime - start, 29); XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 33)
+    XCTAssertEqual(server.retries.count, 2)
   }
   func testUncachedChapterHTTPWorkersAndNativePlayback() throws {
     try openSpeechFixture()

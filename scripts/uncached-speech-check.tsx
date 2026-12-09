@@ -1,3 +1,4 @@
+import './speech-retry-fixture';
 import React from 'react';
 import './speech-timing-fixture';
 import './speech-script-fixture';

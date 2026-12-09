@@ -66,3 +66,48 @@ describe('bounded audio transport',()=>{
     await expect(pending).rejects.toThrow();expect(aborted).toBe(true);
   });
 });
+
+describe('HTTP audio retry budget',()=>{
+  const request=(retry=2)=>({...httpSpeechRequest(rule,'文',1,true),retry});
+  const response=(status:number,size=3)=>new Response(new Uint8Array(size),{status,headers:{'content-type':status===200?'audio/wav':'text/plain'}});
+  it.each([null,'2',1.5,4,Infinity,NaN])('rejects invalid retry before transport: %s',async retry=>{
+    vi.stubGlobal('fetch',vi.fn());
+    expect(()=>httpSpeechRequest({...rule,url:'https://audio.test/,'+JSON.stringify({retry})},'文',1,true)).toThrow('retry');
+    await expect(fetchSpeechAudio({...request(),retry:retry as number},new AbortController().signal)).rejects.toThrow('retry');expect(fetch).not.toHaveBeenCalled();
+  });
+  it('uses one prepared request and checks only the final response',async()=>{
+    vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(response(503)).mockResolvedValueOnce(response(429)).mockResolvedValueOnce(response(200)));
+    const checked=vi.fn();await fetchSpeechAudio(request(),new AbortController().signal,checked);
+    expect(fetch).toHaveBeenCalledTimes(3);expect(checked).toHaveBeenCalledTimes(1);expect(checked).toHaveBeenCalledWith(expect.objectContaining({status:200,size:3}));
+    const calls=vi.mocked(fetch).mock.calls;expect(calls[1]).toEqual(calls[0]);expect(calls[2]).toEqual(calls[0]);
+  });
+  it('hands the exhausted final error to login checking and bounds attempts',async()=>{
+    vi.stubGlobal('fetch',vi.fn(async()=>response(401)));const checked=vi.fn(async()=>{throw Error('login expired');});
+    await expect(fetchSpeechAudio(request(3),new AbortController().signal,checked)).rejects.toThrow('login expired');expect(fetch).toHaveBeenCalledTimes(4);expect(checked).toHaveBeenCalledTimes(1);
+  });
+  it.each([200,302])('does not retry status %s or failed response checking',async status=>{
+    vi.stubGlobal('fetch',vi.fn(async()=>response(status)));const checked=vi.fn(async()=>{throw Error('check failed');});
+    await expect(fetchSpeechAudio(request(),new AbortController().signal,checked)).rejects.toThrow('check failed');expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('does not retry a transport error',async()=>{
+    vi.stubGlobal('fetch',vi.fn().mockRejectedValue(new TypeError('network error')));
+    await expect(fetchSpeechAudio(request(),new AbortController().signal)).rejects.toThrow('network error');expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('counts discarded response bytes against the same 8 MiB budget',async()=>{
+    vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(response(503,HTTP_AUDIO_LIMIT-2)).mockResolvedValueOnce(response(200,3)));
+    const checked=vi.fn();await expect(fetchSpeechAudio(request(),new AbortController().signal,checked)).rejects.toThrow('8 MiB');expect(fetch).toHaveBeenCalledTimes(2);expect(checked).not.toHaveBeenCalled();
+  });
+  it('cannot start another attempt after cancellation during an error body',async()=>{
+    const controller=new AbortController();let entered=()=>{};const ready=new Promise<void>(resolve=>entered=resolve);
+    vi.stubGlobal('fetch',vi.fn(async(_url,init)=>new Response(new ReadableStream({start(stream){stream.enqueue(new Uint8Array([1]));init.signal.addEventListener('abort',()=>stream.error(new DOMException('aborted','AbortError')));entered();}}),{status:503})));
+    const pending=fetchSpeechAudio(request(),controller.signal),rejected=expect(pending).rejects.toThrow();await ready;controller.abort();await rejected;expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('does not renew the 30 second deadline for another attempt',async()=>{
+    vi.useFakeTimers();
+    try{
+      vi.stubGlobal('fetch',vi.fn().mockImplementationOnce(async()=>{await new Promise(resolve=>setTimeout(resolve,20000));return response(503);}).mockImplementationOnce(async(_url,init)=>new Promise((_resolve,reject)=>init.signal.addEventListener('abort',()=>reject(new DOMException('deadline','AbortError'))))));
+      const pending=fetchSpeechAudio(request(),new AbortController().signal),rejected=expect(pending).rejects.toThrow('deadline');
+      await vi.advanceTimersByTimeAsync(20000);expect(fetch).toHaveBeenCalledTimes(2);await vi.advanceTimersByTimeAsync(10000);await rejected;expect(fetch).toHaveBeenCalledTimes(2);
+    }finally{vi.useRealTimers();}
+  });
+});

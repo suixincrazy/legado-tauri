@@ -37,8 +37,8 @@ export async function prepareHttpSpeech(rule:HttpTtsRule,text:string,rate:number
     }catch{/* Address scripts may generate the JSON options later. */}
     let value;
     if(!dynamicHttpSpeech(staticRule)){
-      const request=httpSpeechRequest(staticRule,text,rate,followSystem,selection),{url,method,headers,body}=request;
-      const generated=url+','+JSON.stringify({method,headers,...body!==undefined?{body}:{},...rewrite!==undefined?{js:rewrite}:{}});
+      const request=httpSpeechRequest(staticRule,text,rate,followSystem,selection),{url,method,headers,body,retry}=request;
+      const generated=url+','+JSON.stringify({method,headers,...body!==undefined?{body}:{},...retry?{retry}:{},...rewrite!==undefined?{js:rewrite}:{}});
       value=await vm.evaluate(`__makeSpeechRequest(${JSON.stringify(generated)},true)`) as TextRequest;
     }else value=await vm.evaluate(`__makeSpeechRequest(${JSON.stringify(script)})`) as TextRequest;
     checkSourceCancelled(session.signal);

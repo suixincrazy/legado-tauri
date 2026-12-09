@@ -29,7 +29,10 @@ function __makeSpeechRequest(template, resolved = false) {
   bounded(value);
   const split = value.search(/,\s*\{/), options = split < 0 ? {} : JSON.parse(value.slice(split + 1));
   if (!options || typeof options !== 'object' || Array.isArray(options)) throw new Error('HTTP 朗读请求选项需要 JSON 对象');
-  for (const name of Object.keys(options)) if (!['method', 'body', 'header', 'headers', 'charset', 'js'].includes(name)) throw new Error('HTTP 朗读暂不支持请求选项：' + name);
+  for (const name of Object.keys(options)) if (!['method', 'body', 'header', 'headers', 'charset', 'js', 'retry'].includes(name)) throw new Error('HTTP 朗读暂不支持请求选项：' + name);
+  const retry = options.retry === undefined ? 0 : options.retry;
+  if (typeof retry !== 'number' || !Number.isSafeInteger(retry) || retry > 3) throw new Error('HTTP 朗读 retry 必须为整数且最多 3 次');
+  delete options.retry;
   let address = split < 0 ? value : value.slice(0, split);
   if (Object.prototype.hasOwnProperty.call(options, 'js')) {
     if (typeof options.js !== 'string' || options.js.length > 65536) throw new Error('HTTP 朗读 js 选项需要脚本文本');
@@ -40,5 +43,5 @@ function __makeSpeechRequest(template, resolved = false) {
     address = bounded((0, eval)(options.js));
     delete options.js;
   }
-  return __makeRequest(address + ',' + JSON.stringify(options), undefined, true);
+  return Object.assign(__makeRequest(address + ',' + JSON.stringify(options), undefined, true), retry > 0 ? {retry} : {});
 }

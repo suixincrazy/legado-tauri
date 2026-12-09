@@ -19,6 +19,9 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
     return Int(ceil(row.until - now))
   }
   private var session: URLSession?, task: URLSessionDataTask?, player: AVAudioPlayer?
+  private var preparedRequest: URLRequest?, transferTimeout: DispatchWorkItem?
+  private var retriesRemaining = 0, received = 0
+  private var retryResponse = false, transferDeadline: Double = 0, credentialsExpireAt: Double?
   private var bytes = Data(), expected = "", responseError: String?
   private var checkResponse = false, responseStatus = 0, responseURL = "", responseHeaders = [String: String](), playbackError: String?
   private(set) var response: [String: Any]?
@@ -60,13 +63,33 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
     guard ["GET", "POST"].contains(request.httpMethod ?? "") else { failed("HTTP 朗读只支持 GET/POST"); return }
     request.allHTTPHeaderFields = value["headers"] as? [String: String] ?? [:]
     if let body = value["body"] as? String { request.httpBody = body.data(using: .utf8) }
+    if let raw = value["retry"] {
+      guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue.isFinite, number.doubleValue.rounded(.towardZero) == number.doubleValue, number.doubleValue >= -9007199254740991, number.doubleValue <= 3 else { failed("HTTP 朗读 retry 必须为整数且最多 3 次"); return }
+      retriesRemaining = Int(max(0, number.doubleValue))
+    }
+    credentialsExpireAt = value["credentialsExpireAt"] as? Double
+    preparedRequest = request; transferDeadline = nowMs + 30000
+    let token = generation
+    let timeout = DispatchWorkItem { [weak self] in
+      guard let self = self, self.generation == token else { return }; self.stop(); self.failed("HTTP 朗读请求超过 30 秒")
+    }
+    transferTimeout = timeout; DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: timeout)
     expected = value["contentType"] as? String ?? ""
     checkResponse = value["responseCheck"] as? Bool == true
     let config = URLSessionConfiguration.ephemeral
     config.httpCookieStorage = nil; config.httpShouldSetCookies = false; config.urlCredentialStorage = nil; config.urlCache = nil
     config.timeoutIntervalForRequest = 30; config.timeoutIntervalForResource = 30
     let session = URLSession(configuration: config, delegate: self, delegateQueue: .main)
-    self.session = session; let task = session.dataTask(with: request); self.task = task; task.resume()
+    self.session = session; sendRequest()
+  }
+  private func sendRequest() {
+    guard let session = session, var request = preparedRequest else { return }
+    let left = transferDeadline - nowMs
+    guard left > 0 else { stop(); failed("HTTP 朗读请求超过 30 秒"); return }
+    if let expires = credentialsExpireAt, Date().timeIntervalSince1970 * 1000 >= expires { stop(); failed("HTTP 朗读登录 Cookie 已过期，请重新登录并播放"); return }
+    request.timeoutInterval = left / 1000
+    retryResponse = false
+    let task = session.dataTask(with: request); self.task = task; task.resume()
   }
   func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
     if task === self.task { responseError = "HTTP 朗读暂不支持重定向" }
@@ -78,21 +101,29 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
     responseStatus = http?.statusCode ?? 0; responseURL = response.url?.absoluteString ?? ""
     responseHeaders = [:]
     for (key, value) in http?.allHeaderFields ?? [:] { responseHeaders[String(describing: key).lowercased()] = String(describing: value) }
+    retryResponse = !(200..<400).contains(responseStatus) && retriesRemaining > 0
+    if retryResponse {
+      if response.expectedContentLength > Int64(8 * 1024 * 1024 - received) { responseError = "HTTP 朗读音频超过 8 MiB" }
+      completionHandler(responseError == nil ? .allow : .cancel); return
+    }
     if !(200..<300).contains(responseStatus) { playbackError = "HTTP 朗读请求失败：\(responseStatus)" }
     else if !mime.hasPrefix("audio/") && mime != "application/octet-stream" { playbackError = "HTTP 朗读返回的不是音频" }
     else if !expected.isEmpty && !((expected == "audio/.*" || expected == "audio/*") ? mime.hasPrefix("audio/") : mime == expected) { playbackError = "HTTP 朗读响应类型与规则不符" }
     if !checkResponse { responseError = responseError ?? playbackError }
-    if response.expectedContentLength > 8 * 1024 * 1024 { responseError = "HTTP 朗读音频超过 8 MiB" }
+    if response.expectedContentLength > Int64(8 * 1024 * 1024 - received) { responseError = "HTTP 朗读音频超过 8 MiB" }
     completionHandler(responseError == nil ? .allow : .cancel)
   }
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
     guard dataTask === task else { return }
-    if bytes.count + data.count > 8 * 1024 * 1024 { responseError = "HTTP 朗读音频超过 8 MiB"; dataTask.cancel(); return }
-    bytes.append(data)
+    received += data.count
+    if received > 8 * 1024 * 1024 { responseError = "HTTP 朗读音频超过 8 MiB"; dataTask.cancel(); return }
+    if !retryResponse { bytes.append(data) }
   }
   func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
     guard task === self.task else { return }
-    self.task = nil; self.session = nil; session.finishTasksAndInvalidate()
+    self.task = nil
+    if retryResponse && responseError == nil && error == nil { retriesRemaining -= 1; sendRequest(); return }
+    self.session = nil; session.finishTasksAndInvalidate(); transferTimeout?.cancel(); transferTimeout = nil; preparedRequest = nil
     if let message = responseError ?? error.map({ "HTTP 朗读请求失败：\($0.localizedDescription)" }) { stop(); failed(message); return }
     if checkResponse {
       response = ["url": responseURL, "status": responseStatus, "headers": responseHeaders, "size": bytes.count, "bodyBase64": bytes.prefix(65536).base64EncodedString()]
@@ -128,5 +159,5 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
     if pendingWait != nil || task != nil { stop() } else { player?.pause() }
   }
   func resume() { if player?.play() == true { playing() } else { stop(); failed("HTTP 朗读播放失败，请重试") } }
-  func stop() { generation += 1; pendingWait?.cancel(); pendingWait = nil; gapUntil = 0; remainingGap = 0; waitingFor = ""; needsRequest = false; response = nil; checkResponse = false; playbackError = nil; responseHeaders = [:]; responseURL = ""; responseStatus = 0; task?.cancel(); task = nil; session?.invalidateAndCancel(); session = nil; player?.delegate = nil; player?.stop(); player = nil; bytes = Data(); responseError = nil }
+  func stop() { generation += 1; transferTimeout?.cancel(); transferTimeout = nil; preparedRequest = nil; retriesRemaining = 0; received = 0; retryResponse = false; transferDeadline = 0; credentialsExpireAt = nil; pendingWait?.cancel(); pendingWait = nil; gapUntil = 0; remainingGap = 0; waitingFor = ""; needsRequest = false; response = nil; checkResponse = false; playbackError = nil; responseHeaders = [:]; responseURL = ""; responseStatus = 0; task?.cancel(); task = nil; session?.invalidateAndCancel(); session = nil; player?.delegate = nil; player?.stop(); player = nil; bytes = Data(); responseError = nil }
 }
