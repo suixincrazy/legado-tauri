@@ -325,9 +325,15 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     let request: [String: Any] = ["url": "http://127.0.0.1:\(server.port)\(path)", "method": "GET", "headers": [String: String](), "contentType": "audio/wav"]
     _ = reader.command(["action": "start", "bookId": "public", "bookName": "Public HTTP speech", "chunks": chunks, "settings": ["engine": "http:121"], "audioRequests": chunks.map { _ in request }])
   }
-  private func until(_ description: String, _ check: @escaping () -> Bool, timeout: TimeInterval = 8) {
-    let done = expectation(for: NSPredicate { _, _ in check() }, evaluatedWith: nil, handler: nil)
-    wait(for: [done], timeout: timeout)
+  private func until(_ description: String, _ check: @escaping () -> Bool, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
+    let deadline = ProcessInfo.processInfo.systemUptime + timeout
+    while !check() {
+      if ProcessInfo.processInfo.systemUptime >= deadline {
+        XCTFail("\(description): \(reader.snapshot())", file: file, line: line); return
+      }
+      // Predicate expectations can skip the entire 600 ms fixture playback window.
+      RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+    }
   }
   func testActualAudioPauseResumeAndParagraphCompletion() {
     start(two: true); until("audio progresses", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 })
