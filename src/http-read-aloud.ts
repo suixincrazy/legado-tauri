@@ -1,9 +1,10 @@
 import type {HttpTtsRule} from './http-tts-rules';
 import {httpTtsBindings,type HttpTtsSelection} from './http-tts-catalog';
 import {rssLibraryScripts} from './rss-library';
+import type {SpeechAudioResponse} from './http-speech-response';
 
 export type SpeechRateLimit={key:string;count:number;interval:number};
-export type SpeechAudioRequest={url:string;method:'GET'|'POST';headers:Record<string,string>;body?:string;contentType:string;credentialsExpireAt?:number;rateLimit?:SpeechRateLimit;pauseAfterMs?:number;deferred?:boolean};
+export type SpeechAudioRequest={url:string;method:'GET'|'POST';headers:Record<string,string>;body?:string;contentType:string;credentialsExpireAt?:number;rateLimit?:SpeechRateLimit;pauseAfterMs?:number;deferred?:boolean;responseCheck?:boolean};
 export const HTTP_AUDIO_LIMIT=8*1024*1024;
 export const httpSpeechEngine=(id:number)=>`http:${id}`;
 export const isHttpSpeechEngine=(id:string)=>id.startsWith('http:');
@@ -39,10 +40,11 @@ function speechTiming(rule:HttpTtsRule,paragraphEnd:boolean){
 }
 export function dynamicHttpSpeech(rule:HttpTtsRule){
   const binding='(?:speakText|speakSpeed|currentToneID|currentSpeakerName|currentEmotionName|currentEmotionTag)',simple=new RegExp(`^(?:${binding}|(?:encodeURIComponent|JSON\\.stringify)\\(\\s*${binding}\\s*\\))$`);
-  return !!rule.jsLib?.trim()||[rule.url,rule.header||''].some(value=>/@js:|<\/?js>/i.test(value)||[...value.matchAll(/\{\{([\s\S]*?)\}\}/g)].some(([,code])=>!simple.test(code.trim())));
+  return !!rule.loginCheckJs?.trim()||!!rule.jsLib?.trim()||[rule.url,rule.header||''].some(value=>/@js:|<\/?js>/i.test(value)||[...value.matchAll(/\{\{([\s\S]*?)\}\}/g)].some(([,code])=>!simple.test(code.trim())));
 }
 export function httpSpeechMetadata(rule:HttpTtsRule,paragraphEnd=false){
-  for(const key of ['loginCheckJs','voiceList','voiceListUrl','emotionList','emotionListUrl','speakersUrl','emotionsUrl'])if(rule[key]!=null&&rule[key]!==''&&(!Array.isArray(rule[key])||rule[key].length))throw new Error('此 HTTP 朗读规则需要尚未支持的音频响应脚本或远程语音目录');
+  for(const key of ['voiceList','voiceListUrl','emotionList','emotionListUrl','speakersUrl','emotionsUrl'])if(rule[key]!=null&&rule[key]!==''&&(!Array.isArray(rule[key])||rule[key].length))throw new Error('此 HTTP 朗读规则需要尚未支持的远程语音目录');
+  if(rule.loginCheckJs!=null&&(typeof rule.loginCheckJs!=='string'||rule.loginCheckJs.length>65536))throw new Error('HTTP 音频响应检查需要脚本文本且最多 64 Ki 字符');
   if(!rule.url.trim()||rule.url.length>65536||(rule.header?.length??0)>65536)throw new Error('HTTP 朗读地址或请求头为空或超过 64 Ki 字符');
   rssLibraryScripts(rule.jsLib);
   const timing=speechTiming(rule,paragraphEnd);
@@ -90,20 +92,30 @@ export function checkSpeechAudioType(type:string,expected:string){
   if(expected&&!(expected==='audio/.*'||expected==='audio/*'?mime.startsWith('audio/'):mime===expected))throw new Error('HTTP 朗读响应类型与规则不符');
   return mime;
 }
-export async function fetchSpeechAudio(request:SpeechAudioRequest,signal:AbortSignal):Promise<Blob>{
+export async function fetchSpeechAudio(request:SpeechAudioRequest,signal:AbortSignal,check?:(response:SpeechAudioResponse)=>Promise<void>):Promise<Blob>{
   const controller=new AbortController(),abort=()=>controller.abort(),timer=setTimeout(abort,30000);
   signal.addEventListener('abort',abort,{once:true});let reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
   try{
     if(signal.aborted)throw new DOMException('朗读已停止','AbortError');
     if(request.credentialsExpireAt!==undefined&&Date.now()>=request.credentialsExpireAt)throw new Error('HTTP 朗读登录 Cookie 已过期，请重新登录并播放');
     const response=await fetch(request.url,{method:request.method,headers:request.headers,body:request.body,credentials:'omit',redirect:'error',signal:controller.signal});
-    if(!response.ok)throw new Error('HTTP 朗读请求失败：'+response.status);
-    const type=checkSpeechAudioType(response.headers.get('content-type')||'',request.contentType);
+    const type=response.headers.get('content-type')||'';
+    if(!check){if(!response.ok)throw new Error('HTTP 朗读请求失败：'+response.status);checkSpeechAudioType(type,request.contentType);}
     if(Number(response.headers.get('content-length'))>HTTP_AUDIO_LIMIT)throw new Error('HTTP 朗读音频超过 8 MiB');
     const parts:Uint8Array<ArrayBuffer>[]= [];let size=0;reader=response.body?.getReader();
-    if(!reader)throw new Error('HTTP 朗读无法读取音频流');
-    while(true){const next=await reader.read();if(next.done)break;size+=next.value.length;if(size>HTTP_AUDIO_LIMIT)throw new Error('HTTP 朗读音频超过 8 MiB');parts.push(new Uint8Array(next.value));}
+    if(!reader&&!check)throw new Error('HTTP 朗读无法读取音频流');
+    if(reader)while(true){const next=await reader.read();if(next.done)break;size+=next.value.length;if(size>HTTP_AUDIO_LIMIT)throw new Error('HTTP 朗读音频超过 8 MiB');parts.push(new Uint8Array(next.value));}
     if(signal.aborted)throw new DOMException('朗读已停止','AbortError');
+    clearTimeout(timer);
+    if(check){
+      const preview=new Uint8Array(Math.min(size,65536));let at=0;
+      for(const part of parts){const count=Math.min(part.length,preview.length-at);preview.set(part.subarray(0,count),at);at+=count;if(at===preview.length)break;}
+      let binary='';for(const byte of preview)binary+=String.fromCharCode(byte);
+      await check({url:response.url||request.url,status:response.status,headers:Object.fromEntries(response.headers.entries()),size,bodyBase64:btoa(binary)});
+      if(signal.aborted)throw new DOMException('朗读已停止','AbortError');
+    }
+    if(!response.ok)throw new Error('HTTP 朗读请求失败：'+response.status);
+    checkSpeechAudioType(type,request.contentType);
     if(!size)throw new Error('HTTP 朗读返回空音频');
     return new Blob(parts,{type});
   }finally{clearTimeout(timer);signal.removeEventListener('abort',abort);controller.abort();if(reader){await reader.cancel().catch(()=>{});reader.releaseLock();}}

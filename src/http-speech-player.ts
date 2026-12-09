@@ -1,4 +1,5 @@
 import {fetchSpeechAudio,type SpeechAudioRequest,type SpeechRateLimit} from './http-read-aloud';
+import type {SpeechAudioResponse} from './http-speech-response';
 
 const windows=new Map<string,{until:number;used:number;count:number;interval:number}>();
 function admit(limit:SpeechRateLimit){
@@ -24,6 +25,8 @@ export class HttpSpeechPlayer {
   private gapUntil=0;
   private remainingGap=0;
   needsRequest=false;
+  response:SpeechAudioResponse|undefined;
+  private responseGate:((error?:string)=>void)|undefined;
   waitingFor:'paragraph'|'rate'|''='';
   constructor(private playing:()=>void,private ended:()=>void,private failed:(error:string)=>void){}
   get retained(){return !!this.audio;}
@@ -38,7 +41,11 @@ export class HttpSpeechPlayer {
         while((delay=admit(request.rateLimit))>0){this.waitingFor='rate';await sleep(delay,controller.signal);if(generation!==this.generation)return;}
       }
       this.waitingFor='';
-      const data=await fetchSpeechAudio(request,controller.signal);
+      const data=await fetchSpeechAudio(request,controller.signal,request.responseCheck?response=>new Promise<void>((resolve,reject)=>{
+        this.response=response;
+        const timer=setTimeout(()=>this.acceptResponse('HTTP 音频响应检查超过 30 秒，请重试'),30000);
+        this.responseGate=error=>{clearTimeout(timer);this.response=undefined;this.responseGate=undefined;error?reject(new Error(error)):resolve();};
+      }):undefined);
       if(generation!==this.generation)return;
       this.controller=undefined;this.objectUrl=URL.createObjectURL(data);const audio=new Audio(this.objectUrl);this.audio=audio;
       audio.preload='auto';
@@ -48,6 +55,7 @@ export class HttpSpeechPlayer {
       await audio.play();
     }catch(error){if(generation===this.generation&&!controller.signal.aborted){this.stop();this.failed('HTTP 朗读失败：'+String(error));}}
   }
+  acceptResponse(error?:string){this.responseGate?.(error);}
   pause(){
     if(this.gapUntil){const remaining=Math.max(0,Math.ceil(this.gapUntil-performance.now()));this.stop();this.remainingGap=remaining;return;}
     if(this.remainingGap)return;
@@ -59,6 +67,7 @@ export class HttpSpeechPlayer {
     try{await this.audio?.play();}catch(error){if(generation===this.generation){this.stop();this.failed('HTTP 朗读播放失败：'+String(error));}}
   }
   stop(){
+    this.acceptResponse('朗读已停止');
     this.gapUntil=0;this.remainingGap=0;this.waitingFor='';this.needsRequest=false;
     this.generation++;this.controller?.abort();this.controller=undefined;
     this.started=false;

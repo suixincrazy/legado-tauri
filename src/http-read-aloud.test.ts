@@ -34,6 +34,22 @@ describe('HTTP speech request templates',()=>{
   it('rejects text substituted into request headers with line breaks',()=>expect(()=>httpSpeechRequest({...rule,header:'{"X-Text":"{{speakText}}"}'},'a\nb',1,true)).toThrow('换行'));
 });
 describe('bounded audio transport',()=>{
+  it('checks an empty response status before refusing empty playback',async()=>{
+    vi.stubGlobal('fetch',vi.fn(async()=>new Response(null,{status:204,headers:{'content-type':'audio/wav'}})));
+    const checked=vi.fn();await expect(fetchSpeechAudio(httpSpeechRequest(rule,'文',1,true),new AbortController().signal,checked)).rejects.toThrow('空音频');
+    expect(checked).toHaveBeenCalledWith(expect.objectContaining({status:204,size:0,bodyBase64:''}));
+  });
+  it('preserves the downloaded binary after checking and cannot approve a bad status or media type',async()=>{
+    const data=new Uint8Array([0,255,128,10]),check=vi.fn();
+    vi.stubGlobal('fetch',vi.fn(async()=>new Response(data,{headers:{'content-type':'audio/wav'}})));
+    const blob=await fetchSpeechAudio(httpSpeechRequest(rule,'文',1,true),new AbortController().signal,check);
+    const bytes=await new Promise<ArrayBuffer>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result as ArrayBuffer);reader.onerror=()=>reject(reader.error);reader.readAsArrayBuffer(blob);});expect(new Uint8Array(bytes)).toEqual(data);
+    expect(check).toHaveBeenCalledWith(expect.objectContaining({bodyBase64:'AP+ACg=='}));
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(data,{status:401,headers:{'content-type':'audio/wav'}}));
+    await expect(fetchSpeechAudio(httpSpeechRequest(rule,'文',1,true),new AbortController().signal,check)).rejects.toThrow('401');
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(data,{headers:{'content-type':'text/html'}}));
+    await expect(fetchSpeechAudio(httpSpeechRequest(rule,'文',1,true),new AbortController().signal,check)).rejects.toThrow('不是音频');
+  });
   it('accepts explicit audio and rejects text, missing and mismatched types',()=>{
     expect(checkSpeechAudioType('audio/wav; charset=binary','audio/.*')).toBe('audio/wav');
     for(const type of ['text/html','application/json',''])expect(()=>checkSpeechAudioType(type,'')).toThrow('不是音频');

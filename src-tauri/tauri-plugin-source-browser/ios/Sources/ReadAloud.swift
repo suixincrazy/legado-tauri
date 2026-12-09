@@ -54,6 +54,9 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
       guard request["queueId"] as? String == queueId, request["chapterToken"] as? Int == chapterToken, request["index"] as? Int == index, state == "loading", httpAudio.needsRequest else { return snapshot() }
       if request["action"] as? String == "requestError" { fail(request["error"] as? String ?? "朗读请求准备失败"); return snapshot() }
       httpAudio.start(request["audioRequest"] as? [String: Any] ?? [:], gap: 0)
+    case "response", "responseError":
+      guard request["queueId"] as? String == queueId, request["chapterToken"] as? Int == chapterToken, request["index"] as? Int == index, state == "loading", httpAudio.response != nil else { return snapshot() }
+      httpAudio.acceptResponse(request["action"] as? String == "responseError" ? (request["error"] as? String ?? "HTTP 音频响应检查失败") : nil)
     case "resume": if state == "ended" { index = 0; position = chunks.first?["start"] as? Int ?? 0 }; speak()
     case "stop": stop()
     case "skip": skip(request["direction"] as? Int ?? 1, request["chapter"] as? Bool ?? false)
@@ -68,7 +71,8 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     return snapshot()
   }
   func snapshot() -> [String: Any] {
-    ["queueId": queueId, "chapterToken": chapterToken, "playedRequest": playedRequest, "waitingFor": isHttp ? httpAudio.waitingFor : "", "loadingRequest": isHttp && httpAudio.needsRequest, "loadingChapter": chunks.indices.contains(index) && chunks[index]["pending"] as? Bool == true, "state": state, "bookId": bookId, "index": index, "position": position, "chapter": chapter, "total": chunks.count, "error": error, "remaining": max(0, Int(ceil(deadline?.timeIntervalSinceNow ?? 0))), "chapterStop": chapterCount, "audioSeconds": isHttp ? httpAudio.seconds : 0]
+    var value: [String: Any] = ["queueId": queueId, "chapterToken": chapterToken, "playedRequest": playedRequest, "waitingFor": isHttp ? httpAudio.waitingFor : "", "loadingRequest": isHttp && httpAudio.needsRequest, "loadingChapter": chunks.indices.contains(index) && chunks[index]["pending"] as? Bool == true, "state": state, "bookId": bookId, "index": index, "position": position, "chapter": chapter, "total": chunks.count, "error": error, "remaining": max(0, Int(ceil(deadline?.timeIntervalSinceNow ?? 0))), "chapterStop": chapterCount, "audioSeconds": isHttp ? httpAudio.seconds : 0]
+    if isHttp, let response = httpAudio.response { value["audioResponse"] = response }; return value
   }
   private func speak(gap: Int? = nil) {
     chapterToken += 1

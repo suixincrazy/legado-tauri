@@ -1,6 +1,7 @@
 import React from 'react';
 import './speech-timing-fixture';
 import './speech-script-fixture';
+import './speech-response-fixture';
 import App from '../src/App';
 import {createRoot} from 'react-dom/client';
 import * as storage from '../src/storage';

@@ -84,8 +84,8 @@ it('requires encrypted optional credentials and restores voice selection separat
   expect((await loadHttpTtsLogin(rule.id)).values.password).toBe('public-secret');
   const invalid={...encrypted,managerPreferences:{...encrypted.managerPreferences,speechSettings:{httpSelections:{'http:122':{speaker:1,emotion:''}}}}};const before=await storage.backupData();await expect(storage.restoreData(invalid)).rejects.toThrow('选择设置');expect({...await storage.backupData(),created:before.created}).toEqual(before);
 });
-it('explicitly rejects binary response-check scripts and unsupported request scripting',async()=>{
-  await storage.put('settings',HTTP_TTS_KEY,[{...rule,loginCheckJs:'result'}]);await expect(loadHttpTtsLogin(rule.id)).rejects.toThrow('音频响应');
+it('allows opening login with a response checker without executing it',async()=>{
+  await storage.put('settings',HTTP_TTS_KEY,[{...rule,loginCheckJs:'throw Error("not before audio")'}]);await expect(loadHttpTtsLogin(rule.id)).resolves.toHaveProperty('rule');
   expect(()=>httpSpeechRequest({...rule,url:'@js:java.ajax("/synthesize")'},'正文',1,true)).toThrow();expect(fetchText).not.toHaveBeenCalled();
 });
 it('keeps explicit native browser completion scoped and discards a late browser result',async()=>{

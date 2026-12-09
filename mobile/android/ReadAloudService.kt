@@ -109,6 +109,7 @@ class ReadAloudService : Service() {
     .put("queueId", queueId).put("chapterToken", chapterToken).put("loadingChapter", chunk()?.optBoolean("pending") == true)
     .put("waitingFor", if (isHttp) httpAudio.waitingFor else "")
     .put("loadingRequest", isHttp && httpAudio.needsRequest)
+    .put("audioResponse", if (isHttp) httpAudio.response else null)
     .put("playedRequest", playedRequest)
     .put("chapterStop", chapterCount).put("audioSeconds", if (isHttp) httpAudio.seconds else 0.0)
   fun apply(request: JSONObject) {
@@ -142,6 +143,10 @@ class ReadAloudService : Service() {
         if (request.optString("queueId") != queueId || request.optInt("chapterToken", -1) != chapterToken || request.optInt("index", -1) != index || state != "loading" || !httpAudio.needsRequest) return
         if (request.optString("action") == "requestError") { fail(request.optString("error")); return }
         httpAudio.start(request.getJSONObject("audioRequest"), 0L)
+      }
+      "response", "responseError" -> {
+        if (request.optString("queueId") != queueId || request.optInt("chapterToken", -1) != chapterToken || request.optInt("index", -1) != index || state != "loading" || httpAudio.response == null) return
+        httpAudio.acceptResponse(if (request.optString("action") == "responseError") request.optString("error") else null)
       }
       "resume" -> { if (state == "ended") { index = 0; position = chunk()?.optInt("start") ?: 0 }; if (isHttp && httpAudio.retained) httpAudio.resume() else if (!ready && !isHttp) { state = "loading"; initialize() } else speak() }
       "stop" -> stopReading()

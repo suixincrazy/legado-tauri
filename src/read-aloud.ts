@@ -4,10 +4,11 @@ import {HTTP_TTS_KEY,type HttpTtsRule} from './http-tts-rules';
 import {dynamicHttpSpeech,httpSpeechMetadata,httpSpeechEngine,httpSpeechRequest,httpSpeechSnapshot,isHttpSpeechEngine,type SpeechAudioRequest} from './http-read-aloud';
 import {HttpSpeechPlayer} from './http-speech-player';
 import {httpTtsCatalog,type HttpTtsChoice,type HttpTtsSelection} from './http-tts-catalog';
+import type {SpeechAudioResponse} from './http-speech-response';
 
 export type SpeechChunk = { text:string; chapter:number; start:number; end:number; title:string; pending?:boolean };
 export type SpeechSettings = { engine:string; rate:number; followSystem:boolean; timer:number; readAloudStart:'page'|'sentence'; ignoreAudioFocus:boolean; readAloudWakeLock:boolean; mediaButtonPerNext:boolean; httpSelections?:Record<string,HttpTtsSelection> };
-export type SpeechState = { state:'idle'|'loading'|'playing'|'paused'|'ended'|'error'; bookId:string; index:number; position:number; total:number; chapter:number; error:string; remaining:number; chapterStop:number; audioSeconds?:number; queueId?:string; chapterToken?:number; playedRequest?:string; loadingChapter?:boolean; loadingRequest?:boolean; waitingFor?:'paragraph'|'rate'|'' };
+export type SpeechState = { state:'idle'|'loading'|'playing'|'paused'|'ended'|'error'; bookId:string; index:number; position:number; total:number; chapter:number; error:string; remaining:number; chapterStop:number; audioSeconds?:number; queueId?:string; chapterToken?:number; playedRequest?:string; loadingChapter?:boolean; loadingRequest?:boolean; audioResponse?:SpeechAudioResponse; waitingFor?:'paragraph'|'rate'|'' };
 export type SpeechChapterLoader=(chapter:number,signal:AbortSignal,check:()=>Promise<void>)=>Promise<SpeechChunk[]>;
 export type SpeechPositionWriter=(state:SpeechState,valid:()=>boolean)=>Promise<void>;
 export type SpeechEngine = { id:string; name:string; language?:string; unavailable?:string; ruleId?:number; login?:boolean; speakers?:HttpTtsChoice[]; emotions?:HttpTtsChoice[] };
@@ -76,7 +77,7 @@ function webSpeak(gap?:number){
   speechSynthesis.speak(utterance);
 }
 async function webCommand(action:string,args:Record<string,unknown>):Promise<SpeechState|SpeechEngine[]> {
-  if(action==='status'){webState.remaining=Math.max(0,Math.ceil((webDeadline-Date.now())/1000));return {...webState,audioSeconds:httpPlayer.seconds,queueId:webQueueId,chapterToken:webChapterToken,playedRequest:webPlayedRequest,loadingChapter:!!webQueue[webState.index]?.pending,loadingRequest:httpPlayer.needsRequest,waitingFor:httpPlayer.waitingFor};}
+  if(action==='status'){webState.remaining=Math.max(0,Math.ceil((webDeadline-Date.now())/1000));return {...webState,audioSeconds:httpPlayer.seconds,queueId:webQueueId,chapterToken:webChapterToken,playedRequest:webPlayedRequest,loadingChapter:!!webQueue[webState.index]?.pending,loadingRequest:httpPlayer.needsRequest,audioResponse:httpPlayer.response,waitingFor:httpPlayer.waitingFor};}
   if(action==='engines')return globalThis.speechSynthesis?.getVoices().map(voice=>({id:voice.voiceURI,name:voice.name,language:voice.lang}))||[];
   if(action==='start'){
     if(!isHttpSpeechEngine((args.settings as SpeechSettings|undefined)?.engine||'')&&!globalThis.speechSynthesis)throw new Error('当前浏览器没有系统朗读引擎');
@@ -86,6 +87,9 @@ async function webCommand(action:string,args:Record<string,unknown>):Promise<Spe
   }else if(action==='pause'){webChapterToken++;webGeneration++;globalThis.speechSynthesis?.cancel();httpPlayer.pause();webState.state='paused';}
   else if(action==='resume'){if(webState.state==='ended'){webState.index=0;webState.position=webQueue[0]?.start||0;}if(isHttpSpeechEngine(webPrefs.engine)&&httpPlayer.retained)void httpPlayer.resume();else webSpeak();}
   else if(action==='stop'){webChapterToken++;webGeneration++;globalThis.speechSynthesis?.cancel();httpPlayer.stop();stopWebTimer();webState={...idleSpeechState};webQueue=[];webRequests=[];webQueueId='';}
+  else if(action==='response'||action==='responseError'){
+    if(args.queueId===webQueueId&&args.chapterToken===webChapterToken&&args.index===webState.index&&webState.state==='loading'&&httpPlayer.response)httpPlayer.acceptResponse(action==='responseError'?String(args.error):undefined);
+  }
   else if(action==='request'||action==='requestError'){
     if(args.queueId!==webQueueId||args.chapterToken!==webChapterToken||args.index!==webState.index||webState.state!=='loading'||!httpPlayer.needsRequest)return webCommand('status',{});
     if(action==='requestError'){httpPlayer.stop();webState.state='error';webState.error=String(args.error);stopWebTimer();}
@@ -122,7 +126,8 @@ async function rawSpeechCommand<T=SpeechState>(action:string,args:Record<string,
 let commandGeneration=0,rulesEpoch=0,activeRule:HttpTtsRule|undefined,activeChunks:SpeechChunk[]=[],activeSettings={...defaultSpeechSettings},ruleError='';
 let chapterLoader:SpeechChapterLoader|undefined,positionWriter:SpeechPositionWriter|undefined,lastPosition='',queueId='',queueSerial=0,chapterPoll:ReturnType<typeof setInterval>|undefined,pollBusy=false,chapterCommands=0;
 let chapterJob:{key:string;controller:AbortController}|undefined;
-let requestJob:{key:string;controller:AbortController;prepared?:Awaited<ReturnType<typeof import('./http-speech-script').prepareHttpSpeech>>}|undefined;
+type RequestJob={key:string;controller:AbortController;checking?:boolean;prepared?:Awaited<ReturnType<typeof import('./http-speech-script').prepareHttpSpeech>>};
+let requestJob:RequestJob|undefined;
 function cancelRequest(){requestJob?.controller.abort();requestJob?.prepared?.close();requestJob=undefined;}
 function cancelChapter(){chapterJob?.controller.abort();chapterJob=undefined;cancelRequest();}
 const needsPolling=()=>!!chapterLoader||!!activeRule&&dynamicHttpSpeech(activeRule);
@@ -147,10 +152,20 @@ async function pollRequest(status:SpeechState){
     finally{current.prepared!.close();if(current===requestJob)requestJob=undefined;}return;
   }
   if(job&&job.key!==key)cancelRequest();
+  if(status.audioResponse&&status.state==='loading'&&requestJob?.key===key&&requestJob.prepared){
+    const current=requestJob;if(current.checking)return;current.checking=true;
+    const token=commandGeneration,valid=()=>current===requestJob&&!current.controller.signal.aborted&&token===commandGeneration;
+    const target={queueId:status.queueId,chapterToken:status.chapterToken,index:status.index};
+    void (async()=>{
+      try{await current.prepared!.check(status.audioResponse!);if(valid())await rawSpeechCommand('response',target);}
+      catch(error){if(valid())await rawSpeechCommand('responseError',{...target,error:String(error).replace(/^Error: /,'')});current.prepared?.close();if(current===requestJob)requestJob=undefined;}
+    })();
+    return;
+  }
   if(!status.loadingRequest||status.state!=='loading'){if(status.state!=='loading')cancelRequest();return;}
   if(requestJob?.key===key||!activeRule)return;
   const rule=activeRule,settings=activeSettings,chunk=activeChunks[status.index];if(!chunk||chunk.pending)return;
-  const controller=new AbortController(),current:{key:string;controller:AbortController;prepared?:Awaited<ReturnType<typeof import('./http-speech-script').prepareHttpSpeech>>}={key,controller};requestJob=current;
+  const controller=new AbortController(),current:RequestJob={key,controller};requestJob=current;
   const token=commandGeneration,valid=()=>current===requestJob&&!controller.signal.aborted&&token===commandGeneration;
   void (async()=>{
     try{

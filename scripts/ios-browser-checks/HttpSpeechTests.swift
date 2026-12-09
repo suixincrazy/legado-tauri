@@ -13,6 +13,9 @@ private final class SpeechHTTPServer {
   private var speechTexts = [String]()
   private var timingEvents = [(String, TimeInterval)]()
   private var dynamicAudio = [String](), dynamicLibraries = 0, dynamicTokens = 0, dynamicRetry = 0, dynamicSlow = 0
+  private var responseEvents = [String](), responseRetry = 0, responseSlow = 0
+  var checkedAudio: [String] { lock.lock(); defer { lock.unlock() }; return responseEvents }
+  var checkSlowRequests: Int { lock.lock(); defer { lock.unlock() }; return responseSlow }
   var scriptAudio: [String] { lock.lock(); defer { lock.unlock() }; return dynamicAudio }
   var scriptLibraries: Int { lock.lock(); defer { lock.unlock() }; return dynamicLibraries }
   var scriptTokens: Int { lock.lock(); defer { lock.unlock() }; return dynamicTokens }
@@ -36,6 +39,17 @@ private final class SpeechHTTPServer {
         if path == "/fixture", let html = self.fixtureHTML { self.reply(connection, type: "text/html", payload: html); return }
         if path == "/favicon.ico" || path.hasPrefix("/legado/") { self.reply(connection, status: "204 No Content", type: "text/plain", payload: Data()); return }
         self.lock.lock(); self.requestCount += 1; self.lock.unlock()
+        if path.hasPrefix("/response-") {
+          if path == "/response-slow" { self.lock.lock(); self.responseSlow += 1; self.lock.unlock(); self.waitForCancel(connection); return }
+          let items = URLComponents(string: "http://127.0.0.1" + path)?.queryItems ?? []
+          let mode = items.first { $0.name == "mode" }?.value ?? "normal"
+          let spoken = items.first { $0.name == "text" }?.value ?? ""
+          self.lock.lock(); self.responseEvents.append(spoken); let retryFailed = mode == "retry" && self.responseRetry == 0; if mode == "retry" { self.responseRetry += 1 }; self.lock.unlock()
+          let expired = mode == "login" && !text.lowercased().contains("authorization: bearer public-response")
+          let status = expired ? "401 Unauthorized" : retryFailed ? "503 Unavailable" : "200 OK"
+          let payload = expired || retryFailed ? Data("{\"error\":\"expired\"}".utf8) : self.wave(4800)
+          self.reply(connection, status: status, type: expired || retryFailed ? "application/json" : "audio/wav", payload: payload, headers: "X-Public: response\r\n"); return
+        }
         if path == "/script-library" {
           self.lock.lock(); self.dynamicLibraries += 1; self.lock.unlock()
           self.reply(connection, type: "text/plain", payload: Data("function speechEndpoint(base,text,token){return base+'/script-audio?text='+encodeURIComponent(text)+'&token='+encodeURIComponent(token)}".utf8)); return
@@ -112,8 +126,8 @@ private final class SpeechHTTPServer {
       if complete { connection.cancel() } else { self.readRequest(connection, bytes: all, completion: completion) }
     }
   }
-  private func reply(_ connection: NWConnection, status: String = "200 OK", type: String, payload: Data) {
-    var output = Data("HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(payload.count)\r\nConnection: close\r\n\r\n".utf8); output.append(payload)
+  private func reply(_ connection: NWConnection, status: String = "200 OK", type: String, payload: Data, headers: String = "") {
+    var output = Data("HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(payload.count)\r\n\(headers)Connection: close\r\n\r\n".utf8); output.append(payload)
     connection.send(content: output, completion: .contentProcessed { _ in connection.cancel() })
   }
   private func waitForCancel(_ connection: NWConnection) {
@@ -244,6 +258,38 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     let remaining = max(0, 6.5 - (ProcessInfo.processInfo.systemUptime - third.1))
     RunLoop.main.run(until: Date().addingTimeInterval(remaining + 0.15))
     XCTAssertEqual(server.timing.count, 4); XCTAssertEqual(reader.snapshot()["state"] as? String, "paused")
+  }
+  func testBinaryResponseCheckLoginRestoreAndCancellation() throws {
+    try openSpeechFixture()
+    XCTAssertEqual(javascript("window.seedResponseSpeech()")["unavailable"] as? String, "")
+    XCTAssertEqual(server.requests, 0)
+    _ = javascript("window.startResponseSpeech()")
+    until("binary checked native audio plays", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 15)
+    until("both checked segments end", { self.reader.snapshot()["state"] as? String == "ended" }, timeout: 10)
+    XCTAssertEqual(server.checkedAudio, ["响应第一段。", "响应第二段。"])
+    _ = javascript("new Promise(resolve=>setTimeout(()=>resolve({}),250))")
+    XCTAssertEqual(javascript("window.restoreResponseSpeech()")["restored"] as? Bool, true)
+    _ = javascript("window.startResponseSpeech()")
+    until("restored checked audio plays", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 12)
+    _ = javascript("window.seedResponseSpeech('reject').then(()=>window.startResponseSpeech())")
+    until("explicit check error", { (self.reader.snapshot()["error"] as? String ?? "").contains("公开拒绝") })
+    XCTAssertTrue(javascript("window.responseSpeechState()").isEmpty)
+    _ = javascript("window.seedResponseSpeech('login').then(()=>window.startResponseSpeech())")
+    until("expired login rejected", { (self.reader.snapshot()["error"] as? String ?? "").contains("登录已失效") })
+    _ = javascript("window.loginResponseSpeech().then(()=>window.speechCommand('settings',{settings:{engine:'http:126'}})).then(()=>window.speechCommand('resume'))")
+    until("explicit login recovers audio", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 12)
+    _ = javascript("window.seedResponseSpeech('retry').then(()=>window.startResponseSpeech())")
+    until("server response error", { (self.reader.snapshot()["error"] as? String ?? "").contains("503") })
+    _ = javascript("window.speechCommand('resume')")
+    until("retry audio plays", { (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 12)
+    let cancelled = server.cancellations
+    _ = javascript("window.seedResponseSpeech('cancel').then(()=>window.startResponseSpeech())")
+    until("actual response checker waits", { self.server.checkSlowRequests == 1 })
+    XCTAssertEqual(reader.snapshot()["state"] as? String, "loading")
+    _ = reader.command(["action":"pause"])
+    until("native pause cancels response check", { self.server.cancellations > cancelled })
+    XCTAssertTrue(javascript("window.responseSpeechState()").isEmpty)
+    _ = javascript("window.speechCommand('stop')")
   }
   func testDynamicRequestLibraryNativeAudioRestoreAndCancellation() throws {
     try openSpeechFixture()

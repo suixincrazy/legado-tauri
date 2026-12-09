@@ -6,6 +6,8 @@ import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -46,6 +48,10 @@ class HttpSpeechAudio(private val context: Context, private val playing: () -> U
     private set
   var needsRequest = false
     private set
+  var response: JSONObject? = null
+    private set
+  private var responseFinish: ((String?) -> Unit)? = null
+  fun acceptResponse(error: String? = null) { responseFinish?.invoke(error) }
   val retained: Boolean get() = player != null && prepared
   val seconds: Double get() = try { (player?.currentPosition ?: 0) / 1000.0 } catch (_: Exception) { 0.0 }
   fun start(value: JSONObject, gap: Long = remainingGap) {
@@ -81,39 +87,57 @@ class HttpSpeechAudio(private val context: Context, private val playing: () -> U
         override fun onResponse(call: Call, response: Response) {
           var output: File? = null
           try {
+            val checking = value.optBoolean("responseCheck")
+            var playbackError: String? = null
+            val metadata = JSONObject()
             response.use {
-              require(it.isSuccessful) { "HTTP 朗读请求失败：${it.code}" }
               val mime = it.header("Content-Type", "")!!.substringBefore(';').trim().lowercase()
               val expected = value.optString("contentType")
-              require(mime.startsWith("audio/") || mime == "application/octet-stream") { "HTTP 朗读返回的不是音频" }
-              require(expected.isBlank() || (if (expected == "audio/.*" || expected == "audio/*") mime.startsWith("audio/") else mime == expected)) { "HTTP 朗读响应类型与规则不符" }
+              playbackError = when {
+                !it.isSuccessful -> "HTTP 朗读请求失败：${it.code}"
+                !mime.startsWith("audio/") && mime != "application/octet-stream" -> "HTTP 朗读返回的不是音频"
+                expected.isNotBlank() && !(if (expected == "audio/.*" || expected == "audio/*") mime.startsWith("audio/") else mime == expected) -> "HTTP 朗读响应类型与规则不符"
+                else -> null
+              }
+              if (!checking) require(playbackError == null) { playbackError!! }
               val body = it.body ?: throw IOException("HTTP 朗读返回空音频")
               require(body.contentLength() <= 8 * 1024 * 1024) { "HTTP 朗读音频超过 8 MiB" }
               val target = File.createTempFile("speech-", ".audio", temporary); output = target
-              var size = 0
+              val preview = ByteArrayOutputStream(); var size = 0
               body.byteStream().use { input -> target.outputStream().use { stream ->
                 val buffer = ByteArray(16384)
                 while (true) {
                   if (call.isCanceled()) throw IOException("cancelled")
                   val count = input.read(buffer); if (count < 0) break
                   size += count; require(size <= 8 * 1024 * 1024) { "HTTP 朗读音频超过 8 MiB" }; stream.write(buffer, 0, count)
+                  if (checking && preview.size() < 65536) preview.write(buffer, 0, minOf(count, 65536 - preview.size()))
                 }
               } }
-              require(size > 0) { "HTTP 朗读返回空音频" }
+              if (size == 0 && playbackError == null) playbackError = "HTTP 朗读返回空音频"
+              if (checking) {
+                val responseHeaders = JSONObject()
+                it.headers.names().forEach { name -> responseHeaders.put(name.lowercase(), it.headers.values(name).joinToString(", ")) }
+                metadata.put("url", it.request.url.toString()).put("status", it.code).put("headers", responseHeaders)
+                  .put("size", size).put("bodyBase64", Base64.encodeToString(preview.toByteArray(), Base64.NO_WRAP))
+              }
             }
             val downloaded = output!!
             handler.post {
               if (token != generation || call.isCanceled()) { downloaded.delete(); return@post }
               this@HttpSpeechAudio.call = null; file = downloaded
-              try {
-                val audio = MediaPlayer(); player = audio
-                audio.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                audio.setDataSource(downloaded.absolutePath)
-                audio.setOnPreparedListener { if (token == generation) { prepared = true; it.start(); playing() } }
-                audio.setOnCompletionListener { if (token == generation) { stop(); ended() } }
-                audio.setOnErrorListener { _, _, _ -> if (token == generation) { stop(); failed("HTTP 朗读音频无法解码或播放") }; true }
-                audio.prepareAsync()
-              } catch (error: Exception) { stop(); failed("HTTP 朗读播放失败：${error.message}") }
+              if (checking) {
+                this@HttpSpeechAudio.response = metadata
+                val timeout = Runnable { acceptResponse("HTTP 音频响应检查超过 30 秒，请重试") }
+                responseFinish = { error ->
+                  handler.removeCallbacks(timeout); pendingWait = null; this@HttpSpeechAudio.response = null; responseFinish = null
+                  if (token == generation) {
+                    val message = error ?: playbackError
+                    if (message != null) { stop(); failed(message) } else startPlayer(downloaded, token)
+                  }
+                }
+                pendingWait = timeout; handler.postDelayed(timeout, 30000)
+              } else if (playbackError != null) { stop(); failed(playbackError!!) }
+              else startPlayer(downloaded, token)
             }
           } catch (error: Exception) {
             output?.delete()
@@ -123,11 +147,22 @@ class HttpSpeechAudio(private val context: Context, private val playing: () -> U
       })
     } catch (error: Exception) { stop(); failed(error.message ?: "HTTP 朗读请求无效") }
   }
+  private fun startPlayer(downloaded: File, token: Int) {
+    try {
+      val audio = MediaPlayer(); player = audio
+      audio.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+      audio.setDataSource(downloaded.absolutePath)
+      audio.setOnPreparedListener { if (token == generation) { prepared = true; it.start(); playing() } }
+      audio.setOnCompletionListener { if (token == generation) { stop(); ended() } }
+      audio.setOnErrorListener { _, _, _ -> if (token == generation) { stop(); failed("HTTP 朗读音频无法解码或播放") }; true }
+      audio.prepareAsync()
+    } catch (error: Exception) { stop(); failed("HTTP 朗读播放失败：${error.message}") }
+  }
   fun pause() {
     if (gapUntil != 0L) { val left = maxOf(0L, gapUntil - SystemClock.elapsedRealtime()); stop(); remainingGap = left; return }
     if (remainingGap > 0) return
     if (call != null || !prepared) stop() else try { player?.pause() } catch (_: Exception) { stop() }
   }
   fun resume() { try { player?.start(); if (player != null) playing() } catch (error: Exception) { stop(); failed("HTTP 朗读播放失败：${error.message}") } }
-  fun stop() { generation++; pendingWait?.let { handler.removeCallbacks(it) }; pendingWait = null; gapUntil = 0; remainingGap = 0; waitingFor = ""; needsRequest = false; call?.cancel(); call = null; player?.release(); player = null; prepared = false; file?.delete(); file = null }
+  fun stop() { generation++; responseFinish = null; response = null; pendingWait?.let { handler.removeCallbacks(it) }; pendingWait = null; gapUntil = 0; remainingGap = 0; waitingFor = ""; needsRequest = false; call?.cancel(); call = null; player?.release(); player = null; prepared = false; file?.delete(); file = null }
 }

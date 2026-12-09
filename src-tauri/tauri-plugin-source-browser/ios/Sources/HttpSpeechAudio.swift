@@ -20,6 +20,8 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
   }
   private var session: URLSession?, task: URLSessionDataTask?, player: AVAudioPlayer?
   private var bytes = Data(), expected = "", responseError: String?
+  private var checkResponse = false, responseStatus = 0, responseURL = "", responseHeaders = [String: String](), playbackError: String?
+  private(set) var response: [String: Any]?
   private let playing: () -> Void, ended: () -> Void, failed: (String) -> Void
   var retained: Bool { player != nil }
   var seconds: Double { player?.currentTime ?? 0 }
@@ -59,6 +61,7 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
     request.allHTTPHeaderFields = value["headers"] as? [String: String] ?? [:]
     if let body = value["body"] as? String { request.httpBody = body.data(using: .utf8) }
     expected = value["contentType"] as? String ?? ""
+    checkResponse = value["responseCheck"] as? Bool == true
     let config = URLSessionConfiguration.ephemeral
     config.httpCookieStorage = nil; config.httpShouldSetCookies = false; config.urlCredentialStorage = nil; config.urlCache = nil
     config.timeoutIntervalForRequest = 30; config.timeoutIntervalForResource = 30
@@ -72,10 +75,14 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
     guard dataTask === task else { completionHandler(.cancel); return }
     let http = response as? HTTPURLResponse, mime = (http?.value(forHTTPHeaderField: "Content-Type") ?? "").components(separatedBy: ";")[0].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    if !(200..<300).contains(http?.statusCode ?? 0) { responseError = "HTTP 朗读请求失败：\(http?.statusCode ?? 0)" }
-    else if !mime.hasPrefix("audio/") && mime != "application/octet-stream" { responseError = "HTTP 朗读返回的不是音频" }
-    else if !expected.isEmpty && !((expected == "audio/.*" || expected == "audio/*") ? mime.hasPrefix("audio/") : mime == expected) { responseError = "HTTP 朗读响应类型与规则不符" }
-    else if response.expectedContentLength > 8 * 1024 * 1024 { responseError = "HTTP 朗读音频超过 8 MiB" }
+    responseStatus = http?.statusCode ?? 0; responseURL = response.url?.absoluteString ?? ""
+    responseHeaders = [:]
+    for (key, value) in http?.allHeaderFields ?? [:] { responseHeaders[String(describing: key).lowercased()] = String(describing: value) }
+    if !(200..<300).contains(responseStatus) { playbackError = "HTTP 朗读请求失败：\(responseStatus)" }
+    else if !mime.hasPrefix("audio/") && mime != "application/octet-stream" { playbackError = "HTTP 朗读返回的不是音频" }
+    else if !expected.isEmpty && !((expected == "audio/.*" || expected == "audio/*") ? mime.hasPrefix("audio/") : mime == expected) { playbackError = "HTTP 朗读响应类型与规则不符" }
+    if !checkResponse { responseError = responseError ?? playbackError }
+    if response.expectedContentLength > 8 * 1024 * 1024 { responseError = "HTTP 朗读音频超过 8 MiB" }
     completionHandler(responseError == nil ? .allow : .cancel)
   }
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
@@ -87,6 +94,20 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
     guard task === self.task else { return }
     self.task = nil; self.session = nil; session.finishTasksAndInvalidate()
     if let message = responseError ?? error.map({ "HTTP 朗读请求失败：\($0.localizedDescription)" }) { stop(); failed(message); return }
+    if checkResponse {
+      response = ["url": responseURL, "status": responseStatus, "headers": responseHeaders, "size": bytes.count, "bodyBase64": bytes.prefix(65536).base64EncodedString()]
+      schedule(30000) { [weak self] in self?.acceptResponse("HTTP 音频响应检查超过 30 秒，请重试") }
+      return
+    }
+    playDownloaded()
+  }
+  func acceptResponse(_ error: String? = nil) {
+    guard response != nil else { return }
+    pendingWait?.cancel(); pendingWait = nil; response = nil
+    if let message = error ?? playbackError { stop(); failed(message); return }
+    playDownloaded()
+  }
+  private func playDownloaded() {
     guard !bytes.isEmpty else { stop(); failed("HTTP 朗读返回空音频"); return }
     do {
       let player = try AVAudioPlayer(data: bytes); bytes = Data(); self.player = player; player.delegate = self
@@ -107,5 +128,5 @@ final class HttpSpeechAudio: NSObject, URLSessionDataDelegate, AVAudioPlayerDele
     if pendingWait != nil || task != nil { stop() } else { player?.pause() }
   }
   func resume() { if player?.play() == true { playing() } else { stop(); failed("HTTP 朗读播放失败，请重试") } }
-  func stop() { generation += 1; pendingWait?.cancel(); pendingWait = nil; gapUntil = 0; remainingGap = 0; waitingFor = ""; needsRequest = false; task?.cancel(); task = nil; session?.invalidateAndCancel(); session = nil; player?.delegate = nil; player?.stop(); player = nil; bytes = Data(); responseError = nil }
+  func stop() { generation += 1; pendingWait?.cancel(); pendingWait = nil; gapUntil = 0; remainingGap = 0; waitingFor = ""; needsRequest = false; response = nil; checkResponse = false; playbackError = nil; responseHeaders = [:]; responseURL = ""; responseStatus = 0; task?.cancel(); task = nil; session?.invalidateAndCancel(); session = nil; player?.delegate = nil; player?.stop(); player = nil; bytes = Data(); responseError = nil }
 }

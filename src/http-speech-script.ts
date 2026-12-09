@@ -4,6 +4,7 @@ import {dynamicHttpSpeech,httpSpeechMetadata,httpSpeechRequest,type SpeechAudioR
 import {createHttpTtsSession,httpTtsRuntimeSource,httpTtsBaseUrl} from './http-tts-session';
 import {initializeRssRuntime} from './rss-request';
 import {checkSourceCancelled} from './source-trace';
+import {checkHttpSpeechResponse,type SpeechAudioResponse} from './http-speech-response';
 
 export async function prepareHttpSpeech(rule:HttpTtsRule,text:string,rate:number,followSystem:boolean,selection:HttpTtsSelection|undefined,signal:AbortSignal){
   const metadata=httpSpeechMetadata(rule),controller=new AbortController(),abort=()=>controller.abort();
@@ -12,8 +13,10 @@ export async function prepareHttpSpeech(rule:HttpTtsRule,text:string,rate:number
   try{session=await createHttpTtsSession(rule,controller.signal);}catch(error){signal.removeEventListener('abort',abort);throw error;}
   let timedOut=false;
   const deadline=Date.now()+30000,timer=setTimeout(()=>{timedOut=true;abort();},30000);
-  const close=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);session.close();};
   let vm:import('./source-runtime').SourceRuntime|undefined;
+  let checking=false,closed=false;
+  const dispose=()=>{const current=vm;vm=undefined;void current?.close().catch(()=>{});};
+  const close=()=>{closed=true;clearTimeout(timer);abort();signal.removeEventListener('abort',abort);session.close();if(!checking)dispose();};
   try{
     const {SourceRuntime}=await import('./source-runtime');
     const source=httpTtsRuntimeSource(rule),header=rule.header?.trim();
@@ -21,7 +24,7 @@ export async function prepareHttpSpeech(rule:HttpTtsRule,text:string,rate:number
     vm=new SourceRuntime(source,{baseUrl:httpTtsBaseUrl(rule),trace:{phase:'content',signal:session.signal,deadline},ephemeral:session.session,rssCookie:session.cookie},value=>session.request(value));
     const bindings={speakText:text,speakSpeed:followSystem?(rule.speed??5)+5:Math.round(Math.max(.5,Math.min(5,rate))*10),...httpTtsBindings(rule,selection)};
     await initializeRssRuntime(vm,rule.jsLib,async()=>{await vm!.evaluate(`Object.assign(globalThis,${JSON.stringify(bindings)});`);});
-    const staticRule={...rule,jsLib:null,header:null},script=rule.url.trim();
+    const staticRule={...rule,jsLib:null,header:null,loginCheckJs:null},script=rule.url.trim();
     let value;
     if(/^@js:/i.test(script)||script.startsWith('<js>')&&script.endsWith('</js>')){
       const generated=await vm.evaluate(/^@js:/i.test(script)?script.slice(4):script.slice(4,-5));
@@ -33,8 +36,18 @@ export async function prepareHttpSpeech(rule:HttpTtsRule,text:string,rate:number
     }else value=await vm.makeRequest(rule.url);
     checkSourceCancelled(session.signal);
     if(value.method&&value.method!=='GET'&&value.method!=='POST')throw new Error('HTTP 朗读只支持 GET 或 POST');
-    const request=session.audio({...value,method:value.method==='POST'?'POST':'GET',headers:value.headers||{},...metadata} as SpeechAudioRequest);
-    await vm.close();vm=undefined;clearTimeout(timer);
-    return {request,commit:(valid:()=>boolean)=>session.commit(false,valid),close};
+    const request=session.audio({...value,method:value.method==='POST'?'POST':'GET',headers:value.headers||{},...metadata,...rule.loginCheckJs?.trim()?{responseCheck:true}:{}} as SpeechAudioRequest);
+    if(!request.responseCheck){await vm.close();vm=undefined;}clearTimeout(timer);
+    const check=async(response:SpeechAudioResponse)=>{
+      checkSourceCancelled(session.signal);
+      if(!vm||closed||checking||!rule.loginCheckJs?.trim())throw new Error('HTTP 音频响应检查已失效');
+      checking=true;let expired=false;const runtime=vm;
+      runtime.context.trace!.deadline=Date.now()+30000;
+      const timeout=setTimeout(()=>{expired=true;abort();},30000);
+      try{await checkHttpSpeechResponse(runtime,response,rule.loginCheckJs);checkSourceCancelled(session.signal);}
+      catch(error){if(expired&&!signal.aborted)throw new Error('HTTP 音频响应检查超过 30 秒，请重试');throw error;}
+      finally{clearTimeout(timeout);checking=false;await runtime.close();if(vm===runtime)vm=undefined;}
+    };
+    return {request,check,commit:(valid:()=>boolean)=>session.commit(false,valid),close};
   }catch(error){try{await vm?.close();}finally{close();}if(timedOut&&!signal.aborted)throw new Error('HTTP 朗读请求脚本准备超过 30 秒，请重试');throw error;}
 }

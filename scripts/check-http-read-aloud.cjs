@@ -6,6 +6,12 @@ async function main(){
  const script=build.outputFiles.find(x=>x.path.endsWith('.js')).text,css=build.outputFiles.find(x=>x.path.endsWith('.css')).text,requests=[],cancelled=[];
  const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://public.test');if(url.pathname==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+css+'</style></head><body><div id="root"></div><script type="module">'+script.replaceAll('</script','<\\/script')+'</script></body></html>');return;}
+  if(url.pathname.startsWith('/response-')){
+   const row={path:url.pathname,text:url.searchParams.get('text'),mode:url.searchParams.get('mode'),at:Date.now()};requests.push(row);let done=false;res.on('finish',()=>done=true);res.on('close',()=>{if(!done)cancelled.push(url.pathname);});
+   if(url.pathname==='/response-slow')return;
+   const status=row.mode==='login'&&req.headers.authorization!=='Bearer public-response'?401:row.mode==='retry'&&requests.filter(v=>v.path==='/response-audio'&&v.mode==='retry').length===1?503:200;
+   res.writeHead(status,{'Content-Type':status===200?'audio/wav':'application/json','X-Public':'response'});res.end(status===200?wave(.6):JSON.stringify({error:status===401?'expired':'retry'}));return;
+  }
   if(url.pathname.startsWith('/script-')||url.pathname==='/slow-script'){
    const row={path:url.pathname,text:url.searchParams.get('text'),at:Date.now()};requests.push(row);let done=false;res.on('finish',()=>done=true);res.on('close',()=>{if(!done)cancelled.push(url.pathname);});
    if(url.pathname==='/slow-script')return;
@@ -66,6 +72,7 @@ async function main(){
   await page.getByRole('button',{name:'停止',exact:true}).click();await state({state:'idle'});
   await page.reload();console.log('HTTP speech timing '+JSON.stringify(await require('./check-speech-timing.cjs')(page,requests,command,state)));
   await page.reload();await require('./check-speech-script.cjs')(page,requests,cancelled,command,state);
+  await page.reload();await require('./check-speech-response.cjs')(page,requests,cancelled,command,state);
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({engine,actualAudioDecodedAndPlayed:true,pauseResumeWithoutFetch:true,continuousParagraphs:true,failures,serverConfirmedHeaderAndBodyCancellation:true,skipAndRuleInvalidation:true,layouts,syntheticSafeAreas:safeAreas,ownBackup:restored,fullReaderUI:true,explicitEngineSelection:true,retryCurrentParagraph:true,menuDismissKeepsPlayback:true,requests:requests.length,cancelled}));
  }finally{await browser?.close();server.closeAllConnections();server.close();}
