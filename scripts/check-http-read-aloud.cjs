@@ -86,7 +86,7 @@ async function main(){
   await page.reload();await require('./check-speech-script.cjs')(page,requests,cancelled,command,state);
   await page.reload();await require('./check-speech-response.cjs')(page,requests,cancelled,command,state);
   await page.reload();await require('./check-speech-request.cjs')(page,requests,cancelled,command,state);
-  await page.reload();await require('./check-speech-retry.cjs')(page,requests,cancelled,command,state);
+  await page.reload();await require('./check-speech-retry.cjs')(page,requests,cancelled,command,state,errors,engine);
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({engine,actualAudioDecodedAndPlayed:true,pauseResumeWithoutFetch:true,continuousParagraphs:true,failures,serverConfirmedHeaderAndBodyCancellation:true,skipAndRuleInvalidation:true,layouts,syntheticSafeAreas:safeAreas,ownBackup:restored,fullReaderUI:true,explicitEngineSelection:true,retryCurrentParagraph:true,menuDismissKeepsPlayback:true,requests:requests.length,cancelled}));
  }finally{await browser?.close();server.closeAllConnections();server.close();}
