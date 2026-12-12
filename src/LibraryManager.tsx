@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { type Book, type BookGroup } from './model';
 import {newBookGroupId} from './legacy-book-groups';
 import { LegadoIcon } from './LegadoIcon';
+import {selectSourceInterval} from './source-gestures';
+import {Modal} from './ui';
 import {groupBookSort,groupOnlyUpdateRead,isUserBookGroup,shelfSortOptions} from './bookshelf-model';
 import {GroupCover} from './GroupCover';
 import {prepareGroupCover,validateGroupCover} from './group-cover';
@@ -41,11 +43,30 @@ export function GroupManager({ groups, save }: { groups: BookGroup[]; save: (gro
 export function LibraryManager({ books, groups, save, remove }: { books: Book[]; groups: BookGroup[]; save: (book: Book) => Promise<void>; remove: (ids: string[]) => Promise<void> }) {
   const [selected,setSelected] = useState(new Set<string>()), [query,setQuery] = useState(''), [group,setGroup] = useState(''), [confirm,setConfirm] = useState(false), [error,setError] = useState('');
   const visible=books.filter(b=>`${b.name} ${b.author}`.includes(query));
+  const picked=visible.filter(book=>selected.has(book.id));
   const run=async (action:()=>Promise<void>)=>{try {await action();setError('');}catch(e){setError(String(e));}};
-  const batch=(change:(book:Book)=>Book)=>run(async()=>{for(const book of books.filter(b=>selected.has(b.id)))await save(change(book));});
-  return <div><div className="input-row"><input aria-label="搜索书架" placeholder="搜索书架" value={query} onChange={e=>setQuery(e.target.value)} /><button className="text-button" onClick={()=>setSelected(new Set(visible.map(b=>b.id)))}>全选</button><button className="text-button" onClick={()=>setSelected(new Set(visible.filter(b=>!selected.has(b.id)).map(b=>b.id)))}>反选</button></div>
+  const batch=(change:(book:Book)=>Book)=>run(async()=>{for(const book of picked)await save(change(book));});
+  const selectVisible=(invert:boolean)=>setSelected(old=>{
+    const next=new Set(old);
+    for(const {id} of visible)invert&&old.has(id)?next.delete(id):next.add(id);
+    return next;
+  });
+  const deletePicked=()=>run(async()=>{
+    const ids=picked.map(book=>book.id);
+    await remove(ids);
+    setSelected(old=>{const next=new Set(old);for(const id of ids)next.delete(id);return next;});
+    setConfirm(false);
+  });
+  return <div className="library-manager">
+    <div className="input-row"><input aria-label="搜索书架" placeholder="搜索书架" value={query} onChange={e=>{setQuery(e.target.value);setConfirm(false);}}/><button className="text-button" onClick={()=>selectVisible(false)}>全选</button><button className="text-button" onClick={()=>selectVisible(true)}>反选</button></div>
+    <div className="library-selection"><span role="status">已选 {picked.length} / {visible.length} 本</span>
+      <button className="text-button" disabled={picked.length<2} onClick={()=>setSelected(old=>selectSourceInterval(visible.map(b=>b.id),old))} title="补选当前列表中首尾已选书籍之间的书">选中所选区间</button>
+    </div>
     {visible.map(book=><label className="library-manage-row" key={book.id}><input type="checkbox" checked={selected.has(book.id)} onChange={()=>setSelected(old=>{const next=new Set(old);next.has(book.id)?next.delete(book.id):next.add(book.id);return next;})}/><span>{book.name}<small>{book.author} · {book.chapters.length} 章</small></span></label>)}
-    {selected.size>0&&<div className="library-batch"><p>已选 {selected.size} 本</p><div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button></div><div className="input-row"><select aria-label="书籍分组" value={group} onChange={e=>setGroup(e.target.value)}><option value="">选择分组</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select><button disabled={!group} onClick={()=>batch(b=>({...b,groups:[...new Set([...(b.groups||[]),group])]}))}>添加到分组</button><button disabled={!group} onClick={()=>batch(b=>({...b,groups:(b.groups||[]).filter(g=>g!==group)}))}>移除分组</button></div></div>}
-    {confirm&&<div className="source-confirm"><p>删除选中的 {selected.size} 本书及其进度？书签会保留在“我的 → 书签”。</p><button className="text-button" onClick={()=>run(async()=>{await remove([...selected]);setSelected(new Set());setConfirm(false);})}><LegadoIcon name="ic_exit"/>删除</button><button className="text-button" onClick={()=>setConfirm(false)}>取消</button></div>}{error&&<p role="alert">{error}</p>}
+    {picked.length>0&&<div className="library-batch"><div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button></div><div className="input-row"><select aria-label="书籍分组" value={group} onChange={e=>setGroup(e.target.value)}><option value="">选择分组</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select><button disabled={!group} onClick={()=>batch(b=>({...b,groups:[...new Set([...(b.groups||[]),group])]}))}>添加到分组</button><button disabled={!group} onClick={()=>batch(b=>({...b,groups:(b.groups||[]).filter(g=>g!==group)}))}>移除分组</button></div></div>}
+    {confirm&&picked.length>0&&<Modal title="删除所选书籍" page={false} centered close={()=>setConfirm(false)}>
+      <p>删除选中的 {picked.length} 本书及其进度？书签会保留在“我的 → 书签”。</p>
+      <div className="source-actions"><button className="text-button" onClick={()=>setConfirm(false)}>取消</button><button className="text-button" onClick={deletePicked}><LegadoIcon name="ic_exit"/>确认删除</button></div>
+    </Modal>}{error&&<p role="alert">{error}</p>}
   </div>;
 }

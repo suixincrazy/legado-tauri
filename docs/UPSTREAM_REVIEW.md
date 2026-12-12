@@ -2,6 +2,8 @@
 
 ## 最新迁移与全域复核
 
+构建 26121301 对照官方 [BookAdapter.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookAdapter.kt#L136) 和 [BookshelfManageActivity.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookshelfManageActivity.kt#L274)。按当前列表中首尾已选项的位置补齐区间，保留筛选范围外的勾选。新版用书籍 ID 区分同名书，计数、批量修改和删除只取当前结果中的已选书籍。勾选状态随管理页面关闭而清除，无需新增备份字段。
+
 构建 26121203 对照官方 [TextActionMenu.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/read/TextActionMenu.kt#L201) 的选文“分享”操作。新版复用 Android 和 iOS 文本分享接口，正文只传选中文字，不附带书名、链接或整章内容。浏览器使用 Web Share，无法打开时提供只读预览。分享与复制均无需新增设置或备份字段。
 
 构建 26121202 对照官方 [AppConfig.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/help/config/AppConfig.kt#L256)、[SearchContentViewModel.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/searchContent/SearchContentViewModel.kt)、[ContentSearch.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/read/ContentSearch.kt) 和 [ContentSearchScope.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/searchContent/ContentSearchScope.kt#L122)。新版沿用默认关闭、记忆选择、区分大小写和按实际匹配长度跳转的行为。正则在独立 Worker 中执行，使用 WebView 支持的 JavaScript Unicode 语法，Java Pattern 专用语法可能不可用。跳过无法高亮的空匹配，向上查找保留最近的命中。开关随新版阅读偏好备份。[验证详情](VALIDATION.md#正文正则搜索)

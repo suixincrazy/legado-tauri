@@ -233,7 +233,7 @@ legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_clear_cache,清�
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_persist_covers,保存网络封面到本地,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_restore_network_covers,恢复网络封面,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_restore_source_covers,恢复书源封面,,,,未逐项验收,,
-legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_check_selected_interval,选中所选区间,,,,未逐项验收,,
+legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_check_selected_interval,选中所选区间,,,,浏览器通过，移动平台待验,LibraryManager.tsx;source-gestures.ts,26121301 按可见顺序补齐区间、隐藏勾选隔离、删除确认、重开和新版 ZIP 恢复、七组布局
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_update_toc,更新详情和目录,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_create_book_update_tasks,生成书籍更新任务,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/bottom_bar_skin.xml,menu_import,导入图集,,,always,未逐项验收,,
