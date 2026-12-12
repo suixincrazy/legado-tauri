@@ -292,7 +292,7 @@ legado,menu,app/src/main/res/menu/content_select_action.xml,menu_aloud_from_here
 legado,menu,app/src/main/res/menu/content_select_action.xml,menu_dict,字典,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/content_select_action.xml,menu_search_content,全文搜索,,,never,已实现及浏览器验收/原生选文待验收,ReaderSearch.tsx;reader-search.ts;App.tsx;ReaderSelection.tsx,26112705;279项公开测试;14项新增;UTF-16精确位置;同章重复词/跨章/横屏双页;三尺寸无溢出;临时高亮保留原样式;已缓存字面匹配;26112705独立替换及正则未实现;ARMv7菜单入口系统EPUB/6处结果/第3和6页命中/跨章/范围顺序及记忆/清空和无结果;原生选文未验收;26112706方向起点跨净化转换/原版范围导入;浏览器及ARMv7菜单入口通过/原生选文及ARM64/iOS待验收
 legado,menu,app/src/main/res/menu/content_select_action.xml,menu_browser,浏览器,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/content_select_action.xml,menu_share_str,分享,,,never,浏览器通过，原生待验,ReaderSelection.tsx;sharing.ts;clipboard.ts;ShareSheet.swift,26121203 选文系统分享、取消重试、只读预览、复制失败手动复制、切章保护、Chromium 和 WebKit 18 七组布局
+legado,menu,app/src/main/res/menu/content_select_action.xml,menu_share_str,分享,,,never,浏览器与 iOS 模拟器通过，真机待验,ReaderSelection.tsx;sharing.ts;clipboard.ts;ShareSheet.swift,26121203 选文系统分享、取消重试、只读预览、复制失败手动复制、切章保护、Chromium 和 WebKit 18 七组布局、iPhone 和 iPad 模拟器分享面板与模拟回调、Android 三种架构构建及签名
 legado,menu,app/src/main/res/menu/crash_log.xml,menu_clear,清除,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/curl_analyze_url.xml,menu_convert,转换,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/curl_analyze_url.xml,menu_copy,拷贝内容,,,ifRoom,未逐项验收,,
