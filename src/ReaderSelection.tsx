@@ -78,10 +78,10 @@ export function ReaderSelection({viewport,book,enabled,bookmark,notify,dictionar
     <button onClick={()=>readSelection(true)}>从此处朗读</button><button onClick={()=>{dictionary(selection.text);clear();}}>词典</button><button onClick={()=>{search(selection.text,selection.start<0?undefined:selection.start);clear();}}>正文搜索</button><button onClick={()=>run(async()=>{const url=`https://www.baidu.com/s?wd=${encodeURIComponent(selection.text)}`;if(isTauri())await openSourceBrowser({url,title:selection.text,mode:'login'});else window.open(url,'_blank','noopener,noreferrer');})}>浏览器</button>
     <button disabled={busy} onClick={()=>void send(selection.text,'share')}>分享</button>
   </div>}
-  {preview&&<Modal title="分享选文" page={false} centered close={closePreview} bodyClassName="selection-share">
+  {preview&&<div className="selection-share"><Modal title="分享选文" page={false} centered close={closePreview}>
     <p role="alert">{preview.message}</p>
     <label className="field">选中文字<textarea readOnly rows={4} value={preview.text}/></label>
     <div className="source-actions"><button onClick={closePreview}>取消</button><button disabled={busy} onClick={()=>void send(preview.text,'copy')}>复制选文</button></div>
-  </Modal>}
+  </Modal></div>}
   {replace&&<Modal title="替换" page={false} centered close={()=>setReplace('')}><label className="field">名称<input aria-label="替换规则名称" value={name} onChange={event=>setName(event.target.value)}/></label><label className="field">替换内容<textarea aria-label="选文替换内容" value={replace} onChange={event=>setReplace(event.target.value)}/></label><label className="field">替换为<textarea aria-label="选文替换为" value={replacement} onChange={event=>setReplacement(event.target.value)}/></label><p className="subtle">作用范围：{book.name}</p><div className="source-actions"><button onClick={()=>setReplace('')}>取消</button><button onClick={()=>run(async()=>{const rules=await storage.preference<ReplaceRule[]>('replaceRules',[]);await storage.put('settings','replaceRules',[...rules,{...newReplaceRule(),name:name||replace,pattern:replace,replacement,isRegex:false,scope:book.name,order:rules.length}]);setReplace('');replaced();})}>保存</button></div></Modal>}</>;
 }

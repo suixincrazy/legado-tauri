@@ -76,6 +76,9 @@ async function main(){
    };
    await check(action('分享'));await action('分享').click();
    assert.equal(await preview.getByRole('textbox').inputValue(),'正文');
+   if(width===640)await preview.evaluate(e=>e.style.fontSize='24px');
+   const bounds=await preview.boundingBox();
+   assert.ok(bounds.y>=inset.top-1&&bounds.y+bounds.height<=height-inset.bottom+1,JSON.stringify({width,height,bounds}));
    assert.ok(await preview.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
    for(const target of await preview.getByRole('button').all())await check(target);
    await page.keyboard.press('Escape');await preview.waitFor({state:'hidden'});

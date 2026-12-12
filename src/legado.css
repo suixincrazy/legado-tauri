@@ -118,6 +118,8 @@
 .search-help .history-item{min-width:0}.search-help .history-item>span{min-width:0;overflow-wrap:anywhere}.search-help .history-item>.legado-icon,.search-help .history-row>.icon-button{flex-shrink:0}.search-history-empty{padding:16px;text-align:center;color:var(--muted)}
 
 .search-history-confirm .source-actions button{min-width:44px;min-height:44px}
+.selection-share .center-scrim{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.selection-share .center-dialog.modal{max-height:100%}
 .selection-share .source-actions{justify-content:flex-end;margin-bottom:0}
 .selection-share .source-actions button{min-width:44px;min-height:44px}
 .selection-share textarea{width:100%;resize:none;-webkit-user-select:text;user-select:text}
