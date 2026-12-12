@@ -52,6 +52,43 @@ async function main(){
   const select=async()=>assert.equal((await page.evaluate(()=>window.selectSpeechText())).selected,'正文');
   const action=name=>page.getByRole('toolbar',{name:'选中文字操作'}).getByRole('button',{name,exact:true});
   await seed('/chapter');await select();
+  await page.evaluate(()=>{
+   window.shares=[];window.copies=[];
+   Object.defineProperty(navigator,'share',{configurable:true,value:async item=>{
+    window.shares.push(item);if(window.shares.length===1)throw new DOMException('Cancelled','AbortError');
+   }});
+   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copies.push(text);}}});
+  });
+  await action('分享').click();
+  assert.equal(await page.evaluate(()=>getSelection().toString()),'正文');
+  await action('分享').click();await action('分享').waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(()=>window.shares),Array(2).fill({title:'分享',text:'正文'}));
+  await page.evaluate(()=>Object.defineProperty(navigator,'share',{value:undefined}));
+  const preview=page.getByRole('dialog',{name:'分享选文'}),copy=preview.getByRole('button',{name:'复制选文'});
+  for(const [width,height] of [[320,568],[390,844],[844,390],[834,1194],[1194,834],[640,360],[507,1194]]){
+   await page.setViewportSize({width,height});
+   const inset=width>height?{top:0,right:47,bottom:21,left:47}:{top:47,right:0,bottom:34,left:0};
+   const style=await page.addStyleTag({content:css.replace(/env\(safe-area-inset-(top|right|bottom|left)\)/g,(_,side)=>inset[side]+'px')});
+   await select();
+   const check=async el=>{
+    await el.evaluate(e=>e.scrollIntoView({block:'nearest',inline:'nearest'}));const b=await el.boundingBox();
+    assert.ok(b.width>=44&&b.height>=44&&b.x>=inset.left-1&&b.x+b.width<=width-inset.right+1&&b.y>=inset.top-1&&b.y+b.height<=height-inset.bottom+1,JSON.stringify({width,height,b}));
+   };
+   await check(action('分享'));await action('分享').click();
+   assert.equal(await preview.getByRole('textbox').inputValue(),'正文');
+   assert.ok(await preview.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+   for(const target of await preview.getByRole('button').all())await check(target);
+   await page.keyboard.press('Escape');await preview.waitFor({state:'hidden'});
+   await style.evaluate(e=>e.remove());
+  }
+  assert.deepEqual(await page.evaluate(()=>window.copies),[]);
+  await page.setViewportSize({width:390,height:844});await select();await action('分享').click();
+  await copy.press('Enter');await preview.waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(()=>window.copies),['正文']);
+  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({selectionShare:true,engine,layouts:7,cancel:true,copy:true,keyboard:true}));
+  if(process.env.SELECTION_SHARE_ONLY)return;
+  await page.reload();await select();
   await action('朗读').click();await until(async()=>requests.length>0&&(await command('status')).state==='ended');
   assert.deepEqual(requests.map(r=>r.text),['正文']);
   await page.getByRole('button',{name:'停止',exact:true}).click();await select();

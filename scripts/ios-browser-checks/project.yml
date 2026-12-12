@@ -16,6 +16,7 @@ targets:
       - App.swift
       - ../../src-tauri/tauri-plugin-source-browser/ios/Sources/SourceBrowserController.swift
       - ../../src-tauri/tauri-plugin-source-browser/ios/Sources/ReadAloud.swift
+      - ../../src-tauri/tauri-plugin-source-browser/ios/Sources/ShareSheet.swift
       - ../../src-tauri/tauri-plugin-source-browser/ios/Sources/HttpSpeechAudio.swift
     settings:
       base:

@@ -5,6 +5,8 @@ import type { Book } from './model';
 import * as storage from './storage';
 import { newReplaceRule, type ReplaceRule } from './replacement';
 import { openSourceBrowser } from './source-browser';
+import { shareText } from './sharing';
+import { writeClipboardText } from './clipboard';
 
 function SelectionSpeechButton({continuous,toggle,read}:{continuous:boolean;toggle:()=>void;read:()=>void}){
   const press=useRef<{timer:number;id:number;x:number;y:number}|null>(null),suppress=useRef(false);
@@ -39,13 +41,47 @@ export function ReaderSelection({viewport,book,enabled,bookmark,notify,dictionar
     change();
     document.addEventListener('selectionchange',change);return()=>document.removeEventListener('selectionchange',change);
   },[viewport,enabled,book.chapter]);
+  const [preview,setPreview]=useState<{text:string;message:string}|null>(null),[busy,setBusy]=useState(false);
+  const pending=useRef<symbol|null>(null);
+  const closePreview=()=>{pending.current=null;setBusy(false);setPreview(null);};
+  useEffect(()=>{
+    closePreview();
+    return ()=>{pending.current=null;};
+  },[book.id,book.chapter,enabled]);
   useEffect(()=>{setSelection(null);window.getSelection()?.removeAllRanges();},[book.id,book.chapter]);
   const clear=()=>{setSelection(null);window.getSelection()?.removeAllRanges();};
+  const send=async(text:string,action:'copy'|'share')=>{
+    if(pending.current)return;
+    const request=Symbol(),range=window.getSelection()?.rangeCount?window.getSelection()!.getRangeAt(0):null;
+    pending.current=request;setBusy(true);
+    try{
+      if(action==='copy')await writeClipboardText(text);
+      else if(!await shareText(text))return;
+      if(pending.current!==request)return;
+      if(action==='copy')notify('已复制');
+      setPreview(null);
+      const current=window.getSelection();
+      if(current?.rangeCount&&current.getRangeAt(0)===range)clear();
+    }catch{
+      if(pending.current!==request)return;
+      setPreview({text,message:action==='copy'?'复制失败，请选中下方文字手动复制。':'无法打开系统分享，请复制下方选文。'});
+      clear();
+    }finally{
+      if(pending.current===request){pending.current=null;setBusy(false);}
+    }
+  };
   const run=async(action:()=>Promise<void>)=>{try{await action();clear();}catch(error){notify(String(error));}};
   const readSelection=(fromHere=false)=>{if(!selection||selection.start<0)return;read(selection.start,fromHere?undefined:selection.end);clear();};
   return <>{enabled&&selection&&<div className="reader-selection" role="toolbar" aria-label="选中文字操作" style={{'--selection-top':selection.top+'px'} as React.CSSProperties} onPointerDown={event=>event.preventDefault()}>
-    <button onClick={()=>{setReplace(selection.text);setReplacement('');setName(selection.text.slice(0,40));clear();}}>替换</button><button onClick={()=>run(async()=>{await navigator.clipboard.writeText(selection.text);notify('已复制');})}>复制</button><button onClick={()=>{bookmark(selection.start<0?undefined:selection.start,selection.text);clear();}}>书签</button><button disabled={selection.start<0||selection.end<=selection.start} onClick={()=>{highlight(selection.start,selection.end);clear();}}>高亮</button>
+    <button onClick={()=>{setReplace(selection.text);setReplacement('');setName(selection.text.slice(0,40));clear();}}>替换</button><button disabled={busy} onClick={()=>void send(selection.text,'copy')}>复制</button><button onClick={()=>{bookmark(selection.start<0?undefined:selection.start,selection.text);clear();}}>书签</button><button disabled={selection.start<0||selection.end<=selection.start} onClick={()=>{highlight(selection.start,selection.end);clear();}}>高亮</button>
     <SelectionSpeechButton continuous={continuous} toggle={toggleContinuous} read={()=>readSelection(continuous)}/>
-    <button onClick={()=>readSelection(true)}>从此处朗读</button><button onClick={()=>{dictionary(selection.text);clear();}}>词典</button><button onClick={()=>{search(selection.text,selection.start<0?undefined:selection.start);clear();}}>正文搜索</button><button onClick={()=>run(async()=>{const url=`https://www.baidu.com/s?wd=${encodeURIComponent(selection.text)}`;if(isTauri())await openSourceBrowser({url,title:selection.text,mode:'login'});else window.open(url,'_blank','noopener,noreferrer');})}>浏览器</button>{typeof navigator.share==='function'&&<button onClick={()=>run(()=>navigator.share({text:selection.text}))}>分享</button>}
-  </div>}{replace&&<Modal title="替换" page={false} centered close={()=>setReplace('')}><label className="field">名称<input aria-label="替换规则名称" value={name} onChange={event=>setName(event.target.value)}/></label><label className="field">替换内容<textarea aria-label="选文替换内容" value={replace} onChange={event=>setReplace(event.target.value)}/></label><label className="field">替换为<textarea aria-label="选文替换为" value={replacement} onChange={event=>setReplacement(event.target.value)}/></label><p className="subtle">作用范围：{book.name}</p><div className="source-actions"><button onClick={()=>setReplace('')}>取消</button><button onClick={()=>run(async()=>{const rules=await storage.preference<ReplaceRule[]>('replaceRules',[]);await storage.put('settings','replaceRules',[...rules,{...newReplaceRule(),name:name||replace,pattern:replace,replacement,isRegex:false,scope:book.name,order:rules.length}]);setReplace('');replaced();})}>保存</button></div></Modal>}</>;
+    <button onClick={()=>readSelection(true)}>从此处朗读</button><button onClick={()=>{dictionary(selection.text);clear();}}>词典</button><button onClick={()=>{search(selection.text,selection.start<0?undefined:selection.start);clear();}}>正文搜索</button><button onClick={()=>run(async()=>{const url=`https://www.baidu.com/s?wd=${encodeURIComponent(selection.text)}`;if(isTauri())await openSourceBrowser({url,title:selection.text,mode:'login'});else window.open(url,'_blank','noopener,noreferrer');})}>浏览器</button>
+    <button disabled={busy} onClick={()=>void send(selection.text,'share')}>分享</button>
+  </div>}
+  {preview&&<Modal title="分享选文" page={false} centered close={closePreview} bodyClassName="selection-share">
+    <p role="alert">{preview.message}</p>
+    <label className="field">选中文字<textarea readOnly rows={4} value={preview.text}/></label>
+    <div className="source-actions"><button onClick={closePreview}>取消</button><button disabled={busy} onClick={()=>void send(preview.text,'copy')}>复制选文</button></div>
+  </Modal>}
+  {replace&&<Modal title="替换" page={false} centered close={()=>setReplace('')}><label className="field">名称<input aria-label="替换规则名称" value={name} onChange={event=>setName(event.target.value)}/></label><label className="field">替换内容<textarea aria-label="选文替换内容" value={replace} onChange={event=>setReplace(event.target.value)}/></label><label className="field">替换为<textarea aria-label="选文替换为" value={replacement} onChange={event=>setReplacement(event.target.value)}/></label><p className="subtle">作用范围：{book.name}</p><div className="source-actions"><button onClick={()=>setReplace('')}>取消</button><button onClick={()=>run(async()=>{const rules=await storage.preference<ReplaceRule[]>('replaceRules',[]);await storage.put('settings','replaceRules',[...rules,{...newReplaceRule(),name:name||replace,pattern:replace,replacement,isRegex:false,scope:book.name,order:rules.length}]);setReplace('');replaced();})}>保存</button></div></Modal>}</>;
 }

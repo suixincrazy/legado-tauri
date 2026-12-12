@@ -199,11 +199,33 @@ private final class SpeechHTTPServer {
 @MainActor
 final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
   private var server: SpeechHTTPServer!, reader: ReadAloud!
+  private var selectedTexts = [String]()
   private var webView: WKWebView?, fixtureLoaded: XCTestExpectation?, fixtureResult: (([String: Any]) -> Void)?
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { fixtureLoaded?.fulfill(); fixtureLoaded = nil }
   func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) { fixtureResult?(message.body as? [String: Any] ?? [:]) }
   func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
     guard let request = message.body as? [String: Any] else { replyHandler(nil, "Invalid public speech command"); return }
+    if request["mode"] as? String == "share" {
+      guard let text = request["text"] as? String, let title = request["title"] as? String,
+            let host = webView?.window?.rootViewController else { replyHandler(nil, "Missing selection or host"); return }
+      XCTAssertEqual(title, "分享")
+      selectedTexts.append(text)
+      let sheet = shareSheet(item: text, title: title, host: host) { completed, error in
+        replyHandler(["json": completed ? "{\"value\":true}" : "{\"value\":false}"], error?.localizedDescription)
+      }
+      if UIDevice.current.userInterfaceIdiom == .pad {
+        XCTAssertTrue(sheet.popoverPresentationController?.sourceView === host.view)
+        XCTAssertTrue(sheet.popoverPresentationController?.sourceRect.intersects(host.view.bounds) == true)
+      }
+      let completed = selectedTexts.count == 2
+      host.present(sheet, animated: false) {
+        XCTAssertTrue(host.presentedViewController === sheet)
+        let callback = sheet.completionWithItemsHandler
+        sheet.completionWithItemsHandler = nil
+        sheet.dismiss(animated: false) { callback?(nil, completed, nil, nil) }
+      }
+      return
+    }
     let result = reader.command(request)
     do { let data = try JSONSerialization.data(withJSONObject: result); replyHandler(["json": String(data: data, encoding: .utf8) ?? "{}"], nil) }
     catch { replyHandler(nil, String(describing: error)) }
@@ -296,6 +318,31 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     XCTAssertEqual(result["matches"] as? String, "已有正文|净化成功。")
     XCTAssertEqual(result["hit"] as? String, "净化成功。")
     XCTAssertEqual(result["remembered"] as? Bool, true)
+    XCTAssertTrue(server.texts.isEmpty)
+  }
+  func testSelectionShareSheetCancellationAndRetry() throws {
+    try openSpeechFixture()
+    let result = javascript("""
+      (async()=>{
+        await window.seedUncachedSpeech();
+        await window.selectSpeechText();
+        const button=()=>[...document.querySelectorAll('.reader-selection button')].find(e=>e.textContent==='分享');
+        for(const retry of [false,true]){
+          const share=button();
+          share.click();
+          await new Promise(resolve=>setTimeout(resolve,0));
+          const end=Date.now()+8000;
+          while(share.isConnected&&(retry||share.disabled)){
+            if(Date.now()>end)throw Error('Share sheet did not settle');
+            await new Promise(resolve=>setTimeout(resolve,25));
+          }
+          if(!retry&&getSelection().toString()!=='正文')throw Error('Selection lost on cancel');
+        }
+        return {closed:!button()&&!document.querySelector('.selection-share')&&!getSelection().toString()};
+      })()
+      """)
+    XCTAssertEqual(selectedTexts, ["正文", "正文"])
+    XCTAssertEqual(result["closed"] as? Bool, true)
     XCTAssertTrue(server.texts.isEmpty)
   }
   func testSelectionSpeechRangeAndContinuation() throws {

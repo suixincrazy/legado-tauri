@@ -103,14 +103,7 @@ class SourceBrowserPlugin: Plugin {
             try bytes.write(to: file, options: .atomic)
             item = file
           }
-          let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
-          sheet.setValue(request["title"] as? String ?? "分享", forKey: "subject")
-          if let popover = sheet.popoverPresentationController {
-            popover.sourceView = host.view
-            popover.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
-            popover.permittedArrowDirections = []
-          }
-          sheet.completionWithItemsHandler = { _, completed, _, error in
+          let sheet = shareSheet(item: item, title: request["title"] as? String ?? "分享", host: host) { completed, error in
             if let folder = directory { try? FileManager.default.removeItem(at: folder) }
             self.sharing = false
             if let error = error { invoke.reject(error.localizedDescription) }
