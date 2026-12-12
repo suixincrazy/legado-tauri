@@ -28,7 +28,7 @@ it('does not play on hold, drag, cancel or a secondary pointer and keeps explici
   document.body.append(host,view);
   const viewport={current:view},book=newBook('公开选文','txt',[{title:'章节',content:'甲乙丙丁'}]);
   const toggle=vi.fn(),read=vi.fn(),noop=()=>{};
-  const render=(continuous=false)=>act(async()=>root.render(<ReaderSelection {...{viewport,book,read,continuous}} enabled toggleContinuous={toggle} bookmark={noop} notify={noop} dictionary={noop} highlight={noop} search={noop} replaced={noop}/>));
+  const render=(continuous=false,enabled=true)=>act(async()=>root.render(<ReaderSelection {...{viewport,book,read,continuous,enabled}} toggleContinuous={toggle} bookmark={noop} notify={noop} dictionary={noop} highlight={noop} search={noop} replaced={noop}/>));
   const select=()=>act(async()=>{
     const text=view.querySelector('p')!.firstChild!,range=document.createRange();
     range.setStart(text,1);range.setEnd(text,3);range.getBoundingClientRect=()=>new DOMRect(0,80,40,20);
@@ -47,7 +47,9 @@ it('does not play on hold, drag, cancel or a secondary pointer and keeps explici
     press('pointerdown');vi.advanceTimersByTime(550);main.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true}));release();
     expect(toggle).toHaveBeenCalledOnce();expect(read).not.toHaveBeenCalled();
     await render(true);await act(async()=>button('连续朗读').click());expect(read).toHaveBeenLastCalledWith(11,undefined);
-    await render();await select();await act(async()=>button('朗读').click());expect(read).toHaveBeenLastCalledWith(11,13);
+    await render(false,false);await select();expect(host.querySelector('.reader-selection')).toBeNull();
+    await render();expect(button('朗读')).toBeDefined();
+    await act(async()=>button('朗读').click());expect(read).toHaveBeenLastCalledWith(11,13);
     await select();await act(async()=>button('从此处朗读').click());expect(read).toHaveBeenLastCalledWith(11,undefined);
   }finally{vi.useRealTimers();await act(async()=>root.unmount());host.remove();view.remove();vi.unstubAllGlobals();}
 });

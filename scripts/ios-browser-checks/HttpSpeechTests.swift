@@ -302,14 +302,16 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     until("speech stops", { self.reader.snapshot()["state"] as? String == "idle" })
     let switched = javascript("""
       (async()=>{
-        const end=Date.now()+4000;
+        const closeBy=Date.now()+4000;
         while(document.querySelector('.read-aloud-panel')){
-          if(Date.now()>end)throw Error('Speech menu still open');
+          if(Date.now()>closeBy)throw Error('Speech menu still open');
           await new Promise(resolve=>setTimeout(resolve,20));
         }
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
         await window.selectSpeechText();
         const button=\(button);
         button.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+        const end=Date.now()+4000;
         while(button.textContent!=='连续朗读'){
           if(Date.now()>end)throw Error('Speech mode unchanged');
           await new Promise(resolve=>setTimeout(resolve,20));
@@ -317,7 +319,7 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
         return {selected:getSelection().toString()};
       })()
       """)
-    XCTAssertEqual(switched["selected"] as? String, "正文")
+    XCTAssertEqual(try XCTUnwrap(switched["selected"] as? String), "正文")
     XCTAssertEqual(server.texts, ["正文"])
     _ = javascript("\(button).click()")
     until("continues to the next chapter", { self.reader.snapshot()["chapter"] as? Int == 2 && (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 20)

@@ -35,6 +35,8 @@ export function ReaderSelection({viewport,book,enabled,bookmark,notify,dictionar
   useEffect(()=>{
     const position=(node:Node,offset:number)=>{const element=(node instanceof Element?node:node.parentElement)?.closest<HTMLElement>('[data-text-start]');if(!element)return -1;const range=document.createRange();range.selectNodeContents(element);range.setEnd(node,offset);return Number(element.dataset.textStart)+range.toString().length;};
     const change=()=>{const current=window.getSelection(),node=viewport.current?.querySelector('.chapter-body');if(!enabled||!current||!current.rangeCount||current.isCollapsed||!node?.contains(current.anchorNode)||!node.contains(current.focusNode)){setSelection(null);return;}const text=current.toString().trim();if(!text){setSelection(null);return;}const range=current.getRangeAt(0),rect=range.getBoundingClientRect();setSelection({text,top:rect.top-52,start:position(range.startContainer,range.startOffset),end:position(range.endContainer,range.endOffset)});};
+    // A selection can change while the speech panel is closing, before this listener is re-enabled.
+    change();
     document.addEventListener('selectionchange',change);return()=>document.removeEventListener('selectionchange',change);
   },[viewport,enabled,book.chapter]);
   useEffect(()=>{setSelection(null);window.getSelection()?.removeAllRanges();},[book.id,book.chapter]);
