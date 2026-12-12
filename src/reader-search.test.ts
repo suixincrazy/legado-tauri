@@ -4,6 +4,7 @@ import {newReplaceRule,replaceText} from './replacement-engine';
 import {resegmentContent} from './resegment';
 import {captureSearchOrigin,chapterSearchResults,makeSearchAnchor,readerSearchLimit,resolveSearchAnchor,searchCachedContent,searchDocument,type ReaderSearchScope} from './reader-search';
 import {processReaderContent} from './reader-content';
+import {scanChapter,type ChapterScan} from './reader-matches';
 
 afterEach(()=>vi.unstubAllGlobals());
 const origin={chapter:0,position:0};
@@ -117,4 +118,54 @@ it('never maps a duplicated source context onto its only surviving copy after co
   expect(resolveSearchAnchor(hit.anchor,doc.text,doc.titleLength)?.start).toBe(hit.start);
   const single=searchDocument('Title','a'.repeat(40)+'Needle'+'b'.repeat(40));
   expect(resolveSearchAnchor(hit.anchor,single.text,single.titleLength)).toBeNull();
+});
+
+class SearchWorker extends RuleWorker {
+  override postMessage(data:ChapterScan){
+    if(!('query' in data))return super.postMessage(data);
+    queueMicrotask(()=>this.onmessage?.({data:{ranges:scanChapter(data,true)}}));
+  }
+}
+const regexOptions={scope:'all' as const,origin,prefs:DEFAULT_SETTINGS,rules:[],signal:new AbortController().signal,regex:true};
+it('anchors variable-length Unicode matches, skips zero-width hits and respects title visibility',async()=>{
+  vi.stubGlobal('Worker',SearchWorker);
+  const book=newBook('Public','txt',[{title:'A1',content:'😀A23 a456 A7'}]);
+  const search=(query:string,hidden=false)=>searchCachedContent(book,query,{...regexOptions,prefs:{...DEFAULT_SETTINGS,titleAlign:hidden?'hidden':'left'}});
+  const found=await search('(?=😀)|A[0-9]+|$');
+  expect(found.results.map(h=>[h.start,h.end,h.anchor.match])).toEqual([[0,2,'A1'],[5,8,'A23'],[14,16,'A7']]);
+  const cross=(await search('1\\n.A\\d+')).results[0];
+  expect(resolveSearchAnchor(cross.anchor,'A1\n😀A23 a456 A7',3)).toEqual({start:1,end:8});
+  expect((await search('^..\\d+',true)).results.map(h=>h.anchor.match)).toEqual(['😀A23']);
+  expect((await search('(?=.)|$',true)).results).toEqual([]);
+});
+it('uses the nearest matches for upward regex scans even after ten thousand matches',async()=>{
+  vi.stubGlobal('Worker',SearchWorker);
+  const book=newBook('Public','txt',[{title:'A',content:'x '.repeat(12000)+'xx xxx'}]),at={chapter:0,position:24002};
+  const up=await searchCachedContent(book,'x+',{...regexOptions,scope:'up',origin:at});
+  expect(up.limited).toBe(true);expect(up.results).toHaveLength(readerSearchLimit);
+  expect(up.results.slice(0,2).map(h=>h.start)).toEqual([24002,24000]);
+  const down=await searchCachedContent(book,'x+',{...regexOptions,scope:'down',origin:at});
+  expect(down.results.map(h=>h.anchor.match)).toEqual(['xx','xxx']);
+});
+it('matches converted, optionally replaced cached prose and skips volumes and missing chapters',async()=>{
+  vi.stubGlobal('Worker',SearchWorker);
+  const book=newBook('Public','txt',[{title:'卷',isVolume:true,content:'閱讀'},{title:'未缓存'},{title:'章',content:'章\n閱讀12'}]);
+  const rule={...newReplaceRule(),id:1,pattern:'阅读',replacement:'读书',isRegex:false};
+  const options={...regexOptions,prefs:{...DEFAULT_SETTINGS,chineseConversion:'simple' as const},rules:[rule]};
+  const result=await searchCachedContent(book,'读书\\d+',{...options,replace:true});
+  expect(result.searched).toBe(1);expect(result.results[0]).toMatchObject({chapter:2,start:2,end:6,anchor:{match:'读书12'}});
+  expect((await searchCachedContent(book,'读书\\d+',options)).results).toEqual([]);
+});
+it.each(['abort','timeout'])('terminates a blocked regex worker on %s without reporting stale hits',async mode=>{
+  const controller=new AbortController(),terminate=vi.fn(),progress=vi.fn();
+  let dispatched!:()=>void;const sent=new Promise<void>(resolve=>{dispatched=resolve;});
+  vi.stubGlobal('Worker',class {postMessage=dispatched;terminate=terminate;});
+  vi.useFakeTimers();
+  try{
+    const pending=searchCachedContent(newBook('Public','txt',[{title:'A',content:'xyz'}]),'x+',{...regexOptions,signal:controller.signal,progress});
+    await sent;
+    if(mode==='abort')controller.abort();else vi.advanceTimersByTime(2000);
+    await expect(pending).rejects.toThrow(mode==='abort'?'已停止':'超时');
+    expect(terminate).toHaveBeenCalledOnce();expect(progress).not.toHaveBeenCalled();
+  }finally{vi.useRealTimers();}
 });

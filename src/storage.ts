@@ -765,6 +765,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   const raw = copyBackupData(snapshot), data = validateBackup(raw);
   const preferences = raw.managerPreferences || {};
   if (typeof preferences !== 'object' || Array.isArray(preferences)) throw new Error('备份应用设置损坏');
+  if(preferences.contentSearchRegex!==undefined&&typeof preferences.contentSearchRegex!=='boolean')throw new Error('备份正文搜索正则设置损坏');
   if(preferences[SOURCE_CHECK_OPTIONS_KEY]!==undefined)preferences[SOURCE_CHECK_OPTIONS_KEY]=validateSourceCheckOptions(preferences[SOURCE_CHECK_OPTIONS_KEY]);
   if (preferences.replaceRules) preferences.replaceRules = parseReplaceRules(JSON.stringify(preferences.replaceRules),!preferences.legacyMigration);
   if (preferences.themeConfigs) preferences.themeConfigs=parseThemes(JSON.stringify(preferences.themeConfigs));
@@ -844,7 +845,8 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   }
   for (const [key,value] of Object.entries(preferences)) {
     if(value===undefined||key==='reader'||['backupRuntime','backupPassword','backupLog','remoteBookLog','remoteBookHelpSeen','detachedBookmarks'].includes(key))continue;
-    if(ignore.includes('reader')&&['readerMenuConfig','contentEditPlainText','contentSearchScope','contentSearchReplace'].includes(key)||raw.backupContent?.settings===false&&['contentSearchScope','contentSearchReplace'].includes(key)||ignore.includes('theme')&&key==='themeConfigs'||ignore.includes('annotations')&&['highlightRules','highlightLastStyle'].includes(key))continue;
+    if((ignore.includes('reader')||raw.backupContent?.settings===false)&&['contentSearchScope','contentSearchReplace','contentSearchRegex'].includes(key))continue;
+    if(ignore.includes('reader')&&['readerMenuConfig','contentEditPlainText'].includes(key)||ignore.includes('theme')&&key==='themeConfigs'||ignore.includes('annotations')&&['highlightRules','highlightLastStyle'].includes(key))continue;
     if(key==='themeConfigs'&&raw.backupContent?.backgrounds===false){
       const current=await transaction.objectStore('settings').get(key)||[];
       for(const theme of value as any[])theme.backgroundImgPath=current.find((item:any)=>item.themeName===theme.themeName&&item.isNightTheme===theme.isNightTheme)?.backgroundImgPath||'';

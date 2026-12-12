@@ -3,8 +3,8 @@ import type {Book,Settings} from './model';
 import type {ReplaceRule} from './replacement';
 import {processReaderContent} from './reader-content';
 import {readingParagraphs} from './highlight-engine';
-
-export type ReaderSearchScope='all'|'down'|'up';
+import {scanChapter,type ChapterScan,type ReaderSearchScope,type SearchRange} from './reader-matches';
+export type {ReaderSearchScope} from './reader-matches';
 export type ReaderSearchOrigin={chapter:number;position:number;anchor?:ReaderSearchAnchor};
 export type ReaderSearchAnchor={inTitle:boolean;spansTitle:boolean;position:number;length:number;digest:string;before:string;match:string;after:string;contextUnique:boolean};
 export type ReaderSearchResult={bookId:string;chapter:number;chapterUrl?:string;title:string;start:number;end:number;excerpt:string;excerptStart:number;anchor:ReaderSearchAnchor};
@@ -37,17 +37,11 @@ export function resolveSearchAnchor(anchor:ReaderSearchAnchor,text:string,titleL
   const start=base+first+anchor.before.length;return {start,end:start+anchor.match.length};
 }
 export function chapterSearchResults(bookId:string,chapter:number,chapterUrl:string|undefined,title:string,content:string,query:string,scope:ReaderSearchScope,origin:ReaderSearchOrigin,hideTitle:boolean,limit=readerSearchLimit):ReaderSearchResult[] {
-  if(!query.trim())return [];
-  const {text,titleLength}=searchDocument(title,content),ranges:{start:number;end:number}[]=[];
-  let cursor=hideTitle?titleLength:0,count=0;
-  while(cursor<=text.length-query.length){
-    const start=text.indexOf(query,cursor);if(start<0)break;
-    const end=start+query.length;cursor=end;
-    if(chapter===origin.chapter&&(scope==='up'?start>origin.position:scope==='down'&&start<origin.position))continue;
-    if(scope==='up'){ranges[count%(limit+1)]={start,end};count++;}
-    else{ranges.push({start,end});if(ranges.length>limit)break;}
-  }
-  const selected=scope==='up'?Array.from({length:Math.min(count,limit+1)},(_,i)=>ranges[(count-1-i)%(limit+1)]):ranges;
+  const doc=searchDocument(title,content);
+  const ranges=scanChapter({text:doc.text,offset:hideTitle?doc.titleLength:0,query,scope,position:chapter===origin.chapter?origin.position:undefined,limit});
+  return formatResults(bookId,chapter,chapterUrl,title,doc,ranges);
+}
+function formatResults(bookId:string,chapter:number,chapterUrl:string|undefined,title:string,{text,titleLength}:ReturnType<typeof searchDocument>,selected:SearchRange[]):ReaderSearchResult[] {
   const hashes=new Map<number,string>(),contexts=new Map<string,boolean>();
   return selected.map(({start,end})=>{
     const section=start>=titleLength?1:end>titleLength?2:0;if(!hashes.has(section))hashes.set(section,digest(section===0?text.slice(0,titleLength):section===1?text.slice(titleLength):text));
@@ -55,7 +49,23 @@ export function chapterSearchResults(bookId:string,chapter:number,chapterUrl:str
     return {bookId,chapter,chapterUrl,title,start,end,excerpt:text.slice(from,to),excerptStart:start-from,anchor:makeSearchAnchor(text,titleLength,start,end,hashes.get(section),contexts)};
   });
 }
-export async function searchCachedContent(book:Book,query:string,options:{scope:ReaderSearchScope;origin:ReaderSearchOrigin;replace?:boolean;prefs:Settings;rules:ReplaceRule[];signal:AbortSignal;progress?:(value:ReaderSearchProgress)=>void}):Promise<ReaderSearchProgress> {
+async function scanRegex(worker:Worker,scan:ChapterScan,signal:AbortSignal):Promise<SearchRange[]> {
+  let timer:ReturnType<typeof setTimeout>|undefined,abort:()=>void;
+  try{
+    return await new Promise<SearchRange[]>((resolve,reject)=>{
+      abort=()=>reject(new DOMException('搜索已停止','AbortError'));
+      signal.addEventListener('abort',abort,{once:true});
+      timer=setTimeout(()=>reject(new Error('正则搜索超时，请简化表达式')),2000);
+      worker.onmessage=({data})=>data.error?reject(new Error(data.error)):resolve(data.ranges);
+      worker.onerror=()=>reject(new Error('正则搜索失败，请重试'));
+      worker.postMessage(scan);
+    });
+  }finally{
+    clearTimeout(timer);
+    signal.removeEventListener('abort',abort!);
+  }
+}
+export async function searchCachedContent(book:Book,query:string,options:{scope:ReaderSearchScope;origin:ReaderSearchOrigin;replace?:boolean;regex?:boolean;prefs:Settings;rules:ReplaceRule[];signal:AbortSignal;progress?:(value:ReaderSearchProgress)=>void}):Promise<ReaderSearchProgress> {
   const {scope,origin,prefs,rules,signal}=options,searchBook=options.replace?book:{...book,useReplaceRule:false};
   const chapters=book.chapters.map((chapter,index)=>({chapter,index})).filter(({chapter,index})=>chapter.content!==undefined&&!chapter.isVolume&&(scope==='all'||(scope==='up'?index<=origin.chapter:index>=origin.chapter)));
   if(scope==='up')chapters.reverse();
@@ -64,19 +74,25 @@ export async function searchCachedContent(book:Book,query:string,options:{scope:
   check();if(!query.trim())return state;
   const originError='当前阅读起点与搜索正文不一致，请调整替换选项或使用全局搜索';
   if(scope!=='all'&&!chapters.some(item=>item.index===origin.chapter))throw new Error(originError);
-  for(const {chapter,index} of chapters){
-    check();const processed=await processReaderContent(chapter.content!,searchBook,chapter,rules,prefs.chineseConversion,prefs.replaceEnableDefault);check();
-    let from=origin;
-    if(scope!=='all'&&index===origin.chapter&&origin.anchor){
-      const doc=searchDocument(processed.title||chapter.title,processed.content),range=resolveSearchAnchor(origin.anchor,doc.text,doc.titleLength,prefs.titleAlign==='hidden');
-      if(!range)throw new Error(originError);from={...origin,position:range.start};
+  const worker=options.regex?new Worker(new URL('./reader-search.worker.ts',import.meta.url),{type:'module'}):null;
+  try{
+    for(const {chapter,index} of chapters){
+      check();const processed=await processReaderContent(chapter.content!,searchBook,chapter,rules,prefs.chineseConversion,prefs.replaceEnableDefault);check();
+      const title=processed.title||chapter.title,doc=searchDocument(title,processed.content),hidden=prefs.titleAlign==='hidden';
+      let position=index===origin.chapter?origin.position:undefined;
+      if(scope!=='all'&&index===origin.chapter&&origin.anchor){
+        const range=resolveSearchAnchor(origin.anchor,doc.text,doc.titleLength,hidden);
+        if(!range)throw new Error(originError);position=range.start;
+      }
+      const scan={text:doc.text,offset:hidden?doc.titleLength:0,query,scope,position,limit:readerSearchLimit-state.results.length};
+      const ranges=worker?await scanRegex(worker,scan,signal):scanChapter(scan);
+      check();
+      state.results.push(...formatResults(book.id,index,chapter.url,title,doc,ranges));state.searched++;state.failedRules+=processed.failedRules.length;
+      if(state.results.length>readerSearchLimit){state.results.length=readerSearchLimit;state.limited=true;}
+      options.progress?.({...state,results:[...state.results]});
+      if(state.limited)break;
+      if(!worker)await new Promise<void>(resolve=>setTimeout(resolve,0));
     }
-    const hits=chapterSearchResults(book.id,index,chapter.url,processed.title||chapter.title,processed.content,query,scope,from,prefs.titleAlign==='hidden',readerSearchLimit-state.results.length);
-    state.results.push(...hits);state.searched++;state.failedRules+=processed.failedRules.length;
-    if(state.results.length>readerSearchLimit){state.results.length=readerSearchLimit;state.limited=true;}
-    options.progress?.({...state,results:[...state.results]});
-    if(state.limited)break;
-    await new Promise<void>(resolve=>setTimeout(resolve,0));
-  }
-  check();return state;
+    check();return state;
+  }finally{worker?.terminate();}
 }

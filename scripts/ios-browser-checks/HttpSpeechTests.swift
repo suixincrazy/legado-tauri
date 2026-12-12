@@ -289,6 +289,15 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     XCTAssertGreaterThan(ProcessInfo.processInfo.systemUptime - start, 29); XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 33)
     XCTAssertEqual(server.retries.count, 2)
   }
+  func testReaderRegexSearchAndChapterJump() throws {
+    try openSpeechFixture()
+    let result = javascript("window.checkReaderRegex()")
+    XCTAssertEqual(result["invalid"] as? String, "无效的正则表达式")
+    XCTAssertEqual(result["matches"] as? String, "已有正文|净化成功。")
+    XCTAssertEqual(result["hit"] as? String, "净化成功。")
+    XCTAssertEqual(result["remembered"] as? Bool, true)
+    XCTAssertTrue(server.texts.isEmpty)
+  }
   func testSelectionSpeechRangeAndContinuation() throws {
     try openSpeechFixture()
     let selected = javascript("window.seedUncachedSpeech().then(()=>window.selectSpeechText())")

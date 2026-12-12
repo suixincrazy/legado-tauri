@@ -19,6 +19,33 @@ async function main(){
   const engine=process.env.RSS_CHECK_ENGINE||'webkit',options={headless:true};
   if(engine==='chromium'){const defaults=process.env.RSS_CHROMIUM_DEFAULT_DISABLE_FEATURES;assert.ok(defaults);options.executablePath=process.env.RSS_CHROMIUM_PATH;options.ignoreDefaultArgs=['--disable-features='+defaults];options.args=['--disable-features='+[...new Set([...defaults.split(','),'AutofillAiWalletPrivatePasses'])].join(','),'--autoplay-policy=no-user-gesture-required'];}
   browser=await engines[engine].launch(options);const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port);
+  const reader=await browser.newPage({viewport:{width:390,height:844}});
+  reader.on('pageerror',e=>errors.push(e.message));
+  await reader.goto(page.url());
+  const result=await reader.evaluate(()=>window.checkReaderRegex());
+  assert.deepEqual(result,{invalid:'无效的正则表达式',matches:'已有正文|净化成功。',hit:'净化成功。',remembered:true});
+  await reader.reload();
+  await reader.evaluate(async()=>{await window.openReaderSearch();});
+  const flag=reader.getByRole('checkbox',{name:'正则表达式'}),input=reader.locator('.reader-search input[type=search]');
+  assert.equal(await flag.isChecked(),true);
+  await input.fill('净化成.。');await input.press('Enter');
+  await reader.locator('.reader-search-result mark').waitFor();
+  await flag.press('Space');await reader.locator('.reader-search .legado-empty').waitFor();
+  await flag.press('Space');await reader.locator('.reader-search-result mark').waitFor();
+  for(const [width,height] of [[320,568],[390,844],[844,390],[834,1194],[1194,834],[640,360],[507,1194]]){
+   await reader.setViewportSize({width,height});
+   const inset=width>height?{top:0,right:47,bottom:21,left:47}:{top:47,right:0,bottom:34,left:0};
+   const style=await reader.addStyleTag({content:css.replace(/env\(safe-area-inset-(top|right|bottom|left)\)/g,(_,side)=>inset[side]+'px')});
+   assert.ok(await reader.locator('.reader-search').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+   for(const el of await reader.locator('.reader-search-flags label,.reader-search-result').all()){
+    await el.evaluate(e=>e.scrollIntoView({block:'center'}));const b=await el.boundingBox();
+    assert.ok(b.height>=44&&b.width>=44&&b.x>=inset.left-1&&b.x+b.width<=width-inset.right+1&&b.y>=inset.top-1&&b.y+b.height<=height-inset.bottom+1,JSON.stringify({width,height,b}));
+   }
+   await style.evaluate(e=>e.remove());
+  }
+  await reader.close();assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({readerRegex:true,engine,layouts:7,coldRestart:true,keyboard:true,crossChapter:true}));
+  if(process.env.READER_REGEX_ONLY)return;
   const command=(action,args={})=>page.evaluate(({action,args})=>window.speechCommand(action,args),{action,args});
   const until=async test=>{const end=Date.now()+20000;while(!await test()){if(Date.now()>end)throw Error('Uncached speech timed out '+JSON.stringify({state:await command('status'),notice:await page.evaluate(()=>document.documentElement.dataset.notice),requests,errors}));await page.waitForTimeout(20);}};
   const seed=path=>page.evaluate(path=>window.seedUncachedSpeech(path),path),start=()=>page.evaluate(()=>window.startUncachedSpeech()),data=()=>page.evaluate(()=>window.uncachedData());

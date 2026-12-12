@@ -4,7 +4,7 @@ import {strToU8,zipSync} from 'fflate';
 import {createBackupArchive,defaultContent,readBackupArchive} from './backup-archive';
 import * as storage from './storage';
 
-beforeEach(async()=>{for(const key of ['contentSearchScope','contentSearchReplace','legacyBackupFiles','legacyMigration'])await storage.remove('settings',key);});
+beforeEach(async()=>{for(const key of ['contentSearchScope','contentSearchReplace','contentSearchRegex','legacyBackupFiles','legacyMigration'])await storage.remove('settings',key);});
 it('imports official scope ordinals and the replacement flag without changing missing preferences',async()=>{
   const source=(extra:string)=>zipSync({'config.xml':strToU8('<map>'+extra+'</map>')});
   for(const [ordinal,scope] of ['all','down','up'].entries()){
@@ -25,4 +25,17 @@ it('round-trips search preferences while excluded settings and ignored reading c
   await storage.restore(JSON.stringify(full),['reader']);expect(await storage.preference('contentSearchScope','all')).toBe('down');expect(await storage.preference('contentSearchReplace',true)).toBe(false);
   await storage.restore(JSON.stringify(omitted));expect(await storage.preference('contentSearchScope','all')).toBe('down');
   await storage.restore(JSON.stringify(full));expect(await storage.preference('contentSearchScope','all')).toBe('up');expect(await storage.preference('contentSearchReplace',false)).toBe(true);
+});
+it('restores the regex flag only from included, valid reader settings',async()=>{
+  await storage.put('settings','contentSearchRegex',true);
+  const saved=await readBackupArchive(await createBackupArchive()),omitted=await readBackupArchive(await createBackupArchive({...defaultContent,settings:false}));
+  expect(saved.managerPreferences.contentSearchRegex).toBe(true);expect(omitted.managerPreferences.contentSearchRegex).toBeUndefined();
+  await storage.put('settings','contentSearchRegex',false);
+  const value=()=>storage.preference('contentSearchRegex',true);
+  await storage.restoreData(saved,['reader']);expect(await value()).toBe(false);
+  await storage.restoreData({...saved,backupContent:{...defaultContent,settings:false}});expect(await value()).toBe(false);
+  await expect(storage.restoreData({...saved,managerPreferences:{contentSearchRegex:'true'}})).rejects.toThrow('正则设置损坏');
+  expect(await value()).toBe(false);
+  await storage.restoreData(saved);expect(await value()).toBe(true);
+  await storage.restoreData({...saved,managerPreferences:{}});expect(await value()).toBe(true);
 });
