@@ -824,7 +824,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   if(!ignore.includes('rssHistory')&&raw.backupContent?.rssHistory!==false)for(const row of raw.rssHistory||[])transaction.objectStore('rssHistory').put(row,articleKey(row));
   if(raw.backupContent?.settings!==false){
     const current=await transaction.objectStore('settings').get('reader')||{};
-    for(const key of ['recordSummaryPinned','recordDurationShowSeconds','recordDurationUseDays'] as const)if(raw.settings?.[key]===undefined&&typeof current[key]==='boolean')data.settings[key]=current[key];
+    for(const key of ['recordSummaryPinned','recordDurationShowSeconds','recordDurationUseDays','selectionReadFromHere'] as const)if(raw.settings?.[key]===undefined&&typeof current[key]==='boolean')data.settings[key]=current[key];
     if(raw.settings?.readingRecordEnabled===undefined&&typeof current.readingRecordEnabled==='boolean')data.settings.readingRecordEnabled=current.readingRecordEnabled;
     if(raw.settings?.rssHistoryEnabled===undefined&&current.rssHistoryEnabled!==undefined)data.settings.rssHistoryEnabled=current.rssHistoryEnabled;
     if(raw.legacyArchive){

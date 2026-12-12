@@ -289,6 +289,42 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     XCTAssertGreaterThan(ProcessInfo.processInfo.systemUptime - start, 29); XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 33)
     XCTAssertEqual(server.retries.count, 2)
   }
+  func testSelectionSpeechRangeAndContinuation() throws {
+    try openSpeechFixture()
+    let selected = javascript("window.seedUncachedSpeech().then(()=>window.selectSpeechText())")
+    XCTAssertEqual(selected["selected"] as? String, "正文")
+    let button = "document.querySelector('.reader-selection [aria-keyshortcuts]')"
+    XCTAssertEqual(javascript("({label:\(button).textContent})")["label"] as? String, "朗读")
+    _ = javascript("\(button).click()")
+    until("selection finishes", { self.server.texts.count == 1 && self.reader.snapshot()["state"] as? String == "ended" })
+    XCTAssertEqual(server.texts, ["正文"])
+    _ = javascript("document.querySelector('.read-aloud-panel [aria-label=停止]').click()")
+    until("speech stops", { self.reader.snapshot()["state"] as? String == "idle" })
+    let switched = javascript("""
+      (async()=>{
+        const end=Date.now()+4000;
+        while(document.querySelector('.read-aloud-panel')){
+          if(Date.now()>end)throw Error('Speech menu still open');
+          await new Promise(resolve=>setTimeout(resolve,20));
+        }
+        await window.selectSpeechText();
+        const button=\(button);
+        button.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+        while(button.textContent!=='连续朗读'){
+          if(Date.now()>end)throw Error('Speech mode unchanged');
+          await new Promise(resolve=>setTimeout(resolve,20));
+        }
+        return {selected:getSelection().toString()};
+      })()
+      """)
+    XCTAssertEqual(switched["selected"] as? String, "正文")
+    XCTAssertEqual(server.texts, ["正文"])
+    _ = javascript("\(button).click()")
+    until("continues to the next chapter", { self.reader.snapshot()["chapter"] as? Int == 2 && (self.reader.snapshot()["audioSeconds"] as? Double ?? 0) > 0.1 }, timeout: 20)
+    XCTAssertEqual(Array(server.texts.prefix(3)), ["正文", "正文。", "下一章"])
+    XCTAssertEqual(server.chapters, 1)
+    _ = javascript("window.speechCommand('stop')")
+  }
   func testUncachedChapterHTTPWorkersAndNativePlayback() throws {
     try openSpeechFixture()
     _ = javascript("window.seedUncachedSpeech('/chapter').then(()=>window.startUncachedSpeech())")

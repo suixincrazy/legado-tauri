@@ -20,6 +20,27 @@ let base=location.origin,root:ReturnType<typeof createRoot>|undefined;
 const notify=(text:string)=>{document.documentElement.dataset.notice=text;};
 async function start(){const book=(await storage.get<Book>('books',id))!,chapter=book.chapters[book.chapter],queue=await speechBookQueue(book,chapter.title+'\n'+(chapter.content||''),0);return speechCommand('start',{bookId:id,bookName:book.name,...queue,settings:prefs,timer:{minutes:5}});}
 function Panel(){const controller=useReadAloud(notify);return <ReadAloudPanel controller={controller} bookId={id} start={start} close={()=>{}} toc={()=>{}} menu={()=>{}} background={()=>{}} navigate={()=>{}} notify={notify}/>;}
+async function selectSpeechText(){
+  const until=async(selector:string)=>{
+    const end=Date.now()+8000;
+    while(!document.querySelector(selector)){
+      if(Date.now()>end)throw Error('Missing reader element '+selector);
+      await new Promise(resolve=>setTimeout(resolve,25));
+    }
+    return document.querySelector<HTMLElement>(selector)!;
+  };
+  if(!root){
+    root=createRoot(document.getElementById('root')!);root.render(<App/>);
+    (await until('[data-book-id="'+id+'"] .book-open')).click();
+  }
+  const text=(await until('.chapter-body p span')).firstChild!,range=document.createRange(),selection=window.getSelection()!;
+  const offset=text.textContent!.indexOf('正文');
+  range.setStart(text,offset);range.setEnd(text,offset+2);
+  selection.removeAllRanges();selection.addRange(range);
+  await until('.reader-selection');
+  return {selected:selection.toString()};
+}
+Object.assign(window,{selectSpeechText});
 async function seed(path='/chapter',address=location.origin){
   base=address;await speechCommand('stop');
   const source:Source={bookSourceUrl:base+'/source',bookSourceName:'公开连续朗读书源',mainJs:"function getContent(chapter){cache.put('chapter','temporary');return java.ajax(chapter.url);}"};

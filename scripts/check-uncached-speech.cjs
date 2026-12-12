@@ -22,6 +22,34 @@ async function main(){
   const command=(action,args={})=>page.evaluate(({action,args})=>window.speechCommand(action,args),{action,args});
   const until=async test=>{const end=Date.now()+20000;while(!await test()){if(Date.now()>end)throw Error('Uncached speech timed out '+JSON.stringify({state:await command('status'),notice:await page.evaluate(()=>document.documentElement.dataset.notice),requests,errors}));await page.waitForTimeout(20);}};
   const seed=path=>page.evaluate(path=>window.seedUncachedSpeech(path),path),start=()=>page.evaluate(()=>window.startUncachedSpeech()),data=()=>page.evaluate(()=>window.uncachedData());
+  const select=async()=>assert.equal((await page.evaluate(()=>window.selectSpeechText())).selected,'正文');
+  const action=name=>page.getByRole('toolbar',{name:'选中文字操作'}).getByRole('button',{name,exact:true});
+  await seed('/chapter');await select();
+  await action('朗读').click();await until(async()=>requests.length>0&&(await command('status')).state==='ended');
+  assert.deepEqual(requests.map(r=>r.text),['正文']);
+  await page.getByRole('button',{name:'停止',exact:true}).click();await select();
+  await action('朗读').click({delay:650});await action('连续朗读').waitFor();
+  assert.equal(await page.evaluate(()=>getSelection().toString()),'正文');
+  assert.equal(requests.length,1);assert.equal((await data()).settings.selectionReadFromHere,true);
+  await page.reload();await select();
+  for(const [width,height] of [[320,568],[390,844],[844,390],[834,1194],[1194,834],[640,360],[507,1194]]){
+   await page.setViewportSize({width,height});
+   const inset=width>height?{top:0,right:47,bottom:21,left:47}:{top:47,right:0,bottom:34,left:0};
+   const style=await page.addStyleTag({content:css.replace(/env\(safe-area-inset-(top|right|bottom|left)\)/g,(_,side)=>inset[side]+'px')});
+   const bar=await page.locator('.reader-selection').boundingBox();
+   assert.ok(bar.x>=inset.left-1&&bar.y>=inset.top-1&&bar.x+bar.width<=width-inset.right+1&&bar.y+bar.height<=height-inset.bottom+1,JSON.stringify({bar,width,height}));
+   for(const name of ['连续朗读','从此处朗读']){
+    const button=action(name);await button.evaluate(e=>e.scrollIntoView({inline:'nearest',block:'nearest'}));const b=await button.boundingBox();
+    assert.ok(b.width>=44&&b.height>=44&&b.x>=bar.x-1&&b.x+b.width<=bar.x+bar.width+1,JSON.stringify({b,bar}));
+   }
+   await style.evaluate(e=>e.remove());
+  }
+  await action('连续朗读').click({button:'right'});await action('朗读').waitFor();
+  await action('朗读').press('Shift+F10');await action('连续朗读').waitFor();assert.equal(requests.length,1);
+  await action('连续朗读').click();await until(async()=>(await command('status')).chapter===2&&(await command('status')).audioSeconds>.1);
+  assert.deepEqual(requests.slice(1,4).map(r=>r.text),['正文。',null,'下一章']);
+  await command('stop');await page.reload();requests.length=0;await page.setViewportSize({width:390,height:844});
+  console.log(JSON.stringify({selectionSpeech:true,engine,selectionLayouts:7,holdWithoutPlayback:true,coldRestart:true,chapterContinuation:true}));
   await seed('/chapter');await page.evaluate(()=>window.showUncachedPanel());assert.equal(requests.length,0);await page.getByRole('button',{name:'播放',exact:true}).click();await until(async()=>(await command('status')).audioSeconds>.1);await until(async()=>(await command('status')).chapter===2&&(await command('status')).audioSeconds>.1);
   await command('pause');const paused=await command('status');assert.ok(paused.remaining>280);const count=requests.length;await page.waitForTimeout(120);assert.equal((await command('status')).audioSeconds,paused.audioSeconds);await command('resume');await until(async()=>(await command('status')).state==='playing');assert.equal(requests.length,count);await until(async()=>(await command('status')).state==='ended');
   assert.deepEqual(requests.filter(r=>r.path==='/audio').map(r=>r.text),['缓存章','已有正文。','下一章','净化成功。','末章','净化成功。']);assert.equal(requests.filter(r=>r.path==='/chapter').length,1);

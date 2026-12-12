@@ -1,4 +1,4 @@
-export const VERSION = 'legado_app_3.26120901';
+export const VERSION = 'legado_app_3.26121201';
 export function createId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -51,7 +51,7 @@ export type Settings = {
   readingRecordEnabled?:boolean;recordSummaryPinned?:boolean;recordDurationShowSeconds?:boolean;recordDurationUseDays?:boolean;readRecordSimpleLayout?:boolean;readRecordCover?:string;readRecordCoverDark?:string;readRecordSort?:ReadingRecordSort;
   shelfSort:'recent'|'updated'|'name'|'manual'|'combined'|'author'; shelfSortDirection?:'auto'|'asc'|'desc'; shelfProgress:0|2|4; shelfUnread:boolean; shelfUpdateTime:boolean;
   shelfName:'show'|'hide'|'overlay'; shelfMargin:number; shelfSmartGroups:boolean; shelfGroupStyle:'tabs'|'folder'; shelfHideEmptyGroups?:boolean; shelfShowBookType?:boolean; shelfShowLatestChapter?:boolean; shelfShowIntro?:boolean; shelfIntroLines?:number; shelfIntroBelow?:boolean; shelfFolderLayout?:'standard'|'horizontal'; shelfFolderCoverCount?:number;
-  readBold: boolean; textIndent: number; autoPageSeconds: number;
+  readBold: boolean; textIndent: number; autoPageSeconds: number; selectionReadFromHere?:boolean;
   pullToToggleBookmark:boolean; pullBookmarkDistance:number; tocCountWords:boolean; tocUiUseReplace:boolean; replaceEnableDefault:boolean;
   readThin?:boolean;readerBackgroundColor?:string;readerColors?:Partial<Record<'day'|'night'|'eink',ReaderColors>>;
   letterSpacing:number; readerPaddingTop:number; readerPaddingBottom:number; readerPaddingLeft:number; readerPaddingRight:number;
