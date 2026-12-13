@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { type Book, type BookGroup, type Settings } from './model';
 import {newBookGroupId} from './legacy-book-groups';
 import { LegadoIcon } from './LegadoIcon';
@@ -40,12 +40,14 @@ export function GroupManager({ groups, save }: { groups: BookGroup[]; save: (gro
   </div>;
 }
 
-export function LibraryManager({ books, groups, prefs, initialGroup='全部', save, remove }: {
+export function LibraryManager({ books, groups, prefs, initialGroup='全部', savePrefs, detail, save, remove }: {
   books: Book[]; groups: BookGroup[]; prefs: Settings; initialGroup?:string;
+  savePrefs: (prefs:Settings)=>void; detail: (id:string)=>void;
   save: (book: Book) => Promise<void>; remove: (ids: string[]) => Promise<void>;
 }) {
   const [selected,setSelected] = useState(new Set<string>()), [query,setQuery] = useState(''), [group,setGroup] = useState(''), [confirm,setConfirm] = useState(false), [error,setError] = useState('');
   const [scope,setScope]=useState(initialGroup);
+  const rowId=useId();
   const filters=groups.filter(g=>g.id!=='legado-group--1'&&g.id!=='legado-group--100').sort((a,b)=>a.order-b.order);
   const smart=prefs.shelfSmartGroups?['未读','在读','已读']:[];
   const active=scope==='全部'||smart.includes(scope)||filters.some(g=>g.id===scope);
@@ -76,10 +78,23 @@ export function LibraryManager({ books, groups, prefs, initialGroup='全部', sa
       </select>
     </label>
     <div className="input-row"><input aria-label="搜索书架" placeholder="搜索书架" value={query} onChange={e=>{setQuery(e.target.value);setConfirm(false);}}/><button className="text-button" onClick={()=>selectVisible(false)}>全选</button><button className="text-button" onClick={()=>selectVisible(true)}>反选</button></div>
+    <button className="setting-row library-title-setting" role="switch" aria-checked={prefs.shelfTitleOpensDetails} onClick={()=>savePrefs({...prefs,shelfTitleOpensDetails:!prefs.shelfTitleOpensDetails})}>
+      <span>点击书名打开详情</span><span className="switch" aria-hidden="true" data-on={prefs.shelfTitleOpensDetails}/>
+    </button>
     <div className="library-selection"><span role="status">已选 {picked.length} / {visible.length} 本</span>
       <button className="text-button" disabled={picked.length<2} onClick={()=>setSelected(old=>selectSourceInterval(visible.map(b=>b.id),old))} title="补选当前列表中首尾已选书籍之间的书">选中所选区间</button>
     </div>
-    {visible.map(book=><label className="library-manage-row" key={book.id}><input type="checkbox" checked={selected.has(book.id)} onChange={()=>setSelected(old=>{const next=new Set(old);next.has(book.id)?next.delete(book.id):next.add(book.id);return next;})}/><span>{book.name}<small>{book.author} · {book.chapters.length} 章</small></span></label>)}
+    {visible.map((book,index)=>{
+      const id=rowId+'-'+index;
+      const title=book.author?book.name+' · '+book.author:book.name;
+      return <div className="library-manage-row" key={book.id}>
+        <label className="library-check"><input id={id} aria-label={'选择 '+title} type="checkbox" checked={selected.has(book.id)} onChange={()=>setSelected(old=>{const next=new Set(old);next.has(book.id)?next.delete(book.id):next.add(book.id);return next;})}/></label>
+        {prefs.shelfTitleOpensDetails
+          ? <button className="library-title" aria-label={'查看详情 '+title} onClick={()=>detail(book.id)}>{book.name}</button>
+          : <label className="library-title" htmlFor={id}>{book.name}</label>}
+        <label className="library-summary" htmlFor={id}><small>{book.author} · {book.chapters.length} 章</small></label>
+      </div>;
+    })}
     {!visible.length&&<p className="muted">{query?'当前分组没有匹配的书籍':'当前分组没有书籍'}</p>}
     {picked.length>0&&<div className="library-batch">
       <div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button></div>

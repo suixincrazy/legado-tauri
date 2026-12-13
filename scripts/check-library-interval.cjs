@@ -36,14 +36,14 @@ async function check(){
   await open();
   const rows=page.locator('.library-manage-row'),search=page.getByLabel('搜索书架'),interval=button('选中所选区间');
   const checked=()=>rows.evaluateAll(items=>items.flatMap((node,i)=>node.querySelector('input').checked?[i]:[]));
-  await rows.nth(2).click();await search.fill('可见');assert.equal(await interval.isDisabled(),true);
-  await rows.nth(4).click();await rows.nth(1).click();await interval.focus();await page.keyboard.press('Enter');
+  await rows.nth(2).locator('.library-check').click();await search.fill('可见');assert.equal(await interval.isDisabled(),true);
+  await rows.nth(4).locator('.library-check').click();await rows.nth(1).locator('.library-check').click();await interval.focus();await page.keyboard.press('Enter');
   assert.deepEqual(await checked(),[1,2,3,4]);
   const layouts=[[320,568,0,0,0],[390,844,47,0,34],[844,390,0,47,21],[834,1194,24,0,20],[1194,834,24,0,20],[640,360,0,32,21],[507,768,24,0,20]];
   for(const [width,height,top,side,bottom] of layouts){
     await page.setViewportSize({width,height});
     const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
-    await rows.last().click();await rows.last().click();
+    await rows.last().locator('.library-check').click();await rows.last().locator('.library-check').click();
     await interval.click();
     const box=await interval.boundingBox();
     assert.ok(box&&box.width>=44&&box.height>=44&&box.x>=side&&box.x+box.width<=width-side+1&&box.y>=top&&box.y+box.height<=height-bottom+1,JSON.stringify({width,box}));
@@ -77,9 +77,9 @@ async function check(){
   await groupFilter.selectOption('legado-group--2');assert.equal(await rows.count(),22);
   await groupFilter.selectOption('public-hidden-empty');assert.equal(await rows.count(),0);
   await groupFilter.selectOption('public-group-a');assert.equal(await rows.count(),12);
-  await rows.nth(2).click();await search.fill('可见');
+  await rows.nth(2).locator('.library-check').click();await search.fill('可见');
   assert.equal(await rows.count(),11);
-  await rows.nth(0).click();await rows.nth(1).click();
+  await rows.nth(0).locator('.library-check').click();await rows.nth(1).locator('.library-check').click();
   const target=page.getByLabel('书籍分组');
   assert.deepEqual(await target.locator('option').evaluateAll(options=>options.map(option=>option.value)),['','public-group-a','public-group-b','public-hidden-empty']);
   await button('删除').click();assert.match(await page.getByRole('dialog',{name:'删除所选书籍'}).innerText(),/2 本书/);
@@ -88,10 +88,14 @@ async function check(){
   assert.equal(await rows.count(),21);assert.deepEqual(await checked(),[]);
   await groupFilter.selectOption('public-group-a');assert.deepEqual(await checked(),[0,1]);
   await target.selectOption('public-group-b');
+  const titleSwitch=page.getByRole('switch',{name:'点击书名打开详情'});
+  const details=page.getByRole('dialog',{name:'书籍详情'});
+  const copy=rows.filter({hasText:'可见09'}),title=copy.locator('.library-title');
+  assert.equal(await titleSwitch.getAttribute('aria-checked'),'true');
   for(const [width,height,top,side,bottom] of layouts){
     await page.setViewportSize({width,height});
     const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
-    for(const field of [groupFilter,target]){
+    for(const field of [groupFilter,target,titleSwitch,copy.locator('.library-check'),copy.locator('.library-summary'),title]){
       await field.scrollIntoViewIfNeeded();
       const rect=await field.boundingBox();
       assert.ok(rect&&rect.width>=44&&rect.height>=44&&rect.x>=side&&rect.x+rect.width<=width-side+1&&rect.y>=top-1&&rect.y+rect.height<=height-bottom+1,JSON.stringify({width,rect}));
@@ -101,8 +105,21 @@ async function check(){
       overflow:[...el.querySelectorAll('*')].filter(node=>node.scrollWidth>node.clientWidth+1&&node.clientWidth).map(node=>[node.tagName,node.className,node.clientWidth,node.scrollWidth]).slice(0,8)
     }));
     assert.ok(metrics.content<=metrics.visible+1,'group overflow '+width+' '+JSON.stringify(metrics));
+    await title.click();
+    await details.waitFor();
+    assert.equal(await details.locator('.detail-metadata p').first().textContent(),'可见09');
+    await details.getByRole('button',{name:'关闭',exact:true}).click();
+    await details.waitFor({state:'detached'});
+    assert.equal(await groupFilter.inputValue(),'public-group-a');
+    assert.equal(await search.inputValue(),'可见');
+    assert.equal(await target.inputValue(),'public-group-b');
+    assert.deepEqual(await checked(),[0,1]);
     await style.evaluate(el=>el.remove());
   }
+  await title.focus();await page.keyboard.press('Enter');await details.waitFor();
+  await page.keyboard.press('Escape');await details.waitFor({state:'detached'});
+  assert.ok(await title.evaluate(el=>el===document.activeElement));
+  assert.deepEqual(await checked(),[0,1]);
   await button('添加到分组').click();
   const memberships=async()=>page.evaluate(async()=>{const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});const rows=await new Promise(resolve=>{const q=db.transaction('books').objectStore('books').getAll();q.onsuccess=()=>resolve(q.result);});db.close();return Object.fromEntries(rows.map(book=>[book.id,book.groups]));});
   const waitFor=async(predicate)=>{const deadline=Date.now()+5000;while(Date.now()<deadline){if(await predicate())return;await page.waitForTimeout(25);}assert.ok(await predicate(),'timed out waiting for book persistence');};
@@ -115,13 +132,32 @@ async function check(){
   assert.equal(await groupFilter.inputValue(),'public-group-b');
   assert.equal(await rows.count(),14);assert.deepEqual(await checked(),[]);
   await search.fill('可见');
-  await rows.filter({hasText:'可见00'}).click();await rows.filter({hasText:'可见01'}).click();
+  await rows.filter({hasText:'可见00'}).locator('.library-check').click();await rows.filter({hasText:'可见01'}).locator('.library-check').click();
   await target.selectOption('public-group-b');await button('移除分组').click();
   await waitFor(async()=>{const rows=await memberships();return ['00','01'].every(id=>!rows[id].includes('public-group-b'));});
   await open();
   const finalGroups=await memberships();
   for(let i=0;i<24;i++)assert.deepEqual(finalGroups[String(i).padStart(2,'0')],i<2?[]:[i<12?'public-group-a':'public-group-b']);
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true}));
+  const changeTitleMode=async enabled=>{
+    await titleSwitch.click();
+    assert.equal(await titleSwitch.getAttribute('aria-checked'),String(enabled));
+    await waitFor(async()=>await page.evaluate(async()=>{
+      const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+      try{
+        const prefs=await new Promise((resolve,reject)=>{const q=db.transaction('settings').objectStore('settings').get('reader');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+        return prefs.shelfTitleOpensDetails;
+      }finally{db.close();}
+    })===enabled);
+    await open();
+    assert.equal(await titleSwitch.getAttribute('aria-checked'),String(enabled));
+  };
+  await changeTitleMode(false);
+  await title.click();assert.deepEqual(await checked(),[9]);assert.equal(await details.count(),0);
+  await copy.locator('.library-summary').click();assert.deepEqual(await checked(),[]);
+  await changeTitleMode(true);
+  await title.click();await details.waitFor();assert.equal(await details.locator('.detail-metadata p').first().textContent(),'可见09');
+  assert.deepEqual(await checked(),[]);
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true}));
  }finally{await browser.close();}
 }
 server.listen(0,'127.0.0.1',()=>check().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();}));

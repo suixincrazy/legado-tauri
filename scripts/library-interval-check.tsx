@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {LibraryManager} from '../src/LibraryManager';
+import {BookDetails} from '../src/BookDetails';
 import {DEFAULT_SETTINGS,newBook,type Book,type BookGroup} from '../src/model';
 import {Modal} from '../src/ui';
 import {all,remove,saveBook} from '../src/storage';
@@ -25,7 +26,7 @@ export async function checkLibraryInterval(){
     input.dispatchEvent(new Event('input',{bubbles:true}));
   });
   const save=async(book:Book)=>{await saveBook(book);saved.push(book.id);};
-  const render=()=>flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={[]} prefs={DEFAULT_SETTINGS} save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
+  const render=()=>flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={[]} prefs={DEFAULT_SETTINGS} detail={()=>{throw Error('Unexpected details');}} savePrefs={()=>{throw Error('Unexpected preference change');}} save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
   try{
     for(const book of books)await saveBook(book);
     render();
@@ -58,6 +59,46 @@ export async function checkLibraryInterval(){
   }
 }
 
+export async function checkLibraryTitleDetail(){
+  const host=document.createElement('div'),style=document.createElement('style');
+  style.textContent=baseCss+'\n'+classicCss;
+  document.head.append(style);document.body.append(host);
+  const root=createRoot(host);
+  const books=['甲','乙','丙'].map((author,index)=>({...newBook('同名','txt',[{title:'正文',content:author}],author),added:1,order:index,offset:0.4}));
+  const ensure=(ok:boolean,message:string)=>{if(!ok)throw Error('Library title '+message);};
+  const unexpected=():never=>{throw Error('Unexpected book change');};
+  let prefs=DEFAULT_SETTINGS,selected:Book|undefined;
+  const render=()=>root.render(<>
+    <Modal title="书架管理" close={unexpected}><LibraryManager books={books} groups={[]} prefs={prefs} save={unexpected} remove={unexpected}
+      savePrefs={next=>{prefs=next;render();}} detail={id=>{selected=books.find(book=>book.id===id);render();}}/></Modal>
+    {selected&&<BookDetails book={selected} prefs={prefs} records={[]} sources={[]} groups={[]} inShelf close={()=>{selected=undefined;render();}}
+      save={unexpected} setRecording={unexpected} open={unexpected} add={unexpected} remove={unexpected} cache={unexpected} login={unexpected} notify={unexpected}/>}
+  </>);
+  const click=(element:HTMLElement)=>flushSync(()=>element.click());
+  const titles=()=>host.querySelectorAll<HTMLElement>('.library-title');
+  const checked=()=>[...host.querySelectorAll<HTMLInputElement>('.library-manage-row input')].map(b=>Number(b.checked)).join('');
+  try{
+    flushSync(render);
+    const toggle=host.querySelector<HTMLElement>('.library-title-setting')!;
+    for(const field of [toggle,titles()[1],host.querySelector<HTMLElement>('.library-check')!,host.querySelector<HTMLElement>('.library-summary')!]){
+      ensure(field.offsetWidth>=44&&field.offsetHeight>=44,'target '+field.className+' '+field.offsetWidth+'x'+field.offsetHeight);
+    }
+    click(host.querySelector<HTMLElement>('.library-summary')!);
+    click(titles()[1]);
+    const page=host.querySelector<HTMLElement>('[aria-label="书籍详情"]');
+    ensure(page?.querySelector('.detail-metadata p')?.textContent==='乙','same title author');
+    ensure(checked()==='100','open keeps selection');
+    click(page!.querySelector<HTMLElement>('[aria-label="关闭"]')!);
+    ensure(!host.contains(page)&&checked()==='100','return selection');
+    click(toggle);click(titles()[1]);
+    ensure(toggle.getAttribute('aria-checked')==='false'&&checked()==='110'&&!host.querySelector('.book-detail-page'),'select when disabled');
+    click(toggle);click(titles()[2]);
+    ensure(host.querySelector('.detail-metadata p')?.textContent==='丙','re-enable author');
+    ensure(checked()==='110','re-enable keeps selection');
+    return {scenario:'library-title-detail',passed:true};
+  }finally{flushSync(()=>root.unmount());host.remove();style.remove();}
+}
+
 export async function checkLibraryGroupFilter(){
   const host=document.createElement('div'),style=document.createElement('style');
   style.textContent=baseCss+'\n'+classicCss;
@@ -79,7 +120,7 @@ export async function checkLibraryGroupFilter(){
   const save=async(book:Book)=>{await saveBook(book);saved.push(book.id);};
   try{
     for(const book of books)await saveBook(book);
-    flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={groups} prefs={DEFAULT_SETTINGS} initialGroup="group-a" save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
+    flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={groups} prefs={DEFAULT_SETTINGS} detail={()=>{throw Error('Unexpected details');}} savePrefs={()=>{throw Error('Unexpected preference change');}} initialGroup="group-a" save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
     const field=select();
     ensure(field.value==='group-a','initial group: '+field.value);
     ensure(boxes().length===3,'initial book count: '+boxes().length);

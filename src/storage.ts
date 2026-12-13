@@ -735,6 +735,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(data.rssHistory!==undefined)validateRssHistory(data.rssHistory);
   const prefs = { ...DEFAULT_SETTINGS, ...(typeof data.settings === 'object' && data.settings ? data.settings : {}) } as Settings;
   if([prefs.showDiscovery,prefs.showRss].some(value=>value!==undefined&&typeof value!=='boolean')||prefs.startPage!==undefined&&!['books','discover','subscriptions','profile'].includes(prefs.startPage))throw new Error('备份主界面设置损坏');
+  if(typeof prefs.shelfTitleOpensDetails!=='boolean')throw new Error('备份书架管理设置损坏');
   if(prefs.rssHistoryEnabled!==undefined&&typeof prefs.rssHistoryEnabled!=='boolean')throw new Error('备份订阅历史设置损坏');
   if(typeof prefs.readingRecordEnabled!=='boolean')throw new Error('备份阅读记录开关损坏');
   if(typeof prefs.recordSummaryPinned!=='boolean')throw new Error('备份统计卡片设置损坏');
@@ -825,7 +826,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   if(!ignore.includes('rssHistory')&&raw.backupContent?.rssHistory!==false)for(const row of raw.rssHistory||[])transaction.objectStore('rssHistory').put(row,articleKey(row));
   if(raw.backupContent?.settings!==false){
     const current=await transaction.objectStore('settings').get('reader')||{};
-    for(const key of ['recordSummaryPinned','recordDurationShowSeconds','recordDurationUseDays','selectionReadFromHere'] as const)if(raw.settings?.[key]===undefined&&typeof current[key]==='boolean')data.settings[key]=current[key];
+    for(const key of ['recordSummaryPinned','recordDurationShowSeconds','recordDurationUseDays','selectionReadFromHere','shelfTitleOpensDetails'] as const)if(raw.settings?.[key]===undefined&&typeof current[key]==='boolean')data.settings[key]=current[key];
     if(raw.settings?.readingRecordEnabled===undefined&&typeof current.readingRecordEnabled==='boolean')data.settings.readingRecordEnabled=current.readingRecordEnabled;
     if(raw.settings?.rssHistoryEnabled===undefined&&current.rssHistoryEnabled!==undefined)data.settings.rssHistoryEnabled=current.rssHistoryEnabled;
     if(raw.legacyArchive){

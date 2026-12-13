@@ -4,13 +4,13 @@ import {createRoot} from 'react-dom/client';
 import {afterEach,expect,it,vi} from 'vitest';
 import {LibraryManager} from './LibraryManager';
 import {DEFAULT_SETTINGS,newBook,type Book,type BookGroup} from './model';
-import {all,saveBook,restoreData,put,preference} from './storage';
+import {all,saveBook,restoreData,put,preference,settings} from './storage';
 import {createBackupArchive,defaultContent,readBackupArchive} from './backup-archive';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
 const books=['z','b','h','d','a','f'].map(id=>({...newBook('同名','txt',[{title:'正文',content:id}]),id,author:(id==='h'?'其他':'可见')+id,added:1,lastRead:0,offset:0.4,note:id}));
-let dispose:()=>Promise<void>;
-afterEach(async()=>{await dispose();});
+let dispose:(()=>Promise<void>)|undefined;
+afterEach(async()=>{await dispose?.();dispose=undefined;});
 
 async function view(persist=false){
   const host=document.createElement('div');document.body.append(host);
@@ -18,7 +18,8 @@ async function view(persist=false){
   dispose=async()=>{await act(async()=>root.unmount());host.remove();};
   const save=vi.fn(async (book:Book)=>{if(persist)await saveBook(book);});
   const remove=vi.fn(async (_ids:string[])=>{});
-  const render=async(rows:Book[]=books,groups:BookGroup[]=[],prefs=DEFAULT_SETTINGS)=>act(async()=>root.render(<LibraryManager books={rows} groups={groups} prefs={prefs} save={save} remove={remove}/>));
+  const detail=vi.fn(),savePrefs=vi.fn();
+  const render=async(rows:Book[]=books,groups:BookGroup[]=[],prefs=DEFAULT_SETTINGS)=>act(async()=>root.render(<LibraryManager books={rows} groups={groups} prefs={prefs} detail={detail} savePrefs={savePrefs} save={save} remove={remove}/>));
   const button=(name:string)=>[...host.querySelectorAll('button')].find(b=>b.textContent===name)!;
   const click=async(name:string)=>act(async()=>button(name).click());
   const boxes=()=>[...host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
@@ -34,8 +35,47 @@ async function view(persist=false){
     field.value=value;field.dispatchEvent(new Event('change',{bubbles:true}));
   });
   await render();
-  return {host,save,remove,render,button,click,toggle,checked,filter,choose};
+  return {host,save,remove,detail,savePrefs,render,button,click,toggle,checked,filter,choose};
 }
+
+it('opens the exact filtered copy by id while the author and checkbox still select it',async()=>{
+  const f=await view();
+  await f.toggle(2);await f.filter('可见');
+  const titles=()=>f.host.querySelectorAll<HTMLElement>('.library-title');
+  await act(async()=>titles()[2].click());
+  expect(f.detail.mock.calls).toEqual([['d']]);
+  expect(f.checked()).toEqual([false,false,false,false,false]);
+  await act(async()=>f.host.querySelectorAll('small')[2].click());
+  expect(f.checked()).toEqual([false,false,true,false,false]);
+  await f.click('点击书名打开详情');
+  expect(f.savePrefs).toHaveBeenCalledWith({...DEFAULT_SETTINGS,shelfTitleOpensDetails:false});
+  await f.render(books,[],f.savePrefs.mock.calls[0][0]);
+  await act(async()=>titles()[2].click());
+  expect(f.detail).toHaveBeenCalledTimes(1);
+  expect(f.checked()).toEqual([false,false,false,false,false]);
+  await f.filter('');
+  expect(f.checked()).toEqual([false,false,true,false,false,false]);
+  expect(f.save).not.toHaveBeenCalled();expect(f.remove).not.toHaveBeenCalled();
+});
+
+it('restores title behavior from a ZIP and keeps the preference for older or settings-free backups',async()=>{
+  const disabled={...DEFAULT_SETTINGS,shelfTitleOpensDetails:false};
+  await put('settings','reader',disabled);
+  const zip=await readBackupArchive(await createBackupArchive(defaultContent));
+  const withoutSettings=await readBackupArchive(await createBackupArchive({...defaultContent,settings:false}));
+  await put('settings','reader',DEFAULT_SETTINGS);
+  await restoreData(withoutSettings);
+  expect((await settings()).shelfTitleOpensDetails).toBe(true);
+  await restoreData(zip);
+  expect((await settings()).shelfTitleOpensDetails).toBe(false);
+  const older={...zip.settings};
+  delete older.shelfTitleOpensDetails;
+  await restoreData({...zip,settings:older});
+  expect((await settings()).shelfTitleOpensDetails).toBe(false);
+  await expect(restoreData({...zip,settings:{...zip.settings,shelfTitleOpensDetails:'false'}})).rejects.toThrow('书架管理设置');
+  expect((await settings()).shelfTitleOpensDetails).toBe(false);
+  await put('settings','reader',DEFAULT_SETTINGS);
+});
 
 it('uses the current display order, not click order or title, and never writes while filling a range',async()=>{
   const f=await view();

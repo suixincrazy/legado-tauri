@@ -13,7 +13,7 @@
 
 .rule-row{display:flex;align-items:center;gap:16px;min-height:64px}.rule-row>button:not(.icon-button){flex:1;text-align:left}.rule-row small{display:block;color:var(--muted);margin-top:4px}.rule-editor-page textarea{margin-top:6px;min-height:48px;border:0;border-bottom:1px solid var(--muted);background:transparent;border-radius:0}.replace-preview{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}.rule-manager>.source-actions input{flex:1;min-width:100px}.source-manager-title{font-size:20px;flex:1}.source-toolbar-search input{height:30px;background:#fff2;border-radius:3px;padding:4px 8px;font-size:16px}.source-toolbar-search{margin-right:8px}
 
-.library-manage-row{display:flex;align-items:center;gap:16px;min-height:64px}.library-manage-row span{flex:1}.library-manage-row small{display:block;color:var(--muted);margin-top:4px}.library-batch{position:sticky;bottom:-16px;padding:12px;background:var(--bottom)}.library-batch p{margin-bottom:8px;font-size:12px}.library-batch .source-actions button{min-height:40px;color:var(--accent)}.book-group-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0}.book-group-row>button:first-child{flex:1;text-align:left;min-width:100px}.book-group-row label{font-size:13px}
+.library-batch{position:sticky;bottom:-16px;padding:12px;background:var(--bottom)}.library-batch p{margin-bottom:8px;font-size:12px}.library-batch .source-actions button{min-height:40px;color:var(--accent)}.book-group-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0}.book-group-row>button:first-child{flex:1;text-align:left;min-width:100px}.book-group-row label{font-size:13px}
 
 .book-detail-page{margin:-16px;padding-bottom:60px}.detail-hero{height:188px;position:relative;display:flex;justify-content:center;padding-top:12px;isolation:isolate;overflow:hidden}.detail-hero:before{content:"";position:absolute;inset:-30px;background:linear-gradient(#0006,#0006),var(--detail-cover) center/cover;filter:blur(16px);z-index:-2}.detail-hero:after{content:"";position:absolute;bottom:-36px;left:-10%;width:120%;height:100px;border-radius:50% 50% 0 0;background:var(--bg);z-index:-1}.detail-hero .cover{width:110px;height:160px;box-shadow:0 4px 10px #0005;border-radius:5px}.detail-name{text-align:center;font-size:18px;font-weight:400;margin:0 16px 12px}.detail-metadata{padding:0 16px;color:var(--muted);font-size:13px}.detail-metadata p{display:flex;align-items:center;gap:6px;margin:6px 0}.detail-description{padding:12px 16px;font-size:14px;line-height:1.7;border-bottom:1px solid var(--line);white-space:pre-wrap}.detail-note,.detail-edit,.detail-tools{margin:16px}.detail-edit label{display:flex;flex-direction:column;gap:6px}.detail-bottom{position:fixed;bottom:0;left:0;right:0;height:calc(52px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:flex;background:var(--bottom);z-index:2}.detail-bottom>button{flex:1;font-size:16px;border-radius:0}.detail-bottom>.primary{background:var(--accent)}
 
@@ -130,7 +130,12 @@
 .library-manager .input-row{align-items:center;flex-wrap:wrap;margin:0 0 8px}
 .library-manager .input-row input,.library-manager select{min-width:96px;flex:1;min-height:44px}
 .library-manager button{min-width:44px;min-height:44px}
-.library-manager .library-manage-row span{min-width:0;overflow-wrap:anywhere}
+.library-title-setting.setting-row{min-height:48px;padding:0 6px 0 0}
+.library-manage-row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0;align-items:stretch;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.library-check{grid-row:1/3;display:grid;place-items:center;cursor:pointer}
+.library-title,.library-summary{display:flex;align-items:center;min-height:44px;text-align:left;min-width:0;cursor:pointer;padding:0}
+button.library-title{color:var(--accent)}
+.library-summary small{color:var(--muted)}
 .library-selection{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 8px;position:sticky;top:-16px;background:var(--surface);color:var(--muted);font-size:14px;border-bottom:1px solid var(--line);z-index:1}
 .library-manager .library-batch{bottom:0;padding:8px;overflow-wrap:anywhere}
 .library-manager .source-actions{gap:4px 12px;margin:0 0 4px}
