@@ -9,17 +9,25 @@ const server=http.createServer((req,res)=>{
 function css(insets){return [...fs.readFileSync(path.join(root,'dist/index.html'),'utf8').matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g)].map(m=>fs.readFileSync(path.join(root,'dist',m[1]),'utf8')).join('\n').replace(/env\(safe-area-inset-(top|right|bottom|left)\)/g,(_,side)=>insets[side]+'px');}
 async function check(){
  const engine=process.env.RSS_CHECK_ENGINE||'webkit',options={headless:true};
- if(engine==='chromium'){const defaults=process.env.RSS_CHROMIUM_DEFAULT_DISABLE_FEATURES;assert.ok(defaults);options.executablePath=process.env.RSS_CHROMIUM_PATH;options.ignoreDefaultArgs=['--disable-features='+defaults];options.args=['--disable-features='+[...new Set([...defaults.split(','),'AutofillAiWalletPrivatePasses'])].join(',')];}
+ if(engine==='chromium'){const defaults=process.env.RSS_CHROMIUM_DEFAULT_DISABLE_FEATURES;assert.ok(defaults);options.executablePath=process.env.RSS_CHROMIUM_PATH;options.headless=false;options.ignoreDefaultArgs=['--disable-features='+defaults];options.args=['--headless=new','--disable-features='+[...new Set([...defaults.split(','),'AutofillAiWalletPrivatePasses'])].join(',')];}
  const browser=await engines[engine].launch(options),origin='http://127.0.0.1:'+server.address().port,errors=[];let page;
  try{
   page=await browser.newPage({viewport:{width:390,height:844}});page.on('pageerror',e=>errors.push(e.message));await page.goto(origin);await page.getByRole('button',{name:'搜索书籍',exact:true}).waitFor();
   page.setDefaultTimeout(6000);
   await page.evaluate(async()=>{
     const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});
-    const tx=db.transaction('books','readwrite');
+    const tx=db.transaction(['books','settings'],'readwrite'),settings=tx.objectStore('settings');
+    settings.put({startPage:'books',welcomeShowTime:0,shelfSmartGroups:true,shelfGroupStyle:'tabs',shelfSort:'manual',shelfSortDirection:'asc'},'reader');
+    settings.put([
+      {id:'legado-group--1',name:'全部书籍',order:0,show:true,enableRefresh:true},
+      {id:'public-group-a',name:'Public Group Name That Is Deliberately Long 0123456789',order:1,show:true,enableRefresh:true,bookSort:3},
+      {id:'public-group-b',name:'Management Group Beta',order:2,show:true,enableRefresh:true,bookSort:3},
+      {id:'legado-group--2',name:'本地',order:3,show:false,enableRefresh:true},
+      {id:'public-hidden-empty',name:'Hidden Empty Group',order:4,show:false,enableRefresh:true}
+    ],'bookGroups');
     for(let i=0;i<24;i++){
       const id=String(i).padStart(2,'0');
-      tx.objectStore('books').put({id,name:i===6?'Public'.repeat(30):'同名',author:(i===2?'其他':'可见')+id,kind:'txt',chapters:[{title:'正文',content:id}],chapter:0,offset:0.4,added:1,lastRead:0,finished:false,note:id,bookmarks:[]},id);
+      tx.objectStore('books').put({id,name:i===6?'Public'.repeat(30):'同名',author:(i===2?'其他':'可见')+id,kind:i<2?'online':'txt',chapters:[{title:'正文',content:id}],chapter:0,offset:0.4,added:1,lastRead:0,finished:false,canUpdate:true,note:id,bookmarks:[],order:i,groups:[i<12?'public-group-a':'public-group-b']},id);
     }
     await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=reject;});db.close();
   });
@@ -59,7 +67,61 @@ async function check(){
   const end=Date.now()+5000;
   while((await saved()).length<4&&Date.now()<end)await page.waitForTimeout(30);
   await open();assert.deepEqual(await checked(),[]);assert.deepEqual(await saved(),['01','03','04','05']);
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true}));
+  await button('关闭').click();
+  const groupA='Public Group Name That Is Deliberately Long 0123456789';
+  await page.getByRole('tab',{name:groupA,exact:true}).click();
+  await button('更多选项').click();await button('书架管理').click();
+  const groupFilter=page.getByLabel('分组筛选');
+  assert.equal(await groupFilter.inputValue(),'public-group-a');assert.equal(await rows.count(),12);
+  await groupFilter.selectOption('未读');assert.equal(await rows.count(),20);
+  await groupFilter.selectOption('legado-group--2');assert.equal(await rows.count(),22);
+  await groupFilter.selectOption('public-hidden-empty');assert.equal(await rows.count(),0);
+  await groupFilter.selectOption('public-group-a');assert.equal(await rows.count(),12);
+  await rows.nth(2).click();await search.fill('可见');
+  assert.equal(await rows.count(),11);
+  await rows.nth(0).click();await rows.nth(1).click();
+  const target=page.getByLabel('书籍分组');
+  assert.deepEqual(await target.locator('option').evaluateAll(options=>options.map(option=>option.value)),['','public-group-a','public-group-b','public-hidden-empty']);
+  await button('删除').click();assert.match(await page.getByRole('dialog',{name:'删除所选书籍'}).innerText(),/2 本书/);
+  await button('取消').click();
+  await groupFilter.selectOption('legado-group--2');
+  assert.equal(await rows.count(),21);assert.deepEqual(await checked(),[]);
+  await groupFilter.selectOption('public-group-a');assert.deepEqual(await checked(),[0,1]);
+  await target.selectOption('public-group-b');
+  for(const [width,height,top,side,bottom] of layouts){
+    await page.setViewportSize({width,height});
+    const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
+    for(const field of [groupFilter,target]){
+      await field.scrollIntoViewIfNeeded();
+      const rect=await field.boundingBox();
+      assert.ok(rect&&rect.width>=44&&rect.height>=44&&rect.x>=side&&rect.x+rect.width<=width-side+1&&rect.y>=top-1&&rect.y+rect.height<=height-bottom+1,JSON.stringify({width,rect}));
+    }
+    const metrics=await page.locator('.activity-page>.modal-body').evaluate(el=>({
+      visible:el.clientWidth,content:el.scrollWidth,
+      overflow:[...el.querySelectorAll('*')].filter(node=>node.scrollWidth>node.clientWidth+1&&node.clientWidth).map(node=>[node.tagName,node.className,node.clientWidth,node.scrollWidth]).slice(0,8)
+    }));
+    assert.ok(metrics.content<=metrics.visible+1,'group overflow '+width+' '+JSON.stringify(metrics));
+    await style.evaluate(el=>el.remove());
+  }
+  await button('添加到分组').click();
+  const memberships=async()=>page.evaluate(async()=>{const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});const rows=await new Promise(resolve=>{const q=db.transaction('books').objectStore('books').getAll();q.onsuccess=()=>resolve(q.result);});db.close();return Object.fromEntries(rows.map(book=>[book.id,book.groups]));});
+  const waitFor=async(predicate)=>{const deadline=Date.now()+5000;while(Date.now()<deadline){if(await predicate())return;await page.waitForTimeout(25);}assert.ok(await predicate(),'timed out waiting for book persistence');};
+  await waitFor(async()=>{const rows=await memberships();return ['00','01'].every(id=>rows[id].includes('public-group-b'));});
+  await target.selectOption('public-group-a');await button('移除分组').click();
+  await waitFor(async()=>{const rows=await memberships();return ['00','01'].every(id=>!rows[id].includes('public-group-a'));});
+  await button('关闭').click();
+  await page.getByRole('tab',{name:'Management Group Beta',exact:true}).click();
+  await button('更多选项').click();await button('书架管理').click();
+  assert.equal(await groupFilter.inputValue(),'public-group-b');
+  assert.equal(await rows.count(),14);assert.deepEqual(await checked(),[]);
+  await search.fill('可见');
+  await rows.filter({hasText:'可见00'}).click();await rows.filter({hasText:'可见01'}).click();
+  await target.selectOption('public-group-b');await button('移除分组').click();
+  await waitFor(async()=>{const rows=await memberships();return ['00','01'].every(id=>!rows[id].includes('public-group-b'));});
+  await open();
+  const finalGroups=await memberships();
+  for(let i=0;i<24;i++)assert.deepEqual(finalGroups[String(i).padStart(2,'0')],i<2?[]:[i<12?'public-group-a':'public-group-b']);
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true}));
  }finally{await browser.close();}
 }
 server.listen(0,'127.0.0.1',()=>check().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();}));

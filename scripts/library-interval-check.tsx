@@ -1,7 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {LibraryManager} from '../src/LibraryManager';
-import {newBook,type Book} from '../src/model';
+import {DEFAULT_SETTINGS,newBook,type Book,type BookGroup} from '../src/model';
 import {Modal} from '../src/ui';
 import {all,remove,saveBook} from '../src/storage';
 import baseCss from '../src/styles.css?raw';
@@ -12,7 +12,7 @@ export async function checkLibraryInterval(){
   style.textContent=baseCss+'\n'+classicCss;
   document.head.append(style);document.body.append(host);
   const root=createRoot(host);
-  const books=['z','b','h','d','a','f'].map(key=>({...newBook('同名','txt',[{title:'正文',content:key}],(key==='h'?'其他':'可见')+key),offset:0.4}));
+  const books=['z','b','h','d','a','f'].map(key=>({...newBook('同名','txt',[{title:'正文',content:key}],(key==='h'?'其他':'可见')+key),added:1,offset:0.4}));
   const saved:string[]=[];
   const ensure=(ok:boolean,message:string)=>{if(!ok)throw Error('Library interval '+message);};
   const checkboxes=()=>[...host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
@@ -25,7 +25,7 @@ export async function checkLibraryInterval(){
     input.dispatchEvent(new Event('input',{bubbles:true}));
   });
   const save=async(book:Book)=>{await saveBook(book);saved.push(book.id);};
-  const render=()=>flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={[]} save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
+  const render=()=>flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={[]} prefs={DEFAULT_SETTINGS} save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
   try{
     for(const book of books)await saveBook(book);
     render();
@@ -52,6 +52,48 @@ export async function checkLibraryInterval(){
       ensure(row?.offset===book.offset&&row.finished===[1,3,4].includes(index),'stored state '+index);
     });
     return {scenario:'library-interval',passed:true};
+  }finally{
+    flushSync(()=>root.unmount());host.remove();style.remove();
+    for(const book of books)await remove('books',book.id);
+  }
+}
+
+export async function checkLibraryGroupFilter(){
+  const host=document.createElement('div'),style=document.createElement('style');
+  style.textContent=baseCss+'\n'+classicCss;
+  document.head.append(style);document.body.append(host);
+  const root=createRoot(host);
+  const groups:BookGroup[]=[
+    {id:'group-a',name:'甲组',order:0,show:true,enableRefresh:true},
+    {id:'group-b',name:'乙组',order:1,show:true,enableRefresh:true,bookSort:3}
+  ];
+  const books=['z','b','h','d','a','f'].map((key,index)=>({...newBook('同名','txt',[{title:'正文',content:key}],(key==='h'?'其他':'可见')+key),added:1,order:-index,canUpdate:true,groups:[index%2===0?'group-a':'group-b']}));
+  const saved:string[]=[];
+  const ensure=(ok:boolean,message:string)=>{if(!ok)throw Error('Library group filter '+message);};
+  const click=(node:HTMLElement)=>flushSync(()=>node.click());
+  const select=()=>host.querySelector<HTMLSelectElement>('[aria-label="分组筛选"]')!;
+  const rows=()=>[...host.querySelectorAll<HTMLElement>('.library-manage-row')];
+  const boxes=()=>[...host.querySelectorAll<HTMLInputElement>('.library-manage-row input')];
+  const button=(name:string)=>[...host.querySelectorAll('button')].find(b=>b.textContent===name)!;
+  const choose=(id:string)=>flushSync(()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value')!.set!.call(select(),id);select().dispatchEvent(new Event('change',{bubbles:true}));});
+  const save=async(book:Book)=>{await saveBook(book);saved.push(book.id);};
+  try{
+    for(const book of books)await saveBook(book);
+    flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={groups} prefs={DEFAULT_SETTINGS} initialGroup="group-a" save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
+    ensure(select().value==='group-a'&&boxes().length===3&&select().offsetHeight>=44,'initial group');
+    click(boxes()[0]);choose('group-b');
+    ensure(host.textContent.includes('已选 0 / 3 本')&&rows().map(row=>row.querySelector('small')?.textContent?.split(' · ')[0]).join(',')==='可见f,可见d,可见b','group sort and hidden selection');
+    click(boxes()[0]);click(boxes()[2]);click(button('选中所选区间'));
+    ensure(boxes().every(box=>box.checked)&&saved.length===0,'range remains in group');
+    click(button('禁止更新'));
+    const end=Date.now()+5000;
+    while(saved.length!==3&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,10));
+    ensure(saved.join()===[5,3,1].map(i=>books[i].id).join(),'batch scope and sort order');
+    const stored=await all<Book>('books');
+    books.forEach((book,index)=>ensure(stored.find(b=>b.id===book.id)?.canUpdate===(index%2===0),'stored update flag '+index));
+    choose('group-a');
+    ensure(host.textContent.includes('已选 1 / 3 本')&&boxes().map(box=>Number(box.checked)).join('')==='100'&&rows()[0].textContent.includes('可见z'),'restored selection');
+    return {scenario:'library-group-filter',passed:true};
   }finally{
     flushSync(()=>root.unmount());host.remove();style.remove();
     for(const book of books)await remove('books',book.id);

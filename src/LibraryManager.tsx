@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { type Book, type BookGroup } from './model';
+import { type Book, type BookGroup, type Settings } from './model';
 import {newBookGroupId} from './legacy-book-groups';
 import { LegadoIcon } from './LegadoIcon';
 import {selectSourceInterval} from './source-gestures';
 import {Modal} from './ui';
-import {groupBookSort,groupOnlyUpdateRead,isUserBookGroup,shelfSortOptions} from './bookshelf-model';
+import {groupBookSort,groupOnlyUpdateRead,isUserBookGroup,shelfGroupBooks,shelfSortOptions} from './bookshelf-model';
 import {GroupCover} from './GroupCover';
 import {prepareGroupCover,validateGroupCover} from './group-cover';
 import {pickFiles} from './files';
@@ -40,9 +40,18 @@ export function GroupManager({ groups, save }: { groups: BookGroup[]; save: (gro
   </div>;
 }
 
-export function LibraryManager({ books, groups, save, remove }: { books: Book[]; groups: BookGroup[]; save: (book: Book) => Promise<void>; remove: (ids: string[]) => Promise<void> }) {
+export function LibraryManager({ books, groups, prefs, initialGroup='全部', save, remove }: {
+  books: Book[]; groups: BookGroup[]; prefs: Settings; initialGroup?:string;
+  save: (book: Book) => Promise<void>; remove: (ids: string[]) => Promise<void>;
+}) {
   const [selected,setSelected] = useState(new Set<string>()), [query,setQuery] = useState(''), [group,setGroup] = useState(''), [confirm,setConfirm] = useState(false), [error,setError] = useState('');
-  const visible=books.filter(b=>`${b.name} ${b.author}`.includes(query));
+  const [scope,setScope]=useState(initialGroup);
+  const filters=groups.filter(g=>g.id!=='legado-group--1'&&g.id!=='legado-group--100').sort((a,b)=>a.order-b.order);
+  const smart=prefs.shelfSmartGroups?['未读','在读','已读']:[];
+  const active=scope==='全部'||smart.includes(scope)||filters.some(g=>g.id===scope);
+  const visible=active?shelfGroupBooks(books,scope,groups,prefs,query):[];
+  const assignable=filters.filter(isUserBookGroup);
+  const target=assignable.some(g=>g.id===group)?group:'';
   const picked=visible.filter(book=>selected.has(book.id));
   const run=async (action:()=>Promise<void>)=>{try {await action();setError('');}catch(e){setError(String(e));}};
   const batch=(change:(book:Book)=>Book)=>run(async()=>{for(const book of picked)await save(change(book));});
@@ -58,12 +67,30 @@ export function LibraryManager({ books, groups, save, remove }: { books: Book[];
     setConfirm(false);
   });
   return <div className="library-manager">
+    <label className="library-filter">分组
+      <select aria-label="分组筛选" value={scope} onChange={e=>{setScope(e.target.value);setConfirm(false);}}>
+        <option value="全部">{groups.find(g=>g.id==='legado-group--1')?.name||'全部'}</option>
+        {smart.map(id=><option key={id} value={id}>{id}</option>)}
+        {filters.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
+        {!active&&<option value={scope} disabled>分组已移除</option>}
+      </select>
+    </label>
     <div className="input-row"><input aria-label="搜索书架" placeholder="搜索书架" value={query} onChange={e=>{setQuery(e.target.value);setConfirm(false);}}/><button className="text-button" onClick={()=>selectVisible(false)}>全选</button><button className="text-button" onClick={()=>selectVisible(true)}>反选</button></div>
     <div className="library-selection"><span role="status">已选 {picked.length} / {visible.length} 本</span>
       <button className="text-button" disabled={picked.length<2} onClick={()=>setSelected(old=>selectSourceInterval(visible.map(b=>b.id),old))} title="补选当前列表中首尾已选书籍之间的书">选中所选区间</button>
     </div>
     {visible.map(book=><label className="library-manage-row" key={book.id}><input type="checkbox" checked={selected.has(book.id)} onChange={()=>setSelected(old=>{const next=new Set(old);next.has(book.id)?next.delete(book.id):next.add(book.id);return next;})}/><span>{book.name}<small>{book.author} · {book.chapters.length} 章</small></span></label>)}
-    {picked.length>0&&<div className="library-batch"><div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button></div><div className="input-row"><select aria-label="书籍分组" value={group} onChange={e=>setGroup(e.target.value)}><option value="">选择分组</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select><button disabled={!group} onClick={()=>batch(b=>({...b,groups:[...new Set([...(b.groups||[]),group])]}))}>添加到分组</button><button disabled={!group} onClick={()=>batch(b=>({...b,groups:(b.groups||[]).filter(g=>g!==group)}))}>移除分组</button></div></div>}
+    {!visible.length&&<p className="muted">{query?'当前分组没有匹配的书籍':'当前分组没有书籍'}</p>}
+    {picked.length>0&&<div className="library-batch">
+      <div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button></div>
+      <div className="input-row">
+        <select aria-label="书籍分组" value={target} onChange={e=>setGroup(e.target.value)}>
+          <option value="">选择分组</option>{assignable.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
+        </select>
+        <button disabled={!target} onClick={()=>batch(b=>({...b,groups:[...new Set([...(b.groups||[]),target])]}))}>添加到分组</button>
+        <button disabled={!target} onClick={()=>batch(b=>({...b,groups:(b.groups||[]).filter(g=>g!==target)}))}>移除分组</button>
+      </div>
+    </div>}
     {confirm&&picked.length>0&&<Modal title="删除所选书籍" page={false} centered close={()=>setConfirm(false)}>
       <p>删除选中的 {picked.length} 本书及其进度？书签会保留在“我的 → 书签”。</p>
       <div className="source-actions"><button className="text-button" onClick={()=>setConfirm(false)}>取消</button><button className="text-button" onClick={deletePicked}><LegadoIcon name="ic_exit"/>确认删除</button></div>

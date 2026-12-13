@@ -123,6 +123,10 @@
 .selection-share .source-actions{justify-content:flex-end;margin-bottom:0}
 .selection-share .source-actions button{min-width:44px;min-height:44px}
 .selection-share textarea{width:100%;resize:none;-webkit-user-select:text;user-select:text}
+.library-filter{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;margin-bottom:8px}
+.library-filter,.library-manager .library-batch .input-row{overflow:clip;overflow-clip-margin:5px}
+.library-manager .library-filter select{width:100%;min-width:0}
+.library-manager select{width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .library-manager .input-row{align-items:center;flex-wrap:wrap;margin:0 0 8px}
 .library-manager .input-row input,.library-manager select{min-width:96px;flex:1;min-height:44px}
 .library-manager button{min-width:44px;min-height:44px}
