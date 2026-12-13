@@ -80,7 +80,10 @@ export async function checkLibraryGroupFilter(){
   try{
     for(const book of books)await saveBook(book);
     flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={groups} prefs={DEFAULT_SETTINGS} initialGroup="group-a" save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
-    ensure(select().value==='group-a'&&boxes().length===3&&select().offsetHeight>=44,'initial group');
+    const field=select();
+    ensure(field.value==='group-a','initial group: '+field.value);
+    ensure(boxes().length===3,'initial book count: '+boxes().length);
+    ensure(field.offsetHeight>=44&&field.offsetWidth>=44,'filter size: '+field.offsetWidth+'x'+field.offsetHeight);
     click(boxes()[0]);choose('group-b');
     ensure(host.textContent.includes('已选 0 / 3 本')&&rows().map(row=>row.querySelector('small')?.textContent?.split(' · ')[0]).join(',')==='可见f,可见d,可见b','group sort and hidden selection');
     click(boxes()[0]);click(boxes()[2]);click(button('选中所选区间'));
