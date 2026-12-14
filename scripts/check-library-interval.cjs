@@ -89,13 +89,16 @@ async function check(){
   await groupFilter.selectOption('public-group-a');assert.deepEqual(await checked(),[0,1]);
   await target.selectOption('public-group-b');
   const titleSwitch=page.getByRole('switch',{name:'点击书名打开详情'});
+  const manage=button('分组管理'),manager=page.getByRole('dialog',{name:'分组管理',exact:true});
+  const editGroup=name=>manager.getByRole('button',{name:'编辑分组 '+name,exact:true});
+  const groupName=manager.getByLabel('分组名称',{exact:true});
   const details=page.getByRole('dialog',{name:'书籍详情'});
   const copy=rows.filter({hasText:'可见09'}),title=copy.locator('.library-title');
   assert.equal(await titleSwitch.getAttribute('aria-checked'),'true');
   for(const [width,height,top,side,bottom] of layouts){
     await page.setViewportSize({width,height});
     const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
-    for(const field of [groupFilter,target,titleSwitch,copy.locator('.library-check'),copy.locator('.library-summary'),title]){
+    for(const field of [groupFilter,manage,target,titleSwitch,copy.locator('.library-check'),copy.locator('.library-summary'),title]){
       await field.scrollIntoViewIfNeeded();
       const rect=await field.boundingBox();
       assert.ok(rect&&rect.width>=44&&rect.height>=44&&rect.x>=side&&rect.x+rect.width<=width-side+1&&rect.y>=top-1&&rect.y+rect.height<=height-bottom+1,JSON.stringify({width,rect}));
@@ -105,6 +108,19 @@ async function check(){
       overflow:[...el.querySelectorAll('*')].filter(node=>node.scrollWidth>node.clientWidth+1&&node.clientWidth).map(node=>[node.tagName,node.className,node.clientWidth,node.scrollWidth]).slice(0,8)
     }));
     assert.ok(metrics.content<=metrics.visible+1,'group overflow '+width+' '+JSON.stringify(metrics));
+    await manage.focus();await page.keyboard.press('Enter');await manager.waitFor();
+    await editGroup(groupA).click();assert.equal(await groupName.inputValue(),groupA);
+    assert.ok(await manager.locator('.modal-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'editor overflow '+width);
+    for(const field of [groupName,manager.getByLabel('分组书籍排序'),manager.getByRole('button',{name:'保存',exact:true}),editGroup(groupA)]){
+      await field.scrollIntoViewIfNeeded();
+      const rect=await field.boundingBox();
+      assert.ok(rect&&rect.width>=44&&rect.height>=44&&rect.x>=side&&rect.x+rect.width<=width-side+1&&rect.y>=top-1&&rect.y+rect.height<=height-bottom+1,JSON.stringify({width,editor:rect}));
+    }
+    await groupName.fill('取消改名');await page.keyboard.press('Escape');await manager.waitFor({state:'detached'});
+    assert.ok(await manage.evaluate(el=>el===document.activeElement));
+    assert.equal(await groupFilter.locator('option:checked').textContent(),groupA);
+    assert.equal(await search.inputValue(),'可见');assert.equal(await target.inputValue(),'public-group-b');
+    assert.deepEqual(await checked(),[0,1]);
     await title.click();
     await details.waitFor();
     assert.equal(await details.locator('.detail-metadata p').first().textContent(),'可见09');
@@ -157,7 +173,28 @@ async function check(){
   await changeTitleMode(true);
   await title.click();await details.waitFor();assert.equal(await details.locator('.detail-metadata p').first().textContent(),'可见09');
   assert.deepEqual(await checked(),[]);
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true}));
+  await details.getByRole('button',{name:'关闭',exact:true}).click();
+  await groupFilter.selectOption('public-group-a');await search.fill('可见09');
+  await copy.locator('.library-check').click();await target.selectOption('public-group-b');
+  await manage.click();await editGroup(groupA).click();await groupName.fill('改名后的分组');
+  await manager.getByRole('button',{name:'保存',exact:true}).click();await editGroup('改名后的分组').waitFor();
+  await groupName.fill('新建目标组');await manager.getByRole('button',{name:'新建',exact:true}).click();await editGroup('新建目标组').waitFor();
+  await manager.getByRole('button',{name:'关闭',exact:true}).click();
+  assert.equal(await groupFilter.locator('option:checked').textContent(),'改名后的分组');
+  assert.equal(await search.inputValue(),'可见09');assert.deepEqual(await checked(),[0]);assert.equal(await target.inputValue(),'public-group-b');
+  await target.selectOption({label:'新建目标组'});const created=await target.inputValue();
+  await button('添加到分组').click();await waitFor(async()=>(await memberships())['09'].includes(created));
+  await manage.click();
+  const removed=editGroup('改名后的分组');
+  await manager.locator('.book-group-row').filter({hasText:'改名后的分组'}).getByRole('button',{name:'删除',exact:true}).click();
+  await removed.waitFor({state:'detached'});await page.keyboard.press('Escape');await manager.waitFor({state:'detached'});
+  assert.equal(await groupFilter.locator('option:checked').textContent(),'分组已移除');assert.equal(await rows.count(),0);
+  assert.equal(await page.locator('.library-batch').count(),0);
+  await open();await groupFilter.selectOption(created);assert.equal(await rows.count(),1);
+  assert.equal(await copy.count(),1);assert.deepEqual(await checked(),[]);
+  const afterGroups=await memberships();
+  for(const [id,ids] of Object.entries(finalGroups))assert.deepEqual(afterGroups[id],id==='09'?[created]:ids.filter(g=>g!=='public-group-a'));
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true}));
  }finally{await browser.close();}
 }
 server.listen(0,'127.0.0.1',()=>check().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();}));

@@ -40,13 +40,23 @@ export function GroupManager({ groups, save }: { groups: BookGroup[]; save: (gro
   </div>;
 }
 
-export function LibraryManager({ books, groups, prefs, initialGroup='全部', savePrefs, detail, save, remove }: {
+export function LibraryManager({ books, groups, prefs, initialGroup='全部', saveGroups, savePrefs, detail, save, remove }: {
   books: Book[]; groups: BookGroup[]; prefs: Settings; initialGroup?:string;
+  saveGroups: (groups:BookGroup[],removed?:string)=>Promise<void>;
   savePrefs: (prefs:Settings)=>void; detail: (id:string)=>void;
   save: (book: Book) => Promise<void>; remove: (ids: string[]) => Promise<void>;
 }) {
   const [selected,setSelected] = useState(new Set<string>()), [query,setQuery] = useState(''), [group,setGroup] = useState(''), [confirm,setConfirm] = useState(false), [error,setError] = useState('');
   const [scope,setScope]=useState(initialGroup);
+  const [managingGroups,setManagingGroups]=useState(false);
+  const editGroups=async(next:BookGroup[],removed?:string)=>{
+    await saveGroups(next,removed);
+    // A new group can reuse the deleted group's ID.
+    if(removed){
+      setScope(current=>current===removed?'':current);
+      setGroup(current=>current===removed?'':current);
+    }
+  };
   const rowId=useId();
   const filters=groups.filter(g=>g.id!=='legado-group--1'&&g.id!=='legado-group--100').sort((a,b)=>a.order-b.order);
   const smart=prefs.shelfSmartGroups?['未读','在读','已读']:[];
@@ -68,15 +78,17 @@ export function LibraryManager({ books, groups, prefs, initialGroup='全部', sa
     setSelected(old=>{const next=new Set(old);for(const id of ids)next.delete(id);return next;});
     setConfirm(false);
   });
-  return <div className="library-manager">
-    <label className="library-filter">分组
-      <select aria-label="分组筛选" value={scope} onChange={e=>{setScope(e.target.value);setConfirm(false);}}>
+  return <><div className="library-manager">
+    <div className="library-filter">
+      <label htmlFor={rowId}>分组</label>
+      <select id={rowId} aria-label="分组筛选" value={scope} onChange={e=>{setScope(e.target.value);setConfirm(false);}}>
         <option value="全部">{groups.find(g=>g.id==='legado-group--1')?.name||'全部'}</option>
         {smart.map(id=><option key={id} value={id}>{id}</option>)}
         {filters.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
         {!active&&<option value={scope} disabled>分组已移除</option>}
       </select>
-    </label>
+      <button className="text-button" onClick={()=>setManagingGroups(true)}>分组管理</button>
+    </div>
     <div className="input-row"><input aria-label="搜索书架" placeholder="搜索书架" value={query} onChange={e=>{setQuery(e.target.value);setConfirm(false);}}/><button className="text-button" onClick={()=>selectVisible(false)}>全选</button><button className="text-button" onClick={()=>selectVisible(true)}>反选</button></div>
     <button className="setting-row library-title-setting" role="switch" aria-checked={prefs.shelfTitleOpensDetails} onClick={()=>savePrefs({...prefs,shelfTitleOpensDetails:!prefs.shelfTitleOpensDetails})}>
       <span>点击书名打开详情</span><span className="switch" aria-hidden="true" data-on={prefs.shelfTitleOpensDetails}/>
@@ -110,5 +122,8 @@ export function LibraryManager({ books, groups, prefs, initialGroup='全部', sa
       <p>删除选中的 {picked.length} 本书及其进度？书签会保留在“我的 → 书签”。</p>
       <div className="source-actions"><button className="text-button" onClick={()=>setConfirm(false)}>取消</button><button className="text-button" onClick={deletePicked}><LegadoIcon name="ic_exit"/>确认删除</button></div>
     </Modal>}{error&&<p role="alert">{error}</p>}
-  </div>;
+  </div>
+  {managingGroups&&<Modal title="分组管理" bodyClassName="group-manager-body" close={()=>setManagingGroups(false)}>
+    <GroupManager groups={groups} save={editGroups}/>
+  </Modal>}</>;
 }

@@ -19,7 +19,8 @@ async function view(persist=false){
   const save=vi.fn(async (book:Book)=>{if(persist)await saveBook(book);});
   const remove=vi.fn(async (_ids:string[])=>{});
   const detail=vi.fn(),savePrefs=vi.fn();
-  const render=async(rows:Book[]=books,groups:BookGroup[]=[],prefs=DEFAULT_SETTINGS)=>act(async()=>root.render(<LibraryManager books={rows} groups={groups} prefs={prefs} detail={detail} savePrefs={savePrefs} save={save} remove={remove}/>));
+  const saveGroups=vi.fn(async (_next:BookGroup[],_removed?:string)=>{});
+  const render=async(rows:Book[]=books,groups:BookGroup[]=[],prefs=DEFAULT_SETTINGS)=>act(async()=>root.render(<LibraryManager books={rows} groups={groups} saveGroups={saveGroups} prefs={prefs} detail={detail} savePrefs={savePrefs} save={save} remove={remove}/>));
   const button=(name:string)=>[...host.querySelectorAll('button')].find(b=>b.textContent===name)!;
   const click=async(name:string)=>act(async()=>button(name).click());
   const boxes=()=>[...host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
@@ -35,8 +36,34 @@ async function view(persist=false){
     field.value=value;field.dispatchEvent(new Event('change',{bubbles:true}));
   });
   await render();
-  return {host,save,remove,detail,savePrefs,render,button,click,toggle,checked,filter,choose};
+  return {host,save,remove,detail,savePrefs,saveGroups,render,button,click,toggle,checked,filter,choose};
 }
+
+it('keeps the filter and target on failed removal and clears both before a group id can be reused',async()=>{
+  const f=await view();
+  const group={id:'legado-group-1',name:'临时组',order:0,show:true,enableRefresh:true};
+  const rows=books.map(book=>({...book,groups:[group.id]}));
+  await f.render(rows,[group]);await f.choose(group.id);await f.toggle(0);await f.choose(group.id,'书籍分组');
+  await f.click('分组管理');
+  const field=(label:string)=>f.host.querySelector<HTMLSelectElement>('[aria-label="'+label+'"]')!;
+  const removeGroup=()=>act(async()=>f.host.querySelector<HTMLButtonElement>('.book-group-row button:last-child')!.click());
+  f.saveGroups.mockRejectedValueOnce(new Error('保存失败'));
+  await removeGroup();
+  expect(f.host.querySelector('[role=alert]')?.textContent).toContain('保存失败');
+  expect(field('分组筛选').value).toBe(group.id);
+  expect(field('书籍分组').value).toBe(group.id);
+  await removeGroup();
+  expect(f.saveGroups).toHaveBeenLastCalledWith([],group.id);
+  await f.render(books,[{...group,name:'新组'}]);
+  await act(async()=>f.host.querySelector<HTMLButtonElement>('[aria-label="关闭"]')!.click());
+  expect(field('分组筛选').selectedOptions[0].textContent).toBe('分组已移除');
+  expect(f.host.querySelector('.library-batch')).toBeNull();
+  await f.choose('全部');
+  expect(f.checked().filter(Boolean)).toHaveLength(1);
+  expect(field('书籍分组').value).toBe('');
+  expect(f.button('添加到分组').disabled).toBe(true);
+  expect(f.remove).not.toHaveBeenCalled();
+});
 
 it('opens the exact filtered copy by id while the author and checkbox still select it',async()=>{
   const f=await view();

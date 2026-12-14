@@ -431,6 +431,23 @@ export async function saveShelfCatalog(request:Book,fresh:Book):Promise<boolean>
   if(!current||current.kind!=='online'||current.canUpdate===false||current.url!==request.url||current.sourceUrl!==request.sourceUrl){await tx.done;return false;}
   await store.put(updatedBook(current,fresh),current.id);await tx.done;return true;
 }
+export async function saveBookGroups(groups:BookGroup[],removed?:string) {
+  if(!removed){await put('settings','bookGroups',groups);return;}
+  const tx=(await db).transaction(['settings','books'],'readwrite');
+  try{
+    await tx.objectStore('settings').put(groups,'bookGroups');
+    let cursor=await tx.objectStore('books').openCursor();
+    while(cursor){
+      const book:Book=cursor.value;
+      if(book.groups?.includes(removed))await cursor.update({...book,groups:book.groups.filter(id=>id!==removed)});
+      cursor=await cursor.continue();
+    }
+    await tx.done;
+  }catch(error){
+    try{tx.abort();}catch{/* Transaction already aborted. */}
+    await tx.done.catch(()=>{});throw error;
+  }
+}
 export async function removeBooks(ids:string[]) {
   const tx=(await db).transaction(['books','settings','records'],'readwrite'),books=tx.objectStore('books'),settings=tx.objectStore('settings'),records=tx.objectStore('records');
   const removed=new Map<string,Book>();

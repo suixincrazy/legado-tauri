@@ -220,7 +220,7 @@ legado,menu,app/src/main/res/menu/book_toc.xml,menu_log,日志,,,never,未逐项
 legado,menu,app/src/main/res/menu/bookmark.xml,menu_export,导出,,,,26112704已实现/浏览器及ARMv7原生通过;ARM64/iOS待验收,BookmarkManager.tsx;bookmarks.ts;App.tsx,26112704;全局含未入架书签;移书保留/再关联/重复副本统一;265项测试及ARMv7系统恢复/入架关联/导出读回;详见VALIDATION.md
 legado,menu,app/src/main/res/menu/bookmark.xml,menu_export_md,导出(MD),,,,26112704已实现/浏览器及ARMv7原生通过;ARM64/iOS待验收,BookmarkManager.tsx;bookmarks.ts;App.tsx,26112704;全局含未入架书签;移书保留/再关联/重复副本统一;265项测试及ARMv7系统恢复/入架关联/导出读回;详见VALIDATION.md
 legado,menu,app/src/main/res/menu/bookshelf_manage.xml,menu_book_group,分组,,,always,浏览器与 iOS 模拟器通过，真机待验,LibraryManager.tsx;App.tsx;bookshelf-model.ts,26121302 当前分组与组内排序、组合搜索、隐藏勾选隔离、批量添加与移除、七组布局和新版 ZIP 恢复、iPhone 和 iPad 模拟器组内批量修改、Android 三种架构构建及签名
-legado,menu,app/src/main/res/menu/bookshelf_manage.xml,menu_group_manage,分组管理,,,,未逐项验收,,
+legado,menu,app/src/main/res/menu/bookshelf_manage.xml,menu_group_manage,分组管理,,,,浏览器通过，移动端待验,LibraryManager.tsx;App.tsx;storage.ts,26121401 在书架管理内新建和编辑分组、返回保留筛选和勾选、移除失效目标、删除回滚、新版 ZIP 恢复及七组布局
 legado,menu,app/src/main/res/menu/bookshelf_manage.xml,menu_export_all_use_book_source,导出所有书的书源,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/bookshelf_manage.xml,menu_open_book_info_by_click_title,点击书名打开详情,,,,浏览器与 iOS 模拟器通过，真机待验,LibraryManager.tsx;App.tsx;BookDetails.tsx;storage.ts,26121303 同名书按 ID 定位、返回保留筛选和勾选、点击区域分离、开关保存和新版 ZIP 恢复、七组布局、iPhone 和 iPad 模拟器同名书详情与开关切换、Android 三种架构构建及签名
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_del_selection,删除,,,,未逐项验收,,

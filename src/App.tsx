@@ -317,6 +317,14 @@ export default function App() {
       (book||group)?.focus({preventScroll:true});
     });
   };
+  const saveGroups = async (next:BookGroup[],removed?:string) => {
+    await storage.saveBookGroups(next,removed);
+    setBookGroups(next);
+    if(removed){
+      setBooks(rows=>rows.map(book=>book.groups?.includes(removed)?{...book,groups:book.groups.filter(id=>id!==removed)}:book));
+      setGroup(current=>current===removed?'全部':current);
+    }
+  };
   const closePanel = useCallback(() => {setPanel(recordReturn.current?'stats':null);setRecordSearchTitle('');setEditSource(null);}, []);
   return <CoverNetworkContext.Provider value={{onlyWifi:prefs.coverConfig?.onlyWifi===true,connection:coverConnection}}><CoverSettingsContext.Provider value={{...defaultCover,...prefs.coverConfig,night:prefs.dark}}><div className="app" style={{ '--shelf-columns': prefs.shelfColumns } as CSSProperties}>
     <Welcome ready={ready} prefs={prefs} error={ready ? '' : toast} />
@@ -362,8 +370,8 @@ export default function App() {
       </div>}
     </main>
     <nav className="bottom-nav" aria-label="主导航">{tabs.map(name => <button aria-label={name} aria-current={tab === name ? 'page' : undefined} title={name} key={name} className={tab === name ? 'selected' : ''} onClick={() => { setTab(name); setMenu(false); }}><LegadoIcon name={`ic_bottom_${icons[name]}_${tab === name ? 's' : 'e'}`} /></button>)}</nav>
-    {panel === 'groups' && <Modal title="分组管理" close={closePanel}><GroupManager groups={bookGroups} save={async (next, removed) => { await storage.put('settings','bookGroups',next); setBookGroups(next); if (removed) { for (const book of books.filter(b => b.groups?.includes(removed))) await saveBook({ ...book, groups:book.groups!.filter(id => id !== removed) }); if (group === removed) setGroup('全部'); } }} /></Modal>}
-    {panel === 'library' && <Modal title="书架管理" close={closePanel}><LibraryManager books={books} groups={bookGroups} prefs={prefs} savePrefs={savePrefs} detail={setDetail} initialGroup={currentGroup} save={saveBook} remove={async ids => { await storage.removeBooks(ids); await refresh(); }} /></Modal>}
+    {panel === 'groups' && <Modal title="分组管理" bodyClassName="group-manager-body" close={closePanel}><GroupManager groups={bookGroups} save={saveGroups}/></Modal>}
+    {panel === 'library' && <Modal title="书架管理" close={closePanel}><LibraryManager books={books} groups={bookGroups} saveGroups={saveGroups} prefs={prefs} savePrefs={savePrefs} detail={setDetail} initialGroup={currentGroup} save={saveBook} remove={async ids => { await storage.removeBooks(ids); await refresh(); }} /></Modal>}
     {panel === 'replace' && <Modal title="净化替换" close={closePanel}><ReplaceManager notify={notify} /></Modal>}
     {panel === 'txtRules' && <Modal title="TXT目录规则" close={closePanel} toolbarId="txt-rule-toolbar"><TxtTocManager notify={notify}/></Modal>}
     {panel === 'httpTts' && <HttpTtsManager close={closePanel} notify={notify}/>}

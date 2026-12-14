@@ -43,6 +43,56 @@ it('retains the open group while closing a settings modal and while changing mai
   expect(host.querySelector('.shelf-folders')).toBeNull();expect(host.querySelector('[aria-label="返回书架文件夹"]')!.textContent).toContain('Public folder');
   await click('我的');await click('书架');expect(host.querySelector('.shelf-folders')).toBeNull();
 });
+it('edits groups inside library management and restores only surviving memberships from the app ZIP',async()=>{
+  const original=books.map((book,i)=>({...book,offset:0.4,groups:i===0?['group-a','empty']:['group-a']}));
+  for(const book of original)await storage.put('books',book.id,book);
+  await render();await act(async()=>folder().click());await click('更多选项');await click('书架管理');
+  const field=(name:string)=>host.querySelector<HTMLSelectElement>('[aria-label="'+name+'"]')!;
+  const fill=async(name:string,value:string)=>act(async()=>{
+    const input=host.querySelector<HTMLInputElement>('[aria-label="'+name+'"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,value);
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  await fill('搜索书架','Alpha');
+  await act(async()=>host.querySelector<HTMLInputElement>('.library-check input')!.click());
+  await act(async()=>{const select=field('书籍分组');select.value='empty';select.dispatchEvent(new Event('change',{bubbles:true}));});
+  const back=async()=>act(async()=>{window.dispatchEvent(new Event('legado-back',{cancelable:true}));});
+  const waitForSave=async()=>vi.waitFor(async()=>{
+    await act(async()=>{await storage.preference('bookGroups',[]);});
+    expect(host.querySelector('.group-editor input:disabled')).toBeNull();
+  });
+  await click('分组管理');await click('编辑分组 Public folder');await fill('分组名称','Renamed');await click('保存');
+  await waitForSave();await fill('分组名称','New folder');await click('新建');await waitForSave();await back();
+  expect(host.querySelector('.group-manager')).toBeNull();
+  expect(field('分组筛选').selectedOptions[0].textContent).toBe('Renamed');
+  expect(field('书籍分组').value).toBe('empty');
+  expect([...field('书籍分组').options].map(o=>o.textContent)).toContain('New folder');
+  expect(field('搜索书架').value).toBe('Alpha');
+  expect(host.textContent).toContain('已选 1 / 1 本');
+  await click('分组管理');
+  await act(async()=>host.querySelector<HTMLButtonElement>('.book-group-row button:last-child')!.click());
+  await waitForSave();await back();
+  expect(field('分组筛选').selectedOptions[0].textContent).toBe('分组已移除');
+  expect(host.querySelector('.library-batch')).toBeNull();
+  await back();expect(host.querySelector('.shelf-folders')).not.toBeNull();
+  const archive=await readBackupArchive(await createBackupArchive());
+  await storage.put('settings','bookGroups',groups);
+  for(const book of original)await storage.put('books',book.id,book);
+  await storage.restore(JSON.stringify(archive));
+  expect((await storage.preference<BookGroup[]>('bookGroups',[])).map(g=>g.name)).toEqual(['Empty folder','New folder']);
+  expect(await storage.all('books')).toEqual(original.map((book,i)=>({...book,groups:i===0?['empty']:[]})));
+});
+it('rolls back the group list and earlier membership changes when the second book cannot be saved',async()=>{
+  const update=IDBCursor.prototype.update;
+  let changes=0;
+  vi.spyOn(IDBCursor.prototype,'update').mockImplementation(function(this:IDBCursor,value:unknown){
+    if(++changes===2)throw new Error('Group write failed');
+    return update.call(this,value);
+  });
+  await expect(storage.saveBookGroups([groups[1]],groups[0].id)).rejects.toThrow('Group write failed');
+  expect(await storage.preference('bookGroups',[])).toEqual(groups);
+  expect(await storage.all('books')).toEqual(books);
+});
 it('keeps folder root reachable when the all-books tab is hidden',async()=>{
   await storage.put('settings','bookGroups',[...groups,{id:'legado-group--1',name:'All',order:2,show:false,enableRefresh:true}]);
   await render();expect(folder()).not.toBeNull();expect(host.querySelector('.toolbar h1')!.textContent).toBe('书架');

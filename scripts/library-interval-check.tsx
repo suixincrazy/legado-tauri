@@ -7,6 +7,53 @@ import {Modal} from '../src/ui';
 import {all,remove,saveBook} from '../src/storage';
 import baseCss from '../src/styles.css?raw';
 import classicCss from '../src/legado.css?raw';
+import groupCss from '../src/group-cover.css?raw';
+
+const unexpectedGroupEdit=async()=>{throw Error('Unexpected group edit');};
+
+export async function checkLibraryGroupManager(){
+  const host=document.createElement('div'),style=document.createElement('style');
+  style.textContent=[baseCss,classicCss,groupCss].join('\n');
+  document.head.append(style);document.body.append(host);
+  const root=createRoot(host);
+  const books=['甲','乙'].map(name=>({...newBook(name,'txt',[]),groups:['group-a']}));
+  let groups:BookGroup[]=['a','b'].map((key,order)=>({id:'group-'+key,name:'分组'+key,order,show:true,enableRefresh:true}));
+  const ensure=(ok:boolean,message:string)=>{if(!ok)throw Error('Library group manager '+message);};
+  const click=(node:HTMLElement)=>flushSync(()=>node.click());
+  const unexpected=():never=>{throw Error('Unexpected book change');};
+  const render=()=>root.render(<Modal title="书架管理" close={unexpected}>
+    <LibraryManager books={books} groups={groups} initialGroup="group-a" prefs={DEFAULT_SETTINGS} savePrefs={unexpected}
+      saveGroups={async next=>{groups=next;render();}} detail={unexpected} save={unexpected} remove={unexpected}/>
+  </Modal>);
+  try{
+    flushSync(render);
+    const manage=host.querySelector<HTMLButtonElement>('.library-filter button')!;
+    const filter=host.querySelector<HTMLSelectElement>('[aria-label="分组筛选"]')!;
+    const checkbox=host.querySelector<HTMLInputElement>('.library-check input')!;
+    click(checkbox);
+    const target=host.querySelector<HTMLSelectElement>('[aria-label="书籍分组"]')!;
+    flushSync(()=>{target.value='group-b';target.dispatchEvent(new Event('change',{bubbles:true}));});
+    manage.focus();click(manage);
+    const dialog=host.querySelector<HTMLElement>('[role="dialog"][aria-label="分组管理"]')!;
+    const edit=dialog.querySelector<HTMLButtonElement>('[aria-label="编辑分组 分组a"]')!;
+    click(edit);
+    const name=dialog.querySelector<HTMLInputElement>('[aria-label="分组名称"]')!;
+    const submit=dialog.querySelector<HTMLButtonElement>('.group-editor-actions button:last-child')!;
+    for(const field of [manage,filter,edit,name,submit])ensure(field.offsetWidth>=44&&field.offsetHeight>=44,'touch size '+field.tagName+' '+field.offsetWidth+'x'+field.offsetHeight);
+    flushSync(()=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(name,'改名分组');
+      name.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    click(submit);
+    const end=Date.now()+3000;
+    while(submit.disabled&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,10));
+    ensure(!submit.disabled&&groups[0].name==='改名分组','rename');
+    click(dialog.querySelector<HTMLButtonElement>('[aria-label="关闭"]')!);
+    ensure(!host.contains(dialog)&&filter.value==='group-a'&&filter.selectedOptions[0].textContent==='改名分组','return and filter');
+    ensure(checkbox.checked&&target.value==='group-b'&&document.activeElement===manage,'selection, target and focus');
+    return {scenario:'library-group-manager',passed:true};
+  }finally{flushSync(()=>root.unmount());host.remove();style.remove();}
+}
 
 export async function checkLibraryInterval(){
   const host=document.createElement('div'),style=document.createElement('style');
@@ -26,7 +73,7 @@ export async function checkLibraryInterval(){
     input.dispatchEvent(new Event('input',{bubbles:true}));
   });
   const save=async(book:Book)=>{await saveBook(book);saved.push(book.id);};
-  const render=()=>flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={[]} prefs={DEFAULT_SETTINGS} detail={()=>{throw Error('Unexpected details');}} savePrefs={()=>{throw Error('Unexpected preference change');}} save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
+  const render=()=>flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={[]} saveGroups={unexpectedGroupEdit} prefs={DEFAULT_SETTINGS} detail={()=>{throw Error('Unexpected details');}} savePrefs={()=>{throw Error('Unexpected preference change');}} save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
   try{
     for(const book of books)await saveBook(book);
     render();
@@ -69,7 +116,7 @@ export async function checkLibraryTitleDetail(){
   const unexpected=():never=>{throw Error('Unexpected book change');};
   let prefs=DEFAULT_SETTINGS,selected:Book|undefined;
   const render=()=>root.render(<>
-    <Modal title="书架管理" close={unexpected}><LibraryManager books={books} groups={[]} prefs={prefs} save={unexpected} remove={unexpected}
+    <Modal title="书架管理" close={unexpected}><LibraryManager books={books} groups={[]} saveGroups={unexpectedGroupEdit} prefs={prefs} save={unexpected} remove={unexpected}
       savePrefs={next=>{prefs=next;render();}} detail={id=>{selected=books.find(book=>book.id===id);render();}}/></Modal>
     {selected&&<BookDetails book={selected} prefs={prefs} records={[]} sources={[]} groups={[]} inShelf close={()=>{selected=undefined;render();}}
       save={unexpected} setRecording={unexpected} open={unexpected} add={unexpected} remove={unexpected} cache={unexpected} login={unexpected} notify={unexpected}/>}
@@ -120,7 +167,7 @@ export async function checkLibraryGroupFilter(){
   const save=async(book:Book)=>{await saveBook(book);saved.push(book.id);};
   try{
     for(const book of books)await saveBook(book);
-    flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={groups} prefs={DEFAULT_SETTINGS} detail={()=>{throw Error('Unexpected details');}} savePrefs={()=>{throw Error('Unexpected preference change');}} initialGroup="group-a" save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
+    flushSync(()=>root.render(<Modal title="书架管理" close={()=>{}}><LibraryManager books={books} groups={groups} saveGroups={unexpectedGroupEdit} prefs={DEFAULT_SETTINGS} detail={()=>{throw Error('Unexpected details');}} savePrefs={()=>{throw Error('Unexpected preference change');}} initialGroup="group-a" save={save} remove={async()=>{throw Error('Unexpected deletion');}}/></Modal>));
     const field=select();
     ensure(field.value==='group-a','initial group: '+field.value);
     ensure(boxes().length===3,'initial book count: '+boxes().length);
