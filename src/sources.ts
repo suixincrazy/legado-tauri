@@ -93,6 +93,7 @@ export async function loadOnlineBook(result: SearchResult, source: Source, execu
     const info = await withRuntime(source, { book: entity, baseUrl: result.url, trace: execution && { ...execution, phase: 'info' } }, vm => vm.call('getBookInfo', [entity], true));
     if (info != null && (typeof info !== 'object' || Array.isArray(info))) throw new Error('getBookInfo 返回值不是对象');
     const merged = { ...entity, ...info, variables: { ...entity.variables, ...sourceVariables(info?.variable || info?.variables) } };
+    merged.tocUrl=absolute(merged.tocUrl||result.url,result.url);
     const list = withToc ? await jsChapters(merged, source, merged.tocUrl || result.url, execution) : [];
     const book = newBook(merged.name || result.name, 'online', list, merged.author || result.author);
     return { ...book, url: result.url, tocUrl: merged.tocUrl || result.url, sourceUrl: source.bookSourceUrl, intro: merged.intro, cover: merged.coverUrl, category:merged.kind??result.category,wordCount:merged.wordCount,variables: merged.variables };

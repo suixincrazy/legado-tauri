@@ -16,7 +16,12 @@ async function check(){
   page.setDefaultTimeout(6000);
   await page.evaluate(async()=>{
     const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});
-    const tx=db.transaction(['books','settings'],'readwrite'),settings=tx.objectStore('settings');
+    const tx=db.transaction(['books','settings','sources'],'readwrite'),settings=tx.objectStore('settings');
+    for(const enabled of [true,false]){
+      const key='https://source.test/'+String(enabled).repeat(40);
+      tx.objectStore('sources').put({bookSourceName:'公开书源',bookSourceGroup:'测试分组',bookSourceUrl:key,enabled,
+        mainJs:'function search(){return [{name:"同名",author:"可见01",bookUrl:"/new"}]}function getChapters(){return [{title:"第一章",url:"/one"},{title:"正文",url:"/two"}]}'},key);
+    }
     settings.put({startPage:'books',welcomeShowTime:0,shelfSmartGroups:true,shelfGroupStyle:'tabs',shelfSort:'manual',shelfSortDirection:'asc'},'reader');
     settings.put([
       {id:'legado-group--1',name:'全部书籍',order:0,show:true,enableRefresh:true},
@@ -27,7 +32,7 @@ async function check(){
     ],'bookGroups');
     for(let i=0;i<24;i++){
       const id=String(i).padStart(2,'0');
-      tx.objectStore('books').put({id,name:i===6?'Public'.repeat(30):'同名',author:(i===2?'其他':'可见')+id,kind:i<2?'online':'txt',chapters:[{title:'正文',content:id}],chapter:0,offset:0.4,added:1,lastRead:0,finished:false,canUpdate:true,note:id,bookmarks:[],order:i,groups:[i<12?'public-group-a':'public-group-b']},id);
+      tx.objectStore('books').put({id,name:i===6?'Public'.repeat(30):'同名',author:(i===2?'其他':'可见')+id,kind:i<2?'online':'txt',...(i<2?{sourceUrl:'https://old.test',url:'https://old.test/'+id}:{}),chapters:[{title:'正文',content:id}],chapter:0,offset:0.4,added:1,lastRead:0,finished:false,canUpdate:true,note:id,bookmarks:[],order:i,groups:[i<12?'public-group-a':'public-group-b']},id);
     }
     await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=reject;});db.close();
   });
@@ -40,6 +45,8 @@ async function check(){
   await rows.nth(4).locator('.library-check').click();await rows.nth(1).locator('.library-check').click();await interval.focus();await page.keyboard.press('Enter');
   assert.deepEqual(await checked(),[1,2,3,4]);
   const layouts=[[320,568,0,0,0],[390,844,47,0,34],[844,390,0,47,21],[834,1194,24,0,20],[1194,834,24,0,20],[640,360,0,32,21],[507,768,24,0,20]];
+  const change=button('批量换源'),picker=page.locator('.library-source-picker');
+  const filter=picker.getByLabel('筛选目标书源'),delay=picker.getByLabel('换源间隔（秒）'),choice=picker.locator('.library-source-row');
   for(const [width,height,top,side,bottom] of layouts){
     await page.setViewportSize({width,height});
     const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
@@ -54,6 +61,18 @@ async function check(){
     const rect=await dialog.boundingBox();
     assert.ok(rect&&rect.x>=side&&rect.x+rect.width<=width-side+1&&rect.y>=top&&rect.y+rect.height<=height-bottom+1,JSON.stringify({width,rect}));
     await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+    await change.focus();await page.keyboard.press('Enter');await picker.waitFor();
+    assert.equal(await choice.count(),1);assert.match(await picker.innerText(),/已选 4 本/);
+    await filter.fill('无匹配');assert.equal(await choice.count(),0);await filter.fill('测试分组');
+    await delay.fill('10000');assert.ok(await choice.isDisabled());await delay.fill('3');
+    for(const field of [filter,delay,choice]){
+      await field.scrollIntoViewIfNeeded();
+      const box=await field.boundingBox();
+      assert.ok(box&&box.width>=44&&box.height>=44&&box.x>=side&&box.x+box.width<=width-side+1&&box.y>=top-1&&box.y+box.height<=height-bottom+1,JSON.stringify({width,sourceField:box}));
+    }
+    assert.ok(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'source overflow '+width);
+    await filter.focus();await page.keyboard.press('Escape');await picker.waitFor({state:'detached'});
+    assert.ok(await change.evaluate(el=>el===document.activeElement));
     assert.deepEqual(await checked(),[1,2,3,4]);
     await style.evaluate(el=>el.remove());
   }
@@ -194,7 +213,20 @@ async function check(){
   assert.equal(await copy.count(),1);assert.deepEqual(await checked(),[]);
   const afterGroups=await memberships();
   for(const [id,ids] of Object.entries(finalGroups))assert.deepEqual(afterGroups[id],id==='09'?[created]:ids.filter(g=>g!=='public-group-a'));
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true}));
+  await groupFilter.selectOption('全部');await search.fill('可见00');await button('全选').click();
+  await search.fill('可见01');await button('全选').click();await change.click();
+  assert.equal(await delay.inputValue(),'3');assert.match(await picker.innerText(),/已选 1 本/);
+  await choice.click();await button('返回书架管理').waitFor({timeout:15000});
+  assert.match(await picker.innerText(),/成功 1 本，跳过 0 本，失败 0 本/);
+  await button('返回书架管理').click();await search.fill('');assert.equal((await checked()).length,2);
+  await open();
+  const persisted=await page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});
+    const books=await new Promise(resolve=>{const q=db.transaction('books').objectStore('books').getAll();q.onsuccess=()=>resolve(q.result);});
+    db.close();return books.slice(0,2).map(b=>[b.id,b.url,b.chapter,b.offset,b.chapters[b.chapter].content||null]);
+  });
+  assert.deepEqual(persisted,[['00','https://old.test/00',0,.4,'00'],['01','https://source.test/new',1,.4,null]]);
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true}));
  }finally{await browser.close();}
 }
 server.listen(0,'127.0.0.1',()=>check().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();}));

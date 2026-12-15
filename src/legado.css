@@ -141,6 +141,13 @@ button.library-title{color:var(--accent)}
 .library-manager .source-actions{gap:4px 12px;margin:0 0 4px}
 .library-manager .source-actions button{min-height:44px}
 .library-manager .library-batch .input-row{margin:0}
+.library-source-picker{overflow-wrap:anywhere}
+.library-source-picker input,.library-source-picker button{min-height:44px;min-width:44px}
+.library-source-picker>input{width:100%;margin-bottom:8px}
+.library-source-picker>label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.library-source-picker>label input{width:6em;text-align:center}
+.library-source-picker .library-source-row{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;white-space:normal}
+.library-source-row small{display:block;margin-top:4px;color:var(--muted)}
 .library-manager .center-scrim{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .library-manager .center-dialog.modal{max-height:100%}
 @media(max-height:560px){.library-manager .library-batch{position:static}}

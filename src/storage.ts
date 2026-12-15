@@ -34,6 +34,7 @@ import {mergeSourceImport} from './source-import';
 import {clearExploreCache} from './source-explore-cache';
 import {createId} from './model';
 import {sourceSnapshot,type SourceCheckResult,type SourceCheckTarget} from './source-check-model';
+import type {SourceChange} from './library-source-change';
 import {checkSourceCancelled} from './source-trace';
 import {SOURCE_CHECK_OPTIONS_KEY,defaultSourceCheckOptions,validateSourceCheckOptions,type SourceCheckOptions} from './source-check-options';
 import {validBookmark,detachedMark,detachBookmark,reconcileBookmarks,recordIdentity,type DetachedBookmark,type LegadoBookmark} from './bookmarks';
@@ -347,12 +348,27 @@ export async function setBookReadingRecord(id:string,enabled:boolean):Promise<Bo
     await tx.done.catch(()=>{});throw error;
   }
 }
-export async function saveBook(book:Book) {
-  const tx=(await db).transaction(['books','settings'],'readwrite'),settings=tx.objectStore('settings');
-  const pending:DetachedBookmark[]=await settings.get('detachedBookmarks')||[],result=reconcileBookmarks([book],pending);
-  tx.objectStore('books').put(result.books[0],book.id);
-  if(pending.length!==result.detached.length)settings.put(result.detached,'detachedBookmarks');await tx.done;
-  return {book:result.books[0],detached:result.detached};
+export async function saveBook(book:Book,change?:SourceChange) {
+  const database=await db;
+  checkSourceCancelled(change?.signal);
+  const tx=database.transaction(change?['books','settings','sources']:['books','settings'],'readwrite');
+  const abort=()=>{try{tx.abort();}catch{/* A completed write stays committed. */}};
+  change?.signal.addEventListener('abort',abort,{once:true});
+  try{
+    const books=tx.objectStore('books'),settings=tx.objectStore('settings');
+    if(change){
+      const current=await books.get(book.id),source=await tx.objectStore('sources').get(change.source.bookSourceUrl);
+      if(!current||JSON.stringify(current)!==JSON.stringify(change.previous))throw Error('书籍已变化，请重新换源');
+      if(!source||sourceSnapshot(source)!==sourceSnapshot(change.source))throw Error('目标书源已变化，请重新选择');
+    }
+    const pending:DetachedBookmark[]=await settings.get('detachedBookmarks')||[],result=reconcileBookmarks([book],pending);
+    await books.put(result.books[0],book.id);
+    if(pending.length!==result.detached.length)await settings.put(result.detached,'detachedBookmarks');
+    await tx.done;
+    return {book:result.books[0],detached:result.detached};
+  }catch(error){
+    abort();await tx.done.catch(()=>{});checkSourceCancelled(change?.signal);throw error;
+  }finally{change?.signal.removeEventListener('abort',abort);}
 }
 export async function saveSearchBook(target:SourceCheckTarget,book:Book,changes:Record<string,{value:unknown;expires?:number}>,signal:AbortSignal):Promise<Book>{
   checkSourceCancelled(signal);const database=await db;checkSourceCancelled(signal);
@@ -753,6 +769,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   const prefs = { ...DEFAULT_SETTINGS, ...(typeof data.settings === 'object' && data.settings ? data.settings : {}) } as Settings;
   if([prefs.showDiscovery,prefs.showRss].some(value=>value!==undefined&&typeof value!=='boolean')||prefs.startPage!==undefined&&!['books','discover','subscriptions','profile'].includes(prefs.startPage))throw new Error('备份主界面设置损坏');
   if(typeof prefs.shelfTitleOpensDetails!=='boolean')throw new Error('备份书架管理设置损坏');
+  if(!Number.isInteger(prefs.batchChangeSourceDelay)||prefs.batchChangeSourceDelay<0||prefs.batchChangeSourceDelay>9999)throw new Error('备份换源间隔无效');
   if(prefs.rssHistoryEnabled!==undefined&&typeof prefs.rssHistoryEnabled!=='boolean')throw new Error('备份订阅历史设置损坏');
   if(typeof prefs.readingRecordEnabled!=='boolean')throw new Error('备份阅读记录开关损坏');
   if(typeof prefs.recordSummaryPinned!=='boolean')throw new Error('备份统计卡片设置损坏');
@@ -845,6 +862,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
     const current=await transaction.objectStore('settings').get('reader')||{};
     for(const key of ['recordSummaryPinned','recordDurationShowSeconds','recordDurationUseDays','selectionReadFromHere','shelfTitleOpensDetails'] as const)if(raw.settings?.[key]===undefined&&typeof current[key]==='boolean')data.settings[key]=current[key];
     if(raw.settings?.readingRecordEnabled===undefined&&typeof current.readingRecordEnabled==='boolean')data.settings.readingRecordEnabled=current.readingRecordEnabled;
+    if(raw.settings?.batchChangeSourceDelay===undefined&&Number.isInteger(current.batchChangeSourceDelay))data.settings.batchChangeSourceDelay=current.batchChangeSourceDelay;
     if(raw.settings?.rssHistoryEnabled===undefined&&current.rssHistoryEnabled!==undefined)data.settings.rssHistoryEnabled=current.rssHistoryEnabled;
     if(raw.legacyArchive){
       data.settings={...DEFAULT_SETTINGS,...current,...raw.settings};

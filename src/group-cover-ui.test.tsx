@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import {act,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {beforeEach,afterEach,expect,it,vi,type Mock} from 'vitest';

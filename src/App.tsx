@@ -164,7 +164,7 @@ export default function App() {
     return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick);};
   },[ready,notify]);
   const task = async (label: string, action: () => Promise<void>) => { setBusy(label); try { await action(); } catch (error) { notify(error instanceof Error ? error.message : String(error)); } finally { setBusy(''); } };
-  const saveBook = useCallback(async (book: Book) => { const saved=await storage.saveBook(book);book=saved.book;setDetachedBookmarks(saved.detached);setBooks(old => { const index = old.findIndex(b => b.id === book.id); return index < 0 ? [...old, book] : old.map(b => b.id === book.id ? book : b); }); }, []);
+  const saveBook = useCallback(async (book: Book,change?:import('./library-source-change').SourceChange) => { const saved=await storage.saveBook(book,change);book=saved.book;setDetachedBookmarks(saved.detached);setBooks(old => { const index = old.findIndex(b => b.id === book.id); return index < 0 ? [...old, book] : old.map(b => b.id === book.id ? book : b); }); }, []);
   useEffect(()=>{const loaded=(event:Event)=>{const book=(event as CustomEvent<{book:Book}>).detail.book;setBooks(old=>old.map(row=>row.id===book.id?book:row));};window.addEventListener('legado-speech-chapter',loaded);window.addEventListener('legado-speech-position',loaded);return()=>{window.removeEventListener('legado-speech-chapter',loaded);window.removeEventListener('legado-speech-position',loaded);};},[]);
   const savePrefs = (next: Settings) => { setPrefs(next); storage.put('settings', 'reader', next).catch(error => notify(String(error))); };
   const localImport = () => task('正在导入书籍', async () => {
@@ -371,7 +371,7 @@ export default function App() {
     </main>
     <nav className="bottom-nav" aria-label="主导航">{tabs.map(name => <button aria-label={name} aria-current={tab === name ? 'page' : undefined} title={name} key={name} className={tab === name ? 'selected' : ''} onClick={() => { setTab(name); setMenu(false); }}><LegadoIcon name={`ic_bottom_${icons[name]}_${tab === name ? 's' : 'e'}`} /></button>)}</nav>
     {panel === 'groups' && <Modal title="分组管理" bodyClassName="group-manager-body" close={closePanel}><GroupManager groups={bookGroups} save={saveGroups}/></Modal>}
-    {panel === 'library' && <Modal title="书架管理" close={closePanel}><LibraryManager books={books} groups={bookGroups} saveGroups={saveGroups} prefs={prefs} savePrefs={savePrefs} detail={setDetail} initialGroup={currentGroup} save={saveBook} remove={async ids => { await storage.removeBooks(ids); await refresh(); }} /></Modal>}
+    {panel === 'library' && <Modal title="书架管理" close={closePanel}><LibraryManager books={books} sources={sources} groups={bookGroups} saveGroups={saveGroups} prefs={prefs} savePrefs={savePrefs} detail={setDetail} initialGroup={currentGroup} save={saveBook} remove={async ids => { await storage.removeBooks(ids); await refresh(); }} /></Modal>}
     {panel === 'replace' && <Modal title="净化替换" close={closePanel}><ReplaceManager notify={notify} /></Modal>}
     {panel === 'txtRules' && <Modal title="TXT目录规则" close={closePanel} toolbarId="txt-rule-toolbar"><TxtTocManager notify={notify}/></Modal>}
     {panel === 'httpTts' && <HttpTtsManager close={closePanel} notify={notify}/>}

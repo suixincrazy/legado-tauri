@@ -4,12 +4,58 @@ import {LibraryManager} from '../src/LibraryManager';
 import {BookDetails} from '../src/BookDetails';
 import {DEFAULT_SETTINGS,newBook,type Book,type BookGroup} from '../src/model';
 import {Modal} from '../src/ui';
-import {all,remove,saveBook} from '../src/storage';
+import {all,remove,saveBook,saveSources} from '../src/storage';
 import baseCss from '../src/styles.css?raw';
 import classicCss from '../src/legado.css?raw';
 import groupCss from '../src/group-cover.css?raw';
 
 const unexpectedGroupEdit=async()=>{throw Error('Unexpected group edit');};
+
+export async function checkLibrarySourceChange(){
+  const host=document.createElement('div'),style=document.createElement('style');
+  style.textContent=baseCss+'\n'+classicCss;
+  document.head.append(style);document.body.append(host);
+  const root=createRoot(host);
+  const source={bookSourceName:'公开测试',bookSourceUrl:'https://library-change.test',mainJs:`
+    function search(){return [{name:'公开书',author:'甲',bookUrl:'/new'}]}
+    function getBookInfo(){return {tocUrl:'/toc'}}
+    function getChapters(){return [{title:'乙章',url:'/2'},{title:'甲章',url:'/1'}]}`};
+  const book={...newBook('公开书','online',[{title:'甲章',content:'旧缓存'},{title:'乙章'}],'甲'),
+    sourceUrl:'https://old.test',url:'https://old.test/book',chapter:1,offset:.4,bookmarks:[{title:'标记',chapter:0,offset:.2,created:1}]};
+  const books=[book,newBook('本地','txt',[{title:'一',content:'本地正文'}])];
+  const ensure=(ok:boolean,message:string)=>{if(!ok)throw Error('Library source change '+message);};
+  const click=(node:HTMLElement)=>flushSync(()=>node.click());
+  const button=(name:string)=>Array.from(host.querySelectorAll('button')).find(item=>item.textContent===name)!;
+  const unexpected=():never=>{throw Error('Unexpected edit');};
+  try{
+    await saveSources([source]);await saveBook(book);
+    flushSync(()=>root.render(<Modal title="书架管理" close={unexpected}>
+      <LibraryManager books={books} groups={[]} sources={[source,{...source,bookSourceUrl:'https://disabled.test',enabled:false}]}
+        prefs={DEFAULT_SETTINGS} savePrefs={unexpected} saveGroups={unexpectedGroupEdit} detail={unexpected}
+        save={async(next,change)=>{await saveBook(next,change);}} remove={unexpected}/>
+    </Modal>));
+    click(button('全选'));
+    const change=button('批量换源');
+    change.focus();click(change);
+    const rows=host.querySelectorAll<HTMLButtonElement>('.library-source-row');
+    ensure(rows.length===1,'enabled sources');
+    for(const field of [change,rows[0],...host.querySelectorAll<HTMLElement>('.library-source-picker input')])
+      ensure(field.offsetHeight>=44&&field.offsetWidth>=44,'touch size');
+    click(rows[0]);
+    const end=Date.now()+15000;
+    while(!button('返回书架管理')&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,20));
+    ensure(host.textContent!.includes('成功 1 本，跳过 1 本，失败 0 本'),host.textContent!.slice(-240));
+    const saved=(await all<Book>('books')).find(b=>b.id===book.id)!;
+    ensure(saved.tocUrl===source.bookSourceUrl+'/toc'&&saved.chapters[0].url===source.bookSourceUrl+'/2','relative URLs');
+    ensure(saved.sourceUrl===source.bookSourceUrl&&saved.chapter===0&&saved.offset===.4&&saved.bookmarks[0].chapter===1&&!saved.chapters[1].content,'saved progress');
+    click(button('返回书架管理'));
+    ensure(host.querySelectorAll('.library-check input:checked').length===2&&document.activeElement===change,'return and selection');
+    return {scenario:'library-source-change',passed:true};
+  }finally{
+    flushSync(()=>root.unmount());host.remove();style.remove();
+    await remove('books',book.id);await saveSources([],[source.bookSourceUrl]);
+  }
+}
 
 export async function checkLibraryGroupManager(){
   const host=document.createElement('div'),style=document.createElement('style');

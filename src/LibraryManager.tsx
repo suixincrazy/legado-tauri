@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { type Book, type BookGroup, type Settings } from './model';
+import { type Book, type BookGroup, type Settings, type Source } from './model';
+import {changeLibrarySources,type SaveLibraryBook} from './library-source-change';
+import {defaultSourceFilter,filterSources,safeSourceError} from './source-management';
 import {newBookGroupId} from './legacy-book-groups';
 import { LegadoIcon } from './LegadoIcon';
 import {selectSourceInterval} from './source-gestures';
@@ -40,15 +42,63 @@ export function GroupManager({ groups, save }: { groups: BookGroup[]; save: (gro
   </div>;
 }
 
-export function LibraryManager({ books, groups, prefs, initialGroup='全部', saveGroups, savePrefs, detail, save, remove }: {
-  books: Book[]; groups: BookGroup[]; prefs: Settings; initialGroup?:string;
+function LibrarySourcePicker({books,sources,prefs,savePrefs,save,close}:{
+  books:Book[];sources:Source[];prefs:Settings;savePrefs:(prefs:Settings)=>void;save:SaveLibraryBook;close:()=>void;
+}){
+  const [query,setQuery]=useState(''),[seconds,setSeconds]=useState(String(prefs.batchChangeSourceDelay));
+  const [progress,setProgress]=useState(''),[summary,setSummary]=useState<Awaited<ReturnType<typeof changeLibrarySources>>>();
+  const [target,setTarget]=useState('');
+  const running=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{running.current?.abort();running.current=null;},[]);
+  const valid=/^\d{1,4}$/.test(seconds);
+  const saveDelay=()=>{
+    if(valid&&Number(seconds)!==prefs.batchChangeSourceDelay)savePrefs({...prefs,batchChangeSourceDelay:Number(seconds)});
+  };
+  const start=async(source:Source)=>{
+    if(running.current||!valid||!books.length)return;
+    const controller=new AbortController();
+    running.current=controller;
+    saveDelay();
+    setTarget(source.bookSourceName||source.bookSourceUrl);
+    const result=await changeLibrarySources(books,source,Number(seconds),controller.signal,save,setProgress);
+    if(running.current===controller){
+      running.current=null;
+      setSummary(result);
+    }
+  };
+  const choices=target?[]:filterSources(sources,{...defaultSourceFilter,query,status:'enabled'});
+  return <Modal title={target?'批量换源':'选择目标书源'} close={close} bodyClassName="library-source-picker">
+    {!target?<><p>已选 {books.length} 本。选择书源后逐本匹配书名和作者。本地书和已在目标源的书会跳过，匹配不唯一时保留原书。</p>
+      <input type="search" aria-label="筛选目标书源" placeholder="搜索书源名称、分组或网址" value={query} onChange={e=>setQuery(e.target.value)}/>
+      <label>换源间隔（秒）<input type="text" inputMode="numeric" aria-invalid={!valid} value={seconds} onChange={e=>setSeconds(e.target.value)} onBlur={saveDelay}/></label>
+      {!valid&&<p role="alert">请填写 0 到 9999 之间的整数</p>}
+      {!choices.length&&<p className="muted">{query?'没有匹配的已启用书源':'请先在书源管理中启用书源'}</p>}
+      {choices.map(source=><button className="library-source-row" key={source.bookSourceUrl} disabled={!valid||!books.length} onClick={()=>void start(source)}>
+        <span>{source.bookSourceName||source.bookSourceUrl}{source.bookSourceGroup&&' · '+source.bookSourceGroup}</span>
+        <small>{source.bookSourceUrl}</small>
+      </button>)}</>:<>
+      <p>目标书源 · {target}</p>
+      {summary?<><p role="status">{summary.remaining?'已停止':'换源结束'}。成功 {summary.changed} 本，跳过 {summary.skipped} 本，失败 {summary.failures.length} 本{summary.remaining>0&&`，未处理 ${summary.remaining} 本`}。</p>
+        <button className="text-button" onClick={close}>返回书架管理</button>
+        {summary.failures.map(({book,error})=><p key={book.id}>《{book.name}》{book.author} · {safeSourceError(error)}</p>)}</>:<>
+        <p role="status">{progress}</p>
+        <button className="text-button" onClick={()=>running.current?.abort()}>停止换源</button>
+        <p className="muted">停止或返回会保留已完成的换源。</p>
+      </>}
+    </>}
+  </Modal>;
+}
+
+export function LibraryManager({ books, groups, sources=[], prefs, initialGroup='全部', saveGroups, savePrefs, detail, save, remove }: {
+  books: Book[]; groups: BookGroup[]; sources?:Source[]; prefs: Settings; initialGroup?:string;
   saveGroups: (groups:BookGroup[],removed?:string)=>Promise<void>;
   savePrefs: (prefs:Settings)=>void; detail: (id:string)=>void;
-  save: (book: Book) => Promise<void>; remove: (ids: string[]) => Promise<void>;
+  save: SaveLibraryBook; remove: (ids: string[]) => Promise<void>;
 }) {
   const [selected,setSelected] = useState(new Set<string>()), [query,setQuery] = useState(''), [group,setGroup] = useState(''), [confirm,setConfirm] = useState(false), [error,setError] = useState('');
   const [scope,setScope]=useState(initialGroup);
   const [managingGroups,setManagingGroups]=useState(false);
+  const [choosingSource,setChoosingSource]=useState(false);
   const editGroups=async(next:BookGroup[],removed?:string)=>{
     await saveGroups(next,removed);
     // A new group can reuse the deleted group's ID.
@@ -78,7 +128,7 @@ export function LibraryManager({ books, groups, prefs, initialGroup='全部', sa
     setSelected(old=>{const next=new Set(old);for(const id of ids)next.delete(id);return next;});
     setConfirm(false);
   });
-  return <><div className="library-manager">
+  return <><div className="library-manager" inert={choosingSource}>
     <div className="library-filter">
       <label htmlFor={rowId}>分组</label>
       <select id={rowId} aria-label="分组筛选" value={scope} onChange={e=>{setScope(e.target.value);setConfirm(false);}}>
@@ -109,7 +159,7 @@ export function LibraryManager({ books, groups, prefs, initialGroup='全部', sa
     })}
     {!visible.length&&<p className="muted">{query?'当前分组没有匹配的书籍':'当前分组没有书籍'}</p>}
     {picked.length>0&&<div className="library-batch">
-      <div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button></div>
+      <div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button><button onClick={()=>setChoosingSource(true)}>批量换源</button></div>
       <div className="input-row">
         <select aria-label="书籍分组" value={target} onChange={e=>setGroup(e.target.value)}>
           <option value="">选择分组</option>{assignable.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
@@ -123,6 +173,7 @@ export function LibraryManager({ books, groups, prefs, initialGroup='全部', sa
       <div className="source-actions"><button className="text-button" onClick={()=>setConfirm(false)}>取消</button><button className="text-button" onClick={deletePicked}><LegadoIcon name="ic_exit"/>确认删除</button></div>
     </Modal>}{error&&<p role="alert">{error}</p>}
   </div>
+  {choosingSource&&<LibrarySourcePicker books={picked} sources={sources} prefs={prefs} savePrefs={savePrefs} save={save} close={()=>setChoosingSource(false)}/>}
   {managingGroups&&<Modal title="分组管理" bodyClassName="group-manager-body" close={()=>setManagingGroups(false)}>
     <GroupManager groups={groups} save={editGroups}/>
   </Modal>}</>;

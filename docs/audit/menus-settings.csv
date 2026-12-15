@@ -228,7 +228,7 @@ legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_update_enable,�
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_update_disable,禁止更新,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_add_to_group,加入分组,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_remove_to_group,移除分组,,,,未逐项验收,,
-legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_change_source,批量换源,,,,未逐项验收,,
+legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_change_source,批量换源,,,,浏览器通过，移动端待验,LibraryManager.tsx;library-source-change.ts;storage.ts,26121501 当前可见勾选范围、精确匹配、目录与进度迁移、取消、失败保留及新版 ZIP 恢复
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_clear_cache,清理缓存,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_persist_covers,保存网络封面到本地,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_restore_network_covers,恢复网络封面,,,,未逐项验收,,
@@ -482,7 +482,7 @@ legado,menu,app/src/main/res/menu/source_login.xml,menu_show_login_header,查看
 legado,menu,app/src/main/res/menu/source_login.xml,menu_del_login_header,删除登录头,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/source_login.xml,menu_clear_login_info,清除登录信息,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/source_login.xml,menu_log,日志,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/source_picker.xml,menu_change_source_delay,换源间隔,,,,未逐项验收,,
+legado,menu,app/src/main/res/menu/source_picker.xml,menu_change_source_delay,换源间隔,,,,浏览器通过，移动端待验,LibraryManager.tsx;library-source-change.ts;storage.ts,26121501 记住 0 至 9999 秒间隔、输入校验、等待中停止及新版 ZIP 恢复
 legado,menu,app/src/main/res/menu/source_sub_item.xml,menu_del,删除,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/source_subscription.xml,menu_add,添加,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/source_webview_login.xml,menu_ok,确认,,,always,未逐项验收,,
