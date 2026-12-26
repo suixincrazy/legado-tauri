@@ -33,6 +33,7 @@ export function bookShareMetadata(book:Book,groups:BookGroup[],source?:Source):R
     durChapterTime:book.lastRead,totalChapterNum:book.chapters.length||legacy.totalChapterNum||0,
     canUpdate:book.canUpdate!==false,order:book.order??Number(legacy.order??0),
     variable:book.variables===undefined?legacy.variable:JSON.stringify(book.variables),
+    persistedCoverUrl:book.persistedCoverUrl??legacy.persistedCoverUrl,
     readConfig:Object.keys(config).length?config:undefined,
   };
   // Preserve source/custom distinctions when untouched; project the current edited display values.

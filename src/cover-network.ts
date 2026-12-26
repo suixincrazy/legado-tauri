@@ -80,6 +80,47 @@ export async function loadCoverImage(url:string,onlyWifi:boolean,connection:Cove
   pending.set(key,job);
   try{return await job;}finally{pending.delete(key);}
 }
+
+const coverBytes=4*1024*1024;
+function bytesFromBase64(value:string):Uint8Array {
+  const raw=atob(value),bytes=Uint8Array.from(raw,char=>char.charCodeAt(0));
+  if(!bytes.length||bytes.length>coverBytes)throw new Error('封面超过 4 MiB');
+  return bytes;
+}
+function imageMime(bytes:Uint8Array):string|undefined {
+  const png=[137,80,78,71,13,10,26,10].every((value,index)=>bytes[index]===value);
+  const jpeg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+  const gif=bytes.length>=6&&String.fromCharCode(...bytes.subarray(0,6)).match(/^GIF8[79]a$/);
+  const webp=bytes.length>=12&&String.fromCharCode(...bytes.subarray(0,4))==='RIFF'&&String.fromCharCode(...bytes.subarray(8,12))==='WEBP';
+  return png?'image/png':jpeg?'image/jpeg':gif?'image/gif':webp?'image/webp':undefined;
+}
+function validateImageBytes(bytes:Uint8Array,mime:string):string {
+  const detected=imageMime(bytes);
+  if(!detected||mime&&!/^image\/[a-z0-9.+-]+$/i.test(mime))throw new Error('封面不是有效图片');
+  return detected;
+}
+function dataUrl(mime:string,bytes:Uint8Array):string {
+  let binary='';for(let offset=0;offset<bytes.length;offset+=32768)binary+=String.fromCharCode(...bytes.subarray(offset,offset+32768));
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+export async function downloadCoverImage(url:string,onlyWifi:boolean,connection:CoverConnection|null,signal?:AbortSignal):Promise<string|undefined>{
+  if(!/^https?:/i.test(url))throw new Error('封面地址必须以 http 或 https 开头');
+  if(signal?.aborted)throw new DOMException('保存封面已取消','AbortError');
+  let current=connection;
+  if(onlyWifi&&!current)current=await coverConnection().catch(()=>null);
+  if(onlyWifi&&!current?.wifi)return undefined;
+  if(native()){
+    const result=await bridge('coverImage',{url,onlyWifi});
+    if(signal?.aborted)throw new DOMException('保存封面已取消','AbortError');
+    if(!result||typeof result.base64!=='string'||typeof result.mime!=='string')throw new Error('封面下载失败');
+    const bytes=bytesFromBase64(result.base64);return dataUrl(validateImageBytes(bytes,result.mime),bytes);
+  }
+  const response=await fetch(url,{signal});
+  if(!response.ok)throw new Error(`封面请求失败（HTTP ${response.status}）`);
+  const mime=(response.headers.get('content-type')||'').split(';',1)[0].trim();
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  return dataUrl(validateImageBytes(bytes,mime),bytes);
+}
 export function useCoverImageResult(url:string|undefined,restricted=false){
   const {onlyWifi,connection}=useContext(CoverNetworkContext),gate=onlyWifi&&restricted;
   const [loaded,setLoaded]=useState<{key:string;value?:string}>();

@@ -1,4 +1,4 @@
-export const VERSION = 'legado_app_3.26121501';
+export const VERSION = 'legado_app_3.26122601';
 export function createId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -9,7 +9,7 @@ export type Chapter = { title: string; url?: string; content?: string; wordCount
 export type Bookmark = { chapter: number; offset: number; title: string; created: number; chapterName?:string; chapterPos?:number; bookText?:string; content?:string; positionLayout?:{indent:number;titleVisible:boolean} };
 export type BookHighlight = {time:number;bookUrl:string;chapterUrl:string;bookName:string;bookAuthor:string;chapterIndex:number;chapterPos:number;chapterPosEnd:number;layoutTitleLength:number;chapterName:string;bookText:string;style:string;note:string};
 export type Book = {
-  id: string; name: string; author: string; intro?: string; cover?: string;
+  id: string; name: string; author: string; intro?: string; cover?: string; persistedCoverUrl?: string;
   kind: 'txt' | 'epub' | 'online'; sourceUrl?: string; url?: string; tocUrl?: string; variables?: Record<string, unknown>;
   chapters: Chapter[]; chapter: number; offset: number; added: number; lastRead: number;
   finished: boolean; note: string; bookmarks: Bookmark[];
@@ -24,6 +24,13 @@ export type Book = {
   localOrigin?:{directory:string;path:string[];modified:number};
   archiveOrigin?:import('./local-zip-model').ArchiveOrigin;
 };
+export function displayBookCover(book: Pick<Book, 'cover'|'persistedCoverUrl'> & { legacy?: Book['legacy'] }): string | undefined {
+  const custom=typeof book.legacy?.customCoverUrl==='string'?book.legacy.customCoverUrl:undefined;
+  const source=typeof book.legacy?.coverUrl==='string'?book.legacy.coverUrl:undefined;
+  const current=typeof book.cover==='string'?book.cover:undefined;
+  const unchangedCustom=custom&&(!current||current===source||current===custom)?custom:undefined;
+  return book.persistedCoverUrl || unchangedCustom || book.cover;
+}
 export type BookGroup = { id: string; name: string; order: number; show: boolean; enableRefresh: boolean; bookSort?:number; onlyUpdateRead?:boolean; cover?:string; legacy?:Record<string,any> };
 export type Source = {
   [key: string]: unknown;

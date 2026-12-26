@@ -32,7 +32,7 @@ function legacyCategory(name:string):keyof BackupContent {
   if(/cover|font/i.test(name))return 'covers';if(/background|^bg\//i.test(name))return 'backgrounds';return 'settings';
 }
 function omittedMediaKey(key:string,content:BackupContent) {
-  return !content.covers&&/^(cover|coverUrl|customCoverUrl|coverConfig|loadCoverOnlyWifi|readRecordCover|readRecordCoverDark|defaultCover|defaultCoverDark|coverFont|textFont|titleFont|fontData|fontName)$/.test(key)||!content.backgrounds&&/^(backgroundImgPath|backgroundImage(?:Night)?|welcomeImage(?:Dark|Path|PathDark)?|readerBackground)$/.test(key);
+  return !content.covers&&/^(cover|coverUrl|customCoverUrl|persistedCoverUrl|coverConfig|loadCoverOnlyWifi|readRecordCover|readRecordCoverDark|defaultCover|defaultCoverDark|coverFont|textFont|titleFont|fontData|fontName)$/.test(key)||!content.backgrounds&&/^(backgroundImgPath|backgroundImage(?:Night)?|welcomeImage(?:Dark|Path|PathDark)?|readerBackground)$/.test(key);
 }
 function omitMedia(value:any,content:BackupContent):any {
   if(!value||typeof value!=='object')return value;
@@ -47,7 +47,7 @@ export function selectBackup(raw:any,content:BackupContent) {
   const data=copyBackupData(raw);data.backupContent=content;
   const prefs=data.managerPreferences||{};delete prefs.backupPassword;delete prefs.backupRuntime;delete prefs.backupLog;
   if(!content.covers&&Array.isArray(prefs.bookGroups))for(const group of prefs.bookGroups)delete group.cover;
-  for(const book of data.books){for(const key of ['cover','coverUrl','customCoverUrl'])if(!content.covers){if(key in book)book[key]='';if(book.legacy&&key in book.legacy)book.legacy[key]='';}}
+  for(const book of data.books){for(const key of ['cover','coverUrl','customCoverUrl','persistedCoverUrl'])if(!content.covers){if(key in book)book[key]='';if(book.legacy&&key in book.legacy)book.legacy[key]='';}}
   omitMedia(data.records,content);
   omitMedia(data.settings,content);omitMedia(prefs.themeConfigs,content);
   if(prefs.legacyMigration){
@@ -179,7 +179,7 @@ export function convertLegacyArchive(files:Record<string,Uint8Array>,password:st
     if(typeof row.bookUrl!=='string'||typeof row.name!=='string')throw new Error('原版备份书架数据损坏');
     const config=(typeof row.readConfig==='string'?JSON.parse(row.readConfig):row.readConfig)??{};
     const chapter=Math.max(0,row.durChapterIndex||0);
-    return {...newBook(row.name,(row.type&256)?'txt':'online',[],row.author||''),id:'legado-'+CryptoJS.SHA256(row.bookUrl).toString(),url:row.bookUrl,sourceUrl:row.origin,tocUrl:row.tocUrl,cover:row.customCoverUrl||row.coverUrl,intro:row.customIntro||row.intro,note:row.customTag||'',lastRead:row.durChapterTime||0,latestChapterTime:row.latestChapterTime||0,order:row.order||0,canUpdate:row.canUpdate!==false,groups:groups.filter((g:any)=>groupBit(g.groupId)!==0n&&!!(groupMask(row.group)&groupBit(g.groupId))).map((g:any)=>g.id),useReplaceRule:config.useReplaceRule??undefined,reSegment:config.reSegment??false,tocExpanded:config.tocExpanded??true,legacyPosition:{chapter,position:Math.max(0,row.durChapterPos||0),indent:(style.paragraphIndent??'　　').length,titleVisible:style.titleMode!==2},legacy:row};
+    return {...newBook(row.name,(row.type&256)?'txt':'online',[],row.author||''),id:'legado-'+CryptoJS.SHA256(row.bookUrl).toString(),url:row.bookUrl,sourceUrl:row.origin,tocUrl:row.tocUrl,cover:row.customCoverUrl||row.coverUrl,persistedCoverUrl:row.persistedCoverUrl||undefined,intro:row.customIntro||row.intro,note:row.customTag||'',lastRead:row.durChapterTime||0,latestChapterTime:row.latestChapterTime||0,order:row.order||0,canUpdate:row.canUpdate!==false,groups:groups.filter((g:any)=>groupBit(g.groupId)!==0n&&!!(groupMask(row.group)&groupBit(g.groupId))).map((g:any)=>g.id),useReplaceRule:config.useReplaceRule??undefined,reSegment:config.reSegment??false,tocExpanded:config.tocExpanded??true,legacyPosition:{chapter,position:Math.max(0,row.durChapterPos||0),indent:(style.paragraphIndent??'　　').length,titleVisible:style.titleMode!==2},legacy:row};
   });
   const bookmarks=read('bookmark.json'),bookmarkLayout={indent:(style.paragraphIndent??'　　').length,titleVisible:style.titleMode!==2};
   if(!Array.isArray(bookmarks))throw new Error('原版书签数据损坏');

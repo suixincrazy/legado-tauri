@@ -1,4 +1,4 @@
-import {createId,type Book,type ReadingRecord,type ReadingRecordSort,type Settings} from './model';
+import {createId,displayBookCover,type Book,type ReadingRecord,type ReadingRecordSort,type Settings} from './model';
 
 const string=(value:unknown)=>typeof value==='string'?value:undefined;
 export function originalRecordIdentity(record:ReadingRecord){
@@ -25,10 +25,10 @@ export function readingRecordsOnDate(records:ReadingRecord[],day:string) {
 export function readingRecordSnapshot(record:ReadingRecord,book:Book):ReadingRecord {
   const author=readingRecordAuthor(record,[]);
   if(record.bookId!==book.id||record.bookName!==book.name||author!==undefined&&author!==book.author)return record;
-  return {...record,author:book.author,cover:book.cover||record.cover||string(record.legacy?.coverUrl)||''};
+  return {...record,author:book.author,cover:displayBookCover(book)||record.cover||string(record.legacy?.coverUrl)||''};
 }
 export function startReadingRecord(book:Book,chapter:string,started=Date.now()):ReadingRecord {
-  return {id:createId(),bookId:book.id,bookName:book.name,author:book.author,cover:book.cover||'',chapter,started,seconds:0};
+  return {id:createId(),bookId:book.id,bookName:book.name,author:book.author,cover:displayBookCover(book)||'',chapter,started,seconds:0};
 }
 export type ReadingRecordRow={key:string;name:string;author?:string;seconds:number;started:number;chapter:string;cover?:string;book?:Book};
 export function readingRecordBook(row:Pick<ReadingRecordRow,'name'|'author'>,books:Book[]):Book|undefined {

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
-import type { Book,CoverConfig } from './model';
+import {displayBookCover, type Book,CoverConfig } from './model';
 import { defaultCover } from './theme-model';
 import {useCoverImage} from './cover-network';
 export const CoverSettingsContext=createContext<CoverConfig&{night:boolean}>({...defaultCover,night:false});
@@ -33,10 +33,10 @@ export function Modal({ title, close, children, wide = false, page = true, cente
   }, []);
   return <div className={`scrim ${page ? 'page-scrim' : centered ? 'center-scrim' : 'sheet-scrim'}`} onClick={event => { if (event.target === event.currentTarget) requestClose(); }}><div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={`modal ${wide ? 'wide' : ''} ${page ? 'activity-page' : centered ? 'center-dialog' : 'bottom-sheet'}`}><header><IconButton hidden={!showClose} label="关闭" onClick={requestClose}>{page ? <ArrowLeft /> : <X />}</IconButton><h2 className={toolbarId ? 'custom-toolbar-title' : undefined}>{title}</h2>{toolbarId && <div className="page-toolbar-content" id={toolbarId} />}{actions&&<div className="dialog-actions">{actions}</div>}</header><div className={bodyClassName?`modal-body ${bodyClassName}`:"modal-body"}>{children}</div></div></div>;
 }
-export function Cover({ book,restricted=false }: { book: Pick<Book, 'name' | 'author' | 'cover'>;restricted?:boolean }) {
+export function Cover({ book,restricted=false }: { book: Pick<Book, 'name' | 'author' | 'cover'|'persistedCoverUrl'>;restricted?:boolean }) {
   const [failed,setFailed]=useState('');
   const config=useContext(CoverSettingsContext),showName=config.night?config.showNameDark:config.showName,showAuthor=config.night?config.showAuthorDark:config.showAuthor;
-  const image=useCoverImage(config.useDefault?undefined:book.cover,restricted);
+  const image=useCoverImage(config.useDefault?undefined:displayBookCover(book),restricted);
   const background=useCoverImage(config.night?config.imageDark:config.image,restricted);
   const normalize=(text:string)=>config.keepPunctuation?text.trim():text.replace(/[\p{P}\p{S}]/gu,'').trim();
   const name=Array.from(normalize(book.name)),author=Array.from(normalize(book.author));

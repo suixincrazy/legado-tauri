@@ -68,6 +68,7 @@ import { sourceGroups } from './source-management';
 import { LegadoIcon } from './LegadoIcon';
 import { Welcome, WelcomeSettings } from './Welcome';
 import { GroupManager, LibraryManager } from './LibraryManager';
+import {persistNetworkCovers} from './book-cover-persistence';
 import {ShelfFolders} from './ShelfFolders';
 import { ReplaceManager } from './ReplaceManager';
 import {BackupPage} from './BackupSettings';
@@ -371,7 +372,7 @@ export default function App() {
     </main>
     <nav className="bottom-nav" aria-label="主导航">{tabs.map(name => <button aria-label={name} aria-current={tab === name ? 'page' : undefined} title={name} key={name} className={tab === name ? 'selected' : ''} onClick={() => { setTab(name); setMenu(false); }}><LegadoIcon name={`ic_bottom_${icons[name]}_${tab === name ? 's' : 'e'}`} /></button>)}</nav>
     {panel === 'groups' && <Modal title="分组管理" bodyClassName="group-manager-body" close={closePanel}><GroupManager groups={bookGroups} save={saveGroups}/></Modal>}
-    {panel === 'library' && <Modal title="书架管理" close={closePanel}><LibraryManager books={books} sources={sources} groups={bookGroups} saveGroups={saveGroups} prefs={prefs} savePrefs={savePrefs} detail={setDetail} initialGroup={currentGroup} save={saveBook} remove={async ids => { await storage.removeBooks(ids); await refresh(); }} /></Modal>}
+    {panel === 'library' && <Modal title="书架管理" close={closePanel}><LibraryManager books={books} sources={sources} groups={bookGroups} saveGroups={saveGroups} prefs={prefs} savePrefs={savePrefs} detail={setDetail} initialGroup={currentGroup} save={saveBook} remove={async ids => { await storage.removeBooks(ids); await refresh(); }} persistCovers={async(selected,signal,onProgress)=>{const result=await persistNetworkCovers(selected,prefs,signal,onProgress);await refresh();return result;}} /></Modal>}
     {panel === 'replace' && <Modal title="净化替换" close={closePanel}><ReplaceManager notify={notify} /></Modal>}
     {panel === 'txtRules' && <Modal title="TXT目录规则" close={closePanel} toolbarId="txt-rule-toolbar"><TxtTocManager notify={notify}/></Modal>}
     {panel === 'httpTts' && <HttpTtsManager close={closePanel} notify={notify}/>}

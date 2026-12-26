@@ -10,6 +10,7 @@ import {groupBookSort,groupOnlyUpdateRead,isUserBookGroup,shelfGroupBooks,shelfS
 import {GroupCover} from './GroupCover';
 import {prepareGroupCover,validateGroupCover} from './group-cover';
 import {pickFiles} from './files';
+import type {CoverPersistenceResult} from './book-cover-persistence';
 import './group-cover.css';
 
 export function GroupManager({ groups, save }: { groups: BookGroup[]; save: (groups: BookGroup[], removed?: string) => Promise<void> }) {
@@ -89,16 +90,20 @@ function LibrarySourcePicker({books,sources,prefs,savePrefs,save,close}:{
   </Modal>;
 }
 
-export function LibraryManager({ books, groups, sources=[], prefs, initialGroup='全部', saveGroups, savePrefs, detail, save, remove }: {
+export function LibraryManager({ books, groups, sources=[], prefs, initialGroup='全部', saveGroups, savePrefs, detail, save, remove, persistCovers }: {
   books: Book[]; groups: BookGroup[]; sources?:Source[]; prefs: Settings; initialGroup?:string;
   saveGroups: (groups:BookGroup[],removed?:string)=>Promise<void>;
   savePrefs: (prefs:Settings)=>void; detail: (id:string)=>void;
   save: SaveLibraryBook; remove: (ids: string[]) => Promise<void>;
+  persistCovers?: (books:readonly Book[],signal:AbortSignal,onProgress?:(current:number,total:number,book:Book)=>void)=>Promise<CoverPersistenceResult>;
 }) {
   const [selected,setSelected] = useState(new Set<string>()), [query,setQuery] = useState(''), [group,setGroup] = useState(''), [confirm,setConfirm] = useState(false), [error,setError] = useState('');
   const [scope,setScope]=useState(initialGroup);
   const [managingGroups,setManagingGroups]=useState(false);
   const [choosingSource,setChoosingSource]=useState(false);
+  const [persisting,setPersisting]=useState(false),[coverProgress,setCoverProgress]=useState(''),[coverSummary,setCoverSummary]=useState<CoverPersistenceResult>();
+  const coverRun=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{coverRun.current?.abort();coverRun.current=null;},[]);
   const editGroups=async(next:BookGroup[],removed?:string)=>{
     await saveGroups(next,removed);
     // A new group can reuse the deleted group's ID.
@@ -128,6 +133,13 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
     setSelected(old=>{const next=new Set(old);for(const id of ids)next.delete(id);return next;});
     setConfirm(false);
   });
+  const persistPicked=async()=>{
+    if(!persistCovers||persisting||!picked.length)return;
+    const controller=new AbortController();coverRun.current=controller;setPersisting(true);setCoverSummary(undefined);setCoverProgress('');
+    try{const result=await persistCovers(picked,controller.signal,(current,total,book)=>setCoverProgress(`${current} / ${total} · 《${book.name}》`));setCoverSummary(result);}
+    catch(error){if((error as DOMException)?.name!=='AbortError')setError(String(error));}
+    finally{if(coverRun.current===controller){coverRun.current=null;setPersisting(false);}}
+  };
   return <><div className="library-manager" inert={choosingSource}>
     <div className="library-filter">
       <label htmlFor={rowId}>分组</label>
@@ -159,7 +171,9 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
     })}
     {!visible.length&&<p className="muted">{query?'当前分组没有匹配的书籍':'当前分组没有书籍'}</p>}
     {picked.length>0&&<div className="library-batch">
-      <div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button><button onClick={()=>setChoosingSource(true)}>批量换源</button></div>
+      <div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button><button onClick={()=>setChoosingSource(true)}>批量换源</button><button disabled={!persistCovers||persisting} onClick={()=>void persistPicked()}>保存网络封面到本地</button></div>
+      {persisting&&<div className="library-cover-progress" role="status">{coverProgress||'准备保存封面…'} <button className="text-button" onClick={()=>coverRun.current?.abort()}>停止</button></div>}
+      {coverSummary&&<div className="library-cover-summary" role="status">{coverSummary.cancelled?'已停止。':'已完成。'}保存 {coverSummary.saved} 本，跳过 {coverSummary.skipped} 本，失败 {coverSummary.failures.length} 本。{coverSummary.failures.map(({book,error})=><p key={book.id}>《{book.name}》：{String(error)}</p>)}</div>}
       <div className="input-row">
         <select aria-label="书籍分组" value={target} onChange={e=>setGroup(e.target.value)}>
           <option value="">选择分组</option>{assignable.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}

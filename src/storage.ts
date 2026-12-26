@@ -348,6 +348,15 @@ export async function setBookReadingRecord(id:string,enabled:boolean):Promise<Bo
     await tx.done.catch(()=>{});throw error;
   }
 }
+export async function updatePersistedCoverUrlIfUnchanged(id:string,expected:Pick<Book,'sourceUrl'|'cover'|'persistedCoverUrl'> & {customCoverUrl?:string},persistedCoverUrl:string):Promise<Book|undefined>{
+  const tx=(await db).transaction('books','readwrite');
+  try{
+    const current:Book|undefined=await tx.store.get(id);
+    const same=(a:unknown,b:unknown)=>(a??undefined)===(b??undefined);
+    if(!current||!same(current.sourceUrl,expected.sourceUrl)||!same(current.cover,expected.cover)||!same(current.legacy?.customCoverUrl,expected.customCoverUrl)||!same(current.persistedCoverUrl,expected.persistedCoverUrl)){await tx.done;return undefined;}
+    const next={...current,persistedCoverUrl};await tx.store.put(next,id);await tx.done;return next;
+  }catch(error){try{tx.abort();}catch{/* The transaction may already have aborted. */}await tx.done.catch(()=>{});throw error;}
+}
 export async function saveBook(book:Book,change?:SourceChange) {
   const database=await db;
   checkSourceCancelled(change?.signal);
@@ -747,6 +756,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
     if(b.bookmarks.some((mark:unknown)=>!validBookmark(mark)))throw new Error('备份书签损坏');
     if(b.chapters.some((chapter:Chapter)=>chapter.wordCount!=null&&typeof chapter.wordCount!=='string'))throw new Error('备份章节字数损坏');
     if(b.readingRecordEnabled!==undefined&&typeof b.readingRecordEnabled!=='boolean')throw new Error('备份单书阅读记录开关损坏');
+    if(b.persistedCoverUrl!==undefined&&typeof b.persistedCoverUrl!=='string')throw new Error('备份持久化封面损坏');
     if(b.originalFile!==undefined)originalBookBytes(b);
     if(b.archiveOrigin!==undefined)validateArchiveOrigin(b.archiveOrigin);
     if(b.tocExpanded!==undefined&&typeof b.tocExpanded!=='boolean')throw new Error('备份目录展开设置损坏');
@@ -821,7 +831,11 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
     const old=await transaction.objectStore('books').get(book.id);
     if(book.readingRecordEnabled===undefined&&typeof old?.readingRecordEnabled==='boolean')book.readingRecordEnabled=old.readingRecordEnabled;
     if(raw.backupContent?.annotations===false||ignore.includes('annotations')){book.bookmarks=old?.bookmarks||[];book.highlights=old?.highlights||[];}
-    if(ignore.includes('covers')||raw.backupContent?.covers===false)book.cover=old?.cover||'';
+    if(ignore.includes('covers')||raw.backupContent?.covers===false){
+      book.cover=old?.cover||'';
+      if(old?.persistedCoverUrl===undefined)delete book.persistedCoverUrl;
+      else book.persistedCoverUrl=old.persistedCoverUrl;
+    }
     transaction.objectStore('books').put(book, book.id);
   }
   const unmatchedAnnotations:DetachedBookmark[]=[];
