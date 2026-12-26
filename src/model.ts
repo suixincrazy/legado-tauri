@@ -24,12 +24,13 @@ export type Book = {
   localOrigin?:{directory:string;path:string[];modified:number};
   archiveOrigin?:import('./local-zip-model').ArchiveOrigin;
 };
-export function displayBookCover(book: Pick<Book, 'cover'|'persistedCoverUrl'> & { legacy?: Book['legacy'] }): string | undefined {
-  const custom=typeof book.legacy?.customCoverUrl==='string'?book.legacy.customCoverUrl:undefined;
-  const source=typeof book.legacy?.coverUrl==='string'?book.legacy.coverUrl:undefined;
-  const current=typeof book.cover==='string'?book.cover:undefined;
-  const unchangedCustom=custom&&(!current||current===source||current===custom)?custom:undefined;
-  return book.persistedCoverUrl || unchangedCustom || book.cover;
+export function originalBookCover(book:Pick<Book,'cover'|'legacy'>):string|undefined {
+  const custom=book.legacy?.customCoverUrl;
+  if(typeof custom==='string'&&/^https?:\/\//i.test(custom)&&(book.cover===undefined||book.cover===book.legacy?.coverUrl))return custom;
+  return book.cover;
+}
+export function displayBookCover(book:Pick<Book,'cover'|'persistedCoverUrl'|'legacy'>):string|undefined {
+  return book.persistedCoverUrl || originalBookCover(book);
 }
 export type BookGroup = { id: string; name: string; order: number; show: boolean; enableRefresh: boolean; bookSort?:number; onlyUpdateRead?:boolean; cover?:string; legacy?:Record<string,any> };
 export type Source = {

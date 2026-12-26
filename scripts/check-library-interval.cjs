@@ -1,7 +1,14 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const engines=require(process.env.READER_PLAYWRIGHT||'playwright'),root=path.resolve(__dirname,'..');
+let coverHits=0,coverOffline=false;
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMoyV34HwAFXQKCQwXHOAAAAABJRU5ErkJggg==','base64');
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://public.test');
+ if(url.pathname==='/fixture-cover.png'){
+   coverHits++;
+   res.writeHead(coverOffline?503:200,{'Content-Type':'image/png','Cache-Control':'no-store'});
+   res.end(coverOffline?undefined:png);return;
+ }
  const file=path.resolve(root,'dist',url.pathname==='/'?'index.html':'.'+decodeURIComponent(url.pathname));
  if(!file.startsWith(path.join(root,'dist')+path.sep)||!fs.existsSync(file)){res.writeHead(404);res.end();return;}
  res.setHeader('Content-Type',({'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml'})[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
@@ -46,6 +53,7 @@ async function check(){
   assert.deepEqual(await checked(),[1,2,3,4]);
   const layouts=[[320,568,0,0,0],[390,844,47,0,34],[844,390,0,47,21],[834,1194,24,0,20],[1194,834,24,0,20],[640,360,0,32,21],[507,768,24,0,20]];
   const change=button('批量换源'),picker=page.locator('.library-source-picker');
+  const saveCover=button('保存网络封面到本地'),coverDialog=page.getByRole('dialog',{name:'保存网络封面到本地',exact:true});
   const filter=picker.getByLabel('筛选目标书源'),delay=picker.getByLabel('换源间隔（秒）'),choice=picker.locator('.library-source-row');
   for(const [width,height,top,side,bottom] of layouts){
     await page.setViewportSize({width,height});
@@ -73,6 +81,17 @@ async function check(){
     assert.ok(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'source overflow '+width);
     await filter.focus();await page.keyboard.press('Escape');await picker.waitFor({state:'detached'});
     assert.ok(await change.evaluate(el=>el===document.activeElement));
+    assert.deepEqual(await checked(),[1,2,3,4]);
+    await saveCover.scrollIntoViewIfNeeded();
+    const saveBox=await saveCover.boundingBox();
+    assert.ok(saveBox&&saveBox.width>=44&&saveBox.height>=44&&saveBox.x>=side&&saveBox.x+saveBox.width<=width-side+1&&saveBox.y>=top-1&&saveBox.y+saveBox.height<=height-bottom+1,JSON.stringify({width,saveBox}));
+    await saveCover.click();await coverDialog.getByRole('button',{name:'完成'}).waitFor();
+    assert.match(await coverDialog.innerText(),/保存 0 本，跳过 4 本，失败 0 本/);
+    for(const field of [coverDialog.getByRole('button',{name:'完成'}),coverDialog.getByRole('button',{name:'关闭'})]){
+      const box=await field.boundingBox();
+      assert.ok(box&&box.width>=44&&box.height>=44&&box.x>=side&&box.x+box.width<=width-side+1&&box.y>=top-1&&box.y+box.height<=height-bottom+1,JSON.stringify({width,cover:box}));
+    }
+    await page.keyboard.press('Escape');await coverDialog.waitFor({state:'detached'});
     assert.deepEqual(await checked(),[1,2,3,4]);
     await style.evaluate(el=>el.remove());
   }
@@ -226,7 +245,26 @@ async function check(){
     db.close();return books.slice(0,2).map(b=>[b.id,b.url,b.chapter,b.offset,b.chapters[b.chapter].content||null]);
   });
   assert.deepEqual(persisted,[['00','https://old.test/00',0,.4,'00'],['01','https://source.test/new',1,.4,null]]);
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true}));
+  coverHits=0;await page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});
+    const tx=db.transaction('books','readwrite'),store=tx.objectStore('books'),q=store.get('00');
+    q.onsuccess=()=>store.put({...q.result,cover:location.origin+'/fixture-cover.png'},'00');
+    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=reject;});db.close();
+  });
+  await open();await search.fill('可见00');await button('全选').click();
+  await saveCover.focus();await page.keyboard.press('Enter');await coverDialog.locator('.library-cover-summary').waitFor();
+  assert.match(await coverDialog.innerText(),/保存 1 本，跳过 0 本，失败 0 本/);
+  await button('完成').click();await coverDialog.waitFor({state:'detached'});
+  assert.ok(await saveCover.evaluate(el=>el===document.activeElement));
+  const hits=coverHits;assert.ok(hits>0);coverOffline=true;
+  await open();
+  await rows.filter({hasText:'可见00'}).locator('.library-title').click();await details.waitFor();
+  for(const image of [page.locator('[data-book-id="00"] .cover img'),details.locator('.detail-hero .cover img')]){
+    assert.equal(await image.getAttribute('src'),'data:image/png;base64,'+png.toString('base64'));
+    await image.evaluate(img=>img.decode());
+  }
+  assert.equal(coverHits,hits);
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true}));
  }finally{await browser.close();}
 }
 server.listen(0,'127.0.0.1',()=>check().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();}));

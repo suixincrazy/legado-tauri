@@ -31,6 +31,13 @@ it('preserves unloaded original positions, explicit source/custom fields and kno
   expect(bookShareMetadata({...book,intro:'Edited',cover:'Edited cover',reSegment:false},groups)).toMatchObject({intro:'Source',customIntro:'Edited',coverUrl:'https://cover.test/source',customCoverUrl:'Edited cover',readConfig:{reSegment:false}});
   expect(bookShareMetadata({...fixture(),syncPosition:{chapter:0,position:91}},groups).durChapterPos).toBe(0);
 });
+it('keeps the saved image distinct from the source and an untouched custom network address',()=>{
+  const cover='https://cover.test/source',persistedCoverUrl='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMoyV34HwAFXQKCQwXHOAAAAABJRU5ErkJggg==';
+  const book={...fixture(),cover,persistedCoverUrl};
+  expect(bookShareMetadata(book,groups)).toMatchObject({coverUrl:cover,customCoverUrl:'https://cover.test/custom',persistedCoverUrl});
+  expect(bookShareMetadata({...book,legacy:undefined},groups)).toMatchObject({coverUrl:cover,persistedCoverUrl});
+  expect(bookShareMetadata({...book,cover:'edited',persistedCoverUrl:undefined,legacy:{...book.legacy,persistedCoverUrl}},groups)).not.toHaveProperty('persistedCoverUrl');
+});
 it('shares local metadata with the real legacy path or empty address, without embedding TXT or EPUB data',async()=>{
   browser();
   for(const kind of ['txt','epub'] as const){const book={...fixture(),kind,url:undefined,sourceUrl:undefined,localFileName:'Public.'+kind,legacy:undefined};const result=await shareBookDetails(book,groups);const data=JSON.parse(result.text.slice(1));expect(result.text.startsWith('#{')).toBe(true);expect(data).toMatchObject({bookUrl:'',origin:'loc_book',originName:'Public.'+kind,type:264});expect(result.text).not.toContain(book.id);}

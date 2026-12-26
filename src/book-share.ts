@@ -1,5 +1,5 @@
 import {isTauri} from '@tauri-apps/api/core';
-import type {Book,BookGroup,Source} from './model';
+import {originalBookCover,type Book,type BookGroup,type Source} from './model';
 import {compatibleGroupIds,groupBit,groupMask,jsonLong} from './legacy-book-groups';
 import {originalReadConfig} from './toc-config';
 import {shareText} from './sharing';
@@ -38,10 +38,11 @@ export function bookShareMetadata(book:Book,groups:BookGroup[],source?:Source):R
   };
   // Preserve source/custom distinctions when untouched; project the current edited display values.
   for(const [display,original,custom] of [['cover','coverUrl','customCoverUrl'],['intro','intro','customIntro']] as const){
-    if(book[display]!==undefined&&book[display]!==((legacy[custom]||legacy[original])??'')){
-      if(legacy[original]!=null||legacy[custom]!=null){metadata[custom]=book[display];if(!book[display])delete metadata[original];}
-      else metadata[original]=book[display];
-      if(display==='cover')delete metadata.persistedCoverUrl;
+    const value=display==='cover'?originalBookCover(book):book[display];
+    if(value!==undefined&&value!==((legacy[custom]||legacy[original])??'')){
+      if(legacy[original]!=null||legacy[custom]!=null){metadata[custom]=value;if(!value)delete metadata[original];}
+      else metadata[original]=value;
+      if(display==='cover'&&!book.persistedCoverUrl)delete metadata.persistedCoverUrl;
     }
   }
   return pick(metadata,bookFields);

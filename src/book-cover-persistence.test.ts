@@ -1,14 +1,14 @@
 import 'fake-indexeddb/auto';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
-import {DEFAULT_SETTINGS,newBook,type Book} from './model';
+import {DEFAULT_SETTINGS,displayBookCover,newBook,type Book} from './model';
 import * as storage from './storage';
-import {createBackupArchive,readBackupArchive} from './backup-archive';
+import {createBackupArchive,defaultContent,readBackupArchive} from './backup-archive';
 
 const download=vi.hoisted(()=>vi.fn());
 vi.mock('./cover-network',()=>({downloadCoverImage:download}));
 import {persistNetworkCovers} from './book-cover-persistence';
 
-const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMoyV34HwAFXQKCQwXHOAAAAABJRU5ErkJggg==';
 const fixture=(id:string,cover='https://covers.example.test/'+id+'.png'):Book=>({...newBook(id,'online',[{title:'正文',content:'Keep'}]),id,cover});
 
 beforeEach(async()=>{const db=await (await import('idb')).openDB('legado-reader');for(const store of db.objectStoreNames)await db.clear(store);db.close();download.mockReset();download.mockResolvedValue(image);});
@@ -59,12 +59,34 @@ it('rejects an atomic update when any expected cover field changed',async()=>{
   expect((await storage.get<Book>('books',book.id))?.persistedCoverUrl).toBeUndefined();
 });
 
-it('keeps persisted covers in the native backup and when cover restore is ignored',async()=>{
-  const book={...fixture('backup'),persistedCoverUrl:image};await storage.put('books',book.id,book);
-  const archive=await createBackupArchive();
-  expect((await readBackupArchive(archive)).books.find((row:Book)=>row.id===book.id)?.persistedCoverUrl).toBe(image);
-  const incoming=JSON.parse(await storage.backup());
-  incoming.books[0].cover='https://covers.example.test/replaced.png';incoming.books[0].persistedCoverUrl='data:image/png;base64,changed';
-  await storage.restore(JSON.stringify(incoming),['covers']);
-  expect(await storage.get<Book>('books',book.id)).toMatchObject({cover:book.cover,persistedCoverUrl:image});
+it('round trips local covers through ZIP, preserving current media for both exclusion options',async()=>{
+  const book={...fixture('backup'),persistedCoverUrl:image,offset:.7,legacy:{customCoverUrl:'https://covers.example.test/custom.png'}};
+  await storage.put('books',book.id,book);
+  const full=await readBackupArchive(await createBackupArchive());
+  const omitted=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false}));
+  expect(JSON.stringify(omitted.books)).not.toContain(image);
+  await storage.remove('books',book.id);
+  await storage.restoreData(full);
+  expect(await storage.get<Book>('books',book.id)).toEqual(book);
+  const current={...fixture('backup','https://covers.example.test/current.png'),persistedCoverUrl:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'};
+  for(const [archive,ignore] of [[full,['covers']],[omitted,[]]] as const){
+    await storage.put('books',book.id,current);
+    await storage.restoreData(archive,[...ignore]);
+    const restored=(await storage.get<Book>('books',book.id))!;
+    expect(restored).toMatchObject({cover:current.cover,persistedCoverUrl:current.persistedCoverUrl,offset:book.offset});
+    expect(restored.legacy?.customCoverUrl).toBeUndefined();
+    expect(displayBookCover(restored)).toBe(current.persistedCoverUrl);
+  }
+});
+
+it('falls back from missing files, honors edited covers and continues past a failed download',async()=>{
+  const first={...fixture('file'),legacy:{coverUrl:fixture('file').cover,customCoverUrl:'/old/covers/missing.png'},persistedCoverUrl:image};
+  const second={...fixture('edited'),legacy:{coverUrl:fixture('old').cover,customCoverUrl:fixture('custom').cover}};
+  for(const book of [first,second])await storage.put('books',book.id,book);
+  download.mockRejectedValueOnce(new Error('offline'));
+  const result=await persistNetworkCovers([first,second],DEFAULT_SETTINGS,new AbortController().signal);
+  expect(download.mock.calls.map(([url])=>url)).toEqual([first.cover,second.cover]);
+  expect(result.saved).toBe(1);expect(result.failures.map(row=>row.book.id)).toEqual([first.id]);
+  expect(await storage.get<Book>('books',first.id)).toEqual(first);
+  expect(displayBookCover({...second,cover:''})).toBe('');
 });

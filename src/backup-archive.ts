@@ -206,7 +206,11 @@ export function convertLegacyArchive(files:Record<string,Uint8Array>,password:st
     }
   }
   const settings=legacySettings(prefs,configs,sharedStyle,files);
-  for(const book of books)book.cover=legacyMedia(book.legacy.customCoverUrl,files,'covers')||legacyMedia(book.legacy.coverUrl,files,'covers')||'';
+  for(const book of books){
+    book.cover=legacyMedia(book.legacy.customCoverUrl,files,'covers')||legacyMedia(book.legacy.coverUrl,files,'covers')||'';
+    const saved=legacyMedia(book.legacy.persistedCoverUrl,files,'covers');
+    book.persistedCoverUrl=saved?.startsWith('data:image/')?saved:undefined;
+  }
   const managerPreferences:any={legacyMigration:{format:'legado-zip',version:1,preferences:prefs},legacyBackupFiles:Object.fromEntries(Object.entries(files).map(([name,bytes])=>[name,bytesToBase64(bytes)])),legacySourceState:{sources:sources.map((s:any)=>s.bookSourceUrl),state:shared}};
   if(files['bookGroup.json'])managerPreferences.bookGroups=groups;
   if(typeof prefs.contentSearchReplace==='boolean')managerPreferences.contentSearchReplace=prefs.contentSearchReplace;

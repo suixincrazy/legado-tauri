@@ -14,10 +14,10 @@ const local='data:image/png;base64,'+png,snapshot='data:image/gif;base64,R0lGODl
 const books=[{...newBook('Public','txt',[{title:'Current',content:'Keep'}],'Author'),id:'public',cover:'https://record.test/current.png'}];
 const record:ReadingRecord={id:'rec',bookId:'public',bookName:'Public',author:'Author',cover:snapshot,chapter:'Saved',seconds:90,started:10};
 afterEach(()=>{vi.resetAllMocks();vi.unstubAllGlobals();});
-async function fixture(){
+async function fixture(shelf=books){
   vi.stubGlobal('navigator',{userAgent:'Android'});
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host),save=vi.fn();
-  const show=(prefs:Partial<Settings>,rows=[record],connection:typeof wifi|null=other)=>act(async()=>root.render(<CoverNetworkContext.Provider value={{onlyWifi:true,connection}}><ReadingRecords removeSelected={async()=>0} editBook={async()=>({matched:0,count:0})} open={async()=>{}} removeBook={async()=>0} records={rows} books={books} prefs={{...DEFAULT_SETTINGS,...prefs}} save={save} clear={async()=>0} close={()=>{}}/></CoverNetworkContext.Provider>));
+  const show=(prefs:Partial<Settings>,rows=[record],connection:typeof wifi|null=other)=>act(async()=>root.render(<CoverNetworkContext.Provider value={{onlyWifi:true,connection}}><ReadingRecords removeSelected={async()=>0} editBook={async()=>({matched:0,count:0})} open={async()=>{}} removeBook={async()=>0} records={rows} books={shelf} prefs={{...DEFAULT_SETTINGS,...prefs}} save={save} clear={async()=>0} close={()=>{}}/></CoverNetworkContext.Provider>));
   const done=async()=>{await act(async()=>root.unmount());host.remove();};
   const image=()=>host.querySelector<HTMLImageElement>('article img');
   const settled=()=>act(async()=>{await new Promise(r=>setTimeout(r,20));});
@@ -31,6 +31,13 @@ it('defaults to simple layout with zero image requests and changes only the save
     const button=f.host.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]')!;expect(button.getAttribute('aria-checked')).toBe('true');
     await act(async()=>button.click());expect(f.save).toHaveBeenCalledWith({...DEFAULT_SETTINGS,readRecordSimpleLayout:false});
     expect(record).toEqual(before);expect(f.host.textContent).toContain('1 分钟');
+  }finally{await f.done();}
+});
+it('shows the saved shelf cover before a stale snapshot without requesting the network image',async()=>{
+  const f=await fixture([{...books[0],persistedCoverUrl:local}]);
+  try{
+    await f.show({readRecordSimpleLayout:false},[record],wifi);
+    expect(f.image()?.src).toBe(local);expect(invoke).not.toHaveBeenCalled();
   }finally{await f.done();}
 });
 it('falls back from blocked shelf cover to local snapshot and then the imported default on image error',async()=>{

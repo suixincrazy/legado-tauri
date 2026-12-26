@@ -81,10 +81,11 @@ export async function loadCoverImage(url:string,onlyWifi:boolean,connection:Cove
   try{return await job;}finally{pending.delete(key);}
 }
 
-const coverBytes=4*1024*1024;
 function bytesFromBase64(value:string):Uint8Array {
-  const raw=atob(value),bytes=Uint8Array.from(raw,char=>char.charCodeAt(0));
-  if(!bytes.length||bytes.length>coverBytes)throw new Error('封面超过 4 MiB');
+  const raw=atob(value);
+  if(raw.length>maxBytes)throw new Error('封面超过 4 MiB');
+  const bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
   return bytes;
 }
 function imageMime(bytes:Uint8Array):string|undefined {
@@ -99,27 +100,54 @@ function validateImageBytes(bytes:Uint8Array,mime:string):string {
   if(!detected||mime&&!/^image\/[a-z0-9.+-]+$/i.test(mime))throw new Error('封面不是有效图片');
   return detected;
 }
-function dataUrl(mime:string,bytes:Uint8Array):string {
+async function checkedCover(mime:string,bytes:Uint8Array,signal?:AbortSignal):Promise<string> {
+  const type=validateImageBytes(bytes,mime);
   let binary='';for(let offset=0;offset<bytes.length;offset+=32768)binary+=String.fromCharCode(...bytes.subarray(offset,offset+32768));
-  return `data:${mime};base64,${btoa(binary)}`;
+  const data=`data:${type};base64,${btoa(binary)}`;
+  const image=new Image();image.src=data;
+  try{await image.decode();}catch{throw new Error('封面图片无法解码');}
+  if(signal?.aborted)throw new DOMException('保存封面已取消','AbortError');
+  return data;
 }
 export async function downloadCoverImage(url:string,onlyWifi:boolean,connection:CoverConnection|null,signal?:AbortSignal):Promise<string|undefined>{
   if(!/^https?:/i.test(url))throw new Error('封面地址必须以 http 或 https 开头');
   if(signal?.aborted)throw new DOMException('保存封面已取消','AbortError');
   let current=connection;
   if(onlyWifi&&!current)current=await coverConnection().catch(()=>null);
+  if(signal?.aborted)throw new DOMException('保存封面已取消','AbortError');
   if(onlyWifi&&!current?.wifi)return undefined;
   if(native()){
     const result=await bridge('coverImage',{url,onlyWifi});
     if(signal?.aborted)throw new DOMException('保存封面已取消','AbortError');
     if(!result||typeof result.base64!=='string'||typeof result.mime!=='string')throw new Error('封面下载失败');
-    const bytes=bytesFromBase64(result.base64);return dataUrl(validateImageBytes(bytes,result.mime),bytes);
+    return checkedCover(result.mime,bytesFromBase64(result.base64),signal);
   }
   const response=await fetch(url,{signal});
   if(!response.ok)throw new Error(`封面请求失败（HTTP ${response.status}）`);
   const mime=(response.headers.get('content-type')||'').split(';',1)[0].trim();
-  const bytes=new Uint8Array(await response.arrayBuffer());
-  return dataUrl(validateImageBytes(bytes,mime),bytes);
+  const reader=response.body?.getReader();
+  const chunks:Uint8Array[]=[];let size=0;
+  try{
+    if(reader){
+      while(true){
+        if(signal?.aborted)throw new DOMException('保存封面已取消','AbortError');
+        const next=await reader.read();
+        if(next.done)break;
+        size+=next.value.byteLength;
+        if(size>maxBytes)throw new Error('封面超过 4 MiB');
+        chunks.push(next.value);
+      }
+    }else{
+      const value=new Uint8Array(await response.arrayBuffer());
+      if(value.byteLength>maxBytes)throw new Error('封面超过 4 MiB');
+      chunks.push(value);size=value.byteLength;
+    }
+  }finally{
+    if(reader){await reader.cancel().catch(()=>{});reader.releaseLock();}
+  }
+  const bytes=new Uint8Array(size);let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  return checkedCover(mime,bytes,signal);
 }
 export function useCoverImageResult(url:string|undefined,restricted=false){
   const {onlyWifi,connection}=useContext(CoverNetworkContext),gate=onlyWifi&&restricted;

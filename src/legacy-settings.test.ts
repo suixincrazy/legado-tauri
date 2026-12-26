@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import {expect,it} from 'vitest';
 import {strToU8,zipSync} from 'fflate';
 import {base64ToBytes,bytesToBase64,createBackupArchive,defaultContent,readBackupArchive,selectBackup} from './backup-archive';
-import {DEFAULT_SETTINGS,newBook} from './model';
+import {DEFAULT_SETTINGS,displayBookCover,newBook} from './model';
 import {readerColors,dayTheme,nightTheme,defaultCover} from './theme-model';
 import {legacyMedia} from './legacy-settings';
 import * as storage from './storage';
@@ -14,6 +14,14 @@ const archive=(files:Record<string,Uint8Array>)=>readBackupArchive(zipSync(files
 it('restores an archived cover referenced by its old Android path',async()=>{
   const data=await archive({'bookshelf.json':strToU8(JSON.stringify([{bookUrl:'https://fixture.example.test/book',name:'Public fixture',coverUrl:'/storage/emulated/0/Android/data/io.legado.app.release/files/covers/book.png'}])),'covers/book.png':png});
   expect(data.books[0].cover).toBe(image);
+});
+
+it('uses only an available archived persistent cover, otherwise displays the network fallback',async()=>{
+  const book={bookUrl:'https://fixture.example.test/covers',name:'Cover',coverUrl:'https://fixture.example.test/book.png',customCoverUrl:'/old/covers/missing.png',persistedCoverUrl:'/old/covers/saved.cover'};
+  const files={'bookshelf.json':strToU8(JSON.stringify([book]))};
+  expect(displayBookCover((await archive(files)).books[0])).toBe(book.coverUrl);
+  const [restored]=(await archive({...files,'covers/saved.cover':png})).books;
+  expect(displayBookCover(restored)).toBe(image);expect(restored.cover).toBe(book.coverUrl);
 });
 
 it('does not turn the official thin weight into bold or reset unrelated current settings',async()=>{

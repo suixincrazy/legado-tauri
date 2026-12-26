@@ -348,14 +348,19 @@ export async function setBookReadingRecord(id:string,enabled:boolean):Promise<Bo
     await tx.done.catch(()=>{});throw error;
   }
 }
-export async function updatePersistedCoverUrlIfUnchanged(id:string,expected:Pick<Book,'sourceUrl'|'cover'|'persistedCoverUrl'> & {customCoverUrl?:string},persistedCoverUrl:string):Promise<Book|undefined>{
-  const tx=(await db).transaction('books','readwrite');
+export async function updatePersistedCoverUrlIfUnchanged(id:string,expected:Pick<Book,'sourceUrl'|'cover'|'persistedCoverUrl'> & {customCoverUrl?:string},persistedCoverUrl:string,signal?:AbortSignal):Promise<Book|undefined>{
+  const database=await db;
+  if(signal?.aborted)throw new DOMException('保存封面已取消','AbortError');
+  const tx=database.transaction('books','readwrite');
+  const abort=()=>{try{tx.abort();}catch{/* The write has already committed. */}};
+  signal?.addEventListener('abort',abort,{once:true});
   try{
     const current:Book|undefined=await tx.store.get(id);
     const same=(a:unknown,b:unknown)=>(a??undefined)===(b??undefined);
     if(!current||!same(current.sourceUrl,expected.sourceUrl)||!same(current.cover,expected.cover)||!same(current.legacy?.customCoverUrl,expected.customCoverUrl)||!same(current.persistedCoverUrl,expected.persistedCoverUrl)){await tx.done;return undefined;}
     const next={...current,persistedCoverUrl};await tx.store.put(next,id);await tx.done;return next;
-  }catch(error){try{tx.abort();}catch{/* The transaction may already have aborted. */}await tx.done.catch(()=>{});throw error;}
+  }catch(error){abort();await tx.done.catch(()=>{});throw error;}
+  finally{signal?.removeEventListener('abort',abort);}
 }
 export async function saveBook(book:Book,change?:SourceChange) {
   const database=await db;
@@ -835,6 +840,10 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
       book.cover=old?.cover||'';
       if(old?.persistedCoverUrl===undefined)delete book.persistedCoverUrl;
       else book.persistedCoverUrl=old.persistedCoverUrl;
+      for(const key of ['coverUrl','customCoverUrl','persistedCoverUrl']){
+        if(old?.legacy?.[key]!==undefined)(book.legacy??={})[key]=old.legacy[key];
+        else if(book.legacy)delete book.legacy[key];
+      }
     }
     transaction.objectStore('books').put(book, book.id);
   }

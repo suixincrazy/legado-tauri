@@ -4,7 +4,7 @@ import {createRoot} from 'react-dom/client';
 import {afterEach,expect,it,vi} from 'vitest';
 import {invoke} from '@tauri-apps/api/core';
 import {openDB} from 'idb';
-import {CoverNetworkContext,coverConnection,loadCoverImage,useCoverConnection,useCoverImage} from './cover-network';
+import {CoverNetworkContext,coverConnection,downloadCoverImage,loadCoverImage,useCoverConnection,useCoverImage} from './cover-network';
 
 const native=vi.hoisted(()=>({enabled:true}));
 vi.mock('@tauri-apps/api/core',()=>({isTauri:()=>native.enabled,invoke:vi.fn()}));
@@ -62,6 +62,13 @@ it('preserves unrestricted browser display but blocks missing types even when ef
   expect(await loadCoverImage(url('web'),true,other)).toBeUndefined();expect(await loadCoverImage(url('web'),true,wifi)).toBeUndefined();
   expect(await loadCoverImage(url('web'),false,null)).toBe(url('web'));
   vi.stubGlobal('navigator',{userAgent:'browser',onLine:true,connection:{type:'wifi'}});expect(await loadCoverImage(url('web'),true,wifi)).toBe(url('web'));expect(invoke).not.toHaveBeenCalled();
+});
+it('limits browser cover downloads while reading streamed response bytes',async()=>{
+  native.enabled=false;vi.stubGlobal('navigator',{userAgent:'browser',onLine:true,connection:{type:'wifi'}});
+  const fetch=vi.fn().mockResolvedValue({ok:true,headers:{get:()=> 'image/png'},body:new ReadableStream({start(controller){controller.enqueue(new Uint8Array(4*1024*1024));controller.enqueue(new Uint8Array(1));controller.close();}})});
+  vi.stubGlobal('fetch',fetch);
+  await expect(downloadCoverImage(url('oversized'),false,null)).rejects.toThrow('4 MiB');
+  expect(fetch).toHaveBeenCalledOnce();
 });
 it('discards stale connectivity responses after network events, resume and unmount',async()=>{
   agent();let resolveFirst!:(v:any)=>void;

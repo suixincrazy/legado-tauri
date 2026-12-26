@@ -134,13 +134,14 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
     setConfirm(false);
   });
   const persistPicked=async()=>{
-    if(!persistCovers||persisting||!picked.length)return;
-    const controller=new AbortController();coverRun.current=controller;setPersisting(true);setCoverSummary(undefined);setCoverProgress('');
+    if(!persistCovers||coverRun.current||!picked.length)return;
+    const controller=new AbortController();coverRun.current=controller;setPersisting(true);setCoverSummary(undefined);setCoverProgress('');setError('');
     try{const result=await persistCovers(picked,controller.signal,(current,total,book)=>setCoverProgress(`${current} / ${total} · 《${book.name}》`));setCoverSummary(result);}
     catch(error){if((error as DOMException)?.name!=='AbortError')setError(String(error));}
     finally{if(coverRun.current===controller){coverRun.current=null;setPersisting(false);}}
   };
-  return <><div className="library-manager" inert={choosingSource}>
+  const closeCoverDialog=()=>{if(coverRun.current)coverRun.current.abort();else setCoverSummary(undefined);};
+  return <><div className="library-manager" inert={choosingSource||persisting||!!coverSummary}>
     <div className="library-filter">
       <label htmlFor={rowId}>分组</label>
       <select id={rowId} aria-label="分组筛选" value={scope} onChange={e=>{setScope(e.target.value);setConfirm(false);}}>
@@ -171,9 +172,7 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
     })}
     {!visible.length&&<p className="muted">{query?'当前分组没有匹配的书籍':'当前分组没有书籍'}</p>}
     {picked.length>0&&<div className="library-batch">
-      <div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button><button onClick={()=>setChoosingSource(true)}>批量换源</button><button disabled={!persistCovers||persisting} onClick={()=>void persistPicked()}>保存网络封面到本地</button></div>
-      {persisting&&<div className="library-cover-progress" role="status">{coverProgress||'准备保存封面…'} <button className="text-button" onClick={()=>coverRun.current?.abort()}>停止</button></div>}
-      {coverSummary&&<div className="library-cover-summary" role="status">{coverSummary.cancelled?'已停止。':'已完成。'}保存 {coverSummary.saved} 本，跳过 {coverSummary.skipped} 本，失败 {coverSummary.failures.length} 本。{coverSummary.failures.map(({book,error})=><p key={book.id}>《{book.name}》：{String(error)}</p>)}</div>}
+      <div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button><button onClick={()=>setChoosingSource(true)}>批量换源</button><button disabled={!persistCovers} onClick={()=>void persistPicked()}>保存网络封面到本地</button></div>
       <div className="input-row">
         <select aria-label="书籍分组" value={target} onChange={e=>setGroup(e.target.value)}>
           <option value="">选择分组</option>{assignable.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
@@ -187,6 +186,14 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
       <div className="source-actions"><button className="text-button" onClick={()=>setConfirm(false)}>取消</button><button className="text-button" onClick={deletePicked}><LegadoIcon name="ic_exit"/>确认删除</button></div>
     </Modal>}{error&&<p role="alert">{error}</p>}
   </div>
+  {(persisting||coverSummary)&&<div className="library-cover-dialog">
+    <Modal title="保存网络封面到本地" page={false} centered close={closeCoverDialog}>
+      {coverSummary?<><p className="library-cover-summary" role="status">{coverSummary.cancelled?'已停止。':'已完成。'}保存 {coverSummary.saved} 本，跳过 {coverSummary.skipped} 本，失败 {coverSummary.failures.length} 本。</p>
+        {coverSummary.failures.map(({book,error})=><p key={book.id}>《{book.name}》{book.author}：{safeSourceError(error)}</p>)}</>
+        :<p className="library-cover-progress" role="status">{coverProgress||'准备保存封面…'}</p>}
+      <button className="text-button" onClick={closeCoverDialog}>{coverSummary?'完成':'停止'}</button>
+    </Modal>
+  </div>}
   {choosingSource&&<LibrarySourcePicker books={picked} sources={sources} prefs={prefs} savePrefs={savePrefs} save={save} close={()=>setChoosingSource(false)}/>}
   {managingGroups&&<Modal title="分组管理" bodyClassName="group-manager-body" close={()=>setManagingGroups(false)}>
     <GroupManager groups={groups} save={editGroups}/>
