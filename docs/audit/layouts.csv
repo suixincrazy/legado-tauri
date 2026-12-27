@@ -55,7 +55,7 @@ legado,app/src/main/res/layout/dialog_book_group_edit.xml,LinearLayout,15,261128
 legado,app/src/main/res/layout/dialog_book_group_picker.xml,LinearLayout,7,未逐页验收
 legado,app/src/main/res/layout/dialog_book_memo.xml,LinearLayout,11,未逐页验收
 legado,app/src/main/res/layout/dialog_bookmark.xml,FrameLayout,15,26112704 含未入架书签列表和编辑器;手机和平板浏览器及ARMv7原生通过;ARM64/iOS待验收
-legado,app/src/main/res/layout/dialog_bookshelf_config.xml,androidx.core.widget.NestedScrollView,41,未逐页验收
+legado,app/src/main/res/layout/dialog_bookshelf_config.xml,androidx.core.widget.NestedScrollView,41,26122804 最近阅读与书架统计独立开关、滚动及排序区不重叠已验；仅此子范围
 legado,app/src/main/res/layout/dialog_bottom_bar_skin_palette.xml,LinearLayout,3,未逐页验收
 legado,app/src/main/res/layout/dialog_change_cover.xml,LinearLayout,4,未逐页验收
 legado,app/src/main/res/layout/dialog_chapter_change_source.xml,androidx.constraintlayout.widget.ConstraintLayout,17,未逐页验收
@@ -122,8 +122,8 @@ legado,app/src/main/res/layout/dialog_webdav_server.xml,FrameLayout,10,26113008 
 legado,app/src/main/res/layout/floating_video_player.xml,FrameLayout,2,未逐页验收
 legado,app/src/main/res/layout/fragment_bookmark.xml,androidx.constraintlayout.widget.ConstraintLayout,2,26112703 对应书签页面已在手机和平板尺寸浏览器及ARMv7原生验证;ARM64/iOS待验收
 legado,app/src/main/res/layout/fragment_books.xml,FrameLayout,4,未逐页验收
-legado,app/src/main/res/layout/fragment_bookshelf1.xml,LinearLayout,4,未逐页验收
-legado,app/src/main/res/layout/fragment_bookshelf2.xml,androidx.constraintlayout.widget.ConstraintLayout,7,未逐页验收
+legado,app/src/main/res/layout/fragment_bookshelf1.xml,LinearLayout,4,26122804 标签页固定续读行及全架统计已验；仅此子范围
+legado,app/src/main/res/layout/fragment_bookshelf2.xml,androidx.constraintlayout.widget.ConstraintLayout,7,26122804 文件夹与组内顶部续读已验；仅此子范围
 legado,app/src/main/res/layout/fragment_chapter_list.xml,androidx.constraintlayout.widget.ConstraintLayout,6,26112709 扁平分卷底栏与长列表可见定位：三尺寸浏览器及ARMv7系统导入/首尾/当前行/搜索回退/倒序/折叠后定位/系统ZIP导出读回通过；ARM64/iOS未验收；多级EPUB/PDF未迁移
 legado,app/src/main/res/layout/fragment_explore.xml,androidx.constraintlayout.widget.ConstraintLayout,5,未逐页验收
 legado,app/src/main/res/layout/fragment_my_config.xml,LinearLayout,3,未逐页验收
@@ -228,7 +228,7 @@ legado,app/src/main/res/layout/video_player_control.xml,LinearLayout,4,未逐页
 legado,app/src/main/res/layout/view_action_button.xml,ImageButton,1,未逐页验收
 legado,app/src/main/res/layout/view_book_intro.xml,io.legado.app.ui.widget.text.ScrollTextView,1,未逐页验收
 legado,app/src/main/res/layout/view_book_page.xml,androidx.constraintlayout.widget.ConstraintLayout,15,未逐页验收
-legado,app/src/main/res/layout/view_bookshelf_header.xml,LinearLayout,8,未逐页验收
+legado,app/src/main/res/layout/view_bookshelf_header.xml,LinearLayout,8,26122804 顶部续读和统计：同名副本、点击、长按、移出回退及新版 ZIP；双浏览器各七组布局通过；见 docs/VALIDATION.md#书架顶部最近阅读
 legado,app/src/main/res/layout/view_detail_seek_bar.xml,LinearLayout,6,未逐页验收
 legado,app/src/main/res/layout/view_dynamic.xml,merge,3,未逐页验收
 legado,app/src/main/res/layout/view_error.xml,LinearLayout,4,未逐页验收

@@ -34,6 +34,7 @@ async function check(){
  const browser=await engines[engine].launch(options),origin='http://127.0.0.1:'+server.address().port,errors=[];let page;
  try{
   const layouts=[[320,568,0,0,0],[390,844,47,0,34],[844,390,0,47,21],[834,1194,24,0,20],[1194,834,24,0,20],[640,360,0,32,21],[507,768,24,0,20]];
+  await require('./check-shelf-recent-layouts.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-tag-layouts.cjs')(browser,origin,layouts,css);
   page=await browser.newPage({viewport:{width:390,height:844}});page.on('pageerror',e=>errors.push(e.message));await page.goto(origin);await page.getByRole('button',{name:'搜索书籍',exact:true}).waitFor();
   page.setDefaultTimeout(6000);
@@ -392,7 +393,7 @@ async function check(){
     assert.deepEqual([book.name,book.author,book.intro,book.chapter,book.offset,book.bookmarks[0].chapter],['同名','可见'+book.id,'新简介',1,.4,0]);
     assert.deepEqual(book.chapters.map(ch=>ch.content||null),[null,'缓存正文',null]);
   }
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,shelfTagColors:true,shelfTagContent:true,catalogUpdate:true,catalogStop:true,catalogRetry:true,noChapterRequests:true,sourceCoverRestore:true,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true,networkCoverRestore:true}));
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,shelfRecent:true,shelfTagColors:true,shelfTagContent:true,catalogUpdate:true,catalogStop:true,catalogRetry:true,noChapterRequests:true,sourceCoverRestore:true,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true,networkCoverRestore:true}));
  }finally{await browser.close();}
 }
 server.listen(0,'127.0.0.1',()=>check().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();}));

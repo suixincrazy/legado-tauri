@@ -49,19 +49,47 @@ function periodDays(start:unknown,today:Date):number {
   }
   return months<0&&days>0?days-new Date(stamp(ey,em+1,0)).getUTCDate():days;
 }
+function shelfChapterCount(book:Book,today:Date):number {
+  const total=book.chapters.length||Number(book.legacy?.totalChapterNum)||0;
+  const config=originalReadConfig(book.legacy?.readConfig);
+  if(config.readSimulating!==true)return total;
+  const elapsed=periodDays(config.startDate,today)+1;
+  return Math.min(total,Math.max(0,Number(config.startChapter??0)+elapsed*Number(config.dailyChapters??3)));
+}
+function shelfChapter(book:Book):number {
+  return book.chapters.length?book.chapter:book.legacyPosition?.chapter??book.chapter;
+}
+function hasShelfPosition(book:Book):boolean {
+  const chapter=shelfChapter(book);
+  const anchor=book.legacyPosition?.chapter===chapter?book.legacyPosition:book.syncPosition;
+  return chapter>0||book.offset>0||(anchor?.chapter===chapter&&anchor.position>0);
+}
+export function shelfSummary(books:readonly Book[]){
+  let recent:Book|undefined,readingCount=0;
+  for(const book of books){
+    const started=hasShelfPosition(book);
+    if(started)readingCount++;
+    if(!recent){recent=book;continue;}
+    const order=Number(started)-Number(hasShelfPosition(recent))
+      ||(book.lastRead||0)-(recent.lastRead||0)
+      ||(book.added||0)-(recent.added||0);
+    if(order>0||(!order&&book.id<recent.id))recent=book;
+  }
+  return {recent,readingCount};
+}
+// This row follows the shelf's chapter scale, not the reader's fractional page position.
+export function shelfRecentProgress(book:Book,today=new Date()):number {
+  if(!hasShelfPosition(book))return 0;
+  const count=shelfChapterCount(book,today);
+  if(count<=1)return 100;
+  return Math.max(0,Math.min(100,Math.round(shelfChapter(book)/(count-1)*100)))||0;
+}
 export function booksForShelfUpdate(books:Book[],group:BookGroup|undefined,today=new Date()):Book[] {
   const caughtUpOnly=groupOnlyUpdateRead(group);
   return books.filter(book=>{
     if(book.kind!=='online'||book.canUpdate===false)return false;
     if(!caughtUpOnly)return true;
-    const legacy=book.legacy;
-    let total=book.chapters.length||Number(legacy?.totalChapterNum)||0;
-    const config=originalReadConfig(legacy?.readConfig);
-    if(config.readSimulating===true){
-      const elapsed=periodDays(config.startDate,today)+1;
-      total=Math.min(total,Math.max(0,Number(config.startChapter??0)+elapsed*Number(config.dailyChapters??3)));
-    }
-    return total-(book.legacyPosition?.chapter??book.chapter)-1<=0;
+    return shelfChapterCount(book,today)-(book.legacyPosition?.chapter??book.chapter)-1<=0;
   });
 }
 export function isUserBookGroup(group:BookGroup):boolean {

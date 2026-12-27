@@ -20,6 +20,7 @@ import {checkSourceQuickMode} from './source-quick-mode-check';
 import {checkSourceAnnotations} from './source-check-annotations-check';
 import {checkSearchRelevance} from './search-relevance-check';
 import {checkSearchIndicators} from './search-indicators-check';
+import {checkShelfRecent} from './shelf-recent-check';
 import {checkShelfTagContent} from './shelf-tag-check';
 import {checkLibraryCatalogUpdate,checkLibraryCoverPersistence,checkLibraryCoverRestore,checkLibraryGroupFilter,checkLibraryGroupManager,checkLibrarySourceChange,checkLibraryInterval,checkLibraryTitleDetail} from './library-interval-check';
 import {checkSearchSourceResults} from './search-source-results-check';
@@ -37,6 +38,7 @@ function equal(actual:unknown,expected:unknown){
 }
 
 async function runSourceRuntimeCheck(scenario:string){
+  if(scenario==='shelf-recent')return checkShelfRecent();
   if(scenario==='shelf-tag-content'||scenario==='shelf-tag-colors')return checkShelfTagContent(scenario);
   if(scenario==='library-interval')return checkLibraryInterval();
   if(scenario==='library-group-filter')return checkLibraryGroupFilter();

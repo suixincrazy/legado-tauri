@@ -59,7 +59,7 @@ import { layoutPages, pagination } from './pagination';
 import { SourceSettings } from './SourceSettings';
 import { SourceManager } from './SourceManager';
 import { ExplorePage } from './ExplorePage';
-import { Bookshelf, BookshelfSettings } from './Bookshelf';
+import { Bookshelf, BookshelfSettings, ShelfHeader } from './Bookshelf';
 import { booksForShelfUpdate,effectiveShelfSort,isUserBookGroup,shelfGroupBooks,shelfGroupIds } from './bookshelf-model';
 import {bindShelfRefresh} from './shelf-refresh';
 import { ThemeSettings } from './ThemeSettings';
@@ -100,7 +100,8 @@ export default function App() {
   const [pendingCloud,setPendingCloud]=useState<{book:Book;progress:CloudProgress}|null>(null);
   const [detail, setDetail] = useState<string | null>(null); const [group, setGroup] = useState('全部');
   const [menu, setMenu] = useState(false); const [toast, setToast] = useState(''); const [busy, setBusy] = useState('');
-  const [ready, setReady] = useState(false); const [filter, setFilter] = useState('');
+  const [ready, setReady] = useState(false); const [shelfQuery, setFilter] = useState('');
+  const filter=prefs.showShelfStatus&&books.length?shelfQuery:'';
   const {tab,tabs,setTab}=useMainNavigation(prefs,ready);
   const coverConnection=useCoverConnection(ready&&prefs.coverConfig?.onlyWifi===true);
   const [exploreUrl, setExploreUrl] = useState<string | undefined>();
@@ -333,9 +334,10 @@ export default function App() {
     <header className="toolbar">{tab === '书架' && prefs.shelfGroupStyle==='tabs' ? <div className="shelf-tabs" role="tablist" aria-label="书架分组">{shelfGroups.map(name => <button key={name} role="tab" aria-selected={currentGroup === name} className={currentGroup === name ? 'selected' : ''} onClick={() => setGroup(name)}>{groupName(name)}</button>)}</div> : tab==='发现'?<label className="source-toolbar-search explore-toolbar-search"><input aria-label="搜索发现" placeholder="搜索" value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)}/></label>:<h1 className={tab==='书架'&&prefs.shelfGroupStyle==='folder'?'shelf-folder-title':undefined}>{tab==='书架'&&currentGroup!=='全部'?<button className="shelf-folder-back" aria-label="返回书架文件夹" onClick={returnToFolders}><ArrowLeft size={22}/><span>{groupName(currentGroup)}</span></button>:tab}</h1>}<div className="toolbar-actions">{tab==='订阅'&&<IconButton label="文章收藏" onClick={()=>{setMenu(false);setPanel('rssFavorites');}}><Star/></IconButton>}{tab === '书架' && <IconButton label="搜索书籍" onClick={() => { setSearchTarget(null); setExploreUrl(undefined); setPanel('search'); }}><LegadoIcon name="ic_search" /></IconButton>}<IconButton label={tab==='发现'?'发现分组':'更多选项'} onClick={() => tab==='发现'?setExploreGroupsOpen(!exploreGroupsOpen):setMenu(!menu)}><LegadoIcon name={tab==='发现'?'ic_groups':'ic_more_vert'} /></IconButton>{tab==='发现'&&<IconButton label="书源管理" onClick={()=>{setEditSource(null);setPanel('sources');}}><LegadoIcon name="ic_settings"/></IconButton>}</div>{tab==='发现'&&exploreGroupsOpen&&<><button className="source-panel-dismiss" aria-label="关闭发现分组" onClick={()=>setExploreGroupsOpen(false)}/><div className="source-popup">{['',...new Set(sources.flatMap(sourceGroups))].map(name=><button key={name} onClick={()=>{setExploreGroup(name);setExploreGroupsOpen(false);}}>{name||'全部'}</button>)}</div></>}
       {menu && <><button className="menu-dismiss" aria-label="关闭菜单" onClick={() => setMenu(false)} /><div className="overflow-menu">{tab === '书架' ? <><button onClick={() => { setMenu(false); updateBooks(); }}>更新目录</button><button onClick={localImport}>添加本地</button><button onClick={() => { setPanel('localFolder'); setMenu(false); }}>本地目录导入</button><button onClick={() => { setPanel('localZip'); setMenu(false); }}>本地 ZIP 导入</button><button onClick={() => { setPanel('filenameRule'); setMenu(false); }}>文件名解析规则</button><button onClick={() => { setPanel('remoteBooks'); setMenu(false); }}>远程书籍</button><button onClick={() => { setPanel('library'); setMenu(false); }}>书架管理</button><button onClick={() => { setPanel('groups'); setMenu(false); }}>分组管理</button><button onClick={() => { setPanel('layout'); setMenu(false); }}>书架布局</button><button onClick={() => { setPanel('backup'); setMenu(false); }}>导出书架 / 导入书架</button></> : tab === '订阅' ? <><button onClick={() => { setRssAdd(true); setMenu(false); }}>添加订阅</button><button onClick={openRssManager}>订阅源管理</button><button onClick={()=>showHistory()}>阅读历史</button></> : <><button onClick={() => { setPanel('sources'); setMenu(false); }}>书源管理</button><button onClick={() => { setPanel('theme'); setMenu(false); }}>主题设置</button></>}</div></>}
     </header>
+    {tab==='书架'&&(prefs.shelfShowRecentReading||prefs.showShelfStatus)&&
+      <ShelfHeader books={books} prefs={prefs} filter={filter} setFilter={setFilter} open={openBook} detail={book=>setDetail(book.id)}/>}
     <main ref={shelfMain} className="main-content">
       {tab === '书架' && <>
-        {books.length > 0 && prefs.showShelfStatus && <div className="shelf-tools"><span>{visible.length} 本书</span><input aria-label="筛选书架" placeholder="书名、作者或标签" value={filter} onChange={e => setFilter(e.target.value)} /></div>}
         {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={prefs} filter={filter} open={openFolder} read={(book,id)=>void openBook(book,undefined,id)}/>}
         {visible.length ? <Bookshelf books={visible} prefs={prefs} sort={groupSort} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">{filter?'没有匹配的书籍':currentGroup!=='全部'?'此分组暂无书籍':'书架还空着，先去搜索书籍或从发现里添加吧!'}</div>}
       </>}

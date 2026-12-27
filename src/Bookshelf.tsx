@@ -1,4 +1,4 @@
-import { useEffect, useRef, useMemo, useId, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useRef, useMemo, useId, useState, type CSSProperties, type DOMAttributes, type PointerEvent } from 'react';
 import { GripVertical } from 'lucide-react';
 import { Cover, Modal } from './ui';
 import {shelfTagOptions,shelfTags,type ShelfTagSettings} from './shelf-tags';
@@ -7,15 +7,56 @@ import {themeColors} from './theme-model';
 import { LegadoIcon } from './LegadoIcon';
 import { progress, type Book, type Settings } from './model';
 import {shelfIntroLines,shelfIntroText} from './shelf-intro';
-import { shelfSortOptions,unreadChapters,folderCoverCount,shelfBookType } from './bookshelf-model';
+import { shelfSortOptions,unreadChapters,folderCoverCount,shelfBookType,shelfSummary,shelfRecentProgress } from './bookshelf-model';
 
-function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settings;sort:Settings['shelfSort'];open:()=>void;detail:()=>void;reorder:(from:string,to:string)=>void}) {
+function useShelfPress(open:()=>void,detail:()=>void) {
   const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),held=useRef(false),opened=useRef(false),origin=useRef<{id:number;x:number;y:number}|null>(null);
   const stop=()=>clearTimeout(timer.current);
   const cancel=()=>{stop();held.current=true;origin.current=null;};
   const move=(event:PointerEvent)=>{const start=origin.current;if(start&&event.pointerId===start.id&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>10)cancel();};
-  const drag=useRef<{id:number;x:number;y:number}|null>(null);
   useEffect(()=>()=>clearTimeout(timer.current),[]);
+  const handlers:DOMAttributes<HTMLButtonElement>={
+    onClick:event=>{if(event.detail===0||!held.current)open();held.current=false;},
+    onPointerDown:event=>{
+      stop();if(event.isPrimary===false){cancel();return;}
+      held.current=false;opened.current=false;if(event.button!==0)return;
+      origin.current={id:event.pointerId,x:event.clientX,y:event.clientY};
+      timer.current=setTimeout(()=>{held.current=true;opened.current=true;detail();},500);
+    },
+    onPointerUp:event=>{move(event);stop();origin.current=null;},
+    onPointerCancel:cancel,onPointerMove:move,
+    onContextMenu:event=>{event.preventDefault();stop();if(!opened.current&&!held.current){opened.current=true;detail();}held.current=true;}
+  };
+  return {handlers,stop};
+}
+
+type ShelfActions={open:(book:Book)=>void;detail:(book:Book)=>void};
+function ShelfRecentReading({book,open,detail}:ShelfActions&{book:Book}) {
+  const {handlers}=useShelfPress(()=>open(book),()=>detail(book));
+  const saved=book.legacy?.durChapterTitle;
+  const title=book.chapters.length?book.chapters[book.chapter]?.title:typeof saved==='string'?saved:'';
+  const chapter=title?.trim()||'尚未开始阅读',percent=shelfRecentProgress(book);
+  return <button type="button" className="shelf-recent" aria-label={`继续阅读 ${book.name}，${chapter}，${percent}%`} {...handlers}>
+    <span>继续阅读</span><span className="shelf-recent-name">{book.name}</span>
+    <span className="shelf-recent-chapter">{chapter}</span><span>{percent}%</span><LegadoIcon name="ic_arrow_right" size={16}/>
+  </button>;
+}
+
+export function ShelfHeader({books,prefs,filter,setFilter,open,detail}:ShelfActions&{books:Book[];prefs:Settings;filter:string;setFilter:(value:string)=>void}) {
+  const {recent,readingCount}=useMemo(()=>shelfSummary(books),[books]);
+  const showRecent=prefs.shelfShowRecentReading&&recent;
+  if(!prefs.showShelfStatus&&!showRecent)return null;
+  return <div className="shelf-header">
+    {prefs.showShelfStatus&&<div className="shelf-tools"><span>共 {books.length} 本 · 在读 {readingCount} 本</span>
+      {books.length>0&&<input aria-label="筛选书架" placeholder="书名、作者或标签" value={filter} onChange={e=>setFilter(e.target.value)}/>}
+    </div>}
+    {showRecent&&<ShelfRecentReading key={recent.id} book={recent} open={open} detail={detail}/>}
+  </div>;
+}
+
+function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settings;sort:Settings['shelfSort'];open:()=>void;detail:()=>void;reorder:(from:string,to:string)=>void}) {
+  const {handlers,stop}=useShelfPress(open,detail);
+  const drag=useRef<{id:number;x:number;y:number}|null>(null);
   const introId=useId(),showIntro=prefs.layout==='list'&&prefs.shelfShowIntro===true,lines=shelfIntroLines(prefs);
   const intro=useMemo(()=>showIntro?shelfIntroText(book.intro):'',[showIntro,book.intro]);
   const tagId=useId(),tags=prefs.layout==='list'&&prefs.shelfShowTags===true?shelfTags(book,prefs):[];
@@ -26,7 +67,7 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
   const showLatest=prefs.shelfShowLatestChapter!==false;
   const unread=unreadChapters(book),type=prefs.shelfShowBookType===true?shelfBookType(book):'';
   return <article className={`book${intro?' has-shelf-intro':''}${below?' shelf-intro-below':''}`} data-book-id={book.id} draggable={sort==='manual'} onDragStart={event=>{if(sort!=='manual'||drag.current){event.preventDefault();return;}event.dataTransfer.setData('text/legado-book',book.id);stop();}} onDragOver={event=>{if(sort==='manual')event.preventDefault();}} onDrop={event=>{if(sort!=='manual')return;event.preventDefault();const from=event.dataTransfer.getData('text/legado-book');if(from)reorder(from,book.id);}}>
-    <button className={tags.length?'book-open has-shelf-tags':'book-open'} aria-describedby={descriptions||undefined} aria-label={`阅读 ${book.name}${type?`，类型：${type}`:''}`} onClick={event=>{if(event.detail===0||!held.current)open();held.current=false;}} onPointerDown={event=>{stop();if(event.isPrimary===false){cancel();return;}held.current=false;opened.current=false;if(event.button!==0)return;origin.current={id:event.pointerId,x:event.clientX,y:event.clientY};timer.current=setTimeout(()=>{held.current=true;opened.current=true;detail();},500);}} onPointerUp={event=>{move(event);stop();origin.current=null;}} onPointerCancel={cancel} onPointerMove={move} onContextMenu={event=>{event.preventDefault();stop();if(!opened.current&&!held.current){opened.current=true;detail();}held.current=true;}}>
+    <button className={tags.length?'book-open has-shelf-tags':'book-open'} aria-describedby={descriptions||undefined} aria-label={`阅读 ${book.name}${type?`，类型：${type}`:''}`} {...handlers}>
       <div className="shelf-cover"><Cover book={book}/>{type&&<span className="shelf-book-type" aria-hidden="true">{type}</span>}{prefs.layout==='grid'&&prefs.shelfUnread&&unread>0&&<span className="shelf-unread">{unread}</span>}</div>
       <div className="book-meta"><h2>{book.name}{prefs.layout!=='grid'&&prefs.shelfUnread&&unread>0&&<small className="shelf-unread">{unread}</small>}</h2>{prefs.layout!=='grid'&&<><p className="shelf-author"><LegadoIcon name="ic_author" size={18}/><span>{book.author}</span>{prefs.layout==='compact'&&<><span>·</span><span>{book.chapters[book.chapter]?.title}</span></>}{prefs.shelfUpdateTime&&book.latestChapterTime&&<time>{new Date(book.latestChapterTime).toLocaleDateString()}</time>}</p>{prefs.layout!=='compact'&&<p><LegadoIcon name="ic_history" size={18}/><span>{book.chapters[book.chapter]?.title}</span></p>}{(showLatest||prefs.shelfProgress>0)&&<p>{showLatest&&<><LegadoIcon name="ic_book_last" size={18}/><span className="shelf-latest">{book.chapters[book.chapters.length-1]?.title}</span></>}{prefs.shelfProgress>0&&<small>{progress(book)}%</small>}</p>}
         {tags.length>0&&<div className="shelf-tags" id={tagId}>{tags.map((tag,index)=>{
@@ -85,7 +126,7 @@ export function BookshelfSettings({prefs,save,close}:{prefs:Settings;save:(setti
     }}>管理标签颜色<small id="shelf-color-summary">{prefs.shelfTagColors?.length?prefs.shelfTagColors.length+' 组颜色':'使用默认配色'}</small></button>}</>}
     <label className="option-row shelf-intro-option">显示书籍简介<input aria-label="显示书籍简介" type="checkbox" checked={prefs.shelfShowIntro===true} onChange={e=>save({...prefs,shelfShowIntro:e.target.checked})}/></label>
     {prefs.shelfShowIntro===true&&<><p className="shelf-intro-hint">仅普通列表显示书籍已有简介。</p><label className="option-row shelf-intro-option">简介显示在书卡下方<input aria-label="简介显示在书卡下方" type="checkbox" checked={prefs.shelfIntroBelow===true} onChange={e=>save({...prefs,shelfIntroBelow:e.target.checked})}/></label><label className="option-row shelf-intro-option">简介行数<select aria-label="简介行数" value={shelfIntroLines(prefs)} onChange={e=>save({...prefs,shelfIntroLines:Number(e.target.value)})}>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1} 行</option>)}<option value={0}>全部</option></select></label></>}
-    {([['shelfUnread','显示未读角标'],['shelfUpdateTime','显示更新时间'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" checked={prefs[key]} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
+    {([['shelfUnread','显示未读角标'],['shelfUpdateTime','显示更新时间'],['shelfShowRecentReading','最近阅读'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" aria-label={label} checked={prefs[key]===true} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
     <div className="shelf-config-columns"><fieldset><legend>布局</legend>{['列表','紧凑列表','两列','三列','四列','五列','六列'].map((label,index)=><label key={label}><input type="radio" name="shelf-layout" checked={index===0?prefs.layout==='list':index===1?prefs.layout==='compact':prefs.layout==='grid'&&prefs.shelfColumns===index} onChange={()=>save({...prefs,layout:index===0?'list':index===1?'compact':'grid',shelfColumns:index>=2?index:prefs.shelfColumns})}/>{label}</label>)}</fieldset><fieldset><legend>排序</legend>{shelfSortOptions.map(([value,label])=><label key={value}><input type="radio" name="shelf-sort" checked={prefs.shelfSort===value} onChange={()=>save({...prefs,shelfSort:value})}/>{label}</label>)}</fieldset></div>
     <label className="option-row">排序方向<select className="shelf-sort-direction" aria-label="排序方向" value={prefs.shelfSortDirection==='asc'||prefs.shelfSortDirection==='desc'?prefs.shelfSortDirection:'auto'} onChange={e=>save({...prefs,shelfSortDirection:e.target.value as Settings['shelfSortDirection']})}><option value="auto">默认（随排序方式）</option><option value="asc">升序</option><option value="desc">降序</option></select></label>
     <fieldset className="shelf-name-options"><legend>书名</legend>{([['show','显示'],['hide','隐藏'],['overlay','覆盖']] as const).map(([value,label])=><label key={value}><input type="radio" name="shelf-name" checked={prefs.shelfName===value} onChange={()=>save({...prefs,shelfName:value})}/>{label}</label>)}</fieldset>

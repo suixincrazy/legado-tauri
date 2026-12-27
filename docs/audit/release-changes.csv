@@ -205,7 +205,7 @@ legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/lega
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 合并可安全重取的同源并发浏览器验证请求，避免刷新书架时重复弹出验证界面,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 修复连续滚动或切换章节时点击段评可能请求错误章节并显示为空的问题,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 修复订阅源 JSON 的 sourceUrls 包装数组接受空值或空白地址的问题，并保留空数组语义,未逐项验证
-legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 增加书架最近阅读与数量统计开关，默认关闭,未逐项验证
+legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 增加书架最近阅读与数量统计开关，默认关闭,26122804 两个开关默认关闭且可独立启用；全架选书与统计、点击续读、长按详情及新版 ZIP 通过；见 docs/VALIDATION.md#书架顶部最近阅读
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 忽略段评可选 JSONPath 字段缺失产生的错误日志,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 修复段评条目为 JavaScript 对象时字段 JS 规则未执行，导致评论内容为空的问题,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 恢复内置 Web 首页及原有样式、脚本和背景资源,未逐项验证
@@ -274,7 +274,7 @@ legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/lega
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 修复未加入书架的书籍从详情页目录选择章节后无法进入阅读的问题，并保留分卷阅读进度,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 书源导入弹窗的失败和空结果状态新增说明图标，同时保留原有错误提示,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 书架新增统计信息和继续阅读入口，随书籍数据变化自动刷新,未逐项验证
-legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 修复书架布局设置中最近阅读与数量统计开关和排序选项重叠的问题,未逐项验证
+legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 修复书架布局设置中最近阅读与数量统计开关和排序选项重叠的问题,26122804 Chromium 与 WebKit 18 各七组布局已验；两行开关位于排序区域上方且不受底部按钮遮挡
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 自定义字体文件列表为当前字体增加强调色描边，提升选中状态辨识度,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 修复自定义字体列表在 AppCompat 主题下加载时崩溃的问题,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 新增底栏图集导入、图标分配、编辑、导出和分享功能,未逐项验证
@@ -288,7 +288,7 @@ legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/lega
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 代码编辑器格式化改用内置 js-beautify 运行时，离线环境也可正常使用,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 在线导入阅读排版前增加确认，取消时不再解压或写入配置,未逐项验证
 legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,**2026/07/23**,未逐项验证
-legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 增加书架最近阅读与数量统计开关，默认关闭,未逐项验证
+legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 增加书架最近阅读与数量统计开关，默认关闭,26122804 两个开关默认关闭且可独立启用；全架选书与统计、点击续读、长按详情及新版 ZIP 通过；见 docs/VALIDATION.md#书架顶部最近阅读
 legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 忽略段评可选 JSONPath 字段缺失产生的错误日志,未逐项验证
 legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 恢复内置 Web 首页及原有样式、脚本和背景资源,未逐项验证
 legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 补充 Rhino 间接 eval 与 Function 运行时作用域回归测试,未逐项验证

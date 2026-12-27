@@ -363,7 +363,7 @@ legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_add_url,添加网址,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_bookshelf_manage,书架管理,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_download,缓存/导出,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_group_manage,分组管理,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_bookshelf_layout,书架布局,,,never,未逐项验收,,
+legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_bookshelf_layout,书架布局,,,never,最近阅读与书架统计子范围已验收,src/Bookshelf.tsx; src/bookshelf-model.ts,26122804 双浏览器七组布局和新版 ZIP；docs/VALIDATION.md#书架顶部最近阅读
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_export_bookshelf,导出书单,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_import_bookshelf,导入书单,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_log,日志,,,never,未逐项验收,,
