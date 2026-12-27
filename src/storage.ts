@@ -348,17 +348,27 @@ export async function setBookReadingRecord(id:string,enabled:boolean):Promise<Bo
     await tx.done.catch(()=>{});throw error;
   }
 }
-export async function updatePersistedCoverUrlIfUnchanged(id:string,expected:Pick<Book,'sourceUrl'|'cover'|'persistedCoverUrl'> & {customCoverUrl?:string},persistedCoverUrl:string,signal?:AbortSignal):Promise<Book|undefined>{
+export async function updatePersistedCoverUrlIfUnchanged(expected:Book,persistedCoverUrl:string|null,signal?:AbortSignal):Promise<Book|undefined>{
   const database=await db;
-  if(signal?.aborted)throw new DOMException('保存封面已取消','AbortError');
+  if(signal?.aborted)throw new DOMException('封面操作已取消','AbortError');
   const tx=database.transaction('books','readwrite');
   const abort=()=>{try{tx.abort();}catch{/* The write has already committed. */}};
   signal?.addEventListener('abort',abort,{once:true});
   try{
-    const current:Book|undefined=await tx.store.get(id);
+    const current:Book|undefined=await tx.store.get(expected.id);
     const same=(a:unknown,b:unknown)=>(a??undefined)===(b??undefined);
-    if(!current||!same(current.sourceUrl,expected.sourceUrl)||!same(current.cover,expected.cover)||!same(current.legacy?.customCoverUrl,expected.customCoverUrl)||!same(current.persistedCoverUrl,expected.persistedCoverUrl)){await tx.done;return undefined;}
-    const next={...current,persistedCoverUrl};await tx.store.put(next,id);await tx.done;return next;
+    if(!current||!same(current.sourceUrl,expected.sourceUrl)||!same(current.cover,expected.cover)
+      ||!same(current.persistedCoverUrl,expected.persistedCoverUrl)
+      ||['coverUrl','customCoverUrl','persistedCoverUrl'].some(key=>!same(current.legacy?.[key],expected.legacy?.[key]))){
+      await tx.done;return undefined;
+    }
+    if(persistedCoverUrl===null){
+      if(!current.persistedCoverUrl){await tx.done;return undefined;}
+      delete current.persistedCoverUrl;
+      // Imported books can also carry a saved-cover reference in their sharing metadata.
+      delete current.legacy?.persistedCoverUrl;
+    }else current.persistedCoverUrl=persistedCoverUrl;
+    await tx.store.put(current,current.id);await tx.done;return current;
   }catch(error){abort();await tx.done.catch(()=>{});throw error;}
   finally{signal?.removeEventListener('abort',abort);}
 }

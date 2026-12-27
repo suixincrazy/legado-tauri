@@ -231,7 +231,7 @@ legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_remove_to_group,
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_change_source,批量换源,,,,浏览器与 iOS 模拟器通过，真机待验,LibraryManager.tsx;library-source-change.ts;storage.ts,26121501 当前可见勾选范围、精确匹配、取消、失败保留及新版 ZIP 恢复、iPhone 和 iPad 模拟器跳过本地书及迁移进度和书签、Android 三种架构构建及签名
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_clear_cache,清理缓存,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_persist_covers,保存网络封面到本地,,,,浏览器与 iOS 模拟器通过，真机待验,LibraryManager.tsx;book-cover-persistence.ts;cover-network.ts;storage.ts,26122601 仅处理可见勾选项，4 MiB 上限与图片解码、停止与失败保留、编辑保护、新版 ZIP 恢复与忽略封面、七组布局和离线重开；iPhone 和 iPad 模拟器验证筛选、停止与失败重试，Android 三种架构构建及签名通过
-legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_restore_network_covers,恢复网络封面,,,,未逐项验收,,
+legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_restore_network_covers,恢复网络封面,,,,浏览器通过，移动端待验,LibraryManager.tsx;App.tsx;book-cover-persistence.ts;storage.ts,26122701 确认和取消、可见勾选、保留自定义封面及新编辑、失败和停止、新版 ZIP 恢复、七组布局、重开书架和详情显示网络图
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_restore_source_covers,恢复书源封面,,,,未逐项验收,,
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_check_selected_interval,选中所选区间,,,,浏览器与 iOS 模拟器通过，真机待验,LibraryManager.tsx;source-gestures.ts,26121301 按可见顺序补齐区间、隐藏勾选隔离、删除确认、重开和新版 ZIP 恢复、七组布局、iPhone 和 iPad 模拟器批量范围、Android 三种架构构建及签名
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_update_toc,更新详情和目录,,,,未逐项验收,,

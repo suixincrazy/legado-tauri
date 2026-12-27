@@ -64,6 +64,7 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   func testLibraryGroupFilterSortAndBatchScope() throws { try checkRuntime("library-group-filter") }
   func testLibrarySourceChange() throws { try checkRuntime("library-source-change") }
   func testLibraryCoverPersistenceSelectionCancellationAndFailures() throws { try checkRuntime("library-cover-persistence") }
+  func testLibraryCoverRestoreScopeConfirmationAndCustomCover() throws { try checkRuntime("library-cover-restore") }
   func testLibraryGroupManagerRenameAndReturn() throws { try checkRuntime("library-group-manager") }
   func testSearchSourceResultsPagingCancellationNavigationAndPersistence() throws { try checkRuntime("search-source-results") }
   func testSearchSourceGroupedLayoutPagingAndPersistence() throws { try checkRuntime("search-source-layout") }

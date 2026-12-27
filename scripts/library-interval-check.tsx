@@ -2,9 +2,9 @@ import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {LibraryManager} from '../src/LibraryManager';
 import {BookDetails} from '../src/BookDetails';
-import {DEFAULT_SETTINGS,newBook,type Book,type BookGroup} from '../src/model';
+import {DEFAULT_SETTINGS,displayBookCover,newBook,type Book,type BookGroup} from '../src/model';
 import {Cover,Modal} from '../src/ui';
-import {persistNetworkCovers} from '../src/book-cover-persistence';
+import {updateNetworkCovers} from '../src/book-cover-persistence';
 import {all,remove,saveBook,saveSources} from '../src/storage';
 import baseCss from '../src/styles.css?raw';
 import classicCss from '../src/legado.css?raw';
@@ -94,7 +94,7 @@ export async function checkLibraryCoverPersistence(){
     flushSync(()=>root.render(<Modal title="书架管理" close={unexpected}>
       <LibraryManager books={books} groups={[]} saveGroups={unexpectedGroupEdit}
         prefs={prefs} savePrefs={unexpected} detail={unexpected} save={unexpected} remove={unexpected}
-        persistCovers={(selected,signal,progress)=>persistNetworkCovers(selected,prefs,signal,progress)}/>
+        updateCovers={(action,selected,signal,progress)=>updateNetworkCovers(action,selected,prefs,signal,progress)}/>
     </Modal>));
     click(button('全选'));
     const search=host.querySelector<HTMLInputElement>('[aria-label="搜索书架"]')!;
@@ -125,6 +125,62 @@ export async function checkLibraryCoverPersistence(){
     return {scenario:'library-cover-persistence',passed:true};
   }finally{
     flushSync(()=>root.unmount());host.remove();style.remove();window.fetch=originalFetch;
+    for(const book of books)await remove('books',book.id);
+  }
+}
+
+export async function checkLibraryCoverRestore(){
+  const host=document.createElement('div'),style=document.createElement('style');
+  style.textContent=baseCss+'\n'+classicCss;
+  document.head.append(style);document.body.append(host);
+  const root=createRoot(host),custom='https://covers.example.test/custom.png';
+  const local='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMoyV34HwAFXQKCQwXHOAAAAABJRU5ErkJggg==';
+  const books=['可见甲','可见乙','隐藏丙'].map((name,index)=>{
+    const cover='https://covers.example.test/'+index;
+    return {...newBook(name,'online',[{title:'正文',content:'公开正文'}]),cover,offset:.4,
+      persistedCoverUrl:index===1?undefined:local,legacy:{coverUrl:cover,customCoverUrl:custom}};
+  });
+  const ensure=(ok:boolean,message:string)=>{if(!ok)throw Error('Library cover restore '+message);};
+  const click=(node:HTMLElement)=>flushSync(()=>node.click());
+  const button=(name:string)=>[...host.querySelectorAll('button')].find(item=>item.textContent===name)!;
+  const unexpected=():never=>{throw Error('Unexpected library action');};
+  const read=async()=>{const rows=await all<Book>('books');return books.map(b=>rows.find(item=>item.id===b.id)!);};
+  const render=(rows:Book[])=>root.render(<Modal title="书架管理" close={unexpected}>
+    <LibraryManager books={rows} groups={[]} saveGroups={unexpectedGroupEdit}
+      prefs={DEFAULT_SETTINGS} savePrefs={unexpected} detail={unexpected} save={unexpected} remove={unexpected}
+      updateCovers={async(action,selected,signal,progress)=>{
+        const result=await updateNetworkCovers(action,selected,DEFAULT_SETTINGS,signal,progress);
+        render(await read());return result;
+      }}/>
+  </Modal>);
+  try{
+    for(const book of books)await saveBook(book);
+    flushSync(()=>render(books));click(button('全选'));
+    const search=host.querySelector<HTMLInputElement>('[aria-label="搜索书架"]')!;
+    flushSync(()=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(search,'可见');
+      search.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    const restore=button('恢复网络封面');
+    restore.focus();click(restore);
+    ensure(host.textContent!.includes('所选 2 本书中，有 1 本保存了本地副本'),'selection count');
+    for(const field of [restore,button('取消'),button('确认恢复')])ensure(field.offsetWidth>=44&&field.offsetHeight>=44,'touch size');
+    click(button('取消'));
+    ensure(document.activeElement===restore&&(await read())[0].persistedCoverUrl===local,'cancel');
+    click(restore);click(button('确认恢复'));
+    const end=Date.now()+5000;
+    while(!host.querySelector('.library-cover-summary')&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,15));
+    ensure(host.textContent!.includes('恢复 1 本，跳过 1 本，失败 0 本'),'summary');
+    click(button('完成'));
+    ensure(search.value==='可见'&&host.querySelectorAll('.library-check input:checked').length===2&&document.activeElement===restore,'return');
+    const [first,plain,hidden]=await read();
+    ensure(!first.persistedCoverUrl&&first.offset===.4&&displayBookCover(first)===custom,'custom cover');
+    ensure(!plain.persistedCoverUrl&&hidden.persistedCoverUrl===local,'hidden copy');
+    click(restore);
+    ensure(!!button('完成')&&!button('确认恢复'),'nothing to restore');
+    return {scenario:'library-cover-restore',passed:true};
+  }finally{
+    flushSync(()=>root.unmount());host.remove();style.remove();
     for(const book of books)await remove('books',book.id);
   }
 }

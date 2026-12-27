@@ -2,6 +2,10 @@
 
 ## 最新迁移与全域复核
 
+构建 26122701 对照官方[书架管理确认框](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookshelfManageActivity.kt#L342)、[批量恢复逻辑](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookshelfManageViewModel.kt#L272)和[有条件的数据库更新](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/data/dao/BookDao.kt#L307)。上游的“恢复网络封面”只清除已保存的副本，另一个操作“恢复书源封面”才会同时删除自定义封面。
+
+新版保留这一差别。确认框列出筛选后勾选的书籍数量和其中有本地副本的数量。写入时比对确认前的封面和书源，使用事务内的最新记录清除副本及其分享引用，保留自定义地址、进度、书签和备注。清除副本不依赖网络；重新显示时能否加载图片取决于网络和原地址的可用性。
+
 构建 26122601 对照官方 [Book.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/data/entities/Book.kt)、[BookCoverPersistence.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/help/book/BookCoverPersistence.kt)、[BookshelfManageViewModel.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookshelfManageViewModel.kt) 和 [BookDao.kt](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/data/dao/BookDao.kt)。上游逐本读取最新记录，用 Glide 验证图片可解码后保存到本地文件，最后按原书源和封面信息有条件地更新数据库。
 
 新版只处理筛选后仍可见的勾选项。单张图片最多 4 MiB，先核对文件头，再由浏览器解码。成功后把 data URL 存入书籍的 `persistedCoverUrl` 字段，保留原地址。写入时在同一事务中重新比对书源、封面、自定义地址和已有本地图片，避免覆盖后续编辑。新版 ZIP 可携带本地图片；恢复时忽略封面或备份本身未包含封面，均保留当前封面及其地址。

@@ -54,6 +54,7 @@ async function check(){
   const layouts=[[320,568,0,0,0],[390,844,47,0,34],[844,390,0,47,21],[834,1194,24,0,20],[1194,834,24,0,20],[640,360,0,32,21],[507,768,24,0,20]];
   const change=button('批量换源'),picker=page.locator('.library-source-picker');
   const saveCover=button('保存网络封面到本地'),coverDialog=page.getByRole('dialog',{name:'保存网络封面到本地',exact:true});
+  const restoreCover=button('恢复网络封面'),restoreDialog=page.getByRole('dialog',{name:'恢复网络封面',exact:true});
   const filter=picker.getByLabel('筛选目标书源'),delay=picker.getByLabel('换源间隔（秒）'),choice=picker.locator('.library-source-row');
   for(const [width,height,top,side,bottom] of layouts){
     await page.setViewportSize({width,height});
@@ -264,7 +265,38 @@ async function check(){
     await image.evaluate(img=>img.decode());
   }
   assert.equal(coverHits,hits);
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true}));
+  await details.getByRole('button',{name:'关闭',exact:true}).click();
+  await search.fill('可见00');await button('全选').click();
+  for(const [width,height,top,side,bottom] of layouts){
+    await page.setViewportSize({width,height});
+    const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
+    await restoreCover.scrollIntoViewIfNeeded();
+    const trigger=await restoreCover.boundingBox();
+    assert.ok(trigger&&trigger.width>=44&&trigger.height>=44&&trigger.x>=side&&trigger.x+trigger.width<=width-side+1&&trigger.y>=top-1&&trigger.y+trigger.height<=height-bottom+1,JSON.stringify({width,trigger}));
+    await restoreCover.focus();await page.keyboard.press('Enter');await restoreDialog.waitFor();
+    assert.match(await restoreDialog.innerText(),/所选 1 本书中，有 1 本保存了本地副本/);
+    assert.ok(await restoreDialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'restore overflow '+width);
+    for(const name of ['关闭','取消','确认恢复']){
+      const box=await restoreDialog.getByRole('button',{name,exact:true}).boundingBox();
+      assert.ok(box&&box.width>=44&&box.height>=44&&box.x>=side&&box.x+box.width<=width-side+1&&box.y>=top-1&&box.y+box.height<=height-bottom+1,JSON.stringify({width,name,box}));
+    }
+    await page.keyboard.press('Escape');await restoreDialog.waitFor({state:'detached'});
+    assert.ok(await restoreCover.evaluate(el=>el===document.activeElement));
+    assert.deepEqual(await checked(),[0]);await style.evaluate(el=>el.remove());
+  }
+  assert.equal(coverHits,hits);coverOffline=false;
+  await restoreCover.click();await button('确认恢复').click();
+  await restoreDialog.locator('.library-cover-summary').waitFor();
+  assert.match(await restoreDialog.innerText(),/恢复 1 本，跳过 0 本，失败 0 本/);
+  await button('完成').click();
+  const shelfImage=page.locator('[data-book-id="00"] .cover img');
+  await shelfImage.evaluate(img=>img.decode());assert.ok(coverHits>hits);
+  assert.equal(await shelfImage.getAttribute('src'),origin+'/fixture-cover.png');
+  await open();await rows.filter({hasText:'可见00'}).locator('.library-title').click();await details.waitFor();
+  for(const image of [shelfImage,details.locator('.detail-hero .cover img')]){
+    await image.evaluate(img=>img.decode());assert.equal(await image.getAttribute('src'),origin+'/fixture-cover.png');
+  }
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true,networkCoverRestore:true}));
  }finally{await browser.close();}
 }
 server.listen(0,'127.0.0.1',()=>check().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();}));

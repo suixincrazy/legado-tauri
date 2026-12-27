@@ -10,7 +10,7 @@ import {groupBookSort,groupOnlyUpdateRead,isUserBookGroup,shelfGroupBooks,shelfS
 import {GroupCover} from './GroupCover';
 import {prepareGroupCover,validateGroupCover} from './group-cover';
 import {pickFiles} from './files';
-import type {CoverPersistenceResult} from './book-cover-persistence';
+import type {CoverAction,CoverBatchResult,CoverPersistenceProgress} from './book-cover-persistence';
 import './group-cover.css';
 
 export function GroupManager({ groups, save }: { groups: BookGroup[]; save: (groups: BookGroup[], removed?: string) => Promise<void> }) {
@@ -90,18 +90,20 @@ function LibrarySourcePicker({books,sources,prefs,savePrefs,save,close}:{
   </Modal>;
 }
 
-export function LibraryManager({ books, groups, sources=[], prefs, initialGroup='全部', saveGroups, savePrefs, detail, save, remove, persistCovers }: {
+export function LibraryManager({ books, groups, sources=[], prefs, initialGroup='全部', saveGroups, savePrefs, detail, save, remove, updateCovers }: {
   books: Book[]; groups: BookGroup[]; sources?:Source[]; prefs: Settings; initialGroup?:string;
   saveGroups: (groups:BookGroup[],removed?:string)=>Promise<void>;
   savePrefs: (prefs:Settings)=>void; detail: (id:string)=>void;
   save: SaveLibraryBook; remove: (ids: string[]) => Promise<void>;
-  persistCovers?: (books:readonly Book[],signal:AbortSignal,onProgress?:(current:number,total:number,book:Book)=>void)=>Promise<CoverPersistenceResult>;
+  updateCovers?: (action:CoverAction,books:readonly Book[],signal:AbortSignal,onProgress?:CoverPersistenceProgress)=>Promise<CoverBatchResult>;
 }) {
   const [selected,setSelected] = useState(new Set<string>()), [query,setQuery] = useState(''), [group,setGroup] = useState(''), [confirm,setConfirm] = useState(false), [error,setError] = useState('');
   const [scope,setScope]=useState(initialGroup);
   const [managingGroups,setManagingGroups]=useState(false);
   const [choosingSource,setChoosingSource]=useState(false);
-  const [persisting,setPersisting]=useState(false),[coverProgress,setCoverProgress]=useState(''),[coverSummary,setCoverSummary]=useState<CoverPersistenceResult>();
+  const [coverDialog,setCoverDialog]=useState<
+    {step:'confirm';books:Book[];count:number}|{step:'running';action:CoverAction;progress:string}|{step:'done';action:CoverAction;result:CoverBatchResult}
+  >();
   const coverRun=useRef<AbortController|null>(null);
   useEffect(()=>()=>{coverRun.current?.abort();coverRun.current=null;},[]);
   const editGroups=async(next:BookGroup[],removed?:string)=>{
@@ -133,15 +135,21 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
     setSelected(old=>{const next=new Set(old);for(const id of ids)next.delete(id);return next;});
     setConfirm(false);
   });
-  const persistPicked=async()=>{
-    if(!persistCovers||coverRun.current||!picked.length)return;
-    const controller=new AbortController();coverRun.current=controller;setPersisting(true);setCoverSummary(undefined);setCoverProgress('');setError('');
-    try{const result=await persistCovers(picked,controller.signal,(current,total,book)=>setCoverProgress(`${current} / ${total} · 《${book.name}》`));setCoverSummary(result);}
-    catch(error){if((error as DOMException)?.name!=='AbortError')setError(String(error));}
-    finally{if(coverRun.current===controller){coverRun.current=null;setPersisting(false);}}
+  const startCoverAction=async(action:CoverAction,books:readonly Book[])=>{
+    if(!updateCovers||coverRun.current||!books.length)return;
+    const controller=new AbortController();coverRun.current=controller;
+    setCoverDialog({step:'running',action,progress:''});setError('');
+    try{
+      const result=await updateCovers(action,books,controller.signal,(current,total,book)=>
+        setCoverDialog({step:'running',action,progress:`${current} / ${total} · 《${book.name}》`}));
+      setCoverDialog({step:'done',action,result});
+    }
+    catch(error){setCoverDialog(undefined);if((error as DOMException)?.name!=='AbortError')setError(safeSourceError(error));}
+    finally{if(coverRun.current===controller)coverRun.current=null;}
   };
-  const closeCoverDialog=()=>{if(coverRun.current)coverRun.current.abort();else setCoverSummary(undefined);};
-  return <><div className="library-manager" inert={choosingSource||persisting||!!coverSummary}>
+  const closeCoverDialog=()=>{if(coverRun.current)coverRun.current.abort();else setCoverDialog(undefined);};
+  const restoring=coverDialog?.step==='confirm'||coverDialog?.action==='restore';
+  return <><div className="library-manager" inert={choosingSource||!!coverDialog}>
     <div className="library-filter">
       <label htmlFor={rowId}>分组</label>
       <select id={rowId} aria-label="分组筛选" value={scope} onChange={e=>{setScope(e.target.value);setConfirm(false);}}>
@@ -172,7 +180,11 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
     })}
     {!visible.length&&<p className="muted">{query?'当前分组没有匹配的书籍':'当前分组没有书籍'}</p>}
     {picked.length>0&&<div className="library-batch">
-      <div className="source-actions"><button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button><button onClick={()=>setChoosingSource(true)}>批量换源</button><button disabled={!persistCovers} onClick={()=>void persistPicked()}>保存网络封面到本地</button></div>
+      <div className="source-actions">
+        <button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button><button onClick={()=>setChoosingSource(true)}>批量换源</button>
+        <button disabled={!updateCovers} onClick={()=>void startCoverAction('save',picked)}>保存网络封面到本地</button>
+        <button disabled={!updateCovers} onClick={()=>setCoverDialog({step:'confirm',books:picked,count:picked.filter(book=>book.persistedCoverUrl).length})}>恢复网络封面</button>
+      </div>
       <div className="input-row">
         <select aria-label="书籍分组" value={target} onChange={e=>setGroup(e.target.value)}>
           <option value="">选择分组</option>{assignable.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
@@ -186,12 +198,25 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
       <div className="source-actions"><button className="text-button" onClick={()=>setConfirm(false)}>取消</button><button className="text-button" onClick={deletePicked}><LegadoIcon name="ic_exit"/>确认删除</button></div>
     </Modal>}{error&&<p role="alert">{error}</p>}
   </div>
-  {(persisting||coverSummary)&&<div className="library-cover-dialog">
-    <Modal title="保存网络封面到本地" page={false} centered close={closeCoverDialog}>
-      {coverSummary?<><p className="library-cover-summary" role="status">{coverSummary.cancelled?'已停止。':'已完成。'}保存 {coverSummary.saved} 本，跳过 {coverSummary.skipped} 本，失败 {coverSummary.failures.length} 本。</p>
-        {coverSummary.failures.map(({book,error})=><p key={book.id}>《{book.name}》{book.author}：{safeSourceError(error)}</p>)}</>
-        :<p className="library-cover-progress" role="status">{coverProgress||'准备保存封面…'}</p>}
-      <button className="text-button" onClick={closeCoverDialog}>{coverSummary?'完成':'停止'}</button>
+  {coverDialog&&<div className="library-cover-dialog">
+    <Modal title={restoring?'恢复网络封面':'保存网络封面到本地'} page={false} centered close={closeCoverDialog}>
+      {coverDialog.step==='confirm'&&!coverDialog.count?<>
+        <p role="status">所选 {coverDialog.books.length} 本书都没有保存到本地的网络封面。</p>
+        <button className="text-button" onClick={closeCoverDialog}>完成</button>
+      </>:coverDialog.step==='confirm'?<>
+        <p>所选 {coverDialog.books.length} 本书中，有 {coverDialog.count} 本保存了本地副本。清除这些副本，重新显示网络封面？自定义封面会保留。</p>
+        <div className="source-actions">
+          <button className="text-button" onClick={closeCoverDialog}>取消</button>
+          <button className="text-button" onClick={()=>void startCoverAction('restore',coverDialog.books)}>确认恢复</button>
+        </div>
+      </>:coverDialog.step==='running'?<>
+        <p className="library-cover-progress" role="status">{coverDialog.progress||'正在处理网络封面…'}</p>
+        <button className="text-button" onClick={closeCoverDialog}>停止</button>
+      </>:<>
+        <p className="library-cover-summary" role="status">{coverDialog.result.cancelled?'已停止。':'已完成。'}{coverDialog.action==='save'?'保存':'恢复'} {coverDialog.result.changed} 本，跳过 {coverDialog.result.skipped} 本，失败 {coverDialog.result.failures.length} 本。</p>
+        {coverDialog.result.failures.map(({book,error})=><p key={book.id}>《{book.name}》{book.author}：{safeSourceError(error)}</p>)}
+        <button className="text-button" onClick={closeCoverDialog}>完成</button>
+      </>}
     </Modal>
   </div>}
   {choosingSource&&<LibrarySourcePicker books={picked} sources={sources} prefs={prefs} savePrefs={savePrefs} save={save} close={()=>setChoosingSource(false)}/>}
