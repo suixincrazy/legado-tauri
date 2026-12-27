@@ -228,7 +228,7 @@ legado,app/src/main/res/layout/video_player_control.xml,LinearLayout,4,未逐页
 legado,app/src/main/res/layout/view_action_button.xml,ImageButton,1,未逐页验收
 legado,app/src/main/res/layout/view_book_intro.xml,io.legado.app.ui.widget.text.ScrollTextView,1,未逐页验收
 legado,app/src/main/res/layout/view_book_page.xml,androidx.constraintlayout.widget.ConstraintLayout,15,未逐页验收
-legado,app/src/main/res/layout/view_bookshelf_header.xml,LinearLayout,8,26122804 顶部续读和统计：同名副本、点击、长按、移出回退及新版 ZIP；双浏览器各七组布局通过；见 docs/VALIDATION.md#书架顶部最近阅读
+legado,app/src/main/res/layout/view_bookshelf_header.xml,LinearLayout,8,26122804 顶部续读和统计：同名副本、点击、长按、移出回退及新版 ZIP；Chromium、Windows 和 Linux WebKit 18 各七组布局通过；iPhone 和 iPad 模拟器各 72 项通过，均含续读用例；移动构建已核验，设备交互待验；见 docs/VALIDATION.md#书架顶部最近阅读
 legado,app/src/main/res/layout/view_detail_seek_bar.xml,LinearLayout,6,未逐页验收
 legado,app/src/main/res/layout/view_dynamic.xml,merge,3,未逐页验收
 legado,app/src/main/res/layout/view_error.xml,LinearLayout,4,未逐页验收
