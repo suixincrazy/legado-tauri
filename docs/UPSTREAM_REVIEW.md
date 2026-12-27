@@ -2,6 +2,10 @@
 
 ## 最新迁移与全域复核
 
+[2026-12-27 全域复核](audit/REVIEW-20261227.md)更新了 HTTP 朗读、选文、缓存搜索和书架管理的现状。上游[管理页选择菜单](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/res/menu/bookshelf_menage_sel.xml#L49)中的“更新详情和目录”仍缺少对应入口。它与首页按当前分组更新、阅读页更新单书共用标识 `menu_update_toc`，但操作范围不同。
+
+[管理页](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookshelfManageActivity.kt#L401)只提交[非本地且允许更新](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/main/TocUpdateRequests.kt#L20)的勾选书。[主界面](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/main/MainActivity.kt#L477)不套用“只更新已读”，要求刷新详情且不预下载正文。[保存时](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/main/MainViewModel.kt#L249)核对书源并保留当前非空书名和作者。新版已有[勾选范围](../src/LibraryManager.tsx)和[目录合并](../src/book-update.ts)，下一项需验证手动更新未读书、用户编辑保留和请求范围；自动更新任务单独处理。
+
 构建 26122702 对照官方[恢复书源封面的确认框](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookshelfManageActivity.kt#L354)、[批量处理](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookshelfManageViewModel.kt#L291)、[条件写入](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/data/dao/BookDao.kt#L321)和[换源保留自定义封面](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/data/entities/Book.kt#L457)。原版按本地副本、自定义封面、书源封面的顺序选图。“恢复书源封面”清除前两项，区别于只删除本地副本的“恢复网络封面”。
 
 新版在编辑封面时用 `sourceCoverUrl` 保留原图，空字符串表示没有原图。刷新目录或换源后继续显示用户选择的图片，恢复时使用当前书源的原图。确认后逐本核对书籍地址、书源和封面字段，在同一事务内只修改封面。旧记录若只剩一个地址且无法区分原图与编辑结果，保留该地址，不猜测历史图片。
