@@ -31,12 +31,14 @@ function css(insets){return [...fs.readFileSync(path.join(root,'dist/index.html'
 async function check(){
  const engine=process.env.RSS_CHECK_ENGINE||'webkit',options={headless:true};
  if(engine==='chromium'){const defaults=process.env.RSS_CHROMIUM_DEFAULT_DISABLE_FEATURES;assert.ok(defaults);options.executablePath=process.env.RSS_CHROMIUM_PATH;options.headless=false;options.ignoreDefaultArgs=['--disable-features='+defaults];options.args=['--headless=new','--disable-features='+[...new Set([...defaults.split(','),'AutofillAiWalletPrivatePasses'])].join(',')];}
- const browser=await engines[engine].launch(options),origin='http://127.0.0.1:'+server.address().port,errors=[];let page;
+ const browser=await engines[engine].launch(options),origin='http://127.0.0.1:'+server.address().port,errors=[];
  try{
   const layouts=[[320,568,0,0,0],[390,844,47,0,34],[844,390,0,47,21],[834,1194,24,0,20],[1194,834,24,0,20],[640,360,0,32,21],[507,768,24,0,20]];
+  // Keep a page alive while WebKit closes each isolated shelf context.
+  const page=await browser.newPage({viewport:{width:390,height:844}});
   await require('./check-shelf-recent-layouts.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-tag-layouts.cjs')(browser,origin,layouts,css);
-  page=await browser.newPage({viewport:{width:390,height:844}});page.on('pageerror',e=>errors.push(e.message));await page.goto(origin);await page.getByRole('button',{name:'搜索书籍',exact:true}).waitFor();
+  page.on('pageerror',e=>errors.push(e.message));await page.goto(origin);await page.getByRole('button',{name:'搜索书籍',exact:true}).waitFor();
   page.setDefaultTimeout(6000);
   await page.evaluate(async()=>{
     const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});

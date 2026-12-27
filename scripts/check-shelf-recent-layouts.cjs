@@ -66,16 +66,23 @@ module.exports=async function checkShelfRecent(browser,origin,layouts,css){
       await confirm();await style.evaluate(el=>el.remove());
     }
 
-    await search.fill('不匹配');await recent.focus();await page.keyboard.press('Enter');
     const body=page.locator('.reader .chapter-body'),detail=page.locator('.book-detail-page');
-    await body.waitFor();assert.match(await body.textContent(),/续读副本的正文/);
+    const checkReader=async()=>{
+      // The title and end marker can render before the asynchronous text processing finishes.
+      const paragraph=body.locator('p');
+      await paragraph.waitFor();
+      assert.equal(await body.locator('h1').textContent(),chapter);
+      assert.equal(await paragraph.textContent(),'续读副本的正文');
+    };
+    await search.fill('不匹配');await recent.focus();await page.keyboard.press('Enter');
+    await checkReader();
     await back();await page.locator('.reader').waitFor({state:'detached'});
     assert.equal(await search.inputValue(),'不匹配');
     assert.equal(await page.locator('[role=tab][aria-selected=true]').textContent(),'分组');
     await configure();await toggle('书架统计').uncheck();
     await panel.getByLabel('分组样式').selectOption('folder');await confirm();
     assert.equal(await page.locator('.book').count(),17);assert.equal(await search.count(),0);
-    await recent.tap();await body.waitFor();assert.match(await body.textContent(),/续读副本的正文/);
+    await recent.tap();await checkReader();
     await back();await page.locator('.reader').waitFor({state:'detached'});
     const box=await recent.boundingBox();assert.ok(box);
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
