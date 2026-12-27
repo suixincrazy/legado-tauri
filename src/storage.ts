@@ -14,6 +14,7 @@ import {rssEditorChanges,rssEditorAddress,validateRssEditorRules,type RssSourceD
 import {validRssArticleStyle} from './rss-presentation';
 import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type FeedArticle,type RssFavorite} from './rss-favorites';
 import {sortBooks,shelfSortDirection} from './bookshelf-model';
+import {isTagColor} from './shelf-tag-colors';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
 import { bookSourceCover, hasCoverOverrides, withEditedCover, DEFAULT_SETTINGS, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
@@ -833,7 +834,8 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(data.rssHistory!==undefined)validateRssHistory(data.rssHistory);
   const prefs = { ...DEFAULT_SETTINGS, ...(typeof data.settings === 'object' && data.settings ? data.settings : {}) } as Settings;
   if([prefs.showDiscovery,prefs.showRss].some(value=>value!==undefined&&typeof value!=='boolean')||prefs.startPage!==undefined&&!['books','discover','subscriptions','profile'].includes(prefs.startPage))throw new Error('备份主界面设置损坏');
-  if([prefs.shelfShowTags,prefs.shelfShowCustomTags,prefs.shelfShowSourceTags,prefs.shelfShowWordCount].some(value=>typeof value!=='boolean'))throw new Error('备份书架标签设置损坏');
+  if([prefs.shelfShowTags,prefs.shelfShowCustomTags,prefs.shelfShowSourceTags,prefs.shelfShowWordCount,prefs.shelfCustomTagColors].some(value=>typeof value!=='boolean'))throw new Error('备份书架标签设置损坏');
+  if(!Array.isArray(prefs.shelfTagColors)||prefs.shelfTagColors.some(pair=>!isTagColor(pair?.text)||!isTagColor(pair?.background)))throw new Error('备份书架标签颜色损坏');
   if(typeof prefs.shelfTitleOpensDetails!=='boolean')throw new Error('备份书架管理设置损坏');
   if(!Number.isInteger(prefs.batchChangeSourceDelay)||prefs.batchChangeSourceDelay<0||prefs.batchChangeSourceDelay>9999)throw new Error('备份换源间隔无效');
   if(prefs.rssHistoryEnabled!==undefined&&typeof prefs.rssHistoryEnabled!=='boolean')throw new Error('备份订阅历史设置损坏');

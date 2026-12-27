@@ -6,6 +6,7 @@ import {beforeEach,afterEach,expect,it,vi} from 'vitest';
 import {DEFAULT_SETTINGS,newBook,type Book,type Settings} from './model';
 import {Bookshelf,BookshelfSettings} from './Bookshelf';
 import {shelfTags} from './shelf-tags';
+import {generateTagColors,tagColorFromText} from './shelf-tag-colors';
 import {shelfGroupBooks} from './bookshelf-model';
 import {updatedBook} from './book-update';
 import {createBackupArchive,readBackupArchive} from './backup-archive';
@@ -84,6 +85,66 @@ it('renders temporary tag choices and commits the three independent switches onl
   expect(document.activeElement).toBe(node('[aria-label="标签显示内容"]'));
 });
 
+it('generates eight ordered colors from the theme and derives a lighter backing for a manual color',()=>{
+  const red=generateTagColors('#ff0000');
+  expect(red.map(pair=>pair.text)).toEqual(['#c91d1d','#c99e1d','#73c91d','#1dc948','#1dc9c9','#1d48c9','#731dc9','#c91d9e']);
+  expect(red[4].background).toBe('#ddeeee');
+  expect(generateTagColors('#ff00ff')[0]).toEqual({text:'#c91dc9',background:'#eeddee'});
+  expect(generateTagColors('#888888')).toEqual(red);
+  expect(tagColorFromText('#123456')).toEqual({text:'#123456',background:'#dfe6ec'});
+  expect(tagColorFromText('#888888').background).toBe('#e6e6e6');
+  expect(tagColorFromText('#FF0000').background).toBe('#eedddd');
+});
+
+it('cycles visible tags per book after filtering duplicates, and falls back when disabled or empty',async()=>{
+  const pairs=[tagColorFromText('#ff0000'),tagColorFromText('#0000ff')];
+  const configured={...prefs,shelfCustomTagColors:true,shelfTagColors:pairs};
+  const colors=()=>Array.from(host.querySelectorAll<HTMLElement>('.shelf-tags>span'),n=>n.style.color);
+  const red='rgb(255, 0, 0)',blue='rgb(0, 0, 255)';
+  await shelf({...configured,shelfShowWordCount:false},[book,{...book,id:'second',userTags:'',category:'同名'}]);
+  expect(shown()).toEqual(['Favorites','共用','科幻','同名']);
+  expect(colors()).toEqual([red,blue,red,red]);
+  await shelf({...configured,shelfShowCustomTags:false});
+  expect(shown()).toEqual(['共用','科幻','120,000 字']);
+  expect(colors()).toEqual([red,blue,red]);
+  expect(node('.shelf-tags>span').style.backgroundColor).toBe('rgb(238, 221, 221)');
+  for(const options of [{shelfCustomTagColors:false},{shelfTagColors:[]}]){
+    await shelf({...configured,...options});
+    expect(colors()).toEqual(['','','','']);
+    expect(node('.shelf-tags>span').style.backgroundColor).toBe('');
+  }
+  for(const layout of ['grid','compact'] as const){
+    await shelf({...configured,layout});
+    expect(shown()).toEqual([]);
+  }
+});
+
+it('restores the ordered palette with layout settings, while a skipped layout keeps local colors',async()=>{
+  const palette=[tagColorFromText('#123456'),tagColorFromText('#224466'),tagColorFromText('#123456')];
+  const saved={...prefs,shelfCustomTagColors:true,shelfTagColors:palette};
+  const local={...prefs,shelfCustomTagColors:false,shelfTagColors:[tagColorFromText('#555555')]};
+  await storage.put('settings','reader',saved);await storage.put('books',book.id,book);
+  const archive=await readBackupArchive(await createBackupArchive());
+  await storage.put('settings','reader',local);
+  await storage.restoreData(archive,['layout']);
+  expect(await storage.settings()).toEqual(local);
+  await storage.restoreData(archive,['reader','theme']);
+  expect(await storage.settings()).toEqual(saved);
+  expect(await storage.get('books',book.id)).toEqual(book);
+  await storage.restoreData({...archive,settings:{shelfShowTags:true}});
+  expect(await storage.settings()).toMatchObject({shelfShowTags:true,shelfCustomTagColors:false,shelfTagColors:[]});
+});
+
+it('rejects malformed palettes before restoring any book or setting',async()=>{
+  await storage.put('settings','reader',prefs);await storage.put('books',book.id,book);
+  const data=await storage.backupData(),pair=tagColorFromText('#ff0000');
+  for(const shelfTagColors of [null,'#000000',{},[null],[{}],[pair,{...pair,text:'#fff'}],[{...pair,background:'url(x)'}],[{...pair,text:['#112233']}]]){
+    await expect(storage.restoreData({...data,books:[{...book,userTags:'改后'}],settings:{shelfTagColors}})).rejects.toThrow('书架标签颜色损坏');
+  }
+  expect(await storage.settings()).toEqual(prefs);
+  expect(await storage.get('books',book.id)).toEqual(book);
+});
+
 it('restores the book tags and optionally restores all four layout preferences from the app ZIP',async()=>{
   const saved={shelfShowTags:true,shelfShowCustomTags:false,shelfShowSourceTags:true,shelfShowWordCount:false};
   const local={shelfShowTags:false,shelfShowCustomTags:true,shelfShowSourceTags:false,shelfShowWordCount:true};
@@ -101,7 +162,7 @@ it('restores the book tags and optionally restores all four layout preferences f
 it('rejects malformed tag settings and user tags before changing stored data',async()=>{
   await storage.put('books',book.id,book);
   const snapshot=await storage.backupData();
-  for(const key of ['shelfShowTags','shelfShowCustomTags','shelfShowSourceTags','shelfShowWordCount']){
+  for(const key of ['shelfShowTags','shelfShowCustomTags','shelfShowSourceTags','shelfShowWordCount','shelfCustomTagColors']){
     await expect(storage.restore(JSON.stringify({...snapshot,books:[],settings:{[key]:1}}))).rejects.toThrow('书架标签设置损坏');
   }
   await expect(storage.restore(JSON.stringify({...snapshot,books:[{...book,userTags:['a']}]}))).rejects.toThrow('用户标签损坏');

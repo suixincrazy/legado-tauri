@@ -37,7 +37,7 @@ function equal(actual:unknown,expected:unknown){
 }
 
 async function runSourceRuntimeCheck(scenario:string){
-  if(scenario==='shelf-tag-content')return checkShelfTagContent();
+  if(scenario==='shelf-tag-content'||scenario==='shelf-tag-colors')return checkShelfTagContent(scenario);
   if(scenario==='library-interval')return checkLibraryInterval();
   if(scenario==='library-group-filter')return checkLibraryGroupFilter();
   if(scenario==='library-group-manager')return checkLibraryGroupManager();

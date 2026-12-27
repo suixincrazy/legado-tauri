@@ -1,5 +1,47 @@
 const assert=require('node:assert/strict');
 
+async function checkTagColors(page,parent,inside,first){
+  const toggle=parent.getByLabel('自定义标签颜色',{exact:true}),open=parent.getByRole('button',{name:'管理标签颜色'});
+  const sheet=page.locator('.shelf-tag-colors'),rows=sheet.locator('.tag-color-row');
+  const action=name=>sheet.getByRole('button',{name,exact:true});
+  const focus=async node=>{await node.evaluate(el=>el.scrollIntoView({block:'center'}));await inside(node);};
+  if(first){
+    await focus(parent.locator('.shelf-color-option'));
+    assert.equal(await open.count(),0);await toggle.check();
+  }
+  await focus(open);await open.focus();await page.keyboard.press('Enter');
+  await sheet.locator('.modal').waitFor();
+  assert.ok(await sheet.locator('.modal-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await inside(action('按主题生成'));await inside(action('添加颜色'));
+  assert.equal(await rows.count(),first?0:2);
+  await action('按主题生成').click();assert.equal(await rows.count(),8);
+  await action('添加颜色').click();
+  assert.equal(await rows.count(),9);
+  const last=rows.last(),field=last.getByLabel(/文字色$/);
+  await focus(field);await inside(last.locator('input[type=color]'));await inside(action('删除标签 9'));
+  await field.fill('#xyz');assert.ok(await action('确定').isDisabled());await sheet.getByRole('alert').waitFor();
+  await field.fill('#123456');assert.ok(await action('确定').isEnabled());
+  assert.equal(await last.locator('span').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(223, 230, 236)');
+  await action('删除标签 9').click();assert.equal(await rows.count(),8);
+  for(const target of ['取消','确定'])await inside(action(target));
+  assert.ok(await sheet.locator('.modal-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await page.keyboard.press('Escape');await sheet.waitFor({state:'detached'});
+  assert.ok(await open.evaluate(el=>el===document.activeElement));
+  await open.click();assert.equal(await rows.count(),first?0:2);
+  if(first){
+    await action('添加颜色').click();await action('添加颜色').click();
+    await rows.first().getByLabel(/文字色$/).fill('#123456');
+    await rows.last().getByLabel(/文字色$/).fill('#228844');
+    await action('确定').click();
+    assert.match(await open.innerText(),/2 组颜色/);
+  }else{
+    assert.equal(await rows.first().getByLabel(/文字色$/).inputValue(),'#123456');
+    await action('取消').click();
+  }
+  await sheet.waitFor({state:'detached'});
+  assert.ok(await open.evaluate(el=>el===document.activeElement));
+}
+
 module.exports=async function checkShelfTagLayouts(browser,origin,layouts,css){
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
@@ -63,6 +105,7 @@ module.exports=async function checkShelfTagLayouts(browser,origin,layouts,css){
       await entry.click();assert.ok(await user.isChecked());await picker.getByLabel('字数').uncheck();
       await page.evaluate(()=>window.dispatchEvent(new Event('legado-back',{cancelable:true})));
       await picker.waitFor({state:'detached'});assert.ok(await entry.evaluate(el=>el===document.activeElement));
+      await checkTagColors(page,parent,inside,width===layouts[0][0]);
       await parent.locator('footer button').click();await button('返回书架文件夹').waitFor();
       await row.click({button:'right',position:{x:10,y:8}});
       await button('编辑书籍信息').click();await field.waitFor();
@@ -84,6 +127,8 @@ module.exports=async function checkShelfTagLayouts(browser,origin,layouts,css){
     await field.fill(updated);await edit.getByRole('button',{name:'确定'}).click();await edit.waitFor({state:'detached'});
     await button('关闭').click();await page.reload();await row.waitFor();
     assert.deepEqual(await labels(),['收藏','科幻','新标签','12万字']);
+    assert.deepEqual(await row.locator('span').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).color)),
+      ['rgb(18, 52, 86)','rgb(34, 136, 68)','rgb(18, 52, 86)','rgb(34, 136, 68)']);
     const search=page.getByLabel('筛选书架');
     for(const term of ['推理','新标签','12万字','独立备注']){
       await search.fill(term);assert.equal(await page.locator('.bookshelf .book').count(),term==='独立备注'?0:1);

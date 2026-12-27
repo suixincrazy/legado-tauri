@@ -2,6 +2,8 @@ import { useEffect, useRef, useMemo, useId, useState, type CSSProperties, type P
 import { GripVertical } from 'lucide-react';
 import { Cover, Modal } from './ui';
 import {shelfTagOptions,shelfTags,type ShelfTagSettings} from './shelf-tags';
+import {ShelfTagColors} from './ShelfTagColors';
+import {themeColors} from './theme-model';
 import { LegadoIcon } from './LegadoIcon';
 import { progress, type Book, type Settings } from './model';
 import {shelfIntroLines,shelfIntroText} from './shelf-intro';
@@ -17,6 +19,7 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
   const introId=useId(),showIntro=prefs.layout==='list'&&prefs.shelfShowIntro===true,lines=shelfIntroLines(prefs);
   const intro=useMemo(()=>showIntro?shelfIntroText(book.intro):'',[showIntro,book.intro]);
   const tagId=useId(),tags=prefs.layout==='list'&&prefs.shelfShowTags===true?shelfTags(book,prefs):[];
+  const colors=prefs.shelfCustomTagColors===true?prefs.shelfTagColors:undefined;
   const descriptions=[tags.length?tagId:'',intro?introId:''].filter(Boolean).join(' ');
   const below=!!intro&&prefs.shelfIntroBelow===true;
   const synopsis=intro&&<p id={introId} className={`shelf-intro${lines===0?' shelf-intro-all':''}`} style={{WebkitLineClamp:lines||undefined}}>{intro}</p>;
@@ -26,7 +29,10 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
     <button className={tags.length?'book-open has-shelf-tags':'book-open'} aria-describedby={descriptions||undefined} aria-label={`阅读 ${book.name}${type?`，类型：${type}`:''}`} onClick={event=>{if(event.detail===0||!held.current)open();held.current=false;}} onPointerDown={event=>{stop();if(event.isPrimary===false){cancel();return;}held.current=false;opened.current=false;if(event.button!==0)return;origin.current={id:event.pointerId,x:event.clientX,y:event.clientY};timer.current=setTimeout(()=>{held.current=true;opened.current=true;detail();},500);}} onPointerUp={event=>{move(event);stop();origin.current=null;}} onPointerCancel={cancel} onPointerMove={move} onContextMenu={event=>{event.preventDefault();stop();if(!opened.current&&!held.current){opened.current=true;detail();}held.current=true;}}>
       <div className="shelf-cover"><Cover book={book}/>{type&&<span className="shelf-book-type" aria-hidden="true">{type}</span>}{prefs.layout==='grid'&&prefs.shelfUnread&&unread>0&&<span className="shelf-unread">{unread}</span>}</div>
       <div className="book-meta"><h2>{book.name}{prefs.layout!=='grid'&&prefs.shelfUnread&&unread>0&&<small className="shelf-unread">{unread}</small>}</h2>{prefs.layout!=='grid'&&<><p className="shelf-author"><LegadoIcon name="ic_author" size={18}/><span>{book.author}</span>{prefs.layout==='compact'&&<><span>·</span><span>{book.chapters[book.chapter]?.title}</span></>}{prefs.shelfUpdateTime&&book.latestChapterTime&&<time>{new Date(book.latestChapterTime).toLocaleDateString()}</time>}</p>{prefs.layout!=='compact'&&<p><LegadoIcon name="ic_history" size={18}/><span>{book.chapters[book.chapter]?.title}</span></p>}{(showLatest||prefs.shelfProgress>0)&&<p>{showLatest&&<><LegadoIcon name="ic_book_last" size={18}/><span className="shelf-latest">{book.chapters[book.chapters.length-1]?.title}</span></>}{prefs.shelfProgress>0&&<small>{progress(book)}%</small>}</p>}
-        {tags.length>0&&<div className="shelf-tags" id={tagId}>{tags.map(tag=><span key={tag}>{tag}</span>)}</div>}
+        {tags.length>0&&<div className="shelf-tags" id={tagId}>{tags.map((tag,index)=>{
+          const pair=colors?.length?colors[index%colors.length]:undefined;
+          return <span key={tag} style={pair?{color:pair.text,backgroundColor:pair.background}:undefined}>{tag}</span>;
+        })}</div>}
         {!below&&synopsis}</>}{prefs.shelfProgress>0&&<div className="shelf-progress" style={{height:prefs.shelfProgress}}><span style={{width:`${progress(book)}%`}}/></div>}</div>
       {below&&synopsis}
     </button>
@@ -48,18 +54,19 @@ export function Bookshelf({books,prefs,sort=prefs.shelfSort,open,detail,reorder}
 }
 export function BookshelfSettings({prefs,save,close}:{prefs:Settings;save:(settings:Settings)=>void;close:()=>void}) {
   const [tagDraft,setTagDraft]=useState<ShelfTagSettings|null>(null);
-  const trigger=useRef<HTMLButtonElement|null>(null),editing=!!tagDraft;
+  const [colorOpen,setColorOpen]=useState(false);
+  const trigger=useRef<HTMLButtonElement|null>(null),editing=!!tagDraft||colorOpen;
   const summary=shelfTagOptions.filter(([key])=>prefs[key]!==false).map(([,label])=>label).join(' · ');
   useEffect(()=>{
     if(!editing&&trigger.current){trigger.current.focus({preventScroll:true});trigger.current=null;}
     const back=(event:Event)=>{
       event.preventDefault();event.stopImmediatePropagation();
-      if(editing)setTagDraft(null);else close();
+      if(colorOpen)setColorOpen(false);else if(editing)setTagDraft(null);else close();
     };
     const key=(event:KeyboardEvent)=>{if(event.key==='Escape')back(event);};
     window.addEventListener('legado-back',back,true);window.addEventListener('keydown',key,true);
     return()=>{window.removeEventListener('legado-back',back,true);window.removeEventListener('keydown',key,true);};
-  },[close,editing]);
+  },[close,editing,colorOpen]);
   return <><div className="dialog-overlay" inert={editing}><div className="material-dialog bookshelf-config" role="dialog" aria-modal="true" aria-label="书架布局"><h3>书架布局</h3>
     <label className="option-row">分组样式<select aria-label="分组样式" value={prefs.shelfGroupStyle} onChange={e=>save({...prefs,shelfGroupStyle:e.target.value as Settings['shelfGroupStyle']})}><option value="tabs">顶部标签</option><option value="folder">文件夹</option></select></label>
     <label className="option-row shelf-hide-empty">隐藏空分组<input aria-label="隐藏空分组" type="checkbox" checked={prefs.shelfHideEmptyGroups===true} onChange={e=>save({...prefs,shelfHideEmptyGroups:e.target.checked})}/></label>
@@ -68,10 +75,14 @@ export function BookshelfSettings({prefs,save,close}:{prefs:Settings;save:(setti
     <label className="option-row shelf-type-option">显示书籍类型<input aria-label="显示书籍类型" type="checkbox" checked={prefs.shelfShowBookType===true} onChange={e=>save({...prefs,shelfShowBookType:e.target.checked})}/></label>
     <label className="option-row shelf-latest-option">显示最新章节<input aria-label="显示最新章节" type="checkbox" checked={prefs.shelfShowLatestChapter!==false} onChange={e=>save({...prefs,shelfShowLatestChapter:e.target.checked})}/></label>
     <label className="option-row shelf-tag-option">显示标签<input aria-label="显示标签" type="checkbox" checked={prefs.shelfShowTags===true} onChange={e=>save({...prefs,shelfShowTags:e.target.checked})}/></label>
-    {prefs.shelfShowTags===true&&<button type="button" className="shelf-tag-content" aria-haspopup="dialog" aria-label="标签显示内容" aria-describedby="shelf-tag-summary" onClick={e=>{
+    {prefs.shelfShowTags===true&&<><button type="button" className="shelf-tag-content" aria-haspopup="dialog" aria-label="标签显示内容" aria-describedby="shelf-tag-summary" onClick={e=>{
       trigger.current=e.currentTarget;
       setTagDraft({shelfShowCustomTags:prefs.shelfShowCustomTags!==false,shelfShowSourceTags:prefs.shelfShowSourceTags!==false,shelfShowWordCount:prefs.shelfShowWordCount!==false});
-    }}>标签显示内容<small id="shelf-tag-summary">{summary||'未选择显示内容'}</small></button>}
+    }}>标签显示内容<small id="shelf-tag-summary">{summary||'未选择显示内容'}</small></button>
+    <label className="option-row shelf-color-option">自定义标签颜色<input aria-label="自定义标签颜色" type="checkbox" checked={prefs.shelfCustomTagColors===true} onChange={e=>save({...prefs,shelfCustomTagColors:e.target.checked})}/></label>
+    {prefs.shelfCustomTagColors===true&&<button type="button" className="shelf-tag-content" aria-haspopup="dialog" aria-label="管理标签颜色" aria-describedby="shelf-color-summary" onClick={e=>{
+      trigger.current=e.currentTarget;setColorOpen(true);
+    }}>管理标签颜色<small id="shelf-color-summary">{prefs.shelfTagColors?.length?prefs.shelfTagColors.length+' 组颜色':'使用默认配色'}</small></button>}</>}
     <label className="option-row shelf-intro-option">显示书籍简介<input aria-label="显示书籍简介" type="checkbox" checked={prefs.shelfShowIntro===true} onChange={e=>save({...prefs,shelfShowIntro:e.target.checked})}/></label>
     {prefs.shelfShowIntro===true&&<><p className="shelf-intro-hint">仅普通列表显示书籍已有简介。</p><label className="option-row shelf-intro-option">简介显示在书卡下方<input aria-label="简介显示在书卡下方" type="checkbox" checked={prefs.shelfIntroBelow===true} onChange={e=>save({...prefs,shelfIntroBelow:e.target.checked})}/></label><label className="option-row shelf-intro-option">简介行数<select aria-label="简介行数" value={shelfIntroLines(prefs)} onChange={e=>save({...prefs,shelfIntroLines:Number(e.target.value)})}>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1} 行</option>)}<option value={0}>全部</option></select></label></>}
     {([['shelfUnread','显示未读角标'],['shelfUpdateTime','显示更新时间'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" checked={prefs[key]} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
@@ -80,6 +91,9 @@ export function BookshelfSettings({prefs,save,close}:{prefs:Settings;save:(setti
     <fieldset className="shelf-name-options"><legend>书名</legend>{([['show','显示'],['hide','隐藏'],['overlay','覆盖']] as const).map(([value,label])=><label key={value}><input type="radio" name="shelf-name" checked={prefs.shelfName===value} onChange={()=>save({...prefs,shelfName:value})}/>{label}</label>)}</fieldset>
     <label className="option-row">边距 {prefs.shelfMargin}<input aria-label="书架边距" type="range" min={0} max={60} value={prefs.shelfMargin} onChange={e=>save({...prefs,shelfMargin:+e.target.value})}/></label><label className="option-row">阅读状态分组<input type="checkbox" checked={prefs.shelfSmartGroups} onChange={e=>save({...prefs,shelfSmartGroups:e.target.checked})}/></label><footer><button onClick={close}>确定</button></footer>
   </div></div>
+  {colorOpen&&<ShelfTagColors primary={themeColors(prefs).primaryColor} colors={prefs.shelfTagColors??[]} close={()=>setColorOpen(false)} save={shelfTagColors=>{
+    save({...prefs,shelfTagColors});setColorOpen(false);
+  }}/>}
   {tagDraft&&<div className="shelf-tag-picker"><Modal title="标签显示内容" page={false} centered showClose={false} close={()=>setTagDraft(null)}>
     {shelfTagOptions.map(([key,label])=><label key={key} className="option-row">{label}<input type="checkbox" aria-label={label} checked={tagDraft[key]} onChange={e=>setTagDraft({...tagDraft,[key]:e.target.checked})}/></label>)}
     <footer><button onClick={()=>setTagDraft(null)}>取消</button><button onClick={()=>{save({...prefs,...tagDraft});setTagDraft(null);}}>确定</button></footer>

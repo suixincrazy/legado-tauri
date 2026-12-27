@@ -392,7 +392,7 @@ async function check(){
     assert.deepEqual([book.name,book.author,book.intro,book.chapter,book.offset,book.bookmarks[0].chapter],['同名','可见'+book.id,'新简介',1,.4,0]);
     assert.deepEqual(book.chapters.map(ch=>ch.content||null),[null,'缓存正文',null]);
   }
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,shelfTagContent:true,catalogUpdate:true,catalogStop:true,catalogRetry:true,noChapterRequests:true,sourceCoverRestore:true,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true,networkCoverRestore:true}));
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,shelfTagColors:true,shelfTagContent:true,catalogUpdate:true,catalogStop:true,catalogRetry:true,noChapterRequests:true,sourceCoverRestore:true,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true,networkCoverRestore:true}));
  }finally{await browser.close();}
 }
 server.listen(0,'127.0.0.1',()=>check().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();}));
