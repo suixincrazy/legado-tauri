@@ -37,6 +37,7 @@ async function check(){
   // Keep a page alive while WebKit closes each isolated shelf context.
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await require('./check-shelf-recent-layouts.cjs')(browser,origin,layouts,css);
+  await require('./check-shelf-fast-scroll.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-tag-layouts.cjs')(browser,origin,layouts,css);
   page.on('pageerror',e=>errors.push(e.message));await page.goto(origin);await page.getByRole('button',{name:'搜索书籍',exact:true}).waitFor();
   page.setDefaultTimeout(6000);

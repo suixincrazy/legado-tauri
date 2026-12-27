@@ -60,6 +60,7 @@ import { SourceSettings } from './SourceSettings';
 import { SourceManager } from './SourceManager';
 import { ExplorePage } from './ExplorePage';
 import { Bookshelf, BookshelfSettings, ShelfHeader } from './Bookshelf';
+import {ShelfFastScroller} from './ShelfFastScroller';
 import { booksForShelfUpdate,effectiveShelfSort,isUserBookGroup,shelfGroupBooks,shelfGroupIds } from './bookshelf-model';
 import {bindShelfRefresh} from './shelf-refresh';
 import { ThemeSettings } from './ThemeSettings';
@@ -289,6 +290,7 @@ export default function App() {
   const groupSort=effectiveShelfSort(activeShelfGroup,prefs.shelfSort);
   const visible=shelfGroupBooks(books,currentGroup,bookGroups,prefs,filter);
   const shelfMain=useRef<HTMLElement>(null);
+  const fastScroll=tab==='书架'&&prefs.shelfFastScroller===true;
   const folderOrigin=useRef<{id:string;scroll:number}|null>(null),folderFocus=useRef(false);
   function openFolder(id:string){folderOrigin.current={id,scroll:shelfMain.current?.scrollTop||0};setGroup(id);if(shelfMain.current)shelfMain.current.scrollTop=0;}
   function returnToFolders(){folderFocus.current=true;setGroup('全部');}
@@ -336,7 +338,8 @@ export default function App() {
     </header>
     {tab==='书架'&&(prefs.shelfShowRecentReading||prefs.showShelfStatus)&&
       <ShelfHeader books={books} prefs={prefs} filter={filter} setFilter={setFilter} open={openBook} detail={book=>setDetail(book.id)}/>}
-    <main ref={shelfMain} className="main-content">
+    <div className={fastScroll?'shelf-scroll-frame':'main-slot'}>
+    <main ref={shelfMain} id="main-content" className="main-content">
       {tab === '书架' && <>
         {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={prefs} filter={filter} open={openFolder} read={(book,id)=>void openBook(book,undefined,id)}/>}
         {visible.length ? <Bookshelf books={visible} prefs={prefs} sort={groupSort} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">{filter?'没有匹配的书籍':currentGroup!=='全部'?'此分组暂无书籍':'书架还空着，先去搜索书籍或从发现里添加吧!'}</div>}
@@ -373,6 +376,8 @@ export default function App() {
         <button className="setting-row" onClick={() => setPanel('about')}><LegadoIcon name="ic_cfg_about" /><span>关于</span></button>
       </div>}
     </main>
+    {fastScroll&&<ShelfFastScroller container={shelfMain}/>}
+    </div>
     <nav className="bottom-nav" aria-label="主导航">{tabs.map(name => <button aria-label={name} aria-current={tab === name ? 'page' : undefined} title={name} key={name} className={tab === name ? 'selected' : ''} onClick={() => { setTab(name); setMenu(false); }}><LegadoIcon name={`ic_bottom_${icons[name]}_${tab === name ? 's' : 'e'}`} /></button>)}</nav>
     {panel === 'groups' && <Modal title="分组管理" bodyClassName="group-manager-body" close={closePanel}><GroupManager groups={bookGroups} save={saveGroups}/></Modal>}
     {panel === 'library' && <Modal title="书架管理" close={closePanel} bodyClassName="library-body">

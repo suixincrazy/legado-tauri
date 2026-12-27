@@ -838,6 +838,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(!Array.isArray(prefs.shelfTagColors)||prefs.shelfTagColors.some(pair=>!isTagColor(pair?.text)||!isTagColor(pair?.background)))throw new Error('备份书架标签颜色损坏');
   if(typeof prefs.shelfTitleOpensDetails!=='boolean')throw new Error('备份书架管理设置损坏');
   if(typeof prefs.shelfShowRecentReading!=='boolean'||typeof prefs.showShelfStatus!=='boolean')throw new Error('备份书架顶部设置损坏');
+  if(typeof prefs.shelfFastScroller!=='boolean')throw new Error('备份书架快速滚动设置损坏');
   if(!Number.isInteger(prefs.batchChangeSourceDelay)||prefs.batchChangeSourceDelay<0||prefs.batchChangeSourceDelay>9999)throw new Error('备份换源间隔无效');
   if(prefs.rssHistoryEnabled!==undefined&&typeof prefs.rssHistoryEnabled!=='boolean')throw new Error('备份订阅历史设置损坏');
   if(typeof prefs.readingRecordEnabled!=='boolean')throw new Error('备份阅读记录开关损坏');
