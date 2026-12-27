@@ -1,9 +1,23 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const engines=require(process.env.READER_PLAYWRIGHT||'playwright'),root=path.resolve(__dirname,'..');
 let coverHits=0,coverOffline=false;
+const requests=[],aborted=[];
+let catalogMode='slow';
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMoyV34HwAFXQKCQwXHOAAAAABJRU5ErkJggg==','base64');
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://public.test');
+ if(url.pathname.startsWith('/catalog/')){
+   requests.push(url.pathname);
+   const [, ,action,id]=url.pathname.split('/');
+   res.setHeader('Content-Type','text/html; charset=utf-8');
+   res.setHeader('Cache-Control','no-store');
+   if(action==='info')res.end('<h1>源书名</h1><p>源作者</p><section>新简介</section><a href="/catalog/toc/'+id+'">目录</a>');
+   else if(action==='toc'&&catalogMode==='slow')res.on('close',()=>aborted.push(url.pathname));
+   else if(action==='toc'&&catalogMode==='fail-first'&&id==='00')res.end('<p>暂无目录</p>');
+   else if(action==='toc')res.end('<a href="/catalog/chapter/b">乙</a><a href="/catalog/chapter/a">甲修订</a><a href="/catalog/chapter/c">丙</a>');
+   else res.end('Unexpected chapter request');
+   return;
+ }
  if(url.pathname==='/fixture-cover.png'){
    coverHits++;
    res.writeHead(coverOffline?503:200,{'Content-Type':'image/png','Cache-Control':'no-store'});
@@ -267,7 +281,7 @@ async function check(){
   assert.equal(coverHits,hits);
   await details.getByRole('button',{name:'关闭',exact:true}).click();
   await search.fill('可见00');await button('全选').click();
-  async function checkRestoreLayouts(triggerButton,dialog,expected){
+  async function checkBatchLayouts(triggerButton,dialog,expected,confirm='确认恢复'){
     for(const [width,height,top,side,bottom] of layouts){
       await page.setViewportSize({width,height});
       const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
@@ -276,8 +290,8 @@ async function check(){
       assert.ok(trigger&&trigger.width>=44&&trigger.height>=44&&trigger.x>=side&&trigger.x+trigger.width<=width-side+1&&trigger.y>=top-1&&trigger.y+trigger.height<=height-bottom+1,JSON.stringify({width,trigger}));
       await triggerButton.focus();await page.keyboard.press('Enter');await dialog.waitFor();
       assert.match(await dialog.innerText(),expected);
-      assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'restore overflow '+width);
-      for(const name of ['关闭','取消','确认恢复']){
+      assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'batch dialog overflow '+width);
+      for(const name of ['关闭','取消',confirm]){
         const box=await dialog.getByRole('button',{name,exact:true}).boundingBox();
         assert.ok(box&&box.width>=44&&box.height>=44&&box.x>=side&&box.x+box.width<=width-side+1&&box.y>=top-1&&box.y+box.height<=height-bottom+1,JSON.stringify({width,name,box}));
       }
@@ -286,7 +300,7 @@ async function check(){
       assert.deepEqual(await checked(),[0]);await style.evaluate(el=>el.remove());
     }
   }
-  await checkRestoreLayouts(restoreCover,restoreDialog,/所选 1 本书中，有 1 本保存了本地副本/);
+  await checkBatchLayouts(restoreCover,restoreDialog,/所选 1 本书中，有 1 本保存了本地副本/);
   assert.equal(coverHits,hits);coverOffline=false;
   await restoreCover.click();await button('确认恢复').click();
   await restoreDialog.locator('.library-cover-summary').waitFor();
@@ -314,7 +328,7 @@ async function check(){
   const sourceButton=button('恢复书源封面'),sourceDialog=page.getByRole('dialog',{name:'恢复书源封面',exact:true});
   const beforeRestore=coverHits;coverOffline=true;
   await open();await search.fill('可见00');await button('全选').click();
-  await checkRestoreLayouts(sourceButton,sourceDialog,/所选 1 本书中，有 1 本使用了自定义封面或本地副本/);
+  await checkBatchLayouts(sourceButton,sourceDialog,/所选 1 本书中，有 1 本使用了自定义封面或本地副本/);
   assert.equal(coverHits,beforeRestore);assert.match(await shelfImage.getAttribute('src'),/^data:image/);
   coverOffline=false;
   await sourceButton.click();await sourceDialog.getByRole('button',{name:'确认恢复'}).click();
@@ -329,7 +343,55 @@ async function check(){
   for(const image of [shelfImage,details.locator('.detail-hero .cover img')]){
     await image.evaluate(img=>img.decode());assert.equal(await image.getAttribute('src'),origin+'/fixture-cover.png');
   }
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,sourceCoverRestore:true,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true,networkCoverRestore:true}));
+  await page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});
+    const tx=db.transaction(['books','sources'],'readwrite'),books=tx.objectStore('books'),sourceUrl=location.origin+'/catalog';
+    tx.objectStore('sources').put({bookSourceUrl:sourceUrl,bookSourceName:'公开目录',enabled:true,
+      ruleBookInfo:{name:'h1@text',author:'p@text',intro:'section@text',tocUrl:'a@href'},
+      ruleToc:{chapterList:'a',chapterName:'text',chapterUrl:'href'},ruleContent:{content:'p@text'}},sourceUrl);
+    for(const id of ['00','01']){
+      const q=books.get(id);
+      q.onsuccess=()=>books.put({...q.result,sourceUrl,url:sourceUrl+'/info/'+id,chapter:0,offset:.4,
+        chapters:[{title:'甲',url:sourceUrl+'/chapter/a',content:'缓存正文'},{title:'乙',url:sourceUrl+'/chapter/b'}],
+        bookmarks:[{title:'书签',chapter:1,offset:.6,created:1}]},id);
+    }
+    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=reject;});db.close();
+  });
+  const catalog=button('更新详情和目录'),dialog=page.getByRole('dialog',{name:'更新详情和目录',exact:true});
+  const startUpdate=async()=>{await catalog.click();await button('确认更新').click();};
+  const catalogBooks=()=>page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});
+    const books=await new Promise(resolve=>{const q=db.transaction('books').objectStore('books').getAll();q.onsuccess=()=>resolve(q.result);});
+    db.close();return books.slice(0,2);
+  });
+  await open();const before=await catalogBooks();
+  await search.fill('可见01');await button('全选').click();await search.fill('可见00');await button('全选').click();
+  await checkBatchLayouts(catalog,dialog,/已选 1 本，将更新其中 1 本/,'确认更新');
+  assert.deepEqual(requests,[]);
+  await search.fill('');await startUpdate();
+  await waitFor(()=>requests.includes('/catalog/toc/00'));
+  await button('停止').click();await button('完成').waitFor();
+  assert.match(await dialog.innerText(),/已停止。更新 0 本，跳过 0 本，失败 0 本，未处理 2 本/);
+  await waitFor(()=>aborted.includes('/catalog/toc/00'));
+  assert.deepEqual(requests,['/catalog/info/00','/catalog/toc/00']);
+  assert.deepEqual(await catalogBooks(),before);await button('完成').click();
+  catalogMode='fail-first';requests.length=0;
+  await startUpdate();await button('完成').waitFor({timeout:15000});
+  assert.match(await dialog.innerText(),/更新 1 本，跳过 0 本，失败 1 本/);
+  assert.match(await dialog.innerText(),/可见00/);
+  assert.deepEqual(requests,['/catalog/info/00','/catalog/toc/00','/catalog/info/01','/catalog/toc/01']);
+  assert.deepEqual((await catalogBooks())[0],before[0]);await button('完成').click();
+  catalogMode='normal';requests.length=0;
+  await search.fill('可见00');await startUpdate();await button('完成').waitFor({timeout:15000});
+  assert.match(await dialog.innerText(),/更新 1 本，跳过 0 本，失败 0 本/);
+  await button('完成').click();assert.equal(await search.inputValue(),'可见00');
+  await search.fill('');assert.deepEqual(await checked(),[0,1]);
+  await open();assert.deepEqual(requests,['/catalog/info/00','/catalog/toc/00']);
+  for(const book of await catalogBooks()){
+    assert.deepEqual([book.name,book.author,book.intro,book.chapter,book.offset,book.bookmarks[0].chapter],['同名','可见'+book.id,'新简介',1,.4,0]);
+    assert.deepEqual(book.chapters.map(ch=>ch.content||null),[null,'缓存正文',null]);
+  }
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,catalogUpdate:true,catalogStop:true,catalogRetry:true,noChapterRequests:true,sourceCoverRestore:true,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true,networkCoverRestore:true}));
  }finally{await browser.close();}
 }
 server.listen(0,'127.0.0.1',()=>check().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();}));

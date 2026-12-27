@@ -185,7 +185,7 @@ legado,3.26073102,legado_app_3.26073102,False,https://github.com/LegadoTeam/lega
 legado,3.26073102,legado_app_3.26073102,False,https://github.com/LegadoTeam/legado/releases/tag/3.26073102,- 音频片头片尾跳过支持全局默认值，并可按书籍继承或单独设置,未逐项验证
 legado,3.26073003,legado_app_3.26073003,False,https://github.com/LegadoTeam/legado/releases/tag/3.26073003,**2026/07/30**,未逐项验证
 legado,3.26073003,legado_app_3.26073003,False,https://github.com/LegadoTeam/legado/releases/tag/3.26073003,- JavaScript 单文件书源编辑器增加语法检查,未逐项验证
-legado,3.26073003,legado_app_3.26073003,False,https://github.com/LegadoTeam/legado/releases/tag/3.26073003,- 支持在书架管理页批量更新书籍详情和目录,未逐项验证
+legado,3.26073003,legado_app_3.26073003,False,https://github.com/LegadoTeam/legado/releases/tag/3.26073003,- 支持在书架管理页批量更新书籍详情和目录,26122801 已通过浏览器筛选、停止、失败后重试及重开检查；移动端待验，详见 VALIDATION.md
 legado,3.26072900,legado_app_3.26072900,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072900,**2026/07/28**,未逐项验证
 legado,3.26072900,legado_app_3.26072900,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072900,- 修复异常辅助按键行数配置导致的崩溃,未逐项验证
 legado,3.26072900,legado_app_3.26072900,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072900,- 修复目录页签切换后复用布局管理器导致的崩溃,未逐项验证

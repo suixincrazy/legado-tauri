@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { bookSourceCover, hasCoverOverrides, type Book, type BookGroup, type Settings, type Source } from './model';
 import {changeLibrarySources,type SaveLibraryBook} from './library-source-change';
+import type {refreshLibraryCatalogs} from './library-catalog-update';
 import {defaultSourceFilter,filterSources,safeSourceError} from './source-management';
 import {newBookGroupId} from './legacy-book-groups';
 import { LegadoIcon } from './LegadoIcon';
 import {selectSourceInterval} from './source-gestures';
 import {Modal} from './ui';
-import {groupBookSort,groupOnlyUpdateRead,isUserBookGroup,shelfGroupBooks,shelfSortOptions} from './bookshelf-model';
+import {booksForShelfUpdate,groupBookSort,groupOnlyUpdateRead,isUserBookGroup,shelfGroupBooks,shelfSortOptions} from './bookshelf-model';
 import {GroupCover} from './GroupCover';
 import {prepareGroupCover,validateGroupCover} from './group-cover';
 import {pickFiles} from './files';
@@ -90,17 +91,61 @@ function LibrarySourcePicker({books,sources,prefs,savePrefs,save,close}:{
   </Modal>;
 }
 
-export function LibraryManager({ books, groups, sources=[], prefs, initialGroup='全部', saveGroups, savePrefs, detail, save, remove, updateCovers }: {
+type UpdateCatalogs=(books:Book[],signal:AbortSignal,progress:(current:number,total:number,book:Book)=>void)=>ReturnType<typeof refreshLibraryCatalogs>;
+
+function LibraryCatalogDialog({books,update,close}:{books:Book[];update:UpdateCatalogs;close:()=>void}){
+  const count=booksForShelfUpdate(books,undefined).length;
+  const running=useRef<AbortController|null>(null);
+  const [progress,setProgress]=useState(''),[error,setError]=useState('');
+  const [result,setResult]=useState<Awaited<ReturnType<UpdateCatalogs>>>();
+  useEffect(()=>()=>{running.current?.abort();running.current=null;},[]);
+  const dismiss=()=>{if(running.current)running.current.abort();else close();};
+  const start=async()=>{
+    if(running.current||!count)return;
+    const controller=new AbortController();
+    running.current=controller;
+    setProgress('正在更新…');
+    try{
+      const summary=await update(books,controller.signal,(i,total,book)=>setProgress(`${i} / ${total} · 《${book.name}》`));
+      if(running.current===controller)setResult(summary);
+    }catch(e){if(running.current===controller)setError(safeSourceError(e));}
+    finally{if(running.current===controller)running.current=null;}
+  };
+  return <div className="library-batch-dialog">
+    <Modal title="更新详情和目录" page={false} centered close={dismiss}>
+      {error||result||!count?<>{error?<p role="alert">{error}</p>:result?<><p role="status">
+        {result.remaining?'已停止。':'已完成。'}更新 {result.updated} 本，跳过 {result.skipped} 本，失败 {result.failures.length} 本{result.remaining>0&&`，未处理 ${result.remaining} 本`}。
+      </p>{result.failures.map(({book,error})=><p key={book.id}>《{book.name}》{book.author}：{safeSourceError(error)}</p>)}</>
+        :<p role="status">没有可更新的书籍。请选择允许更新的网络书籍。</p>}
+        <button className="text-button" onClick={close}>完成</button>
+      </>:progress?<>
+        <p role="status">{progress}</p>
+        <button className="text-button" onClick={dismiss}>停止</button>
+        <p className="muted">停止后保留已完成的更新。</p>
+      </>:<>
+        <p>已选 {books.length} 本，将更新其中 {count} 本网络书籍的详情和目录，不下载正文。</p>
+        <div className="source-actions">
+          <button className="text-button" onClick={close}>取消</button>
+          <button className="text-button" onClick={()=>void start()}>确认更新</button>
+        </div>
+      </>}
+    </Modal>
+  </div>;
+}
+
+export function LibraryManager({ books, groups, sources=[], prefs, initialGroup='全部', saveGroups, savePrefs, detail, save, remove, updateCovers, updateCatalogs }: {
   books: Book[]; groups: BookGroup[]; sources?:Source[]; prefs: Settings; initialGroup?:string;
   saveGroups: (groups:BookGroup[],removed?:string)=>Promise<void>;
   savePrefs: (prefs:Settings)=>void; detail: (id:string)=>void;
   save: SaveLibraryBook; remove: (ids: string[]) => Promise<void>;
+  updateCatalogs?: UpdateCatalogs;
   updateCovers?: (action:CoverAction,books:readonly Book[],signal:AbortSignal,onProgress?:CoverPersistenceProgress)=>Promise<CoverBatchResult>;
 }) {
   const [selected,setSelected] = useState(new Set<string>()), [query,setQuery] = useState(''), [group,setGroup] = useState(''), [confirm,setConfirm] = useState(false), [error,setError] = useState('');
   const [scope,setScope]=useState(initialGroup);
   const [managingGroups,setManagingGroups]=useState(false);
   const [choosingSource,setChoosingSource]=useState(false);
+  const [catalogBooks,setCatalogBooks]=useState<Book[]>();
   const [coverDialog,setCoverDialog]=useState<
     {step:'confirm';action:'restore'|'restore-source';books:Book[];count:number;missing:number}|{step:'running';action:CoverAction;progress:string}|{step:'done';action:CoverAction;result:CoverBatchResult}
   >();
@@ -153,7 +198,7 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
     setCoverDialog({step:'confirm',action,books:picked,count:affected.length,missing:affected.filter(book=>!bookSourceCover(book)).length});
   };
   const sourceRestore=coverDialog?.action==='restore-source';
-  return <><div className="library-manager" inert={choosingSource||!!coverDialog}>
+  return <><div className="library-manager" inert={choosingSource||!!coverDialog||!!catalogBooks}>
     <div className="library-filter">
       <label htmlFor={rowId}>分组</label>
       <select id={rowId} aria-label="分组筛选" value={scope} onChange={e=>{setScope(e.target.value);setConfirm(false);}}>
@@ -189,6 +234,7 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
         <button disabled={!updateCovers} onClick={()=>void startCoverAction('save',picked)}>保存网络封面到本地</button>
         <button disabled={!updateCovers} onClick={()=>confirmRestore('restore')}>恢复网络封面</button>
         <button disabled={!updateCovers} onClick={()=>confirmRestore('restore-source')}>恢复书源封面</button>
+        <button disabled={!updateCatalogs} onClick={()=>setCatalogBooks(picked)}>更新详情和目录</button>
       </div>
       <div className="input-row">
         <select aria-label="书籍分组" value={target} onChange={e=>setGroup(e.target.value)}>
@@ -203,7 +249,8 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
       <div className="source-actions"><button className="text-button" onClick={()=>setConfirm(false)}>取消</button><button className="text-button" onClick={deletePicked}><LegadoIcon name="ic_exit"/>确认删除</button></div>
     </Modal>}{error&&<p role="alert">{error}</p>}
   </div>
-  {coverDialog&&<div className="library-cover-dialog">
+  {catalogBooks&&updateCatalogs&&<LibraryCatalogDialog books={catalogBooks} update={updateCatalogs} close={()=>setCatalogBooks(undefined)}/>}
+  {coverDialog&&<div className="library-cover-dialog library-batch-dialog">
     <Modal title={sourceRestore?'恢复书源封面':coverDialog.action==='restore'?'恢复网络封面':'保存网络封面到本地'} page={false} centered close={closeCoverDialog}>
       {coverDialog.step==='confirm'&&!coverDialog.count?<>
         <p role="status">所选 {coverDialog.books.length} 本书都没有{sourceRestore?'自定义封面或本地副本':'保存到本地的网络封面'}。</p>

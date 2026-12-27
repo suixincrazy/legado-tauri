@@ -149,10 +149,10 @@ button.library-title{color:var(--accent)}
 .library-source-picker>label input{width:6em;text-align:center}
 .library-source-picker .library-source-row{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;white-space:normal}
 .library-source-row small{display:block;margin-top:4px;color:var(--muted)}
-.library-manager .center-scrim,.library-cover-dialog .center-scrim{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-.library-manager .center-dialog.modal,.library-cover-dialog .center-dialog.modal{max-height:100%}
-.library-cover-dialog .modal{overflow-wrap:anywhere;max-width:480px}
-.library-cover-dialog button{min-width:44px;min-height:44px}
+.library-manager .center-scrim,.library-batch-dialog .center-scrim{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.library-manager .center-dialog.modal,.library-batch-dialog .center-dialog.modal{max-height:100%}
+.library-batch-dialog .modal{overflow-wrap:anywhere;max-width:480px}
+.library-batch-dialog button{min-width:44px;min-height:44px}
 @media(max-height:800px){.library-manager .library-batch{position:static}}
 .book-search-page>.source-popup{right:calc(8px + env(safe-area-inset-right));max-width:calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));max-height:calc(100vh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
 @supports(height:100dvh){.book-search-page>.source-popup{max-height:calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}

@@ -469,11 +469,45 @@ export async function addBookCopy(book:Book,signal:AbortSignal,group?:DirectoryI
   catch(error){abort();await tx.done.catch(()=>{});cancelled();throw error;}
   finally{signal.removeEventListener('abort',abort);}
 }
-export async function saveShelfCatalog(request:Book,fresh:Book):Promise<boolean> {
-  const tx=(await db).transaction('books','readwrite'),store=tx.store;
-  const current:Book|undefined=await store.get(request.id);
-  if(!current||current.kind!=='online'||current.canUpdate===false||current.url!==request.url||current.sourceUrl!==request.sourceUrl){await tx.done;return false;}
-  await store.put(updatedBook(current,fresh),current.id);await tx.done;return true;
+export function sameShelfTarget(current:Book,request:Book){
+  return current.kind==='online'&&current.canUpdate!==false&&current.url===request.url&&current.sourceUrl===request.sourceUrl;
+}
+
+type CatalogRefresh={
+  target:SourceCheckTarget;signal:AbortSignal;
+  original:Record<string,unknown>;changes:Record<string,unknown>;
+};
+export async function saveShelfCatalog(request:Book,fresh:Book,refresh?:CatalogRefresh):Promise<boolean>{
+  const database=await db,signal=refresh?.signal;
+  checkSourceCancelled(signal);
+  const tx=database.transaction(refresh?['books','sources','sourceRevisions','settings','sourceState']:['books'],'readwrite');
+  const abort=()=>{try{tx.abort();}catch{/* A completed catalog stays committed. */}};
+  signal?.addEventListener('abort',abort,{once:true});
+  try{
+    const books=tx.objectStore('books'),current:Book|undefined=await books.get(request.id);
+    if(!current||!sameShelfTarget(current,request)){await tx.done;return false;}
+    if(refresh){
+      const {target,original,changes}=refresh;
+      const key=target.source.bookSourceUrl,source=await tx.objectStore('sources').get(key),revision=await tx.objectStore('sourceRevisions').get(key);
+      if(!source||revision!==target.revision||sourceSnapshot(source)!==sourceSnapshot(target.source))throw Error('书源已变化，目录未保存');
+      if(Object.keys(changes).length){
+        const shared=await tx.objectStore('settings').get('legacySourceState'),states=tx.objectStore('sourceState');
+        const saved=await states.get(key)||{},state={...(shared?.sources?.includes(key)?shared.state:{}),...saved};
+        if(Object.keys(changes).some(k=>JSON.stringify(state[k])!==JSON.stringify(original[k])))throw Error('书源状态已变化，请重试');
+        await states.put({...saved,...changes},key);
+      }
+    }
+    const merged=updatedBook(current,fresh);
+    if(refresh){
+      if(current.name.trim())merged.name=current.name;
+      if(current.author.trim())merged.author=current.author;
+      if(current.intro!==request.intro||!fresh.intro)merged.intro=current.intro;
+      if(JSON.stringify(current.variables)!==JSON.stringify(request.variables))merged.variables=current.variables;
+    }
+    checkSourceCancelled(signal);
+    await books.put(merged,current.id);await tx.done;return true;
+  }catch(error){abort();await tx.done.catch(()=>{});checkSourceCancelled(signal);throw error;}
+  finally{signal?.removeEventListener('abort',abort);}
 }
 export async function saveBookGroups(groups:BookGroup[],removed?:string) {
   if(!removed){await put('settings','bookGroups',groups);return;}

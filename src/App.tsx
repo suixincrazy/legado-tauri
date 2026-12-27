@@ -69,6 +69,7 @@ import { LegadoIcon } from './LegadoIcon';
 import { Welcome, WelcomeSettings } from './Welcome';
 import { GroupManager, LibraryManager } from './LibraryManager';
 import {updateNetworkCovers} from './book-cover-persistence';
+import {refreshLibraryCatalogs} from './library-catalog-update';
 import {ShelfFolders} from './ShelfFolders';
 import { ReplaceManager } from './ReplaceManager';
 import {BackupPage} from './BackupSettings';
@@ -375,6 +376,11 @@ export default function App() {
     {panel === 'library' && <Modal title="书架管理" close={closePanel} bodyClassName="library-body">
       <LibraryManager books={books} sources={sources} groups={bookGroups} saveGroups={saveGroups} prefs={prefs} savePrefs={savePrefs} detail={setDetail} initialGroup={currentGroup} save={saveBook}
         remove={async ids => { await storage.removeBooks(ids); await refresh(); }}
+        updateCatalogs={async(selected,signal,onProgress)=>{
+          const result=await refreshLibraryCatalogs(selected,sources,signal,onProgress);
+          await refresh();
+          return result;
+        }}
         updateCovers={async(action,selected,signal,onProgress)=>{
           const result=await updateNetworkCovers(action,selected,prefs,signal,onProgress);
           if(result.changed||result.skipped)await refresh();

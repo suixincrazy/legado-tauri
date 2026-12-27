@@ -4,6 +4,7 @@ import {LibraryManager} from '../src/LibraryManager';
 import {BookDetails} from '../src/BookDetails';
 import {DEFAULT_SETTINGS,displayBookCover,newBook,type Book,type BookGroup} from '../src/model';
 import {Cover,Modal} from '../src/ui';
+import {refreshLibraryCatalogs} from '../src/library-catalog-update';
 import {updateNetworkCovers} from '../src/book-cover-persistence';
 import {all,remove,saveBook,saveSources} from '../src/storage';
 import baseCss from '../src/styles.css?raw';
@@ -11,6 +12,73 @@ import classicCss from '../src/legado.css?raw';
 import groupCss from '../src/group-cover.css?raw';
 
 const unexpectedGroupEdit=async()=>{throw Error('Unexpected group edit');};
+
+export async function checkLibraryCatalogUpdate(){
+  const host=document.createElement('div'),style=document.createElement('style');
+  style.textContent=baseCss+'\n'+classicCss;
+  document.head.append(style);document.body.append(host);
+  const root=createRoot(host);
+  const url='https://catalog.test';
+  const source={bookSourceUrl:url,bookSourceName:'公开目录',mainJs:`
+    function getBookInfo(){return {name:'源书名',author:'源作者',intro:'新简介',tocUrl:'/catalog'}}
+    function getChapters(){return [{title:'乙章',url:'/b'},{title:'甲章修订',url:'/a'},{title:'丙章',url:'/c'}]}
+    function getContent(){throw Error('Unexpected pre-download')}`};
+  const group={id:'fixture-group',name:'公开分组',show:true,enableRefresh:true,onlyUpdateRead:true,order:0};
+  const book:Book={...newBook('同名书','online',[{title:'甲章',url:url+'/a',content:'原文'},{title:'乙章',url:url+'/b'}],'可见甲'),
+    groups:[group.id],url:url+'/info',sourceUrl:url,offset:.4,bookmarks:[{title:'书签',chapter:1,offset:.7,created:1}],note:'我的备注'};
+  const books=[book,{...book,id:book.id+'2',url:url+'/disabled',author:'可见乙',canUpdate:false},
+    {...book,id:book.id+'3',url:url+'/hidden',author:'隐藏丙'},
+    {...newBook('同名书','txt',[{title:'本地',content:'正文'}],'可见丁'),groups:[group.id]}];
+  const ensure=(ok:boolean,message:string)=>{if(!ok)throw Error('Library catalog '+message);};
+  const click=(node:HTMLElement)=>flushSync(()=>node.click());
+  const button=(text:string)=>[...host.querySelectorAll('button')].find(b=>b.textContent===text)!;
+  const unexpected=():never=>{throw Error('Unexpected edit');};
+  const text=()=>host.querySelector('.library-batch-dialog')?.textContent||'';
+  let updates=0;
+  try{
+    await saveSources([source]);
+    for(const item of books)await saveBook(item);
+    flushSync(()=>root.render(<Modal title="书架管理" close={unexpected}>
+      <LibraryManager books={books} groups={[group]} initialGroup={group.id} sources={[source]}
+        prefs={DEFAULT_SETTINGS} saveGroups={unexpectedGroupEdit} savePrefs={unexpected} detail={unexpected}
+        save={unexpected} remove={unexpected} updateCatalogs={(picked,signal,progress)=>{
+          updates++;return refreshLibraryCatalogs(picked,[source],signal,progress);
+        }}/>
+    </Modal>));
+    click(button('全选'));
+    const search=host.querySelector<HTMLInputElement>('[aria-label="搜索书架"]')!;
+    const filter=(query:string)=>flushSync(()=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(search,query);
+      search.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    filter('可见乙');
+    const trigger=button('更新详情和目录');
+    click(trigger);ensure(text().includes('没有可更新的书籍')&&!button('确认更新'),'ineligible');click(button('完成'));
+    filter('可见');
+    trigger.focus();click(trigger);
+    ensure(text().includes('已选 3 本，将更新其中 1 本'),'count');
+    for(const field of [trigger,button('确认更新'),button('取消')])
+      ensure(field.offsetHeight>=44&&field.offsetWidth>=44,'touch size');
+    click(button('取消'));ensure(!updates&&document.activeElement===trigger,'cancel');
+    click(trigger);click(button('确认更新'));
+    const end=Date.now()+15000;
+    while(!button('完成')&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,20));
+    ensure(text().includes('更新 1 本，跳过 2 本，失败 0 本')&&updates===1,'result: '+text().slice(-160));
+    const stored=await all<Book>('books'),saved=stored.find(b=>b.id===book.id)!;
+    ensure(saved.name===book.name&&saved.author===book.author&&saved.intro==='新简介'&&saved.tocUrl===url+'/catalog','details');
+    ensure(saved.chapter===1&&saved.offset===.4&&saved.bookmarks[0].chapter===0&&saved.note===book.note,'position');
+    ensure(saved.chapters.length===3&&saved.chapters[1].content==='原文'&&saved.chapters[2].content===undefined,'cache');
+    ensure(books.slice(1).every(item=>!stored.find(b=>b.id===item.id)?.intro),'excluded');
+    click(button('完成'));
+    ensure(document.activeElement===trigger&&search.value==='可见','return');
+    filter('');ensure(host.querySelectorAll('.library-check input:checked').length===4,'selection');
+    return {scenario:'library-catalog-update',passed:true};
+  }finally{
+    flushSync(()=>root.unmount());host.remove();style.remove();
+    for(const item of books)await remove('books',item.id);
+    await saveSources([],[url]);
+  }
+}
 
 export async function checkLibrarySourceChange(){
   const host=document.createElement('div'),style=document.createElement('style');

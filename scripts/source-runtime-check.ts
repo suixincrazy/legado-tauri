@@ -20,7 +20,7 @@ import {checkSourceQuickMode} from './source-quick-mode-check';
 import {checkSourceAnnotations} from './source-check-annotations-check';
 import {checkSearchRelevance} from './search-relevance-check';
 import {checkSearchIndicators} from './search-indicators-check';
-import {checkLibraryCoverPersistence,checkLibraryCoverRestore,checkLibraryGroupFilter,checkLibraryGroupManager,checkLibrarySourceChange,checkLibraryInterval,checkLibraryTitleDetail} from './library-interval-check';
+import {checkLibraryCatalogUpdate,checkLibraryCoverPersistence,checkLibraryCoverRestore,checkLibraryGroupFilter,checkLibraryGroupManager,checkLibrarySourceChange,checkLibraryInterval,checkLibraryTitleDetail} from './library-interval-check';
 import {checkSearchSourceResults} from './search-source-results-check';
 import {checkSearchHistory} from './search-history-check';
 import {checkSearchResultsClear} from './search-results-clear-check';
@@ -39,6 +39,7 @@ async function runSourceRuntimeCheck(scenario:string){
   if(scenario==='library-interval')return checkLibraryInterval();
   if(scenario==='library-group-filter')return checkLibraryGroupFilter();
   if(scenario==='library-group-manager')return checkLibraryGroupManager();
+  if(scenario==='library-catalog-update')return checkLibraryCatalogUpdate();
   if(scenario==='library-source-change')return checkLibrarySourceChange();
   if(scenario==='library-cover-persistence')return checkLibraryCoverPersistence();
   if(scenario==='library-cover-restore')return checkLibraryCoverRestore();
