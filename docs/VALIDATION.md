@@ -10,7 +10,11 @@
 
 Windows WebKit 18 通过 48 个运行时场景。新场景验证重叠标签、返回后保留设置和焦点、横向移动后的点击抑制、全不选时的搜索。Chromium 和 Windows WebKit 18 各通过七组生产页面布局检查，覆盖手机横竖屏、平板分屏和模拟安全区。验证长标签横向滚动、键盘打开与退出、返回、至少 44 × 44 像素的操作目标、编辑后取消与保存、重新载入、书架及管理页搜索。
 
-Android 构建、iOS 构建及 iPhone 和 iPad 模拟器待验证。Android 设备交互和 iOS 真机交互待验。
+[CI 四项作业](https://github.com/suixincrazy/legado-tauri/actions/runs/52155897600)均通过。Linux WebKit 18 通过 48 个运行时场景及七组书架布局检查，包含新增的标签显示与筛选。另有 4 项 Rust 测试、3 项 JVM 书源测试通过。
+
+iOS 18.5 的 iPhone 和 iPad 模拟器各通过 70 项测试，零失败。两端均通过 WKWebView 的 `testShelfTagContentFilteringAndBack`：隐藏用户标签后仍能显示书源提供的同名分类，返回保留原选择和焦点，横滑不会打开书籍，三项全部隐藏后仍可搜索标签，备注不参与匹配。
+
+已核验三种架构 Android APK 的签名、包名、架构、版本 3.26.1228 和构建号 26122802。未签名 IPA 的构建号为 26122802，支持 iPhone 和 iPad，最低支持 iOS 15.0；Xcode 工程中的 18 个图标与源码一致。草稿中五个构建文件共 122,217,536 字节，下载件的大小和 SHA-256 与 CI 产物一致，摘要与 `SHA256SUMS.txt` 一致。Android 设备交互和 iOS 真机交互待验。
 
 ## 书架管理更新详情和目录
 
