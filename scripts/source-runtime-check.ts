@@ -42,6 +42,7 @@ async function runSourceRuntimeCheck(scenario:string){
   if(scenario==='library-source-change')return checkLibrarySourceChange();
   if(scenario==='library-cover-persistence')return checkLibraryCoverPersistence();
   if(scenario==='library-cover-restore')return checkLibraryCoverRestore();
+  if(scenario==='library-source-cover-restore')return checkLibraryCoverRestore(true);
   if(scenario==='library-title-detail')return checkLibraryTitleDetail();
   if(scenario==='search-indicators')return checkSearchIndicators();
   if(scenario==='search-source-results')return checkSearchSourceResults();

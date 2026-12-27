@@ -16,7 +16,7 @@ import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type F
 import {sortBooks,shelfSortDirection} from './bookshelf-model';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
-import { DEFAULT_SETTINGS, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
+import { bookSourceCover, hasCoverOverrides, withEditedCover, DEFAULT_SETTINGS, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
 import {validateGroupCover} from './group-cover';
 import { parseReplaceRules } from './replacement-engine';
 import { parseThemes,dayTheme,nightTheme,defaultCover,defaultThemes,mergeThemeImport } from './theme-model';
@@ -348,7 +348,7 @@ export async function setBookReadingRecord(id:string,enabled:boolean):Promise<Bo
     await tx.done.catch(()=>{});throw error;
   }
 }
-export async function updatePersistedCoverUrlIfUnchanged(expected:Book,persistedCoverUrl:string|null,signal?:AbortSignal):Promise<Book|undefined>{
+export async function updateBookCoverIfUnchanged(expected:Book,change:{image:string}|'restore'|'restore-source',signal?:AbortSignal):Promise<Book|undefined>{
   const database=await db;
   if(signal?.aborted)throw new DOMException('封面操作已取消','AbortError');
   const tx=database.transaction('books','readwrite');
@@ -357,18 +357,22 @@ export async function updatePersistedCoverUrlIfUnchanged(expected:Book,persisted
   try{
     const current:Book|undefined=await tx.store.get(expected.id);
     const same=(a:unknown,b:unknown)=>(a??undefined)===(b??undefined);
-    if(!current||!same(current.sourceUrl,expected.sourceUrl)||!same(current.cover,expected.cover)
+    if(!current||!same(current.sourceUrl,expected.sourceUrl)||!same(current.url,expected.url)||!same(current.cover,expected.cover)
+      ||!same(current.sourceCoverUrl,expected.sourceCoverUrl)
       ||!same(current.persistedCoverUrl,expected.persistedCoverUrl)
-      ||['coverUrl','customCoverUrl','persistedCoverUrl'].some(key=>!same(current.legacy?.[key],expected.legacy?.[key]))){
+      ||['origin','coverUrl','customCoverUrl','persistedCoverUrl'].some(key=>!same(current.legacy?.[key],expected.legacy?.[key]))){
       await tx.done;return undefined;
     }
-    if(persistedCoverUrl===null){
+    let next=current;
+    if(change==='restore-source'){
+      if(!hasCoverOverrides(current)){await tx.done;return undefined;}
+      next=withEditedCover(current,bookSourceCover(current)??'');
+    }else if(change==='restore'){
       if(!current.persistedCoverUrl){await tx.done;return undefined;}
       delete current.persistedCoverUrl;
-      // Imported books can also carry a saved-cover reference in their sharing metadata.
       delete current.legacy?.persistedCoverUrl;
-    }else current.persistedCoverUrl=persistedCoverUrl;
-    await tx.store.put(current,current.id);await tx.done;return current;
+    }else current.persistedCoverUrl=change.image;
+    await tx.store.put(next,next.id);await tx.done;return next;
   }catch(error){abort();await tx.done.catch(()=>{});throw error;}
   finally{signal?.removeEventListener('abort',abort);}
 }
@@ -771,6 +775,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
     if(b.bookmarks.some((mark:unknown)=>!validBookmark(mark)))throw new Error('备份书签损坏');
     if(b.chapters.some((chapter:Chapter)=>chapter.wordCount!=null&&typeof chapter.wordCount!=='string'))throw new Error('备份章节字数损坏');
     if(b.readingRecordEnabled!==undefined&&typeof b.readingRecordEnabled!=='boolean')throw new Error('备份单书阅读记录开关损坏');
+    if(b.sourceCoverUrl!==undefined&&typeof b.sourceCoverUrl!=='string')throw new Error('备份书源封面损坏');
     if(b.persistedCoverUrl!==undefined&&typeof b.persistedCoverUrl!=='string')throw new Error('备份持久化封面损坏');
     if(b.originalFile!==undefined)originalBookBytes(b);
     if(b.archiveOrigin!==undefined)validateArchiveOrigin(b.archiveOrigin);
@@ -848,8 +853,10 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
     if(raw.backupContent?.annotations===false||ignore.includes('annotations')){book.bookmarks=old?.bookmarks||[];book.highlights=old?.highlights||[];}
     if(ignore.includes('covers')||raw.backupContent?.covers===false){
       book.cover=old?.cover||'';
-      if(old?.persistedCoverUrl===undefined)delete book.persistedCoverUrl;
-      else book.persistedCoverUrl=old.persistedCoverUrl;
+      for(const key of ['sourceCoverUrl','persistedCoverUrl'] as const){
+        if(old?.[key]===undefined)delete book[key];
+        else book[key]=old[key];
+      }
       for(const key of ['coverUrl','customCoverUrl','persistedCoverUrl']){
         if(old?.legacy?.[key]!==undefined)(book.legacy??={})[key]=old.legacy[key];
         else if(book.legacy)delete book.legacy[key];

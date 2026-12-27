@@ -129,17 +129,21 @@ export async function checkLibraryCoverPersistence(){
   }
 }
 
-export async function checkLibraryCoverRestore(){
+export async function checkLibraryCoverRestore(source=false){
   const host=document.createElement('div'),style=document.createElement('style');
   style.textContent=baseCss+'\n'+classicCss;
   document.head.append(style);document.body.append(host);
   const root=createRoot(host),custom='https://covers.example.test/custom.png';
   const local='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMoyV34HwAFXQKCQwXHOAAAAABJRU5ErkJggg==';
-  const books=['可见甲','可见乙','隐藏丙'].map((name,index)=>{
+  const books:Book[]=['可见甲','可见乙','隐藏丙'].map((name,index)=>{
     const cover='https://covers.example.test/'+index;
     return {...newBook(name,'online',[{title:'正文',content:'公开正文'}]),cover,offset:.4,
       persistedCoverUrl:index===1?undefined:local,legacy:{coverUrl:cover,customCoverUrl:custom}};
   });
+  if(source){
+    books[1]={...books[1],cover:custom,sourceCoverUrl:'',legacy:undefined};
+    books.push({...newBook('可见丁','online',[{title:'正文'}]),cover:'https://covers.example.test/plain'});
+  }
   const ensure=(ok:boolean,message:string)=>{if(!ok)throw Error('Library cover restore '+message);};
   const click=(node:HTMLElement)=>flushSync(()=>node.click());
   const button=(name:string)=>[...host.querySelectorAll('button')].find(item=>item.textContent===name)!;
@@ -161,24 +165,28 @@ export async function checkLibraryCoverRestore(){
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(search,'可见');
       search.dispatchEvent(new Event('input',{bubbles:true}));
     });
-    const restore=button('恢复网络封面');
+    const restore=button(source?'恢复书源封面':'恢复网络封面');
     restore.focus();click(restore);
-    ensure(host.textContent!.includes('所选 2 本书中，有 1 本保存了本地副本'),'selection count');
+    ensure(host.textContent!.includes(source?'所选 3 本书中，有 2 本使用了自定义封面或本地副本':'所选 2 本书中，有 1 本保存了本地副本'),'selection count');
+    if(source)ensure(host.textContent!.includes('1 本没有书源原图，将显示默认封面'),'missing source warning');
     for(const field of [restore,button('取消'),button('确认恢复')])ensure(field.offsetWidth>=44&&field.offsetHeight>=44,'touch size');
     click(button('取消'));
-    ensure(document.activeElement===restore&&(await read())[0].persistedCoverUrl===local,'cancel');
+    const cancelled=await read();
+    ensure(document.activeElement===restore&&cancelled[0].persistedCoverUrl===local&&displayBookCover(cancelled[1])===custom,'cancel');
     click(restore);click(button('确认恢复'));
     const end=Date.now()+5000;
     while(!host.querySelector('.library-cover-summary')&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,15));
-    ensure(host.textContent!.includes('恢复 1 本，跳过 1 本，失败 0 本'),'summary');
+    ensure(host.textContent!.includes(source?'恢复 2 本，跳过 1 本，失败 0 本':'恢复 1 本，跳过 1 本，失败 0 本'),'summary');
     click(button('完成'));
-    ensure(search.value==='可见'&&host.querySelectorAll('.library-check input:checked').length===2&&document.activeElement===restore,'return');
-    const [first,plain,hidden]=await read();
-    ensure(!first.persistedCoverUrl&&first.offset===.4&&displayBookCover(first)===custom,'custom cover');
+    ensure(search.value==='可见'&&host.querySelectorAll('.library-check input:checked').length===(source?3:2)&&document.activeElement===restore,'return');
+    const [first,plain,hidden,untouched]=await read();
+    ensure(!first.persistedCoverUrl&&first.offset===.4&&displayBookCover(first)===(source?books[0].cover:custom),'restored cover');
+    if(source)ensure(!first.legacy?.customCoverUrl&&!displayBookCover(plain)&&!plain.persistedCoverUrl
+      &&displayBookCover(untouched)===books[3].cover&&hidden.legacy?.customCoverUrl===custom,'default and unchanged covers');
     ensure(!plain.persistedCoverUrl&&hidden.persistedCoverUrl===local,'hidden copy');
     click(restore);
     ensure(!!button('完成')&&!button('确认恢复'),'nothing to restore');
-    return {scenario:'library-cover-restore',passed:true};
+    return {scenario:source?'library-source-cover-restore':'library-cover-restore',passed:true};
   }finally{
     flushSync(()=>root.unmount());host.remove();style.remove();
     for(const book of books)await remove('books',book.id);

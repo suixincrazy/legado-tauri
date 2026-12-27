@@ -32,7 +32,7 @@ function legacyCategory(name:string):keyof BackupContent {
   if(/cover|font/i.test(name))return 'covers';if(/background|^bg\//i.test(name))return 'backgrounds';return 'settings';
 }
 function omittedMediaKey(key:string,content:BackupContent) {
-  return !content.covers&&/^(cover|coverUrl|customCoverUrl|persistedCoverUrl|coverConfig|loadCoverOnlyWifi|readRecordCover|readRecordCoverDark|defaultCover|defaultCoverDark|coverFont|textFont|titleFont|fontData|fontName)$/.test(key)||!content.backgrounds&&/^(backgroundImgPath|backgroundImage(?:Night)?|welcomeImage(?:Dark|Path|PathDark)?|readerBackground)$/.test(key);
+  return !content.covers&&/^(cover|coverUrl|sourceCoverUrl|customCoverUrl|persistedCoverUrl|coverConfig|loadCoverOnlyWifi|readRecordCover|readRecordCoverDark|defaultCover|defaultCoverDark|coverFont|textFont|titleFont|fontData|fontName)$/.test(key)||!content.backgrounds&&/^(backgroundImgPath|backgroundImage(?:Night)?|welcomeImage(?:Dark|Path|PathDark)?|readerBackground)$/.test(key);
 }
 function omitMedia(value:any,content:BackupContent):any {
   if(!value||typeof value!=='object')return value;
@@ -47,7 +47,7 @@ export function selectBackup(raw:any,content:BackupContent) {
   const data=copyBackupData(raw);data.backupContent=content;
   const prefs=data.managerPreferences||{};delete prefs.backupPassword;delete prefs.backupRuntime;delete prefs.backupLog;
   if(!content.covers&&Array.isArray(prefs.bookGroups))for(const group of prefs.bookGroups)delete group.cover;
-  for(const book of data.books){for(const key of ['cover','coverUrl','customCoverUrl','persistedCoverUrl'])if(!content.covers){if(key in book)book[key]='';if(book.legacy&&key in book.legacy)book.legacy[key]='';}}
+  for(const book of data.books){for(const key of ['cover','coverUrl','sourceCoverUrl','customCoverUrl','persistedCoverUrl'])if(!content.covers){if(key in book)book[key]='';if(book.legacy&&key in book.legacy)book.legacy[key]='';}}
   omitMedia(data.records,content);
   omitMedia(data.settings,content);omitMedia(prefs.themeConfigs,content);
   if(prefs.legacyMigration){
@@ -207,7 +207,10 @@ export function convertLegacyArchive(files:Record<string,Uint8Array>,password:st
   }
   const settings=legacySettings(prefs,configs,sharedStyle,files);
   for(const book of books){
-    book.cover=legacyMedia(book.legacy.customCoverUrl,files,'covers')||legacyMedia(book.legacy.coverUrl,files,'covers')||'';
+    const source=legacyMedia(book.legacy.coverUrl,files,'covers')||'';
+    const custom=legacyMedia(book.legacy.customCoverUrl,files,'covers');
+    book.cover=custom||source;
+    if(custom)book.sourceCoverUrl=source;
     const saved=legacyMedia(book.legacy.persistedCoverUrl,files,'covers');
     book.persistedCoverUrl=saved?.startsWith('data:image/')?saved:undefined;
   }

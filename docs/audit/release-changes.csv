@@ -67,7 +67,7 @@ legado,3.26081817,legado_app_3.26081817,False,https://github.com/LegadoTeam/lega
 legado,3.26081817,legado_app_3.26081817,False,https://github.com/LegadoTeam/legado/releases/tag/3.26081817,- 备份支持可选的持久 Cookie，并在恢复时按域名合并,未逐项验证
 legado,3.26081817,legado_app_3.26081817,False,https://github.com/LegadoTeam/legado/releases/tag/3.26081817,- 修复书源或订阅源增删分组后原有分组顺序可能改变的问题,未逐项验证
 legado,3.26081201,legado_app_3.26081201,False,https://github.com/LegadoTeam/legado/releases/tag/3.26081201,**2026/08/12**,未逐项验证
-legado,3.26081201,legado_app_3.26081201,False,https://github.com/LegadoTeam/legado/releases/tag/3.26081201,- 书架管理支持批量保存网络封面并恢复书源封面,未逐项验证
+legado,3.26081201,legado_app_3.26081201,False,https://github.com/LegadoTeam/legado/releases/tag/3.26081201,- 书架管理支持批量保存网络封面并恢复书源封面,26122601 保存与 26122702 恢复书源封面已通过浏览器验证；移动端分项见 VALIDATION.md
 legado,3.26081008,legado_app_3.26081008,False,https://github.com/LegadoTeam/legado/releases/tag/3.26081008,**2026/08/10**,未逐项验证
 legado,3.26081008,legado_app_3.26081008,False,https://github.com/LegadoTeam/legado/releases/tag/3.26081008,- JavaScript 书源段评支持按页加载更多回复,未逐项验证
 legado,3.26081008,legado_app_3.26081008,False,https://github.com/LegadoTeam/legado/releases/tag/3.26081008,- 更新弹窗显示安装包大小和上传日期,未逐项验证

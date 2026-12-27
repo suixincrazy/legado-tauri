@@ -267,23 +267,26 @@ async function check(){
   assert.equal(coverHits,hits);
   await details.getByRole('button',{name:'关闭',exact:true}).click();
   await search.fill('可见00');await button('全选').click();
-  for(const [width,height,top,side,bottom] of layouts){
-    await page.setViewportSize({width,height});
-    const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
-    await restoreCover.scrollIntoViewIfNeeded();
-    const trigger=await restoreCover.boundingBox();
-    assert.ok(trigger&&trigger.width>=44&&trigger.height>=44&&trigger.x>=side&&trigger.x+trigger.width<=width-side+1&&trigger.y>=top-1&&trigger.y+trigger.height<=height-bottom+1,JSON.stringify({width,trigger}));
-    await restoreCover.focus();await page.keyboard.press('Enter');await restoreDialog.waitFor();
-    assert.match(await restoreDialog.innerText(),/所选 1 本书中，有 1 本保存了本地副本/);
-    assert.ok(await restoreDialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'restore overflow '+width);
-    for(const name of ['关闭','取消','确认恢复']){
-      const box=await restoreDialog.getByRole('button',{name,exact:true}).boundingBox();
-      assert.ok(box&&box.width>=44&&box.height>=44&&box.x>=side&&box.x+box.width<=width-side+1&&box.y>=top-1&&box.y+box.height<=height-bottom+1,JSON.stringify({width,name,box}));
+  async function checkRestoreLayouts(triggerButton,dialog,expected){
+    for(const [width,height,top,side,bottom] of layouts){
+      await page.setViewportSize({width,height});
+      const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
+      await triggerButton.scrollIntoViewIfNeeded();
+      const trigger=await triggerButton.boundingBox();
+      assert.ok(trigger&&trigger.width>=44&&trigger.height>=44&&trigger.x>=side&&trigger.x+trigger.width<=width-side+1&&trigger.y>=top-1&&trigger.y+trigger.height<=height-bottom+1,JSON.stringify({width,trigger}));
+      await triggerButton.focus();await page.keyboard.press('Enter');await dialog.waitFor();
+      assert.match(await dialog.innerText(),expected);
+      assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'restore overflow '+width);
+      for(const name of ['关闭','取消','确认恢复']){
+        const box=await dialog.getByRole('button',{name,exact:true}).boundingBox();
+        assert.ok(box&&box.width>=44&&box.height>=44&&box.x>=side&&box.x+box.width<=width-side+1&&box.y>=top-1&&box.y+box.height<=height-bottom+1,JSON.stringify({width,name,box}));
+      }
+      await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+      assert.ok(await triggerButton.evaluate(el=>el===document.activeElement));
+      assert.deepEqual(await checked(),[0]);await style.evaluate(el=>el.remove());
     }
-    await page.keyboard.press('Escape');await restoreDialog.waitFor({state:'detached'});
-    assert.ok(await restoreCover.evaluate(el=>el===document.activeElement));
-    assert.deepEqual(await checked(),[0]);await style.evaluate(el=>el.remove());
   }
+  await checkRestoreLayouts(restoreCover,restoreDialog,/所选 1 本书中，有 1 本保存了本地副本/);
   assert.equal(coverHits,hits);coverOffline=false;
   await restoreCover.click();await button('确认恢复').click();
   await restoreDialog.locator('.library-cover-summary').waitFor();
@@ -296,7 +299,37 @@ async function check(){
   for(const image of [shelfImage,details.locator('.detail-hero .cover img')]){
     await image.evaluate(img=>img.decode());assert.equal(await image.getAttribute('src'),origin+'/fixture-cover.png');
   }
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true,networkCoverRestore:true}));
+  const custom=origin+'/fixture-cover.png?custom';
+  await details.getByRole('button',{name:'编辑书籍信息',exact:true}).click();
+  const editor=page.getByRole('dialog',{name:'编辑书籍信息',exact:true});
+  await editor.getByLabel('封面地址').fill(custom);
+  await editor.getByRole('button',{name:'确定',exact:true}).click();
+  await editor.waitFor({state:'detached'});
+  assert.equal(await details.locator('.detail-hero .cover img').getAttribute('src'),custom);
+  await details.getByRole('button',{name:'关闭',exact:true}).click();
+  await search.fill('可见00');await button('全选').click();
+  await saveCover.click();await coverDialog.locator('.library-cover-summary').waitFor();
+  assert.match(await coverDialog.innerText(),/保存 1 本，跳过 0 本，失败 0 本/);
+  await button('完成').click();
+  const sourceButton=button('恢复书源封面'),sourceDialog=page.getByRole('dialog',{name:'恢复书源封面',exact:true});
+  const beforeRestore=coverHits;coverOffline=true;
+  await open();await search.fill('可见00');await button('全选').click();
+  await checkRestoreLayouts(sourceButton,sourceDialog,/所选 1 本书中，有 1 本使用了自定义封面或本地副本/);
+  assert.equal(coverHits,beforeRestore);assert.match(await shelfImage.getAttribute('src'),/^data:image/);
+  coverOffline=false;
+  await sourceButton.click();await sourceDialog.getByRole('button',{name:'确认恢复'}).click();
+  await sourceDialog.locator('.library-cover-summary').waitFor();
+  assert.match(await sourceDialog.innerText(),/恢复 1 本，跳过 0 本，失败 0 本/);
+  await button('完成').click();
+  assert.equal(await shelfImage.getAttribute('src'),origin+'/fixture-cover.png');
+  await sourceButton.click();
+  assert.match(await sourceDialog.innerText(),/都没有自定义封面或本地副本/);
+  await button('完成').click();
+  await open();await rows.filter({hasText:'可见00'}).locator('.library-title').click();await details.waitFor();
+  for(const image of [shelfImage,details.locator('.detail-hero .cover img')]){
+    await image.evaluate(img=>img.decode());assert.equal(await image.getAttribute('src'),origin+'/fixture-cover.png');
+  }
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,sourceCoverRestore:true,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true,networkCoverRestore:true}));
  }finally{await browser.close();}
 }
 server.listen(0,'127.0.0.1',()=>check().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();}));

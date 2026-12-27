@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { type Book, type BookGroup, type Settings, type Source } from './model';
+import { bookSourceCover, hasCoverOverrides, type Book, type BookGroup, type Settings, type Source } from './model';
 import {changeLibrarySources,type SaveLibraryBook} from './library-source-change';
 import {defaultSourceFilter,filterSources,safeSourceError} from './source-management';
 import {newBookGroupId} from './legacy-book-groups';
@@ -102,7 +102,7 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
   const [managingGroups,setManagingGroups]=useState(false);
   const [choosingSource,setChoosingSource]=useState(false);
   const [coverDialog,setCoverDialog]=useState<
-    {step:'confirm';books:Book[];count:number}|{step:'running';action:CoverAction;progress:string}|{step:'done';action:CoverAction;result:CoverBatchResult}
+    {step:'confirm';action:'restore'|'restore-source';books:Book[];count:number;missing:number}|{step:'running';action:CoverAction;progress:string}|{step:'done';action:CoverAction;result:CoverBatchResult}
   >();
   const coverRun=useRef<AbortController|null>(null);
   useEffect(()=>()=>{coverRun.current?.abort();coverRun.current=null;},[]);
@@ -148,7 +148,11 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
     finally{if(coverRun.current===controller)coverRun.current=null;}
   };
   const closeCoverDialog=()=>{if(coverRun.current)coverRun.current.abort();else setCoverDialog(undefined);};
-  const restoring=coverDialog?.step==='confirm'||coverDialog?.action==='restore';
+  const confirmRestore=(action:'restore'|'restore-source')=>{
+    const affected=picked.filter(book=>action==='restore-source'?hasCoverOverrides(book):!!book.persistedCoverUrl);
+    setCoverDialog({step:'confirm',action,books:picked,count:affected.length,missing:affected.filter(book=>!bookSourceCover(book)).length});
+  };
+  const sourceRestore=coverDialog?.action==='restore-source';
   return <><div className="library-manager" inert={choosingSource||!!coverDialog}>
     <div className="library-filter">
       <label htmlFor={rowId}>分组</label>
@@ -183,7 +187,8 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
       <div className="source-actions">
         <button onClick={()=>batch(b=>({...b,canUpdate:true}))}>允许更新</button><button onClick={()=>batch(b=>({...b,canUpdate:false}))}>禁止更新</button><button onClick={()=>batch(b=>b.kind==='online'?({...b,chapters:b.chapters.map(c=>({...c,content:undefined,originalContent:undefined,reversedOriginal:undefined}))}):b)}>清理缓存</button><button onClick={()=>batch(b=>({...b,finished:true}))}>标为已读</button><button onClick={()=>setConfirm(true)}>删除</button><button onClick={()=>setChoosingSource(true)}>批量换源</button>
         <button disabled={!updateCovers} onClick={()=>void startCoverAction('save',picked)}>保存网络封面到本地</button>
-        <button disabled={!updateCovers} onClick={()=>setCoverDialog({step:'confirm',books:picked,count:picked.filter(book=>book.persistedCoverUrl).length})}>恢复网络封面</button>
+        <button disabled={!updateCovers} onClick={()=>confirmRestore('restore')}>恢复网络封面</button>
+        <button disabled={!updateCovers} onClick={()=>confirmRestore('restore-source')}>恢复书源封面</button>
       </div>
       <div className="input-row">
         <select aria-label="书籍分组" value={target} onChange={e=>setGroup(e.target.value)}>
@@ -199,15 +204,16 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
     </Modal>}{error&&<p role="alert">{error}</p>}
   </div>
   {coverDialog&&<div className="library-cover-dialog">
-    <Modal title={restoring?'恢复网络封面':'保存网络封面到本地'} page={false} centered close={closeCoverDialog}>
+    <Modal title={sourceRestore?'恢复书源封面':coverDialog.action==='restore'?'恢复网络封面':'保存网络封面到本地'} page={false} centered close={closeCoverDialog}>
       {coverDialog.step==='confirm'&&!coverDialog.count?<>
-        <p role="status">所选 {coverDialog.books.length} 本书都没有保存到本地的网络封面。</p>
+        <p role="status">所选 {coverDialog.books.length} 本书都没有{sourceRestore?'自定义封面或本地副本':'保存到本地的网络封面'}。</p>
         <button className="text-button" onClick={closeCoverDialog}>完成</button>
       </>:coverDialog.step==='confirm'?<>
-        <p>所选 {coverDialog.books.length} 本书中，有 {coverDialog.count} 本保存了本地副本。清除这些副本，重新显示网络封面？自定义封面会保留。</p>
+        {sourceRestore?<p>所选 {coverDialog.books.length} 本书中，有 {coverDialog.count} 本使用了自定义封面或本地副本。清除这两类封面，恢复书源封面？{coverDialog.missing>0&&<>其中 {coverDialog.missing} 本没有书源原图，将显示默认封面。</>}</p>
+          :<p>所选 {coverDialog.books.length} 本书中，有 {coverDialog.count} 本保存了本地副本。清除这些副本，重新显示网络封面？自定义封面会保留。</p>}
         <div className="source-actions">
           <button className="text-button" onClick={closeCoverDialog}>取消</button>
-          <button className="text-button" onClick={()=>void startCoverAction('restore',coverDialog.books)}>确认恢复</button>
+          <button className="text-button" onClick={()=>void startCoverAction(coverDialog.action,coverDialog.books)}>确认恢复</button>
         </div>
       </>:coverDialog.step==='running'?<>
         <p className="library-cover-progress" role="status">{coverDialog.progress||'正在处理网络封面…'}</p>

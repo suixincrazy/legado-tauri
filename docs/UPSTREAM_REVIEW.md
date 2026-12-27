@@ -2,6 +2,10 @@
 
 ## 最新迁移与全域复核
 
+构建 26122702 对照官方[恢复书源封面的确认框](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookshelfManageActivity.kt#L354)、[批量处理](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookshelfManageViewModel.kt#L291)、[条件写入](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/data/dao/BookDao.kt#L321)和[换源保留自定义封面](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/data/entities/Book.kt#L457)。原版按本地副本、自定义封面、书源封面的顺序选图。“恢复书源封面”清除前两项，区别于只删除本地副本的“恢复网络封面”。
+
+新版在编辑封面时用 `sourceCoverUrl` 保留原图，空字符串表示没有原图。刷新目录或换源后继续显示用户选择的图片，恢复时使用当前书源的原图。确认后逐本核对书籍地址、书源和封面字段，在同一事务内只修改封面。旧记录若只剩一个地址且无法区分原图与编辑结果，保留该地址，不猜测历史图片。
+
 构建 26122701 对照官方[书架管理确认框](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookshelfManageActivity.kt#L342)、[批量恢复逻辑](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/ui/book/manage/BookshelfManageViewModel.kt#L272)和[有条件的数据库更新](https://github.com/LegadoTeam/legado/blob/330e606c4d57e08adc056ff8ab7a4132c784da9a/app/src/main/java/io/legado/app/data/dao/BookDao.kt#L307)。上游的“恢复网络封面”只清除已保存的副本，另一个操作“恢复书源封面”才会同时删除自定义封面。
 
 新版保留这一差别。确认框列出筛选后勾选的书籍数量和其中有本地副本的数量。写入时比对确认前的封面和书源，使用事务内的最新记录清除副本及其分享引用，保留自定义地址、进度、书签和备注。清除副本不依赖网络；重新显示时能否加载图片取决于网络和原地址的可用性。

@@ -38,6 +38,12 @@ export function bookShareMetadata(book:Book,groups:BookGroup[],source?:Source):R
   };
   // Preserve source/custom distinctions when untouched; project the current edited display values.
   for(const [display,original,custom] of [['cover','coverUrl','customCoverUrl'],['intro','intro','customIntro']] as const){
+    if(display==='cover'&&book.sourceCoverUrl!==undefined){
+      metadata.coverUrl=book.sourceCoverUrl||undefined;
+      metadata.customCoverUrl=book.cover;
+      metadata.persistedCoverUrl=book.persistedCoverUrl;
+      continue;
+    }
     const value=display==='cover'?originalBookCover(book):book[display];
     if(value!==undefined&&value!==((legacy[custom]||legacy[original])??'')){
       if(legacy[original]!=null||legacy[custom]!=null){metadata[custom]=value;if(!value)delete metadata[original];}

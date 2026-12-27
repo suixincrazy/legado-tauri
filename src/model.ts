@@ -1,4 +1,4 @@
-export const VERSION = 'legado_app_3.26122701';
+export const VERSION = 'legado_app_3.26122702';
 export function createId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -9,7 +9,7 @@ export type Chapter = { title: string; url?: string; content?: string; wordCount
 export type Bookmark = { chapter: number; offset: number; title: string; created: number; chapterName?:string; chapterPos?:number; bookText?:string; content?:string; positionLayout?:{indent:number;titleVisible:boolean} };
 export type BookHighlight = {time:number;bookUrl:string;chapterUrl:string;bookName:string;bookAuthor:string;chapterIndex:number;chapterPos:number;chapterPosEnd:number;layoutTitleLength:number;chapterName:string;bookText:string;style:string;note:string};
 export type Book = {
-  id: string; name: string; author: string; intro?: string; cover?: string; persistedCoverUrl?: string;
+  id: string; name: string; author: string; intro?: string; cover?: string; sourceCoverUrl?: string; persistedCoverUrl?: string;
   kind: 'txt' | 'epub' | 'online'; sourceUrl?: string; url?: string; tocUrl?: string; variables?: Record<string, unknown>;
   chapters: Chapter[]; chapter: number; offset: number; added: number; lastRead: number;
   finished: boolean; note: string; bookmarks: Bookmark[];
@@ -24,13 +24,43 @@ export type Book = {
   localOrigin?:{directory:string;path:string[];modified:number};
   archiveOrigin?:import('./local-zip-model').ArchiveOrigin;
 };
-export function originalBookCover(book:Pick<Book,'cover'|'legacy'>):string|undefined {
+type BookCovers=Pick<Book,'cover'|'sourceCoverUrl'|'persistedCoverUrl'|'legacy'|'sourceUrl'>;
+export function originalBookCover(book:BookCovers):string|undefined {
+  if(book.sourceCoverUrl!==undefined)return book.cover;
   const custom=book.legacy?.customCoverUrl;
   if(typeof custom==='string'&&/^https?:\/\//i.test(custom)&&(book.cover===undefined||book.cover===book.legacy?.coverUrl))return custom;
   return book.cover;
 }
-export function displayBookCover(book:Pick<Book,'cover'|'persistedCoverUrl'|'legacy'>):string|undefined {
+export function displayBookCover(book:BookCovers):string|undefined {
   return book.persistedCoverUrl || originalBookCover(book);
+}
+// Only an edited cover needs a separate source. An empty string means there was no original.
+export function bookSourceCover(book:BookCovers):string|undefined {
+  if(book.sourceCoverUrl!==undefined)return book.sourceCoverUrl;
+  const {coverUrl,customCoverUrl,origin}=book.legacy||{};
+  if(origin&&book.sourceUrl&&origin!==book.sourceUrl)return book.cover;
+  if(typeof coverUrl==='string'&&/^(https?:\/\/|data:image\/)/i.test(coverUrl))return coverUrl;
+  // An old embedded image can be the only surviving copy of an archived original.
+  if(customCoverUrl&&(book.cover===customCoverUrl||(!coverUrl&&book.cover?.startsWith('data:image/'))))return '';
+  return book.cover;
+}
+export function hasCoverOverrides(book:BookCovers):boolean {
+  return !!(book.persistedCoverUrl||book.legacy?.persistedCoverUrl||book.legacy?.customCoverUrl)
+    ||book.sourceCoverUrl!==undefined||(book.cover!==undefined&&book.cover!==bookSourceCover(book));
+}
+export function withEditedCover(book:Book,cover:string):Book {
+  const source=bookSourceCover(book)??'';
+  const updated={...book,cover};
+  if(cover===source)delete updated.sourceCoverUrl;
+  else updated.sourceCoverUrl=source;
+  delete updated.persistedCoverUrl;
+  if(book.legacy){
+    updated.legacy={...book.legacy};
+    if(updated.legacy.coverUrl!==source)delete updated.legacy.coverUrl;
+    delete updated.legacy.customCoverUrl;
+    delete updated.legacy.persistedCoverUrl;
+  }
+  return updated;
 }
 export type BookGroup = { id: string; name: string; order: number; show: boolean; enableRefresh: boolean; bookSort?:number; onlyUpdateRead?:boolean; cover?:string; legacy?:Record<string,any> };
 export type Source = {
