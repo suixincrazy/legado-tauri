@@ -59,6 +59,7 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
   func testBookRuntimeCancelsTransportAndLibrary() throws { try checkRuntime("book-transport-cancel") }
   func testBookSearchAndDiscoveryCancellationAndPersistence() throws { try checkRuntime("book-search-cancel") }
   func testSearchShelfAndReadingRecordIndicators() throws { try checkRuntime("search-indicators") }
+  func testShelfTagContentFilteringAndBack() throws { try checkRuntime("shelf-tag-content") }
   func testLibraryIntervalAndFilteredBatchScope() throws { try checkRuntime("library-interval") }
   func testLibraryTitleDetailsAndSelection() throws { try checkRuntime("library-title-detail") }
   func testLibraryGroupFilterSortAndBatchScope() throws { try checkRuntime("library-group-filter") }

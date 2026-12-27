@@ -809,6 +809,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
     if(b.bookmarks.some((mark:unknown)=>!validBookmark(mark)))throw new Error('备份书签损坏');
     if(b.chapters.some((chapter:Chapter)=>chapter.wordCount!=null&&typeof chapter.wordCount!=='string'))throw new Error('备份章节字数损坏');
     if(b.readingRecordEnabled!==undefined&&typeof b.readingRecordEnabled!=='boolean')throw new Error('备份单书阅读记录开关损坏');
+    if(b.userTags!==undefined&&typeof b.userTags!=='string')throw new Error('备份用户标签损坏');
     if(b.sourceCoverUrl!==undefined&&typeof b.sourceCoverUrl!=='string')throw new Error('备份书源封面损坏');
     if(b.persistedCoverUrl!==undefined&&typeof b.persistedCoverUrl!=='string')throw new Error('备份持久化封面损坏');
     if(b.originalFile!==undefined)originalBookBytes(b);
@@ -832,6 +833,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(data.rssHistory!==undefined)validateRssHistory(data.rssHistory);
   const prefs = { ...DEFAULT_SETTINGS, ...(typeof data.settings === 'object' && data.settings ? data.settings : {}) } as Settings;
   if([prefs.showDiscovery,prefs.showRss].some(value=>value!==undefined&&typeof value!=='boolean')||prefs.startPage!==undefined&&!['books','discover','subscriptions','profile'].includes(prefs.startPage))throw new Error('备份主界面设置损坏');
+  if([prefs.shelfShowTags,prefs.shelfShowCustomTags,prefs.shelfShowSourceTags,prefs.shelfShowWordCount].some(value=>typeof value!=='boolean'))throw new Error('备份书架标签设置损坏');
   if(typeof prefs.shelfTitleOpensDetails!=='boolean')throw new Error('备份书架管理设置损坏');
   if(!Number.isInteger(prefs.batchChangeSourceDelay)||prefs.batchChangeSourceDelay<0||prefs.batchChangeSourceDelay>9999)throw new Error('备份换源间隔无效');
   if(prefs.rssHistoryEnabled!==undefined&&typeof prefs.rssHistoryEnabled!=='boolean')throw new Error('备份订阅历史设置损坏');

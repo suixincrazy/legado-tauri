@@ -1,4 +1,5 @@
 import {smartGroup,type Book,type BookGroup,type Settings} from './model';
+import {shelfTags} from './shelf-tags';
 import {originalReadConfig} from './toc-config';
 
 export const shelfSortOptions=[['recent','最近阅读'],['updated','更新时间'],['name','书名'],['manual','手动排序'],['combined','综合排序'],['author','作者']] as const;
@@ -23,8 +24,10 @@ export function shelfGroupIds(groups:BookGroup[],prefs:Settings,books:Book[]=[])
   return visible.length?visible:['全部'];
 }
 export function shelfGroupBooks(books:Book[],id:string,groups:BookGroup[],prefs:Settings,filter=''):Book[] {
-  const group=groups.find(group=>group.id===(id==='全部'?'legado-group--1':id)),query=filter.toLowerCase();
-  return sortBooks(books.filter(book=>bookInGroup(book,id,groups)&&`${book.name}${book.author}`.toLowerCase().includes(query)),effectiveShelfSort(group,prefs.shelfSort),prefs.shelfSortDirection);
+  const group=groups.find(group=>group.id===(id==='全部'?'legado-group--1':id)),query=filter.trim().toLowerCase();
+  return sortBooks(books.filter(book=>bookInGroup(book,id,groups)&&(
+    !query||`${book.name}${book.author}`.toLowerCase().includes(query)||shelfTags(book).some(tag=>tag.toLowerCase().includes(query))
+  )),effectiveShelfSort(group,prefs.shelfSort),prefs.shelfSortDirection);
 }
 export function groupOnlyUpdateRead(group?:Pick<BookGroup,'onlyUpdateRead'|'legacy'>):boolean {
   const value=group?.onlyUpdateRead??group?.legacy?.onlyUpdateRead;

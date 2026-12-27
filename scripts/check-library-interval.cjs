@@ -33,6 +33,8 @@ async function check(){
  if(engine==='chromium'){const defaults=process.env.RSS_CHROMIUM_DEFAULT_DISABLE_FEATURES;assert.ok(defaults);options.executablePath=process.env.RSS_CHROMIUM_PATH;options.headless=false;options.ignoreDefaultArgs=['--disable-features='+defaults];options.args=['--headless=new','--disable-features='+[...new Set([...defaults.split(','),'AutofillAiWalletPrivatePasses'])].join(',')];}
  const browser=await engines[engine].launch(options),origin='http://127.0.0.1:'+server.address().port,errors=[];let page;
  try{
+  const layouts=[[320,568,0,0,0],[390,844,47,0,34],[844,390,0,47,21],[834,1194,24,0,20],[1194,834,24,0,20],[640,360,0,32,21],[507,768,24,0,20]];
+  await require('./check-shelf-tag-layouts.cjs')(browser,origin,layouts,css);
   page=await browser.newPage({viewport:{width:390,height:844}});page.on('pageerror',e=>errors.push(e.message));await page.goto(origin);await page.getByRole('button',{name:'搜索书籍',exact:true}).waitFor();
   page.setDefaultTimeout(6000);
   await page.evaluate(async()=>{
@@ -65,7 +67,6 @@ async function check(){
   await rows.nth(2).locator('.library-check').click();await search.fill('可见');assert.equal(await interval.isDisabled(),true);
   await rows.nth(4).locator('.library-check').click();await rows.nth(1).locator('.library-check').click();await interval.focus();await page.keyboard.press('Enter');
   assert.deepEqual(await checked(),[1,2,3,4]);
-  const layouts=[[320,568,0,0,0],[390,844,47,0,34],[844,390,0,47,21],[834,1194,24,0,20],[1194,834,24,0,20],[640,360,0,32,21],[507,768,24,0,20]];
   const change=button('批量换源'),picker=page.locator('.library-source-picker');
   const saveCover=button('保存网络封面到本地'),coverDialog=page.getByRole('dialog',{name:'保存网络封面到本地',exact:true});
   const restoreCover=button('恢复网络封面'),restoreDialog=page.getByRole('dialog',{name:'恢复网络封面',exact:true});
@@ -391,7 +392,7 @@ async function check(){
     assert.deepEqual([book.name,book.author,book.intro,book.chapter,book.offset,book.bookmarks[0].chapter],['同名','可见'+book.id,'新简介',1,.4,0]);
     assert.deepEqual(book.chapters.map(ch=>ch.content||null),[null,'缓存正文',null]);
   }
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,catalogUpdate:true,catalogStop:true,catalogRetry:true,noChapterRequests:true,sourceCoverRestore:true,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true,networkCoverRestore:true}));
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({engine,shelfTagContent:true,catalogUpdate:true,catalogStop:true,catalogRetry:true,noChapterRequests:true,sourceCoverRestore:true,layouts:layouts.length,keyboard:true,filtered:true,reload:true,groupFilter:true,groupBatch:true,titleDetails:true,titlePreference:true,groupManager:true,sourceChange:true,coverPersistence:true,offlineCover:true,networkCoverRestore:true}));
  }finally{await browser.close();}
 }
 server.listen(0,'127.0.0.1',()=>check().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{server.closeAllConnections();server.close();}));

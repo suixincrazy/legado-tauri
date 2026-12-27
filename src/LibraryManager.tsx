@@ -209,7 +209,7 @@ export function LibraryManager({ books, groups, sources=[], prefs, initialGroup=
       </select>
       <button className="text-button" onClick={()=>setManagingGroups(true)}>分组管理</button>
     </div>
-    <div className="input-row"><input aria-label="搜索书架" placeholder="搜索书架" value={query} onChange={e=>{setQuery(e.target.value);setConfirm(false);}}/><button className="text-button" onClick={()=>selectVisible(false)}>全选</button><button className="text-button" onClick={()=>selectVisible(true)}>反选</button></div>
+    <div className="input-row"><input aria-label="搜索书架" placeholder="书名、作者或标签" value={query} onChange={e=>{setQuery(e.target.value);setConfirm(false);}}/><button className="text-button" onClick={()=>selectVisible(false)}>全选</button><button className="text-button" onClick={()=>selectVisible(true)}>反选</button></div>
     <button className="setting-row library-title-setting" role="switch" aria-checked={prefs.shelfTitleOpensDetails} onClick={()=>savePrefs({...prefs,shelfTitleOpensDetails:!prefs.shelfTitleOpensDetails})}>
       <span>点击书名打开详情</span><span className="switch" aria-hidden="true" data-on={prefs.shelfTitleOpensDetails}/>
     </button>
