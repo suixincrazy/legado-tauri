@@ -10,7 +10,11 @@
 
 Windows WebKit 18 通过 49 个运行时场景。Chromium 与 Windows WebKit 18 各通过七组生产页面布局检查，覆盖手机横竖屏、平板分屏、模拟安全区、至少 44 × 44 像素的操作目标、长列表滚动、无效输入、取消、键盘返回及焦点、保存后重载。
 
-本版 CI、移动构建和模拟器验证待核对。Android 设备交互和 iOS 真机交互待验。
+[CI 四项作业](https://github.com/suixincrazy/legado-tauri/actions/runs/52166435226)均通过。Linux WebKit 18 通过 49 个运行时场景和七组书架布局检查。另有 4 项 Rust 测试和 3 项 JVM 书源测试通过。
+
+iOS 18.5 的 iPhone 和 iPad 模拟器各通过 71 项测试，零失败。两端均在 WKWebView 中通过 `testShelfTagColorsPreviewCycleAndBack`，覆盖生成八组配色、返回放弃预览、两种输入方式、按位置循环用色、关闭再开启、删除和清空回退。
+
+三种架构的 Android APK 已核验签名、包名、架构、版本 3.26.1228 和构建号 26122803。未签名 IPA 的构建号为 26122803，设备族包含 iPhone 和 iPad，最低系统版本为 iOS 15.0。Xcode 工程内 18 个应用图标与源码一致。五个构建文件共 122,234,460 字节，草稿下载件的大小和 SHA-256 与 CI 产物一致，摘要与 `SHA256SUMS.txt` 一致。Android 设备交互、iOS 真机交互和系统选色面板操作待验。
 
 ## 书架标签显示内容
 
