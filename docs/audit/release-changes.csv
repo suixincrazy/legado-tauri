@@ -4550,7 +4550,7 @@ md3,3.25.093000,3.25.093000,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.25.093000,3.25.093000,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.093000,不要更换图标，会导致无线重启，请等待国庆后的新版本,未逐项验证
 md3,3.25.092902,3.25.092902,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.092902,1.整理设置界面，将有关主页面外观的设置移至[外观]设置中,未逐项验证
 md3,3.25.092902,3.25.092902,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.092902,2.将部分控件更换为M3E样式,未逐项验证
-md3,3.25.092902,3.25.092902,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.092902,3.增加导航栏标签显示自定义设置,26122809 经典底栏支持四种标签选项；浏览器已验排序、隐藏、重载与主题切换；见 docs/VALIDATION.md#导航栏标签显示方式
+md3,3.25.092902,3.25.092902,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.092902,3.增加导航栏标签显示自定义设置,26122809 经典底栏支持四种标签选项；浏览器已验排序、隐藏、重载与主题切换；双模拟器已验四种选择和返回书架；见 docs/VALIDATION.md#导航栏标签显示方式
 md3,3.25.092902,3.25.092902,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.092902,4.现在轨道导航可以记住上次的扩展位置,未逐项验证
 md3,3.25.092902,3.25.092902,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.092902,5.优化共享动画,未逐项验证
 md3,3.25.092902,3.25.092902,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.092902,6.更新一些颜文字,未逐项验证
