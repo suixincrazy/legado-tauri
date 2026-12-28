@@ -1,9 +1,12 @@
-import {useEffect,useRef,useState} from 'react';
-import type {Book,Settings,Source} from './model';
+import {useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
+import {ChevronDown,ChevronUp,GripVertical} from 'lucide-react';
+import {LegadoIcon} from './LegadoIcon';
+import {MAIN_PAGES,isNavigationOrder,type MainPage,type Book,type Settings,type Source} from './model';
 
 const pages={books:'书架',discover:'发现',subscriptions:'订阅',profile:'我的'} as const;
 export type MainTab=typeof pages[keyof typeof pages];
-type NavigationPrefs=Pick<Settings,'showDiscovery'|'showRss'|'startPage'>;
+export const mainTabIcons = { 书架: 'books', 发现: 'explore', 订阅: 'rss_feed', 我的: 'person' };
+type NavigationPrefs=Pick<Settings,'showDiscovery'|'showRss'|'startPage'|'navigationOrder'>;
 export function startupBook(books:readonly Book[],sources:readonly Source[]):Book|undefined {
   // Unlike the bookshelf header, the launcher uses time even at the start of chapter one.
   let recent:Book|undefined;
@@ -20,27 +23,100 @@ export function startupBook(books:readonly Book[],sources:readonly Source[]):Boo
   const source=sources.find(row=>row.bookSourceUrl===recent.sourceUrl);
   if(source&&source.enabled!==false&&(source.mainJs?.trim()||chapter.url&&source.ruleContent?.content))return recent;
 }
+function navigationPages(prefs:NavigationPrefs){
+  return isNavigationOrder(prefs.navigationOrder)?prefs.navigationOrder:MAIN_PAGES;
+}
+function visible(page:MainPage,prefs:NavigationPrefs){
+  return !(page==='discover'&&prefs.showDiscovery===false||page==='subscriptions'&&prefs.showRss===false);
+}
 export function mainTabs(prefs:NavigationPrefs):MainTab[] {
-  return ['书架',...(prefs.showDiscovery!==false?['发现' as const]:[]),...(prefs.showRss!==false?['订阅' as const]:[]),'我的'];
+  return navigationPages(prefs).filter(page=>visible(page,prefs)).map(page=>pages[page]);
 }
 export function useMainNavigation(prefs:NavigationPrefs,ready:boolean){
   const [page,setPage]=useState<MainTab>('书架'),started=useRef(false),tabs=mainTabs(prefs);
   const tab=tabs.includes(page)?page:'书架';
-  useEffect(()=>{
+  // Resolve the initial tab before the welcome screen gives way to user input.
+  useLayoutEffect(()=>{
     if(!ready)return;
     if(!started.current){
       started.current=true;const initial=pages[prefs.startPage||'books'];
-      setPage(tabs.includes(initial)?initial:'书架');
+      const next=tabs.includes(initial)?initial:'书架';
+      if(page!==next)setPage(next);
     }else if(page!==tab)setPage(tab);
   },[ready,prefs.startPage,prefs.showDiscovery,prefs.showRss,page,tab]);
   return {tab,tabs,setTab:setPage};
 }
-export function MainNavigationSettings({prefs,save}:{prefs:Settings;save:(next:Settings)=>void}){
+type NavigationSettingsProps={prefs:Settings;save:(next:Settings)=>void};
+function NavigationOrder({prefs,save}:NavigationSettingsProps){
+  const order=navigationPages(prefs);
+  const drag=useRef<number|null>(null);
+  const [target,setTarget]=useState<MainPage|null>(null);
+  const [notice,setNotice]=useState('');
+  const focusAfterMove=useRef<HTMLButtonElement|null>(null);
+  useLayoutEffect(()=>{
+    const button=focusAfterMove.current;
+    if(!button)return;
+    focusAfterMove.current=null;
+    const next=button.disabled?button.parentElement?.querySelector<HTMLButtonElement>('button:enabled'):button;
+    next?.focus({preventScroll:true});
+    next?.scrollIntoView?.({block:'nearest'});
+  },[order]);
+  const move=(from:number,to:number,button?:HTMLButtonElement)=>{
+    if(to<0||to>=order.length||from===to)return;
+    focusAfterMove.current=button??null;
+    const next=[...order];
+    const [moved]=next.splice(from,1);
+    next.splice(to,0,moved);
+    save({...prefs,navigationOrder:next});
+    setNotice(pages[order[from]]+'已移至第 '+(to+1)+' 位');
+  };
+  const cancel=()=>{drag.current=null;setTarget(null);};
+  const destination=(e:PointerEvent)=>{
+    const row=document.elementFromPoint(e.clientX,e.clientY)?.closest('li');
+    if(!row||row.parentElement!==e.currentTarget.closest('ol'))return null;
+    return order.find(page=>page===row.dataset.page)??null;
+  };
+  return <section className="navigation-order" aria-labelledby="order-title">
+    <div className="preference-category"><h3 id="order-title">底栏顺序</h3>
+      <button type="button" disabled={order.every((p,i)=>p===MAIN_PAGES[i])} onClick={()=>{
+        save({...prefs,navigationOrder:MAIN_PAGES});setNotice('已恢复默认顺序');
+      }}>恢复默认顺序</button>
+    </div>
+    <p>拖动左侧手柄或点按箭头排序。隐藏的入口保留位置。</p>
+    <ol>{order.map((page,index)=>{
+      const name=pages[page],hidden=!visible(page,prefs);
+      return <li key={page} data-page={page} className={target===page?'drop-target':''}
+        onKeyDown={e=>{
+          if(e.key!=='ArrowUp'&&e.key!=='ArrowDown'||!(e.target instanceof HTMLButtonElement))return;
+          e.preventDefault();move(index,index+(e.key==='ArrowUp'?-1:1),e.target);
+        }}>
+        <span className="nav-grip" aria-hidden="true"
+          onPointerDown={e=>{
+            if(!e.isPrimary||e.button!==0)return;
+            e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);
+            drag.current=e.pointerId;setTarget(page);
+          }} onPointerMove={e=>{if(drag.current===e.pointerId)setTarget(destination(e));}}
+          onPointerCancel={cancel} onLostPointerCapture={cancel} onPointerUp={e=>{
+            if(drag.current!==e.pointerId)return;
+            const to=destination(e);cancel();
+            if(to)move(index,order.indexOf(to));
+          }}><GripVertical size={20}/></span>
+        <LegadoIcon name={'ic_bottom_'+mainTabIcons[name]+'_e'}/>
+        <span className="nav-name">{name}{hidden&&<small>已隐藏</small>}</span>
+        <button type="button" className="icon-button" aria-label={'上移'+name} disabled={!index} onClick={e=>move(index,index-1,e.currentTarget)}><ChevronUp/></button>
+        <button type="button" className="icon-button" aria-label={'下移'+name} disabled={index===order.length-1} onClick={e=>move(index,index+1,e.currentTarget)}><ChevronDown/></button>
+      </li>;
+    })}</ol>
+    <span className="order-notice" role="status">{notice}</span>
+  </section>;
+}
+export function MainNavigationSettings({prefs,save}:NavigationSettingsProps){
   return <div className="preference-list">
     <label className="setting-row"><span>自动跳转最近阅读<small id="start-reading-hint">下次启动时继续阅读，返回后显示启动页面</small></span><input type="checkbox" role="switch" aria-label="自动跳转最近阅读" aria-describedby="start-reading-hint" checked={prefs.startRecentReading===true} onChange={e=>save({...prefs,startRecentReading:e.target.checked})}/></label>
     <label className="setting-row"><span>显示发现</span><input type="checkbox" role="switch" checked={prefs.showDiscovery!==false} onChange={e=>save({...prefs,showDiscovery:e.target.checked})}/></label>
     <label className="setting-row"><span>发现页显示快速滚动条</span><input type="checkbox" role="switch" checked={prefs.showDiscoveryFastScroller===true} onChange={e=>save({...prefs,showDiscoveryFastScroller:e.target.checked})}/></label>
     <label className="setting-row"><span>显示订阅</span><input type="checkbox" role="switch" checked={prefs.showRss!==false} onChange={e=>save({...prefs,showRss:e.target.checked})}/></label>
-    <label className="setting-row"><span>启动页面<small>所选入口隐藏时打开书架</small></span><select aria-label="启动页面" value={prefs.startPage||'books'} onChange={e=>save({...prefs,startPage:e.target.value as Settings['startPage']})}>{Object.entries(pages).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+    <label className="setting-row"><span>启动页面<small>所选入口隐藏时打开书架</small></span><select aria-label="启动页面" value={prefs.startPage||'books'} onChange={e=>save({...prefs,startPage:e.target.value as Settings['startPage']})}>{navigationPages(prefs).map(page=><option key={page} value={page}>{pages[page]}{visible(page,prefs)?null:'（已隐藏）'}</option>)}</select></label>
+    <NavigationOrder prefs={prefs} save={save}/>
   </div>;
 }

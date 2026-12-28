@@ -36,6 +36,7 @@ async function check(){
   const layouts=[[320,568,0,0,0],[390,844,47,0,34],[844,390,0,47,21],[834,1194,24,0,20],[1194,834,24,0,20],[640,360,0,32,21],[507,768,24,0,20]];
   // Keep a page alive while WebKit closes each isolated shelf context.
   const page=await browser.newPage({viewport:{width:390,height:844}});
+  await require('./check-main-navigation-order.cjs')(browser,origin,layouts,css);
   await require('./check-start-recent-reading.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-recent-layouts.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-fast-scroll.cjs')(browser,origin,layouts,css);

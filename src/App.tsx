@@ -2,7 +2,7 @@ import { Modal, IconButton, CoverSettingsContext } from './ui';
 import {CoverNetworkContext,useCoverConnection} from './cover-network';
 import {ReadingRecords,type ReadingRecordView} from './ReadingRecords';
 import {readingRecordBook,type ReadingRecordRow} from './reading-records';
-import {MainNavigationSettings,startupBook,useMainNavigation} from './MainNavigation';
+import {MainNavigationSettings,mainTabIcons,startupBook,useMainNavigation} from './MainNavigation';
 import {trackReaderTime} from './reader-time';
 import './reading-records.css';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -85,7 +85,6 @@ import {bookUsesReplace,type ReplaceRule} from './replacement';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
 type Panel = 'localZip' | 'filenameRule' | 'localFolder' | 'remoteBooks' | 'rssSources' | 'rssFavorites' | 'sources' | 'search' | 'settings' | 'main' | 'stats' | 'about' | 'theme' | 'welcome' | 'layout' | 'backup' | 'bookmarks' | 'replace' | 'groups' | 'library' | 'httpTts' | 'txtRules' | 'dictRules' | null;
-const icons = { 书架: 'books', 发现: 'explore', 订阅: 'rss_feed', 我的: 'person' };
 function Empty({ icon, title, text, children }: { icon: ReactNode; title: string; text: string; children?: ReactNode }) {
   return <div className="empty"><div className="empty-icon">{icon}</div><h2>{title}</h2><p>{text}</p>{children}</div>;
 }
@@ -399,7 +398,7 @@ export default function App() {
         <h3 className="preference-category">设置</h3>
         <button className="setting-row" onClick={() => setPanel('backup')}><LegadoIcon name="ic_cfg_backup" /><span>备份与恢复<small>备份和恢复本地书库</small></span></button>
         <button className="setting-row" onClick={() => setPanel('theme')}><LegadoIcon name="ic_cfg_theme" /><span>主题设置<small>主题颜色、启动界面样式</small></span></button>
-        <button className="setting-row" onClick={() => setPanel('main')}><LegadoIcon name="ic_cfg_other" /><span>主界面设置<small>显示入口、快速滚动条、启动页面与自动续读</small></span></button>
+        <button className="setting-row" onClick={() => setPanel('main')}><LegadoIcon name="ic_cfg_other" /><span>主界面设置<small>底栏顺序、显示入口、快速滚动条与启动设置</small></span></button>
         <button className="setting-row" onClick={() => setPanel('settings')}><LegadoIcon name="ic_cfg_other" /><span>阅读设置<small>字体、排版与翻页</small></span></button>
         <h3 className="preference-category">其他</h3>
         <button className="setting-row" onClick={() => setPanel('bookmarks')}><LegadoIcon name="ic_bookmark" /><span>书签<small>所有书签</small></span></button>
@@ -411,7 +410,7 @@ export default function App() {
     </main>
     {fastScroll&&<FastScroller page={fastScroll} container={shelfMain}/>}
     </div>
-    <nav className="bottom-nav" aria-label="主导航">{tabs.map(name => <button aria-label={name} aria-current={tab === name ? 'page' : undefined} title={name} key={name} className={tab === name ? 'selected' : ''} onClick={() => { setTab(name); setMenu(false); }}><LegadoIcon name={`ic_bottom_${icons[name]}_${tab === name ? 's' : 'e'}`} /></button>)}</nav>
+    <nav className="bottom-nav" aria-label="主导航">{tabs.map(name => <button aria-label={name} aria-current={tab === name ? 'page' : undefined} title={name} key={name} className={tab === name ? 'selected' : ''} onClick={() => { setTab(name); setMenu(false); }}><LegadoIcon name={`ic_bottom_${mainTabIcons[name]}_${tab === name ? 's' : 'e'}`} /></button>)}</nav>
     {panel === 'groups' && <Modal title="分组管理" bodyClassName="group-manager-body" close={closePanel}><GroupManager groups={bookGroups} save={saveGroups}/></Modal>}
     {panel === 'library' && <Modal title="书架管理" close={closePanel} bodyClassName="library-body">
       <LibraryManager books={books} sources={sources} groups={bookGroups} saveGroups={saveGroups} prefs={prefs} savePrefs={savePrefs} detail={setDetail} initialGroup={currentGroup} save={saveBook}

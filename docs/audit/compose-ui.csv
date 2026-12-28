@@ -732,7 +732,7 @@ md3,app/src/main/java/io/legado/app/ui/config/themeConfig/BackgroundImageManageS
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/BackgroundImageManageSheet.kt,138,BackgroundImageTile,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/LabelColorManageSheet.kt,39,LabelColorManageSheet,26122803 按主题生成八组颜色、添加、编辑、删除和预览；确认整组保存，取消或返回恢复焦点。Chromium、Windows 和 Linux WebKit 18 各七组布局通过；iPhone 和 iPad 模拟器各 71 项通过，含配色用例。移动构建已核验，Android 设备和 iOS 真机交互待验
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/LauncherIconPickerSheet.kt,48,LauncherIconPickerSheet,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/config/themeConfig/MainNavigationSettingsSection.kt,42,MainNavigationSettingsSection,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/config/themeConfig/MainNavigationSettingsSection.kt,42,MainNavigationSettingsSection,26122808 经典四入口排序与隐藏位置通过；额外首页与图标配置未验收；见 docs/VALIDATION.md#底栏顺序
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/NavIconManageSheet.kt,52,NavIconManageSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/NavIconManageSheet.kt,157,navIconMenuGroups,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/NavIconManageSheet.kt,167,NavigationIconSlot,未逐页验收

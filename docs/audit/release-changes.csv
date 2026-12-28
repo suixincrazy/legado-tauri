@@ -640,7 +640,7 @@ md3,3.26.31,Release 3.26.31,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.31,Release 3.26.31,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.31,* feat(bookshelf): 紧凑/仅封面网格新增沉浸模式,未逐项验证
 md3,3.26.31,Release 3.26.31,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.31,* feat(main): 主壳接入横划顶栏，OxygenX 快照升级至 0.0.2-local.9,未逐项验证
 md3,3.26.31,Release 3.26.31,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.31,* fix(rss): 视频订阅源点击直接进播放页并携带源请求头,未逐项验证
-md3,3.26.31,Release 3.26.31,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.31,* feat(theme): 外观页内联首页与导航、顶栏与底栏设置,未逐项验证
+md3,3.26.31,Release 3.26.31,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.31,* feat(theme): 外观页内联首页与导航、顶栏与底栏设置,26122808 主界面设置内联经典四入口排序；额外首页和其他栏位设置未整项验收；见 docs/VALIDATION.md#底栏顺序
 md3,3.26.31,Release 3.26.31,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.31,* refactor(media-notification): 统一媒体服务的前台类型与通知属性,未逐项验证
 md3,3.26.31,Release 3.26.31,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.31,* fix(read-aloud): 收敛媒体通知上一/下一语义，通知按钮不再与系统媒体控件冲突,未逐项验证
 md3,3.26.31,Release 3.26.31,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.31,* fix(book-content): 过滤段评气泡地址，避免解析与导出链路报错 (#2593),未逐项验证

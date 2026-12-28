@@ -1,0 +1,60 @@
+import {createRoot} from 'react-dom/client';
+import App from '../src/App';
+import * as storage from '../src/storage';
+
+export async function checkMainNavigationOrder(){
+  const host=document.getElementById('root')!,root=createRoot(host);
+  const item=(label:string)=>host.querySelector<HTMLButtonElement>('[aria-label="'+label+'"]')!;
+  const tabs=()=>Array.from(host.querySelectorAll('.bottom-nav button'),el=>el.getAttribute('aria-label')).join('');
+  const active=()=>host.querySelector('.bottom-nav [aria-current]')?.getAttribute('aria-label');
+  const wait=async(check:()=>unknown,message:string)=>{
+    const end=Date.now()+6000;
+    while(!check()){
+      if(Date.now()>end)throw Error('Navigation: '+message+' ('+tabs()+')');
+      await new Promise(resolve=>setTimeout(resolve,20));
+    }
+  };
+  const settings=async()=>{
+    Array.from(host.querySelectorAll<HTMLButtonElement>('.my-page button')).find(b=>b.textContent?.includes('主界面设置'))!.click();
+    await wait(()=>item('上移我的'),'settings');
+  };
+  const toggle=()=>Array.from(host.querySelectorAll('.main-navigation-body label')).find(n=>n.textContent==='显示发现')!.querySelector('input')!.click();
+  try{
+    await storage.put('settings','reader',{welcomeShowTime:0,startPage:'profile'});
+    root.render(<App key={1}/>);
+    await wait(()=>active()==='我的','initial page');
+    if(tabs()!=='书架发现订阅我的')throw Error('Default order');
+    await settings();
+    for(const row of host.querySelectorAll<HTMLElement>('.navigation-order .icon-button,.navigation-order .nav-grip')){
+      if(row.offsetHeight<44||row.offsetWidth<44)throw Error('Navigation touch size');
+    }
+    item('上移我的').click();
+    await wait(()=>tabs()==='书架发现我的订阅','move up');
+    toggle();
+    await wait(()=>tabs()==='书架我的订阅','hide');
+    item('上移发现').click();
+    await wait(()=>item('上移发现').disabled,'move hidden tab');
+    toggle();
+    await wait(()=>tabs()==='发现书架我的订阅','show again');
+    if(active()!=='我的'||item('启动页面').value!=='profile')throw Error('Current page changed');
+    const start=host.querySelector<HTMLSelectElement>('select[aria-label="启动页面"]')!;
+    start.value='discover';start.dispatchEvent(new Event('change',{bubbles:true}));
+    await wait(()=>start.value==='discover','launch setting');
+    toggle();
+    await wait(()=>tabs()==='书架我的订阅','hide launch page');
+    const saved=await storage.settings();
+    if(saved.startPage!=='discover'||saved.showDiscovery||saved.navigationOrder.join()!=='discover,books,profile,subscriptions')throw Error('Persist order');
+    root.render(<App key={2}/>);
+    await wait(()=>!host.querySelector('.welcome-screen')&&tabs()==='书架我的订阅'&&active()==='书架','fallback');
+    item('我的').click();
+    await wait(()=>active()==='我的','profile');
+    await settings();toggle();
+    await wait(()=>tabs()==='发现书架我的订阅','restore hidden route');
+    await storage.settings();
+    root.render(<App key={3}/>);
+    await wait(()=>active()==='发现'&&tabs()==='发现书架我的订阅','launch restored page');
+    window.dispatchEvent(new Event('legado-back',{cancelable:true}));
+    await wait(()=>active()==='书架','back to books');
+    return {passed:true};
+  }finally{root.unmount();}
+}

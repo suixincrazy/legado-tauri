@@ -19,6 +19,12 @@ async function main(){
   const engine=process.env.RSS_CHECK_ENGINE||'webkit',options={headless:true};
   if(engine==='chromium'){const defaults=process.env.RSS_CHROMIUM_DEFAULT_DISABLE_FEATURES;assert.ok(defaults);options.executablePath=process.env.RSS_CHROMIUM_PATH;options.ignoreDefaultArgs=['--disable-features='+defaults];options.args=['--disable-features='+[...new Set([...defaults.split(','),'AutofillAiWalletPrivatePasses'])].join(','),'--autoplay-policy=no-user-gesture-required'];}
   browser=await engines[engine].launch(options);const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port);
+  const navigation=await browser.newPage({viewport:{width:390,height:844}});
+  navigation.on('pageerror',e=>errors.push(e.message));
+  await navigation.goto(page.url());
+  assert.deepEqual(await navigation.evaluate(()=>window.checkMainNavigationOrder()),{passed:true});
+  await navigation.close();
+  console.log('Main navigation order: hidden tab, restart, launch and back passed');
   const startup=await browser.newPage({viewport:{width:390,height:844}});
   startup.on('pageerror',e=>errors.push(e.message));
   await startup.goto(page.url());
