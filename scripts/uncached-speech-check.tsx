@@ -5,6 +5,7 @@ import './speech-script-fixture';
 import './speech-response-fixture';
 import './speech-request-fixture';
 import App from '../src/App';
+import {checkStartRecentReading} from './start-recent-reading-check';
 import {createRoot} from 'react-dom/client';
 import * as storage from '../src/storage';
 import {newBook,type Book,type Source} from '../src/model';
@@ -71,7 +72,7 @@ async function checkReaderRegex(){
   const remembered=(await openReaderSearch()).checked;
   return {invalid,matches,hit,remembered};
 }
-Object.assign(window,{selectSpeechText,checkReaderRegex,openReaderSearch});
+Object.assign(window,{selectSpeechText,checkReaderRegex,openReaderSearch,checkStartRecentReading});
 async function seed(path='/chapter',address=location.origin){
   base=address;await speechCommand('stop');
   const source:Source={bookSourceUrl:base+'/source',bookSourceName:'公开连续朗读书源',mainJs:"function getContent(chapter){cache.put('chapter','temporary');return java.ajax(chapter.url);}"};

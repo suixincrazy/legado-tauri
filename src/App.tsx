@@ -2,7 +2,7 @@ import { Modal, IconButton, CoverSettingsContext } from './ui';
 import {CoverNetworkContext,useCoverConnection} from './cover-network';
 import {ReadingRecords,type ReadingRecordView} from './ReadingRecords';
 import {readingRecordBook,type ReadingRecordRow} from './reading-records';
-import {MainNavigationSettings,useMainNavigation} from './MainNavigation';
+import {MainNavigationSettings,startupBook,useMainNavigation} from './MainNavigation';
 import {trackReaderTime} from './reader-time';
 import './reading-records.css';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -178,6 +178,38 @@ export default function App() {
     for (const file of files) { try { const book=await importLocalBook(file.bytes,file.name,rules,undefined,{filenameRule,onWarning:warning=>errors.push(`${file.name}：${warning}`)});await saveBook(book);imported++;try{await uploadLocalBook(file.name,file.bytes);}catch(error){errors.push(`${file.name} 已导入，WebDAV 上传失败：${error}`);} } catch (e) { errors.push(`${file.name}: ${String(e)}`); } }
     if (files.length) notify(`已导入 ${imported} 本${errors.length ? `；${errors.join('；')}` : ''}`); setMenu(false);
   });
+  const confirmProgress=async(book:Book,signal?:AbortSignal)=>{
+    try{
+      const progress=await newerBookProgress(book,false,signal);
+      if(signal?.aborted)return false;
+      if(progress){setPendingCloud({book,progress});return false;}
+    }catch(error){
+      if(signal?.aborted)return false;
+      notify(`检查云端进度失败：${error}`);
+    }
+    return true;
+  };
+  const resumeOnLaunch=useEffectEvent(()=>{
+    if(prefs.startRecentReading!==true)return;
+    const book=startupBook(books,sources);
+    if(!book)return;
+    const controller=new AbortController(),{signal}=controller;
+    // A slow progress check must not replace a page the user has already opened.
+    const events=['pointerdown','click','keydown','legado-back','pagehide'];
+    const cancel=()=>{
+      for(const event of events)window.removeEventListener(event,cancel,true);
+      controller.abort();
+    };
+    for(const event of events)window.addEventListener(event,cancel,true);
+    const resume=async()=>{
+      const speech=await speechCommand('status');
+      if(signal.aborted||speech.bookId&&speech.bookId!==book.id&&['playing','loading','paused'].includes(speech.state))return;
+      if(await confirmProgress(book,signal)&&!signal.aborted)setReader(book.id);
+    };
+    void resume().catch(error=>{if(!signal.aborted)notify(String(error));}).finally(cancel);
+    return cancel;
+  });
+  useEffect(()=>{if(ready)return resumeOnLaunch();},[ready]);
   const openBook = async (book: Book, mark?:Bookmark,fromFolder?:string) => { folderReadReturn.current=fromFolder?{groupId:fromFolder,bookId:book.id,scroll:shelfMain.current?.scrollTop||0,horizontalScroll:Array.from(shelfMain.current?.querySelectorAll<HTMLElement>('.shelf-folder-row')||[]).find(row=>row.querySelector<HTMLElement>('[data-shelf-group]')?.dataset.shelfGroup===fromFolder)?.querySelector('.shelf-folder-books')?.scrollLeft||0}:null;await task('正在打开书籍',async()=>{
     const speech=await speechCommand('status');if(speech.bookId&&speech.bookId!==book.id)await speechCommand('stop');
     if(!book.chapters.length){
@@ -192,7 +224,7 @@ export default function App() {
       }
     }
     if(mark)book=atBookmark(book,mark,prefs);
-    else try{const cloud=await newerBookProgress(book);if(cloud){setPendingCloud({book,progress:cloud});return;}}catch(error){notify(`检查云端进度失败：${error}`);}
+    else if(!await confirmProgress(book))return;
     await saveBook({ ...book, lastRead: Date.now() }); setReader(book.id); setDetail(null); setPreviewBook(null);setPanel(null);setSourceSearch(null);
   }); };
   const openRecord=async(row:Pick<ReadingRecordRow,'name'|'author'>,view:ReadingRecordView)=>{
@@ -367,7 +399,7 @@ export default function App() {
         <h3 className="preference-category">设置</h3>
         <button className="setting-row" onClick={() => setPanel('backup')}><LegadoIcon name="ic_cfg_backup" /><span>备份与恢复<small>备份和恢复本地书库</small></span></button>
         <button className="setting-row" onClick={() => setPanel('theme')}><LegadoIcon name="ic_cfg_theme" /><span>主题设置<small>主题颜色、启动界面样式</small></span></button>
-        <button className="setting-row" onClick={() => setPanel('main')}><LegadoIcon name="ic_cfg_other" /><span>主界面设置<small>显示入口、发现页快速滚动条、启动页面</small></span></button>
+        <button className="setting-row" onClick={() => setPanel('main')}><LegadoIcon name="ic_cfg_other" /><span>主界面设置<small>显示入口、快速滚动条、启动页面与自动续读</small></span></button>
         <button className="setting-row" onClick={() => setPanel('settings')}><LegadoIcon name="ic_cfg_other" /><span>阅读设置<small>字体、排版与翻页</small></span></button>
         <h3 className="preference-category">其他</h3>
         <button className="setting-row" onClick={() => setPanel('bookmarks')}><LegadoIcon name="ic_bookmark" /><span>书签<small>所有书签</small></span></button>
@@ -412,7 +444,7 @@ export default function App() {
     {panel === 'search' && <Modal title="搜索" close={closePanel} wide toolbarId="search-toolbar"><BookSearch sources={sources} books={books} records={records} onAdded={()=>void refresh()} target={searchTarget} exploreUrl={exploreUrl} prefill={recordSearchTitle} manage={()=>setPanel('sources')} choose={addResult} open={book=>{if(!recordReturn.current)setPanel(null);void openBook(book);}} notify={notify}/></Modal>}
     {sourceSearch && <Modal title="搜索" close={() => setSourceSearch(null)} wide toolbarId="source-search-toolbar"><BookSearch sources={sources} books={books} records={records} onAdded={()=>void refresh()} target={sourceSearch} toolbarId="source-search-toolbar" manage={() => setSourceSearch(null)} choose={addResult} open={openBook} notify={notify} /></Modal>}
     {panel === 'settings' && <Modal title="阅读设置" close={closePanel}><ReaderSettings prefs={prefs} save={savePrefs} /></Modal>}
-    {panel === 'main' && <Modal title="主界面设置" close={closePanel}><MainNavigationSettings prefs={prefs} save={savePrefs}/></Modal>}
+    {panel === 'main' && <Modal title="主界面设置" bodyClassName="main-navigation-body" close={closePanel}><MainNavigationSettings prefs={prefs} save={savePrefs}/></Modal>}
     {panel === 'stats' && <ReadingRecords removeSelected={async keys=>{const result=await storage.deleteSelectedReadingRecords(keys);setBooks(result.books);setRecords(result.records);return result.count;}} editBook={async(key,display)=>{const result=await storage.editBookReadingRecords(key,display);setBooks(result.books);setRecords(result.records);return result;}} open={openRecord} returnView={recordReturn.current} records={records} books={books} prefs={prefs} save={savePrefs} clear={async()=>{const count=await storage.clearReadingRecords();setRecords([]);return count;}} removeBook={async key=>{const result=await storage.deleteBookReadingRecords(key);setBooks(result.books);setRecords(result.records);return result.count;}} close={()=>{recordReturn.current=undefined;closePanel();}}/>}
     {panel === 'about' && <Modal title="关于阅读" close={closePanel}><div className="about"><img className="about-icon" src="/legado/app-icon.svg" alt="阅读" /><h2>阅读</h2><p>{VERSION}</p><p>基于 Tauri 的独立阅读应用，界面与资源移植自 Legado。</p><p>书库保存在本机，建议定期导出备份。</p><a href="https://github.com/suixincrazy/legado-tauri" target="_blank" rel="noreferrer">项目源码</a><p className="subtle">GPL-3.0-or-later · 致谢 LegadoTeam/legado 与 HapeLee/legado-with-MD3</p></div></Modal>}
     {selectedBook && <BookDetails records={records} prefs={prefs} setRecording={async enabled=>{const current=await storage.setBookReadingRecord(selectedBook.id,enabled);setBooks(books=>books.map(book=>book.id===current.id?current:book));}} key={selectedBook.id} book={selectedBook} sources={sources} groups={assignableGroups} inShelf={books.some(book=>book.id===selectedBook.id)} notify={notify} login={setSourceSettings} close={() => {setDetail(null);setPreviewBook(null);}} save={async book=>{if(books.some(item=>item.id===book.id))await saveBook(book);else setPreviewBook(book);}} add={()=>task("正在加入书架",async()=>{await saveBook(selectedBook);setDetail(selectedBook.id);setPreviewBook(null);})} open={() => openBook(selectedBook)} remove={() => task('删除书籍', async () => { await storage.removeBooks([selectedBook.id]); setDetail(null);setPreviewBook(null); const [b,r,d]=await Promise.all([storage.all<Book>('books'),storage.all<ReadingRecord>('records'),storage.preference<DetachedBookmark[]>('detachedBookmarks',[])]); setBooks(b);setRecords(r);setDetachedBookmarks(d); })} cache={() => task('正在缓存章节', async () => { const source = sources.find(s => s.bookSourceUrl === selectedBook.sourceUrl); if (!source) throw new Error('书源不存在'); const book = { ...selectedBook, chapters: selectedBook.chapters.map(c => ({ ...c })) }; await saveBook(book);setDetail(book.id);setPreviewBook(null);let count = 0; for (const chapter of book.chapters) { if (chapter.content === undefined) { Object.assign(chapter,withChapterContent(chapter,await loadChapter(chapter, source, book),(await storage.settings()).tocCountWords)); count++; await saveBook({ ...book, chapters: [...book.chapters] }); setBusy(`已缓存 ${count} 章`); } } notify('全部章节已缓存'); })} />}
@@ -421,7 +453,7 @@ export default function App() {
     {rssSearchSource&&tab==='订阅'&&!panel&&<RssRemoteSearch feeds={feeds} initialSourceUrl={rssSearchSource} close={()=>setRssSearchSource(null)} open={openArticle} paused={!!activeArticle||!!historyScope} bodyUpdate={activeArticle}/>}
     {historyScope&&<RssHistory scope={historyScope} select={setHistoryScope} revision={historyRevision} enabled={prefs.rssHistoryEnabled!==false} toggle={rssHistoryEnabled=>savePrefs({...prefs,rssHistoryEnabled})} open={openArticle} close={closeHistory} notify={notify}/>}
     {(panel==='rssFavorites'||activeArticle)&&<RssArticleViews feeds={feeds} bodyLoaded={articleBodyLoaded} fromHistory={!!historyScope} list={panel==='rssFavorites'} article={activeArticle} open={openArticle} closeList={closePanel} notify={notify} history={()=>activeArticle&&showHistory(activeArticle)}/>}
-    {readingBook && <Reader backLabel={recordReturn.current?'返回阅读记录':'返回书架'} book={readingBook} sources={sources} source={sources.find(s => s.bookSourceUrl === readingBook.sourceUrl)} prefs={prefs} savePrefs={savePrefs} saveCountWords={async value=>{const next={...await storage.settings(),tocCountWords:value};await storage.put('settings','reader',next);setPrefs(next);}} saveUseReplace={async value=>{const next={...await storage.settings(),tocUiUseReplace:value};await storage.put('settings','reader',next);setPrefs(next);}} save={saveBook} close={()=>void closeReader().catch(error=>notify(String(error)))} notify={notify} />}
+    {readingBook && <Reader backLabel={recordReturn.current?'返回阅读记录':`返回${tab}`} book={readingBook} sources={sources} source={sources.find(s => s.bookSourceUrl === readingBook.sourceUrl)} prefs={prefs} savePrefs={savePrefs} saveCountWords={async value=>{const next={...await storage.settings(),tocCountWords:value};await storage.put('settings','reader',next);setPrefs(next);}} saveUseReplace={async value=>{const next={...await storage.settings(),tocUiUseReplace:value};await storage.put('settings','reader',next);setPrefs(next);}} save={saveBook} close={()=>void closeReader().catch(error=>notify(String(error)))} notify={notify} />}
     {pendingCloud&&<Modal title="发现云端阅读进度" close={()=>setPendingCloud(null)} page={false} centered><p>{pendingCloud.book.name} · {pendingCloud.progress.durChapterTitle||`第 ${pendingCloud.progress.durChapterIndex+1} 章`}</p><div className="source-actions">{[false,true].map(apply=><button key={String(apply)} onClick={()=>task('打开书籍',async()=>{const book=apply?applyBookProgress(pendingCloud.book,pendingCloud.progress):pendingCloud.book;await storage.put('settings','webdavProgressSynced:'+book.id,pendingCloud.progress.durChapterTime);await saveBook({...book,lastRead:Date.now()});setPendingCloud(null);setReader(book.id);setDetail(null);setPreviewBook(null);setPanel(null);})}>{apply?'同步云端进度':'保留本地进度'}</button>)}</div></Modal>}
     {busy && <div className="busy" role="status"><span className="spinner" />{busy}</div>}{toast && <div className="toast" role="alert" onClick={() => setToast('')}>{toast}</div>}
   </div></CoverSettingsContext.Provider></CoverNetworkContext.Provider>;

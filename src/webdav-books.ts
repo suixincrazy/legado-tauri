@@ -15,10 +15,10 @@ export async function uploadBookProgress(book:Book) {
   await new WebDav({...config,directory:[config.directory,'bookProgress'].filter(Boolean).join('/'),keepCount:0}).put(progressName(book),strToU8(JSON.stringify(bookProgress(book))),'application/json');
   await storage.put('settings','webdavProgressSynced:'+book.id,book.lastRead);
 }
-export async function newerBookProgress(book:Book,enhanced=false):Promise<CloudProgress|null> {
+export async function newerBookProgress(book:Book,enhanced=false,signal?:AbortSignal):Promise<CloudProgress|null> {
   const config=await backupConfig();if(!config.syncProgress||enhanced&&!config.syncProgressPlus||!config.username||!config.password)return null;
   let bytes:Uint8Array;
-  try{bytes=await new WebDav({...config,directory:[config.directory,'bookProgress'].filter(Boolean).join('/')}).download(progressName(book));}catch(error){if(String(error).includes('404'))return null;throw error;}
+  try{bytes=await new WebDav({...config,directory:[config.directory,'bookProgress'].filter(Boolean).join('/')}).download(progressName(book),signal);}catch(error){if(String(error).includes('404'))return null;throw error;}
   const value=JSON.parse(strFromU8(bytes)) as CloudProgress;
   if(value.name!==book.name||value.author!==book.author||!Number.isInteger(value.durChapterIndex)||value.durChapterIndex<0||!Number.isInteger(value.durChapterPos)||value.durChapterPos<0||!Number.isFinite(value.durChapterTime))throw new Error('云端阅读进度无效');
   if(value.tauriOffset!==undefined&&(!Number.isFinite(value.tauriOffset)||value.tauriOffset<0||value.tauriOffset>1))throw new Error('云端阅读进度无效');

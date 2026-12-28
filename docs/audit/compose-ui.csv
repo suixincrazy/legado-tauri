@@ -721,7 +721,7 @@ md3,app/src/main/java/io/legado/app/ui/config/labConfig/LabConfigScreen.kt,61,La
 md3,app/src/main/java/io/legado/app/ui/config/labConfig/LabConfigScreen.kt,134,HintText,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/otherConfig/DirectLinkUploadBottomSheet.kt,42,DirectLinkUploadBottomSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/otherConfig/OtherConfigRouteScreen.kt,27,OtherConfigRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/config/otherConfig/OtherConfigScreen.kt,26,OtherConfigScreen,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/config/otherConfig/OtherConfigScreen.kt,26,OtherConfigScreen,26122807 自动跳转最近阅读开关与新版 ZIP 通过；其他设置未整页验收；见 docs/VALIDATION.md#自动跳转最近阅读
 md3,app/src/main/java/io/legado/app/ui/config/privateConfig/PrivateConfigRouteScreen.kt,31,PrivateConfigRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/privateConfig/PrivateConfigScreen.kt,39,PrivateConfigScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/readConfig/PageKeySheet.kt,28,PageKeySheet,未逐页验收
@@ -862,7 +862,7 @@ md3,app/src/main/java/io/legado/app/ui/main/homepage/modules/SkeletonPlaceholder
 md3,app/src/main/java/io/legado/app/ui/main/homepage/modules/SkeletonPlaceholders.kt,298,GridRankingSkeletonModule,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/homepage/modules/SkeletonPlaceholders.kt,348,HomepageModuleSkeleton,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/homepage/modules/WaterfallModule.kt,42,WaterfallItem,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/main/MainActivity.kt,547,Content,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/main/MainActivity.kt,547,Content,26122807 已验证启动选书、返回指定页面及主题切换不重开；其余路由未整页验收；见 docs/VALIDATION.md#自动跳转最近阅读
 md3,app/src/main/java/io/legado/app/ui/main/MainActivity.kt,1127,TextSheetHost,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainAdaptiveLayout.kt,70,currentMainAdaptiveLayoutEnvironment,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainNavGraph.kt,260,ConsumeBookPageResult,未逐页验收

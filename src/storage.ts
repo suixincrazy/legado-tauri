@@ -833,7 +833,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(data.rssFavorites!==undefined)validateFavorites(data.rssFavorites);
   if(data.rssHistory!==undefined)validateRssHistory(data.rssHistory);
   const prefs = { ...DEFAULT_SETTINGS, ...(typeof data.settings === 'object' && data.settings ? data.settings : {}) } as Settings;
-  if([prefs.showDiscovery,prefs.showDiscoveryFastScroller,prefs.showRss].some(value=>value!==undefined&&typeof value!=='boolean')||prefs.startPage!==undefined&&!['books','discover','subscriptions','profile'].includes(prefs.startPage))throw new Error('备份主界面设置损坏');
+  if([prefs.showDiscovery,prefs.showDiscoveryFastScroller,prefs.showRss,prefs.startRecentReading].some(value=>value!==undefined&&typeof value!=='boolean')||prefs.startPage!==undefined&&!['books','discover','subscriptions','profile'].includes(prefs.startPage))throw new Error('备份主界面设置损坏');
   if([prefs.shelfShowTags,prefs.shelfShowCustomTags,prefs.shelfShowSourceTags,prefs.shelfShowWordCount,prefs.shelfCustomTagColors].some(value=>typeof value!=='boolean'))throw new Error('备份书架标签设置损坏');
   if(!Array.isArray(prefs.shelfTagColors)||prefs.shelfTagColors.some(pair=>!isTagColor(pair?.text)||!isTagColor(pair?.background)))throw new Error('备份书架标签颜色损坏');
   if(typeof prefs.shelfTitleOpensDetails!=='boolean')throw new Error('备份书架管理设置损坏');

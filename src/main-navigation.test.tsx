@@ -3,7 +3,7 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {openDB} from 'idb';
 import {beforeEach,expect,it,vi} from 'vitest';
-import {MainNavigationSettings,useMainNavigation,type MainTab} from './MainNavigation';
+import {MainNavigationSettings,startupBook,useMainNavigation,type MainTab} from './MainNavigation';
 import {DEFAULT_SETTINGS,newBook,type Settings} from './model';
 import * as storage from './storage';
 import {createBackupArchive,readBackupArchive,defaultContent} from './backup-archive';
@@ -47,12 +47,35 @@ it('uses the correct defaults for optional tabs and the independent Discovery sc
   const f=await fixture(),prefs={...DEFAULT_SETTINGS,showDiscovery:undefined,showRss:undefined};
   try{
     await f.render(prefs);const switches=[...f.host.querySelectorAll<HTMLInputElement>('[role=switch]')];
-    expect(switches.map(b=>b.checked)).toEqual([true,false,true]);
-    await act(async()=>switches[1].click());
+    expect(switches.map(b=>b.checked)).toEqual([false,true,false,true]);
+    await act(async()=>switches[0].click());
+    expect(f.save).toHaveBeenLastCalledWith({...prefs,startRecentReading:true});
+    await act(async()=>switches[2].click());
     expect(f.save).toHaveBeenLastCalledWith({...prefs,showDiscoveryFastScroller:true});
-    await act(async()=>switches[0].click());expect(f.save).toHaveBeenLastCalledWith({...prefs,showDiscovery:false});
+    await act(async()=>switches[1].click());expect(f.save).toHaveBeenLastCalledWith({...prefs,showDiscovery:false});
     const select=f.host.querySelector('select')!;await act(async()=>{select.value='profile';select.dispatchEvent(new Event('change',{bubbles:true}));});expect(f.save).toHaveBeenLastCalledWith({...prefs,startPage:'profile'});
   }finally{await f.done();}
+});
+const recent={...newBook('同名书','txt',[{title:'首章',content:'最近阅读'}]),id:'a',lastRead:20,added:2};
+it('selects the last opened copy even at the start, ignoring pins and newer unread books',()=>{
+  const older={...recent,id:'b',pinned:true,offset:.75,lastRead:10};
+  const unread={...recent,id:'c',added:50,lastRead:0};
+  expect(startupBook(Object.freeze([older,unread,recent]),[])).toBe(recent);
+  expect(startupBook([recent,{...older,lastRead:20}],[])).toBe(recent);
+  expect(startupBook([{...older,lastRead:20,added:1},recent],[])).toBe(recent);
+  expect(startupBook([unread],[])).toBeUndefined();
+  expect(startupBook([],[])).toBeUndefined();
+});
+it('never substitutes a different book or requests local files for a missing chapter',()=>{
+  const missing={...recent,id:'missing',lastRead:30,chapters:[]};
+  const source={bookSourceUrl:'https://startup.test',bookSourceName:'示例',ruleContent:{content:'p@text'}};
+  const online={...missing,kind:'online' as const,sourceUrl:source.bookSourceUrl,chapters:[{title:'章',url:'/chapter'}]};
+  expect(startupBook([recent,missing],[])).toBeUndefined();
+  expect(startupBook([recent,online],[])).toBeUndefined();
+  expect(startupBook([online],[{...source,enabled:false}])).toBeUndefined();
+  expect(startupBook([online],[source])).toBe(online);
+  const cached={...online,chapters:recent.chapters};
+  expect(startupBook([cached],[])).toBe(cached);
 });
 it('restores Discovery scrolling separately from the shelf layout and keeps sources unchanged',async()=>{
   const key='https://discover.test/one',source={bookSourceUrl:key,bookSourceName:'Public',enabledExplore:true,exploreUrl:'示例::/example',exploreOrder:7};
@@ -80,16 +103,25 @@ it('keeps own navigation prefs and all library data through full and settings-ex
   const book={...newBook('Public','txt',[{title:'Chapter',content:'Retained body'}]),id:'public',bookmarks:[{chapter:0,offset:.2,title:'Mark',created:1}]};
   const source={bookSourceUrl:'https://navigation.test',bookSourceName:'Public source'},feed={id:'public-feed',name:'Public feed',url:'https://navigation.test/rss'};
   await storage.put('books',book.id,book);await storage.put('sources',source.bookSourceUrl,source);await storage.put('feeds',feed.id,feed);
-  const prefs={...DEFAULT_SETTINGS,showDiscovery:false,showRss:false,startPage:'discover' as const};await storage.put('settings','reader',prefs);
+  const prefs={...DEFAULT_SETTINGS,showDiscovery:false,showRss:false,startPage:'discover' as const,startRecentReading:true};await storage.put('settings','reader',prefs);
   const archive=await createBackupArchive(),full=await readBackupArchive(archive),excluded=await readBackupArchive(await createBackupArchive({...defaultContent,settings:false}));
   await storage.put('settings','reader',DEFAULT_SETTINGS);await storage.restore(JSON.stringify(full));expect(await storage.settings()).toEqual(prefs);
-  const current={...prefs,showDiscovery:true,startPage:'profile' as const};await storage.put('settings','reader',current);await storage.restore(JSON.stringify(excluded));expect(await storage.settings()).toEqual(current);
+  const current={...prefs,showDiscovery:true,startPage:'profile' as const,startRecentReading:false,shelfShowRecentReading:true};
+  await storage.put('settings','reader',current);
+  await storage.restoreData(full,['layout']);
+  expect(await storage.settings()).toMatchObject({startRecentReading:true,shelfShowRecentReading:true,startPage:'discover'});
+  await storage.put('settings','reader',current);
+  await storage.restoreData(full,['reader']);
+  expect(await storage.settings()).toMatchObject({startRecentReading:false,shelfShowRecentReading:false,startPage:'profile'});
+  await storage.restoreData({...full,settings:{startPage:'books'}});
+  expect((await storage.settings()).startRecentReading).toBe(false);
+  await storage.put('settings','reader',current);await storage.restore(JSON.stringify(excluded));expect(await storage.settings()).toEqual(current);
   expect(await storage.all('books')).toEqual([book]);expect(await storage.all('sources')).toEqual([source]);expect(await storage.all('feeds')).toEqual([feed]);
   const f=await fixture();try{await f.render(await storage.settings());expect(f.active()).toBe('我的');}finally{await f.done();}
 });
 it('rejects damaged navigation prefs before writing library or settings',async()=>{
   const before=JSON.parse(await storage.backup());
-  for(const invalid of [{showDiscovery:'false'},{showDiscoveryFastScroller:'true'},{showDiscoveryFastScroller:null},{showRss:0},{startPage:'missing'}]){
+  for(const invalid of [{startRecentReading:'true'},{startRecentReading:null},{showDiscovery:'false'},{showDiscoveryFastScroller:'true'},{showDiscoveryFastScroller:null},{showRss:0},{startPage:'missing'}]){
     await expect(storage.restore(JSON.stringify({...before,settings:{...before.settings,...invalid},feeds:[{id:'new',url:'https://navigation.test/new'}]}))).rejects.toThrow('主界面设置');
     const after=JSON.parse(await storage.backup());delete after.created;const expected={...before};delete expected.created;expect(after).toEqual(expected);
   }

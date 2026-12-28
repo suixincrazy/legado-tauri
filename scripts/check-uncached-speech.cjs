@@ -19,6 +19,12 @@ async function main(){
   const engine=process.env.RSS_CHECK_ENGINE||'webkit',options={headless:true};
   if(engine==='chromium'){const defaults=process.env.RSS_CHROMIUM_DEFAULT_DISABLE_FEATURES;assert.ok(defaults);options.executablePath=process.env.RSS_CHROMIUM_PATH;options.ignoreDefaultArgs=['--disable-features='+defaults];options.args=['--disable-features='+[...new Set([...defaults.split(','),'AutofillAiWalletPrivatePasses'])].join(','),'--autoplay-policy=no-user-gesture-required'];}
   browser=await engines[engine].launch(options);const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port);
+  const startup=await browser.newPage({viewport:{width:390,height:844}});
+  startup.on('pageerror',e=>errors.push(e.message));
+  await startup.goto(page.url());
+  assert.deepEqual(await startup.evaluate(()=>window.checkStartRecentReading()),{passed:true});
+  await startup.close();
+  console.log('Start recent reading: switch, restart, chapter, back, theme and fallback passed');
   const reader=await browser.newPage({viewport:{width:390,height:844}});
   reader.on('pageerror',e=>errors.push(e.message));
   await reader.goto(page.url());
