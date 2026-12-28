@@ -8,7 +8,11 @@
 
 Chromium 与 Windows WebKit 18 各通过七组生产页面布局检查，覆盖手机横竖屏、平板分屏、模拟安全区、44 像素触控区和键盘。两本同名书中，较早阅读的副本已置顶。开启后连续两次重新加载，均打开另一册的第二章，并恢复到本章约 40% 的位置。退出回到“我的”，更改主题不会再次跳转；关闭开关后重启仍在“我的”。两种浏览器另验了启动页被隐藏且最近一本书缺少目录时回到书架。Windows WebKit 18 通过 52 个运行时场景。
 
-移动构建、iPhone 和 iPad 模拟器、Android 设备交互和 iOS 真机交互待验。
+[CI #315](https://github.com/suixincrazy/legado-tauri/actions/runs/52232864644) 的四项作业均通过。Linux WebKit 18 通过 52 个运行时场景、七组启动续读布局及 HTTP 朗读实播检查。另有 4 项 Rust 测试和 3 项 JVM 测试通过。
+
+iOS 18.5 的 iPhone 和 iPad 模拟器各通过 75 项测试，零失败。两端均通过 `testStartRecentReadingAndReturnToHome`：在 WKWebView 中开启开关，重新加载应用界面后打开最近阅读的同名副本和上次读到的章节。退出后回到“我的”，切换夜间主题不会重开阅读页。最近一本书没有目录且启动页“发现”已隐藏时，应用回到书架。
+
+[构建提交](https://github.com/suixincrazy/legado-tauri/commit/49c08a9f4ebd5735f06250ecbbcc40ebc350d0e2)的三份 Android APK（`arm64-v8a`、`armeabi-v7a`、`x86_64`）均通过签名、包名、版本和架构检查。未签名 arm64 IPA 支持 iPhone 与 iPad，最低系统版本为 iOS 15.0。Xcode 工程中的 18 个图标与仓库素材逐一相同。五份构建件共 122,234,581 字节，草稿下载件的大小和 SHA-256 均与 CI 产物一致，校验清单逐项匹配。Android 设备交互和 iOS 真机交互待验。
 
 ## 发现页快速滚动条
 
