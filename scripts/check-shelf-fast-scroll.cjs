@@ -9,7 +9,7 @@ module.exports=async function checkShelfFastScroll(browser,origin,layouts,css){
   const panel=page.locator('.bookshelf-config'),toggle=panel.getByRole('checkbox',{name:'显示快速滚动条'});
   const open=async()=>{await button('更多选项').click();await button('书架布局').click();await panel.waitFor();};
   const confirm=async()=>{await panel.locator('footer button').click();await panel.waitFor({state:'detached'});};
-  const waitPercent=async n=>page.waitForFunction(n=>document.querySelector('.shelf-fast-scroller')?.getAttribute('aria-valuenow')===String(n),n);
+  const waitPercent=async n=>page.waitForFunction(n=>document.querySelector('[role=scrollbar][aria-label="书架快速滚动条"]')?.getAttribute('aria-valuenow')===String(n),n);
   try{
     await page.goto(origin);await button('搜索书籍').waitFor();page.setDefaultTimeout(8000);
     await page.evaluate(async()=>{

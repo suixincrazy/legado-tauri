@@ -11,6 +11,7 @@ import {HTTP_TTS_KEY,preselectHttpTtsRule} from '../src/http-tts-rules';
 import {defaultTxtRules} from '../src/txt-rules-engine';
 import {checkSearchCancellation,checkRuntimeTransportCancellation} from './search-cancellation-check';
 import {checkDiscoveryCache} from './discovery-cache-check';
+import {checkDiscoveryFastScroll} from './discovery-fast-scroll-check';
 import {checkSourceChecks} from './source-check-check';
 import {checkSourceDebugger} from './source-debugger-check';
 import {checkSourceOptions} from './source-check-options-check';
@@ -69,6 +70,7 @@ async function runSourceRuntimeCheck(scenario:string){
   if(scenario==='source-debugger')return checkSourceDebugger();
   if(scenario==='source-check')return checkSourceChecks();
   if(scenario==='discovery-cache')return checkDiscoveryCache();
+  if(scenario==='discovery-fast-scroll')return checkDiscoveryFastScroll();
   if(scenario==='book-search-cancel')return checkSearchCancellation();
   if(scenario==='book-transport-cancel')return checkRuntimeTransportCancellation();
   if(scenario==='initialization-loop'){

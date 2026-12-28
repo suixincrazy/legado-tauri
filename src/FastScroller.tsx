@@ -1,7 +1,7 @@
 import {useLayoutEffect,useRef,useState,type PointerEvent,type RefObject} from 'react';
-import './shelf-fast-scroller.css';
+import './fast-scroller.css';
 
-export function ShelfFastScroller({container}:{container:RefObject<HTMLElement|null>}) {
+export function FastScroller({container,page}:{container:RefObject<HTMLElement|null>;page:'书架'|'发现'}) {
   const [position,setPosition]=useState<number|null>(null);
   const [active,setActive]=useState(false);
   const drag=useRef<number|null>(null),timer=useRef<number>(0);
@@ -13,10 +13,11 @@ export function ShelfFastScroller({container}:{container:RefObject<HTMLElement|n
 
   useLayoutEffect(()=>{
     const main=container.current!;
+    const items=page==='发现'?'.explore-source':'.book,[data-shelf-group]';
     const sync=()=>{
       const range=main.scrollHeight-main.clientHeight;
-      // Empty messages can overflow in landscape; only shelf items need a handle.
-      if(range<=0||main.clientHeight<60||!main.querySelector('.book,[data-shelf-group]')){
+      // Empty messages can overflow in landscape without any rows to navigate.
+      if(range<=0||main.clientHeight<60||!main.querySelector(items)){
         // WKWebView can retain the previous offset when filtering removes all overflow.
         if(range<=0&&main.clientHeight>0&&main.scrollTop!==0)main.scrollTop=0;
         drag.current=null;setPosition(null);return;
@@ -32,7 +33,8 @@ export function ShelfFastScroller({container}:{container:RefObject<HTMLElement|n
       // Filtering keeps the list element. Its rows can return before WebKit reports a resize.
       for(const child of main.children){
         size.observe(child);
-        children.observe(child,{childList:true});
+        // Discovery categories arrive asynchronously inside the source row.
+        children.observe(child,{childList:true,subtree:page==='发现'});
       }
       sync();
     };
@@ -43,7 +45,7 @@ export function ShelfFastScroller({container}:{container:RefObject<HTMLElement|n
       children.disconnect();size.disconnect();window.clearTimeout(timer.current);
       main.removeEventListener('scroll',sync);
     };
-  },[container]);
+  },[container,page]);
 
   if(position===null)return null;
   function seek(event:PointerEvent<HTMLDivElement>){
@@ -57,7 +59,7 @@ export function ShelfFastScroller({container}:{container:RefObject<HTMLElement|n
     drag.current=null;reveal();
   }
   const percent=position*100+'%';
-  return <div className="shelf-fast-scroller" role="scrollbar" aria-label="书架快速滚动条"
+  return <div className="fast-scroller" role="scrollbar" aria-label={page+'快速滚动条'}
     aria-controls="main-content" aria-orientation="vertical" aria-valuenow={Math.round(position*100)}
     tabIndex={0} data-active={active} onPointerDown={event=>{
       if(event.button!==0||!event.isPrimary||drag.current!==null)return;

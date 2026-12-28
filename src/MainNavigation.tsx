@@ -22,6 +22,7 @@ export function useMainNavigation(prefs:NavigationPrefs,ready:boolean){
 export function MainNavigationSettings({prefs,save}:{prefs:Settings;save:(next:Settings)=>void}){
   return <div className="preference-list">
     <label className="setting-row"><span>显示发现</span><input type="checkbox" role="switch" checked={prefs.showDiscovery!==false} onChange={e=>save({...prefs,showDiscovery:e.target.checked})}/></label>
+    <label className="setting-row"><span>发现页显示快速滚动条</span><input type="checkbox" role="switch" checked={prefs.showDiscoveryFastScroller===true} onChange={e=>save({...prefs,showDiscoveryFastScroller:e.target.checked})}/></label>
     <label className="setting-row"><span>显示订阅</span><input type="checkbox" role="switch" checked={prefs.showRss!==false} onChange={e=>save({...prefs,showRss:e.target.checked})}/></label>
     <label className="setting-row"><span>启动页面<small>所选入口隐藏时打开书架</small></span><select aria-label="启动页面" value={prefs.startPage||'books'} onChange={e=>save({...prefs,startPage:e.target.value as Settings['startPage']})}>{Object.entries(pages).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
   </div>;

@@ -43,14 +43,39 @@ it.each([['发现','showDiscovery'],['订阅','showRss']] as const)('leaves a hi
   const f=await fixture();
   try{await f.render();await f.move(tab);await f.render({[key]:false});expect(f.active()).toBe('书架');await f.render();expect(f.active()).toBe('书架');}finally{await f.done();}
 });
-it('only updates the chosen preference and exposes on defaults for missing values',async()=>{
+it('uses the correct defaults for optional tabs and the independent Discovery scroll switch',async()=>{
   const f=await fixture(),prefs={...DEFAULT_SETTINGS,showDiscovery:undefined,showRss:undefined};
   try{
-    await f.render(prefs);const switches=[...f.host.querySelectorAll<HTMLInputElement>('[role=switch]')];expect(switches.every(b=>b.checked)).toBe(true);
+    await f.render(prefs);const switches=[...f.host.querySelectorAll<HTMLInputElement>('[role=switch]')];
+    expect(switches.map(b=>b.checked)).toEqual([true,false,true]);
+    await act(async()=>switches[1].click());
+    expect(f.save).toHaveBeenLastCalledWith({...prefs,showDiscoveryFastScroller:true});
     await act(async()=>switches[0].click());expect(f.save).toHaveBeenLastCalledWith({...prefs,showDiscovery:false});
     const select=f.host.querySelector('select')!;await act(async()=>{select.value='profile';select.dispatchEvent(new Event('change',{bubbles:true}));});expect(f.save).toHaveBeenLastCalledWith({...prefs,startPage:'profile'});
   }finally{await f.done();}
 });
+it('restores Discovery scrolling separately from the shelf layout and keeps sources unchanged',async()=>{
+  const key='https://discover.test/one',source={bookSourceUrl:key,bookSourceName:'Public',enabledExplore:true,exploreUrl:'示例::/example',exploreOrder:7};
+  await storage.put('sources',key,source);
+  await storage.put('settings','reader',{showDiscoveryFastScroller:true,shelfFastScroller:false,showDiscovery:false});
+  const full=await readBackupArchive(await createBackupArchive());
+  const excluded=await readBackupArchive(await createBackupArchive({...defaultContent,settings:false}));
+  const local={showDiscoveryFastScroller:false,shelfFastScroller:true,showDiscovery:true};
+  await storage.put('settings','reader',local);
+  await storage.restoreData(excluded);
+  expect(await storage.settings()).toMatchObject(local);
+  await storage.restoreData(full,['layout']);
+  expect(await storage.settings()).toMatchObject({showDiscovery:false,showDiscoveryFastScroller:true,shelfFastScroller:true});
+  await storage.put('settings','reader',local);
+  await storage.restoreData(full,['reader']);
+  expect(await storage.settings()).toMatchObject({showDiscovery:true,showDiscoveryFastScroller:false,shelfFastScroller:false});
+  await storage.restoreData(full);
+  expect(await storage.settings()).toMatchObject({showDiscovery:false,showDiscoveryFastScroller:true,shelfFastScroller:false});
+  await storage.restoreData({...full,settings:{shelfFastScroller:true}});
+  expect(await storage.settings()).toMatchObject({showDiscoveryFastScroller:false,shelfFastScroller:true});
+  expect(await storage.all('sources')).toEqual([source]);
+});
+
 it('keeps own navigation prefs and all library data through full and settings-excluded backups',async()=>{
   const book={...newBook('Public','txt',[{title:'Chapter',content:'Retained body'}]),id:'public',bookmarks:[{chapter:0,offset:.2,title:'Mark',created:1}]};
   const source={bookSourceUrl:'https://navigation.test',bookSourceName:'Public source'},feed={id:'public-feed',name:'Public feed',url:'https://navigation.test/rss'};
@@ -64,7 +89,7 @@ it('keeps own navigation prefs and all library data through full and settings-ex
 });
 it('rejects damaged navigation prefs before writing library or settings',async()=>{
   const before=JSON.parse(await storage.backup());
-  for(const invalid of [{showDiscovery:'false'},{showRss:0},{startPage:'missing'}]){
+  for(const invalid of [{showDiscovery:'false'},{showDiscoveryFastScroller:'true'},{showDiscoveryFastScroller:null},{showRss:0},{startPage:'missing'}]){
     await expect(storage.restore(JSON.stringify({...before,settings:{...before.settings,...invalid},feeds:[{id:'new',url:'https://navigation.test/new'}]}))).rejects.toThrow('主界面设置');
     const after=JSON.parse(await storage.backup());delete after.created;const expected={...before};delete expected.created;expect(after).toEqual(expected);
   }

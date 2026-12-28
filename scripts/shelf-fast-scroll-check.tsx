@@ -2,11 +2,11 @@ import {createRef} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {Bookshelf,BookshelfSettings} from '../src/Bookshelf';
-import {ShelfFastScroller} from '../src/ShelfFastScroller';
+import {FastScroller} from '../src/FastScroller';
 import {DEFAULT_SETTINGS,newBook} from '../src/model';
 import base from '../src/styles.css?raw';
 import classic from '../src/legado.css?raw';
-import railCss from '../src/shelf-fast-scroller.css?raw';
+import railCss from '../src/fast-scroller.css?raw';
 
 export async function checkShelfFastScroll(){
   const host=document.createElement('div'),style=document.createElement('style');
@@ -16,11 +16,11 @@ export async function checkShelfFastScroll(){
   let prefs={...DEFAULT_SETTINGS},settings=true;
   const books=Array.from({length:20},(_,i)=>({...newBook('书架 '+i,'txt',[{title:'第 1 章'}]),id:String(i)}));
   const render=(length=books.length)=>root.render(<>
-    <div className="shelf-scroll-frame" style={{height:300}}>
+    <div className="fast-scroll-frame" style={{height:300}}>
       <main id="main-content" className="main-content" ref={main}>
         <Bookshelf books={books.slice(0,length)} prefs={prefs} open={()=>{}} detail={()=>{}} reorder={()=>{}}/>
       </main>
-      {prefs.shelfFastScroller&&<ShelfFastScroller container={main}/>}
+      {prefs.shelfFastScroller&&<FastScroller page="书架" container={main}/>}
     </div>
     {settings&&<BookshelfSettings prefs={prefs} save={next=>{prefs=next;render();}} close={()=>{settings=false;render();}}/>}
   </>);

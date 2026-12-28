@@ -363,7 +363,7 @@ legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_add_url,添加网址,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_bookshelf_manage,书架管理,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_download,缓存/导出,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_group_manage,分组管理,,,never,未逐项验收,,
-legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_bookshelf_layout,书架布局,,,never,最近阅读、书架统计与快速滚动条分项验收,src/Bookshelf.tsx; src/bookshelf-model.ts; src/ShelfFastScroller.tsx,26122804 Chromium、Windows 和 Linux WebKit 18 各七组布局、新版 ZIP 及 iPhone 和 iPad 模拟器独立开关用例通过；docs/VALIDATION.md#书架顶部最近阅读；26122805 快速滚动条默认关闭，新版 ZIP 恢复与忽略布局通过；iPhone 和 iPad 模拟器均通过开启、定位、筛选和恢复用例；见 docs/VALIDATION.md#书架快速滚动条
+legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_bookshelf_layout,书架布局,,,never,最近阅读、书架统计与快速滚动条分项验收,src/Bookshelf.tsx; src/bookshelf-model.ts; src/FastScroller.tsx,26122804 Chromium、Windows 和 Linux WebKit 18 各七组布局、新版 ZIP 及 iPhone 和 iPad 模拟器独立开关用例通过；docs/VALIDATION.md#书架顶部最近阅读；26122805 快速滚动条默认关闭，新版 ZIP 恢复与忽略布局通过；iPhone 和 iPad 模拟器均通过开启、定位、筛选和恢复用例；见 docs/VALIDATION.md#书架快速滚动条
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_export_bookshelf,导出书单,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_import_bookshelf,导入书单,,,never,未逐项验收,,
 legado,menu,app/src/main/res/menu/main_bookshelf.xml,menu_log,日志,,,never,未逐项验收,,
@@ -614,7 +614,7 @@ legado,preference,app/src/main/res/xml/pref_config_other.xml,auto_refresh,自动
 legado,preference,app/src/main/res/xml/pref_config_other.xml,onlyUpdateRead,仅更新已读完,自动刷新时，只更新已读完的书籍,false,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_other.xml,defaultToRead,自动跳转最近阅读,默认打开书架,false,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_other.xml,showDiscovery,显示发现,,true,,已实现浏览器及ARMv7验收,MainNavigation,26112806;417 tests;three viewports;ARMv7 four combinations;restart;own ZIP restore;ARM64/iOS pending;docs/VALIDATION.md
-legado,preference,app/src/main/res/xml/pref_config_other.xml,showDiscoveryFastScroller,发现页显示快速滚动条,,false,,未逐项验收,,
+legado,preference,app/src/main/res/xml/pref_config_other.xml,showDiscoveryFastScroller,发现页显示快速滚动条,,false,,独立开关与书源分类快滚分项验收,src/MainNavigation.tsx; src/App.tsx; src/FastScroller.tsx,26122806 默认关闭、新版 ZIP、搜索与分组、展开分类后定位、键盘及触控通过；见 docs/VALIDATION.md#发现页快速滚动条
 legado,preference,app/src/main/res/xml/pref_config_other.xml,showRss,显示订阅,,true,,已实现浏览器及ARMv7验收,MainNavigation,26112806;417 tests;three viewports;ARMv7 four combinations;restart;own ZIP restore;ARM64/iOS pending;docs/VALIDATION.md
 legado,preference,app/src/main/res/xml/pref_config_other.xml,defaultHomePage,默认主页,,bookshelf,,已实现浏览器及ARMv7验收,MainNavigation,26112806;417 tests;three viewports;ARMv7 four combinations;restart;own ZIP restore;ARM64/iOS pending;docs/VALIDATION.md
 legado,preference,app/src/main/res/xml/pref_config_other.xml,userAgent,用户代理,,,,未逐项验收,,

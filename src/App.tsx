@@ -60,7 +60,7 @@ import { SourceSettings } from './SourceSettings';
 import { SourceManager } from './SourceManager';
 import { ExplorePage } from './ExplorePage';
 import { Bookshelf, BookshelfSettings, ShelfHeader } from './Bookshelf';
-import {ShelfFastScroller} from './ShelfFastScroller';
+import {FastScroller} from './FastScroller';
 import { booksForShelfUpdate,effectiveShelfSort,isUserBookGroup,shelfGroupBooks,shelfGroupIds } from './bookshelf-model';
 import {bindShelfRefresh} from './shelf-refresh';
 import { ThemeSettings } from './ThemeSettings';
@@ -290,7 +290,8 @@ export default function App() {
   const groupSort=effectiveShelfSort(activeShelfGroup,prefs.shelfSort);
   const visible=shelfGroupBooks(books,currentGroup,bookGroups,prefs,filter);
   const shelfMain=useRef<HTMLElement>(null);
-  const fastScroll=tab==='书架'&&prefs.shelfFastScroller===true;
+  const fastScroll=tab==='书架'&&prefs.shelfFastScroller===true?'书架':
+    tab==='发现'&&prefs.showDiscoveryFastScroller===true?'发现':null;
   const folderOrigin=useRef<{id:string;scroll:number}|null>(null),folderFocus=useRef(false);
   function openFolder(id:string){folderOrigin.current={id,scroll:shelfMain.current?.scrollTop||0};setGroup(id);if(shelfMain.current)shelfMain.current.scrollTop=0;}
   function returnToFolders(){folderFocus.current=true;setGroup('全部');}
@@ -338,7 +339,7 @@ export default function App() {
     </header>
     {tab==='书架'&&(prefs.shelfShowRecentReading||prefs.showShelfStatus)&&
       <ShelfHeader books={books} prefs={prefs} filter={filter} setFilter={setFilter} open={openBook} detail={book=>setDetail(book.id)}/>}
-    <div className={fastScroll?'shelf-scroll-frame':'main-slot'}>
+    <div key={fastScroll==='发现'?'discovery':'main'} className={fastScroll?'fast-scroll-frame':'main-slot'}>
     <main ref={shelfMain} id="main-content" className="main-content">
       {tab === '书架' && <>
         {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={prefs} filter={filter} open={openFolder} read={(book,id)=>void openBook(book,undefined,id)}/>}
@@ -366,7 +367,7 @@ export default function App() {
         <h3 className="preference-category">设置</h3>
         <button className="setting-row" onClick={() => setPanel('backup')}><LegadoIcon name="ic_cfg_backup" /><span>备份与恢复<small>备份和恢复本地书库</small></span></button>
         <button className="setting-row" onClick={() => setPanel('theme')}><LegadoIcon name="ic_cfg_theme" /><span>主题设置<small>主题颜色、启动界面样式</small></span></button>
-        <button className="setting-row" onClick={() => setPanel('main')}><LegadoIcon name="ic_cfg_other" /><span>主界面设置<small>显示入口、启动页面</small></span></button>
+        <button className="setting-row" onClick={() => setPanel('main')}><LegadoIcon name="ic_cfg_other" /><span>主界面设置<small>显示入口、发现页快速滚动条、启动页面</small></span></button>
         <button className="setting-row" onClick={() => setPanel('settings')}><LegadoIcon name="ic_cfg_other" /><span>阅读设置<small>字体、排版与翻页</small></span></button>
         <h3 className="preference-category">其他</h3>
         <button className="setting-row" onClick={() => setPanel('bookmarks')}><LegadoIcon name="ic_bookmark" /><span>书签<small>所有书签</small></span></button>
@@ -376,7 +377,7 @@ export default function App() {
         <button className="setting-row" onClick={() => setPanel('about')}><LegadoIcon name="ic_cfg_about" /><span>关于</span></button>
       </div>}
     </main>
-    {fastScroll&&<ShelfFastScroller container={shelfMain}/>}
+    {fastScroll&&<FastScroller page={fastScroll} container={shelfMain}/>}
     </div>
     <nav className="bottom-nav" aria-label="主导航">{tabs.map(name => <button aria-label={name} aria-current={tab === name ? 'page' : undefined} title={name} key={name} className={tab === name ? 'selected' : ''} onClick={() => { setTab(name); setMenu(false); }}><LegadoIcon name={`ic_bottom_${icons[name]}_${tab === name ? 's' : 'e'}`} /></button>)}</nav>
     {panel === 'groups' && <Modal title="分组管理" bodyClassName="group-manager-body" close={closePanel}><GroupManager groups={bookGroups} save={saveGroups}/></Modal>}
