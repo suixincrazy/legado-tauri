@@ -82,6 +82,11 @@ module.exports=async function checkShelfFastScroll(browser,origin,layouts,css){
       await page.mouse.move(rect.x+32,rect.y+rect.height-1);
       assert.equal(await main.evaluate(n=>n.scrollTop),dropped);
     }finally{await page.mouse.up();}
+    await search.fill('样书 47');await rail.waitFor({state:'detached'});
+    assert.equal(await main.locator('.book').count(),1);
+    await search.fill('');await waitPercent(0);
+    assert.equal(await main.evaluate(n=>n.scrollTop),0);
+    await rail.focus();await page.keyboard.press('End');await waitPercent(100);
     await search.fill('没有匹配项');await rail.waitFor({state:'detached'});
     await search.fill('');await waitPercent(0);
     await page.waitForFunction(()=>getComputedStyle(document.querySelector('[role=scrollbar]')).pointerEvents==='none');

@@ -48,8 +48,10 @@ export async function checkShelfFastScroll(){
     await wait(()=>rail()?.getAttribute('aria-valuenow')==='50','follow scroll');
     flushSync(()=>render(1));
     await wait(()=>!rail(),'one result');
+    await wait(()=>node.scrollHeight<=node.clientHeight&&node.scrollTop===0,'short list at top');
     flushSync(()=>render());
-    await wait(()=>!!rail()&&rail()?.getAttribute('aria-valuenow')==='0','restored');
+    await wait(()=>!!rail()&&node.scrollHeight>node.clientHeight,'restored scrollbar');
+    await wait(()=>node.scrollTop===0&&rail()?.getAttribute('aria-valuenow')==='0','restored position');
     return {scenario:'shelf-fast-scroll',passed:true};
   }finally{flushSync(()=>root.unmount());host.remove();style.remove();}
 }

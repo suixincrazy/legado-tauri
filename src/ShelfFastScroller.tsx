@@ -24,13 +24,17 @@ export function ShelfFastScroller({container}:{container:RefObject<HTMLElement|n
     };
     const size=new ResizeObserver(sync);
     const observe=()=>{
-      size.disconnect();
+      size.disconnect();children.disconnect();
       size.observe(main);
-      for(const child of main.children)size.observe(child);
+      children.observe(main,{childList:true});
+      // Filtering keeps the list element. Its rows can return before WebKit reports a resize.
+      for(const child of main.children){
+        size.observe(child);
+        children.observe(child,{childList:true});
+      }
       sync();
     };
     const children=new MutationObserver(observe);
-    children.observe(main,{childList:true});
     observe();
     main.addEventListener('scroll',sync,{passive:true});
     return()=>{
