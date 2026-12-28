@@ -84,6 +84,7 @@ module.exports=async function checkShelfFastScroll(browser,origin,layouts,css){
     }finally{await page.mouse.up();}
     await search.fill('样书 47');await rail.waitFor({state:'detached'});
     assert.equal(await main.locator('.book').count(),1);
+    assert.ok(await main.evaluate(n=>n.scrollHeight<=n.clientHeight&&n.scrollTop===0));
     await search.fill('');await waitPercent(0);
     assert.equal(await main.evaluate(n=>n.scrollTop),0);
     await rail.focus();await page.keyboard.press('End');await waitPercent(100);

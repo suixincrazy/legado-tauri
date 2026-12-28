@@ -28,7 +28,9 @@ export async function checkShelfFastScroll(){
   const check=(test:boolean,reason:string)=>{if(!test)throw Error('Fast scroll: '+reason);};
   const wait=async(test:()=>boolean,reason:string)=>{
     for(let i=0;i<80;i++){if(test())return;await new Promise(resolve=>setTimeout(resolve,25));}
-    check(false,reason);
+    const node=main.current!;
+    check(false,reason+' (scrollTop='+node.scrollTop+', height='+node.clientHeight+
+      ', content='+node.scrollHeight+', percent='+rail()?.getAttribute('aria-valuenow')+')');
   };
   try{
     flushSync(()=>render());
@@ -48,7 +50,8 @@ export async function checkShelfFastScroll(){
     await wait(()=>rail()?.getAttribute('aria-valuenow')==='50','follow scroll');
     flushSync(()=>render(1));
     await wait(()=>!rail(),'one result');
-    await wait(()=>node.scrollHeight<=node.clientHeight&&node.scrollTop===0,'short list at top');
+    await wait(()=>node.clientHeight>0&&node.scrollHeight<=node.clientHeight,'short list fits');
+    await wait(()=>node.scrollTop===0,'short list at top');
     flushSync(()=>render());
     await wait(()=>!!rail()&&node.scrollHeight>node.clientHeight,'restored scrollbar');
     await wait(()=>node.scrollTop===0&&rail()?.getAttribute('aria-valuenow')==='0','restored position');

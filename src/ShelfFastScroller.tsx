@@ -17,6 +17,8 @@ export function ShelfFastScroller({container}:{container:RefObject<HTMLElement|n
       const range=main.scrollHeight-main.clientHeight;
       // Empty messages can overflow in landscape; only shelf items need a handle.
       if(range<=0||main.clientHeight<60||!main.querySelector('.book,[data-shelf-group]')){
+        // WKWebView can retain the previous offset when filtering removes all overflow.
+        if(range<=0&&main.clientHeight>0&&main.scrollTop!==0)main.scrollTop=0;
         drag.current=null;setPosition(null);return;
       }
       setPosition(Math.max(0,Math.min(1,main.scrollTop/range)));
