@@ -8,7 +8,11 @@
 
 Chromium 和 Windows WebKit 18 各通过七组生产页面布局检查，覆盖手机横竖屏、平板分屏、模拟安全区和 44 像素触控区。把“我的”从末位拖到首位，当前页面保持选中。拖到列表外松手时顺序不变。点按和键盘移动到边界后还能反向移动。选择“发现”作为启动页，隐藏并调整其位置后重启，应用回到书架。重新显示后，下次启动进入“发现”，切换到“订阅”后返回书架。Windows WebKit 18 通过 52 个运行时场景。
 
-移动构建、iPhone 和 iPad 模拟器、Android 设备交互和 iOS 真机交互待验。
+[CI #316](https://github.com/suixincrazy/legado-tauri/actions/runs/52244827761) 的四项作业均通过。Linux WebKit 18 通过 52 个运行时场景与七组底栏排序布局检查。另有 4 项 Rust 测试和 3 项 JVM 书源测试通过。
+
+iOS 18.5 的 iPhone 和 iPad 模拟器各通过 76 项测试，零失败。两端均通过 `testMainNavigationOrderAndHiddenTab`：在 WKWebView 中上移“我的”，隐藏“发现”并将它移至首位。重新显示后，当前页仍是“我的”。把“发现”设为启动页后再隐藏，重新加载应用界面时回到书架。再次显示并重载后进入“发现”，返回时打开书架。
+
+[构建提交](https://github.com/suixincrazy/legado-tauri/commit/91e56c4dd19457afc4a431fe02439317698a7d51)的三份 Android APK（`arm64-v8a`、`armeabi-v7a`、`x86_64`）均通过签名、包名、版本和架构检查。未签名 arm64 IPA 支持 iPhone 与 iPad，最低系统版本为 iOS 15.0。Xcode 工程中的 18 个图标与仓库素材逐一相同。五份构建件共 122,247,343 字节，草稿下载件的大小和 SHA-256 均与 CI 产物一致，校验清单逐项匹配。Android 设备交互和 iOS 真机交互待验。
 
 ## 自动跳转最近阅读
 
