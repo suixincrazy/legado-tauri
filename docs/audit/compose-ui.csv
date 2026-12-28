@@ -732,7 +732,7 @@ md3,app/src/main/java/io/legado/app/ui/config/themeConfig/BackgroundImageManageS
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/BackgroundImageManageSheet.kt,138,BackgroundImageTile,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/LabelColorManageSheet.kt,39,LabelColorManageSheet,26122803 按主题生成八组颜色、添加、编辑、删除和预览；确认整组保存，取消或返回恢复焦点。Chromium、Windows 和 Linux WebKit 18 各七组布局通过；iPhone 和 iPad 模拟器各 71 项通过，含配色用例。移动构建已核验，Android 设备和 iOS 真机交互待验
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/LauncherIconPickerSheet.kt,48,LauncherIconPickerSheet,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/config/themeConfig/MainNavigationSettingsSection.kt,42,MainNavigationSettingsSection,26122808 经典四入口拖动及键盘排序已验；iPhone 和 iPad 模拟器均验证上移隐藏入口和重载后的顺序；额外首页与图标配置未验收；见 docs/VALIDATION.md#底栏顺序
+md3,app/src/main/java/io/legado/app/ui/config/themeConfig/MainNavigationSettingsSection.kt,42,MainNavigationSettingsSection,26122808 经典四入口拖动及键盘排序已验；iPhone 和 iPad 模拟器均验证上移隐藏入口和重载后的顺序；见 docs/VALIDATION.md#底栏顺序；26122809 导航栏标签四选一已验；额外首页与图标配置未验收；见 docs/VALIDATION.md#导航栏标签显示方式
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/NavIconManageSheet.kt,52,NavIconManageSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/NavIconManageSheet.kt,157,navIconMenuGroups,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/NavIconManageSheet.kt,167,NavigationIconSlot,未逐页验收
@@ -871,7 +871,7 @@ md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,39,update,未逐�
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,101,MainPagerPageChromeEffect,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,107,rememberMainPagerTopBarAppBarState,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,131,MainPagerTopBar,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,166,MainScreen,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,166,MainScreen,26122809 仅验经典底栏标签随当前页、顺序与可见性变化；其他导航样式未整页验收；见 docs/VALIDATION.md#导航栏标签显示方式
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1024,rememberMainPageLifecycleOwner,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1070,BookshelfRailGroupMenuRoute,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1111,BookshelfRailGroupMenu,未逐页验收
@@ -1184,7 +1184,7 @@ md3,app/src/main/java/io/legado/app/ui/widget/components/modalBottomSheet/AppMod
 md3,app/src/main/java/io/legado/app/ui/widget/components/modalBottomSheet/AppModalBottomSheet.kt,653,CouiAppModalBottomSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/modalBottomSheet/MarkdownSheet.kt,22,MarkdownSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/modalBottomSheet/OptionSheet.kt,24,OptionSheet,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/widget/components/navigation/AppNavigationBar.kt,48,AppNavigationBar,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/widget/components/navigation/AppNavigationBar.kt,48,AppNavigationBar,26122809 图标、仅当前页文字、全体可见入口文字已验七组浏览器布局；保留按钮名称；未验收其他导航引擎；见 docs/VALIDATION.md#导航栏标签显示方式
 md3,app/src/main/java/io/legado/app/ui/widget/components/pager/PagerHeight.kt,29,rememberPagerAnimatedHeight,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/pager/PagerNestedScroll.kt,51,rememberPagerFlingPassThroughConnection,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/player/AnimatedPlayPauseButton.kt,36,AnimatedPlayPauseButton,未逐页验收

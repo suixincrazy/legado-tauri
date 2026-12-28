@@ -1,11 +1,12 @@
 import {useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
 import {ChevronDown,ChevronUp,GripVertical} from 'lucide-react';
 import {LegadoIcon} from './LegadoIcon';
-import {MAIN_PAGES,isNavigationOrder,type MainPage,type Book,type Settings,type Source} from './model';
+import {MAIN_PAGES,NAVIGATION_LABEL_MODES,isNavigationOrder,type MainPage,type Book,type Settings,type Source} from './model';
 
 const pages={books:'书架',discover:'发现',subscriptions:'订阅',profile:'我的'} as const;
 export type MainTab=typeof pages[keyof typeof pages];
-export const mainTabIcons = { 书架: 'books', 发现: 'explore', 订阅: 'rss_feed', 我的: 'person' };
+const labelNames={auto:'自动',selected:'选中时显示',labeled:'常驻',unlabeled:'不显示'};
+const mainTabIcons = { 书架: 'books', 发现: 'explore', 订阅: 'rss_feed', 我的: 'person' };
 type NavigationPrefs=Pick<Settings,'showDiscovery'|'showRss'|'startPage'|'navigationOrder'>;
 export function startupBook(books:readonly Book[],sources:readonly Source[]):Book|undefined {
   // Unlike the bookshelf header, the launcher uses time even at the start of chapter one.
@@ -45,6 +46,19 @@ export function useMainNavigation(prefs:NavigationPrefs,ready:boolean){
     }else if(page!==tab)setPage(tab);
   },[ready,prefs.startPage,prefs.showDiscovery,prefs.showRss,page,tab]);
   return {tab,tabs,setTab:setPage};
+}
+type NavigationBarProps={tabs:MainTab[];tab:MainTab;labels:Settings['navigationLabels'];onSelect:(name:MainTab)=>void};
+export function MainNavigationBar({tabs,tab,labels,onSelect}:NavigationBarProps){
+  return <nav className="bottom-nav" aria-label="主导航">{tabs.map(name=>{
+    const selected=tab===name;
+    // The MD3 bottom bar treats automatic mode like selected-only.
+    const showLabel=labels==='labeled'||selected&&(labels==='selected'||labels==='auto');
+    return <button key={name} type="button" aria-label={name} aria-current={selected?'page':undefined}
+      title={name} className={selected?'selected':''} onClick={()=>onSelect(name)}>
+      <LegadoIcon name={'ic_bottom_'+mainTabIcons[name]+(selected?'_s':'_e')}/>
+      {showLabel&&<span className="nav-label" aria-hidden="true">{name}</span>}
+    </button>;
+  })}</nav>;
 }
 type NavigationSettingsProps={prefs:Settings;save:(next:Settings)=>void};
 function NavigationOrder({prefs,save}:NavigationSettingsProps){
@@ -117,6 +131,12 @@ export function MainNavigationSettings({prefs,save}:NavigationSettingsProps){
     <label className="setting-row"><span>发现页显示快速滚动条</span><input type="checkbox" role="switch" checked={prefs.showDiscoveryFastScroller===true} onChange={e=>save({...prefs,showDiscoveryFastScroller:e.target.checked})}/></label>
     <label className="setting-row"><span>显示订阅</span><input type="checkbox" role="switch" checked={prefs.showRss!==false} onChange={e=>save({...prefs,showRss:e.target.checked})}/></label>
     <label className="setting-row"><span>启动页面<small>所选入口隐藏时打开书架</small></span><select aria-label="启动页面" value={prefs.startPage||'books'} onChange={e=>save({...prefs,startPage:e.target.value as Settings['startPage']})}>{navigationPages(prefs).map(page=><option key={page} value={page}>{pages[page]}{visible(page,prefs)?null:'（已隐藏）'}</option>)}</select></label>
+    <label className="setting-row"><span>导航栏标签显示方式<small id="nav-label-hint">自动模式只显示当前页的名称</small></span>
+      <select aria-label="导航栏标签显示方式" aria-describedby="nav-label-hint" value={prefs.navigationLabels}
+        onChange={e=>save({...prefs,navigationLabels:e.target.value as Settings['navigationLabels']})}>
+        {NAVIGATION_LABEL_MODES.map(mode=><option key={mode} value={mode}>{labelNames[mode]}</option>)}
+      </select>
+    </label>
     <NavigationOrder prefs={prefs} save={save}/>
   </div>;
 }

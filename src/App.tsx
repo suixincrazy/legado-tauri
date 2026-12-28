@@ -2,7 +2,7 @@ import { Modal, IconButton, CoverSettingsContext } from './ui';
 import {CoverNetworkContext,useCoverConnection} from './cover-network';
 import {ReadingRecords,type ReadingRecordView} from './ReadingRecords';
 import {readingRecordBook,type ReadingRecordRow} from './reading-records';
-import {MainNavigationSettings,mainTabIcons,startupBook,useMainNavigation} from './MainNavigation';
+import {MainNavigationBar,MainNavigationSettings,startupBook,useMainNavigation} from './MainNavigation';
 import {trackReaderTime} from './reader-time';
 import './reading-records.css';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -141,7 +141,7 @@ export default function App() {
   useEffect(() => {
     const root=document.documentElement,theme=themeColors(prefs);
     root.dataset.theme = prefs.dark ? 'dark' : 'light';root.dataset.eink=String(prefs.themeMode==='eink');
-    for(const [key,value] of Object.entries({'--primary':cssColor(theme.primaryColor),'--accent':cssColor(theme.accentColor),'--bg':cssColor(theme.backgroundColor),'--surface':cssColor(theme.backgroundColor),'--bottom':cssColor(theme.bottomBackground),'--toolbar-text':contrastText(theme.primaryColor),'--bar-shadow':prefs.barElevation===false?'none':'0 2px 4px #0003','--theme-image':theme.backgroundImgPath&&/^(data:image\/|https?:)/.test(theme.backgroundImgPath)?`url(${JSON.stringify(theme.backgroundImgPath)})`:'none','--theme-blur':`${theme.backgroundImgBlur||0}px`,'--nav-background':theme.transparentNavBar?'transparent':cssColor(theme.bottomBackground)}))root.style.setProperty(key,value);
+    for(const [key,value] of Object.entries({'--primary':cssColor(theme.primaryColor),'--accent':cssColor(theme.accentColor),'--bg':cssColor(theme.backgroundColor),'--surface':cssColor(theme.backgroundColor),'--bottom':cssColor(theme.bottomBackground),'--toolbar-text':contrastText(theme.primaryColor),'--bar-shadow':prefs.barElevation===false?'none':'0 2px 4px #0003','--theme-image':theme.backgroundImgPath&&/^(data:image\/|https?:)/.test(theme.backgroundImgPath)?`url(${JSON.stringify(theme.backgroundImgPath)})`:'none','--theme-blur':`${theme.backgroundImgBlur||0}px`,'--nav-label-color':contrastText(theme.transparentNavBar?theme.backgroundColor:theme.bottomBackground),'--nav-background':theme.transparentNavBar?'transparent':cssColor(theme.bottomBackground)}))root.style.setProperty(key,value);
     if (isTauri() && /Android/i.test(navigator.userAgent)) invoke('java_bridge', { payload: JSON.stringify({ operation: 'systemUi', dark: prefs.dark,primaryColor:theme.primaryColor,bottomBackground:theme.bottomBackground,lightStatusBar:contrastText(theme.primaryColor)==='#212121' }) }).catch(error => notify(String(error)));
   }, [prefs.dark,prefs.themeMode,prefs.themeDay,prefs.themeNight,prefs.barElevation,notify]);
   useEffect(()=>{const data=prefs.coverConfig?.fontData;if(!data)return;let alive=true;const face=new FontFace('LegadoCover',`url(${JSON.stringify(data)})`);face.load().then(font=>{if(alive)(document.fonts as FontFaceSet&{add:(font:FontFace)=>void}).add(font);}).catch(error=>notify(String(error)));return()=>{alive=false;document.fonts.delete(face);};},[prefs.coverConfig?.fontData,notify]);
@@ -398,7 +398,7 @@ export default function App() {
         <h3 className="preference-category">设置</h3>
         <button className="setting-row" onClick={() => setPanel('backup')}><LegadoIcon name="ic_cfg_backup" /><span>备份与恢复<small>备份和恢复本地书库</small></span></button>
         <button className="setting-row" onClick={() => setPanel('theme')}><LegadoIcon name="ic_cfg_theme" /><span>主题设置<small>主题颜色、启动界面样式</small></span></button>
-        <button className="setting-row" onClick={() => setPanel('main')}><LegadoIcon name="ic_cfg_other" /><span>主界面设置<small>底栏顺序、显示入口、快速滚动条与启动设置</small></span></button>
+        <button className="setting-row" onClick={() => setPanel('main')}><LegadoIcon name="ic_cfg_other" /><span>主界面设置<small>底栏顺序与标签、显示入口、快速滚动条与启动设置</small></span></button>
         <button className="setting-row" onClick={() => setPanel('settings')}><LegadoIcon name="ic_cfg_other" /><span>阅读设置<small>字体、排版与翻页</small></span></button>
         <h3 className="preference-category">其他</h3>
         <button className="setting-row" onClick={() => setPanel('bookmarks')}><LegadoIcon name="ic_bookmark" /><span>书签<small>所有书签</small></span></button>
@@ -410,7 +410,7 @@ export default function App() {
     </main>
     {fastScroll&&<FastScroller page={fastScroll} container={shelfMain}/>}
     </div>
-    <nav className="bottom-nav" aria-label="主导航">{tabs.map(name => <button aria-label={name} aria-current={tab === name ? 'page' : undefined} title={name} key={name} className={tab === name ? 'selected' : ''} onClick={() => { setTab(name); setMenu(false); }}><LegadoIcon name={`ic_bottom_${mainTabIcons[name]}_${tab === name ? 's' : 'e'}`} /></button>)}</nav>
+    <MainNavigationBar tabs={tabs} tab={tab} labels={prefs.navigationLabels} onSelect={name=>{setTab(name);setMenu(false);}}/>
     {panel === 'groups' && <Modal title="分组管理" bodyClassName="group-manager-body" close={closePanel}><GroupManager groups={bookGroups} save={saveGroups}/></Modal>}
     {panel === 'library' && <Modal title="书架管理" close={closePanel} bodyClassName="library-body">
       <LibraryManager books={books} sources={sources} groups={bookGroups} saveGroups={saveGroups} prefs={prefs} savePrefs={savePrefs} detail={setDetail} initialGroup={currentGroup} save={saveBook}

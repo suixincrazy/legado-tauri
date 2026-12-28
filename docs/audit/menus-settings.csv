@@ -907,7 +907,7 @@ md3,preference,app/src/main/res/xml/pref_config_theme.xml,showStatusBar,显示�
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,swipeAnimation,启用滑动时动画,,true,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,showBottomView,显示导航栏,仍可滑动切换页面,true,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,tabletInterface,导航布局,,auto,,未逐项验收,,
-md3,preference,app/src/main/res/xml/pref_config_theme.xml,labelVisibilityMode,导航栏标签显示方式,,auto,,未逐项验收,,
+md3,preference,app/src/main/res/xml/pref_config_theme.xml,labelVisibilityMode,导航栏标签显示方式,,auto,,底栏四种模式分项验收,src/MainNavigation.tsx; src/legado.css; src/storage.ts,26122809 保留官方纯图标默认；自动与选中时显示均只标出当前页；常驻显示全部可见入口；浏览器七组布局及新版 ZIP 已验；见 docs/VALIDATION.md#导航栏标签显示方式
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,defaultHomePage,默认主页,,bookshelf,,已实现浏览器及ARMv7验收,MainNavigation,26112806;417 tests;three viewports;ARMv7 four combinations;restart;own ZIP restore;ARM64/iOS pending;docs/VALIDATION.md
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,isPredictiveBackEnabled,预见性返回手势,仅部分设备可用,true,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,backgroundIma,背景图片,,,,未逐项验收,,

@@ -1,4 +1,4 @@
-export const VERSION = 'legado_app_3.26122808';
+export const VERSION = 'legado_app_3.26122809';
 export function createId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -82,12 +82,14 @@ export type ReaderColors = {readerBackground?:string;readerBackgroundColor?:stri
 export type ReadingRecordSort = 'name'|'duration'|'recent';
 export type ShelfTagColor = {text:string;background:string};
 export const MAIN_PAGES = ['books','discover','subscriptions','profile'] as const;
+export const NAVIGATION_LABEL_MODES = ['auto','selected','labeled','unlabeled'] as const;
 export type MainPage = typeof MAIN_PAGES[number];
 export function isNavigationOrder(value:unknown):value is readonly MainPage[] {
   return Array.isArray(value)&&value.length===MAIN_PAGES.length&&MAIN_PAGES.every(page=>value.includes(page));
 }
 export type Settings = {
   rssHistoryEnabled?:boolean;showDiscovery?:boolean;showDiscoveryFastScroller:boolean;showRss?:boolean;startRecentReading:boolean;startPage?:MainPage;navigationOrder:readonly MainPage[];
+  navigationLabels:typeof NAVIGATION_LABEL_MODES[number];
   fontSize: number; lineHeight: number; paragraphSpace: number; font: 'serif' | 'sans';
   readerTheme: 'paper' | 'white' | 'green' | 'night'; dark: boolean;
   layout: 'grid' | 'list' | 'compact'; twoPage: boolean; pageMode: 'scroll' | 'pages';
@@ -112,7 +114,7 @@ export type Settings = {
 export type RecordDisplay = {name:string;author?:string};
 export type ReadingRecord = { display?:RecordDisplay;author?:string;cover?:string;legacy?:Record<string,unknown>; id: string; bookId: string; bookName: string; chapter: string; started: number; seconds: number };
 export type Feed = { id: string; name: string; url: string; enabled?:boolean; groups?:string[]; order?:number; articleStyle?:import('./rss-presentation').RssArticleStyle; legacy?:import('./rule-subscription-import').RssSource };
-export const DEFAULT_SETTINGS: Settings = { rssHistoryEnabled:true, showDiscoveryFastScroller:false, startRecentReading:false, navigationOrder:MAIN_PAGES, readingRecordEnabled:true, recordSummaryPinned:true, recordDurationShowSeconds:true, recordDurationUseDays:false, readRecordSimpleLayout:true, fontSize: 20, lineHeight: 1.6, paragraphSpace: 0.2, font: 'sans', readerTheme: 'paper', dark: false, layout: 'list', twoPage: true, pageMode: 'pages', readBold:false, textIndent:2, autoPageSeconds:10, pullToToggleBookmark:false, pullBookmarkDistance:0, tocCountWords:true, tocUiUseReplace:false, replaceEnableDefault:true, shelfColumns: 3, showShelfStatus: false, shelfShowRecentReading:false,shelfFastScroller:false, shelfSort:'recent',shelfSortDirection:'auto',shelfProgress:0,shelfUnread:true,shelfUpdateTime:false,shelfName:'show',shelfMargin:0,shelfSmartGroups:false,shelfTitleOpensDetails:true,batchChangeSourceDelay:0,shelfGroupStyle:'tabs',shelfHideEmptyGroups:false,shelfShowBookType:false,shelfShowLatestChapter:true,shelfShowTags:false,shelfShowCustomTags:true,shelfShowSourceTags:true,shelfShowWordCount:true,shelfCustomTagColors:false,shelfTagColors:[],shelfShowIntro:false,shelfIntroLines:3,shelfIntroBelow:false,shelfFolderLayout:'standard',shelfFolderCoverCount:4, welcomeShowTime: 500, customWelcome: false, welcomeImage: '', welcomeImageDark: '', welcomeShowText: true, welcomeShowTextDark: true, welcomeShowIcon: true, welcomeShowIconDark: true, letterSpacing:.1,readerPaddingTop:6,readerPaddingBottom:6,readerPaddingLeft:16,readerPaddingRight:16,chineseConversion:'none',fontData:'',fontName:'',titleAlign:'left',titleSize:25,showHeader:true,showFooter:true,pageAnimation:'cover',readerBackground:'',readerTextColor:'',keepScreenOn:false,screenOrientation:'auto',brightness:-1 };
+export const DEFAULT_SETTINGS: Settings = { rssHistoryEnabled:true, showDiscoveryFastScroller:false, startRecentReading:false, navigationOrder:MAIN_PAGES, navigationLabels:'unlabeled', readingRecordEnabled:true, recordSummaryPinned:true, recordDurationShowSeconds:true, recordDurationUseDays:false, readRecordSimpleLayout:true, fontSize: 20, lineHeight: 1.6, paragraphSpace: 0.2, font: 'sans', readerTheme: 'paper', dark: false, layout: 'list', twoPage: true, pageMode: 'pages', readBold:false, textIndent:2, autoPageSeconds:10, pullToToggleBookmark:false, pullBookmarkDistance:0, tocCountWords:true, tocUiUseReplace:false, replaceEnableDefault:true, shelfColumns: 3, showShelfStatus: false, shelfShowRecentReading:false,shelfFastScroller:false, shelfSort:'recent',shelfSortDirection:'auto',shelfProgress:0,shelfUnread:true,shelfUpdateTime:false,shelfName:'show',shelfMargin:0,shelfSmartGroups:false,shelfTitleOpensDetails:true,batchChangeSourceDelay:0,shelfGroupStyle:'tabs',shelfHideEmptyGroups:false,shelfShowBookType:false,shelfShowLatestChapter:true,shelfShowTags:false,shelfShowCustomTags:true,shelfShowSourceTags:true,shelfShowWordCount:true,shelfCustomTagColors:false,shelfTagColors:[],shelfShowIntro:false,shelfIntroLines:3,shelfIntroBelow:false,shelfFolderLayout:'standard',shelfFolderCoverCount:4, welcomeShowTime: 500, customWelcome: false, welcomeImage: '', welcomeImageDark: '', welcomeShowText: true, welcomeShowTextDark: true, welcomeShowIcon: true, welcomeShowIconDark: true, letterSpacing:.1,readerPaddingTop:6,readerPaddingBottom:6,readerPaddingLeft:16,readerPaddingRight:16,chineseConversion:'none',fontData:'',fontName:'',titleAlign:'left',titleSize:25,showHeader:true,showFooter:true,pageAnimation:'cover',readerBackground:'',readerTextColor:'',keepScreenOn:false,screenOrientation:'auto',brightness:-1 };
 export function newBook(name: string, kind: Book['kind'], chapters: Chapter[], author = '未知作者'): Book {
   return { id: createId(), name, author, kind, chapters, chapter: 0, offset: 0, added: Date.now(), lastRead: 0, finished: false, note: '', bookmarks: [] };
 }

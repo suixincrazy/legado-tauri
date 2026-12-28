@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前草稿构建版本为 `legado_app_3.26122808`。Tauri 包版本 `3.26.1228`，Android versionCode 和 iOS build number 均为 `26122808`。
+当前草稿构建版本为 `legado_app_3.26122809`。Tauri 包版本 `3.26.1228`，Android versionCode 和 iOS build number 均为 `26122809`。
+
+- [26122809 · 导航栏标签显示方式](docs/VALIDATION.md#导航栏标签显示方式)：在“我的 → 主界面设置”选择“常驻”，可以在每个底栏图标下看到入口名称。“自动”和“选中时显示”只标出当前页，默认的“不显示”保留纯图标底栏。
 
 - [26122808 · 底栏顺序](docs/VALIDATION.md#底栏顺序)：在“我的 → 主界面设置 → 底栏顺序”拖动手柄或点按箭头，即可调整四个入口的位置。隐藏入口后再显示，顺序会保留。“恢复默认顺序”不会更改启动页和显示开关。
 - [26122807 · 自动跳转最近阅读](docs/VALIDATION.md#自动跳转最近阅读)：在“我的 → 主界面设置”开启“自动跳转最近阅读”。下次启动时直接回到上次读到的章节和位置。退出后回到所选启动页，切换主题不会重新打开阅读页。开关默认关闭，独立于书架顶部的“最近阅读”。

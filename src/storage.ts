@@ -17,7 +17,7 @@ import {sortBooks,shelfSortDirection} from './bookshelf-model';
 import {isTagColor} from './shelf-tag-colors';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
-import { bookSourceCover, hasCoverOverrides, withEditedCover, DEFAULT_SETTINGS, MAIN_PAGES, isNavigationOrder, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
+import { bookSourceCover, hasCoverOverrides, withEditedCover, DEFAULT_SETTINGS, MAIN_PAGES, NAVIGATION_LABEL_MODES, isNavigationOrder, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
 import {validateGroupCover} from './group-cover';
 import { parseReplaceRules } from './replacement-engine';
 import { parseThemes,dayTheme,nightTheme,defaultCover,defaultThemes,mergeThemeImport } from './theme-model';
@@ -834,7 +834,8 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(data.rssHistory!==undefined)validateRssHistory(data.rssHistory);
   const prefs = { ...DEFAULT_SETTINGS, ...(typeof data.settings === 'object' && data.settings ? data.settings : {}) } as Settings;
   if([prefs.showDiscovery,prefs.showDiscoveryFastScroller,prefs.showRss,prefs.startRecentReading].some(value=>value!==undefined&&typeof value!=='boolean')||
-    prefs.startPage!==undefined&&!MAIN_PAGES.includes(prefs.startPage)||!isNavigationOrder(prefs.navigationOrder))throw new Error('备份主界面设置损坏');
+    prefs.startPage!==undefined&&!MAIN_PAGES.includes(prefs.startPage)||
+    !isNavigationOrder(prefs.navigationOrder)||!NAVIGATION_LABEL_MODES.includes(prefs.navigationLabels))throw new Error('备份主界面设置损坏');
   if([prefs.shelfShowTags,prefs.shelfShowCustomTags,prefs.shelfShowSourceTags,prefs.shelfShowWordCount,prefs.shelfCustomTagColors].some(value=>typeof value!=='boolean'))throw new Error('备份书架标签设置损坏');
   if(!Array.isArray(prefs.shelfTagColors)||prefs.shelfTagColors.some(pair=>!isTagColor(pair?.text)||!isTagColor(pair?.background)))throw new Error('备份书架标签颜色损坏');
   if(typeof prefs.shelfTitleOpensDetails!=='boolean')throw new Error('备份书架管理设置损坏');

@@ -2,7 +2,7 @@ import {createRoot} from 'react-dom/client';
 import App from '../src/App';
 import * as storage from '../src/storage';
 
-export async function checkMainNavigationOrder(){
+function navigationFixture(){
   const host=document.getElementById('root')!,root=createRoot(host);
   const item=(label:string)=>host.querySelector<HTMLButtonElement>('[aria-label="'+label+'"]')!;
   const tabs=()=>Array.from(host.querySelectorAll('.bottom-nav button'),el=>el.getAttribute('aria-label')).join('');
@@ -19,6 +19,11 @@ export async function checkMainNavigationOrder(){
     await wait(()=>item('上移我的'),'settings');
   };
   const toggle=()=>Array.from(host.querySelectorAll('.main-navigation-body label')).find(n=>n.textContent==='显示发现')!.querySelector('input')!.click();
+  return {host,root,item,tabs,active,settings,toggle,wait};
+}
+
+export async function checkMainNavigationOrder(){
+  const {host,root,item,tabs,active,settings,toggle,wait}=navigationFixture();
   try{
     await storage.put('settings','reader',{welcomeShowTime:0,startPage:'profile'});
     root.render(<App key={1}/>);
@@ -55,6 +60,41 @@ export async function checkMainNavigationOrder(){
     await wait(()=>active()==='发现'&&tabs()==='发现书架我的订阅','launch restored page');
     window.dispatchEvent(new Event('legado-back',{cancelable:true}));
     await wait(()=>active()==='书架','back to books');
+    return {passed:true};
+  }finally{root.unmount();}
+}
+
+export async function checkMainNavigationLabels(){
+  const {host,root,item,active,settings,toggle,wait}=navigationFixture();
+  const labels=()=>Array.from(host.querySelectorAll('.bottom-nav .nav-label'),el=>el.textContent).join('');
+  const choose=async(value:string,expected:string)=>{
+    const select=host.querySelector<HTMLSelectElement>('[aria-label="导航栏标签显示方式"]')!;
+    select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+    await wait(()=>labels()===expected,'labels: '+value);
+    if((await storage.settings()).navigationLabels!==value)throw Error('Label mode not saved');
+  };
+  try{
+    await storage.put('settings','reader',{welcomeShowTime:0,startPage:'profile',navigationOrder:['profile','discover','books','subscriptions']});
+    root.render(<App key={1}/>);
+    await wait(()=>active()==='我的','initial tab');
+    if(labels())throw Error('Expected icons only');
+    await settings();
+    await choose('labeled','我的发现书架订阅');
+    for(const el of host.querySelectorAll<HTMLElement>('.bottom-nav button')){
+      const caption=el.querySelector<HTMLElement>('.nav-label')!;
+      if(el.offsetHeight<44||el.offsetWidth<44||!caption.offsetHeight||caption.textContent!==el.getAttribute('aria-label'))throw Error('Label or button size');
+    }
+    toggle();
+    await wait(()=>labels()==='我的书架订阅','hidden tab');
+    await choose('auto','我的');
+    await choose('unlabeled','');
+    await choose('selected','我的');
+    root.render(<App key={2}/>);
+    await wait(()=>!host.querySelector('.main-navigation-body')&&active()==='我的'&&labels()==='我的','reload');
+    item('订阅').click();
+    await wait(()=>active()==='订阅'&&labels()==='订阅','select tab');
+    window.dispatchEvent(new Event('legado-back',{cancelable:true}));
+    await wait(()=>active()==='书架'&&labels()==='书架','back');
     return {passed:true};
   }finally{root.unmount();}
 }
