@@ -10,7 +10,11 @@
 
 Windows WebKit 18 通过 52 个运行时场景，含 `discovery-fast-scroll` 和 `shelf-fast-scroll`。Chromium 和 Windows WebKit 18 各通过七组生产页面布局检查，覆盖手机横竖屏、平板分屏、模拟安全区和 44 像素触控区。使用 48 个示例书源验证触控跳转、拖动、键盘定位和长名称换行。筛选为空后清除搜索，按组筛到单个书源，展开 36 个分类并定位到末尾，收起后恢复短列表。切换书架和订阅、关闭开关后重载，书源排序和启用状态均保持。
 
-移动构建、iPhone 和 iPad 模拟器测试、Android 设备及 iOS 真机交互待验证。
+[CI 四项作业](https://github.com/suixincrazy/legado-tauri/actions/runs/52216564621)均通过。Linux WebKit 18 通过 52 个运行时场景，发现页和书架各通过七组布局检查。另有 4 项 Rust 测试和 3 项 JVM 书源测试通过。
+
+iOS 18.5 的 iPhone 和 iPad 模拟器各通过 74 项测试，零失败。两端均在 WKWebView 中通过 `testDiscoveryFastScrollingAndCategories`：书架快滚已开启时，发现页仍默认关闭。开启后可以直达 24 个书源的末尾。按组筛到一个书源后列表归顶，展开 16 个分类可定位到首尾，收起后滚动条隐藏。清空无结果的搜索后列表重新显示，关闭发现页快滚不影响书架。
+
+[构建提交](https://github.com/suixincrazy/legado-tauri/commit/227620e7df2499974e411509d09edd8a485031d3)的三份 Android APK（`arm64-v8a`、`armeabi-v7a`、`x86_64`）均通过签名、包名、版本和架构检查。未签名 arm64 IPA 支持 iPhone 与 iPad，最低系统版本为 iOS 15.0。Xcode 工程内的 18 个图标与仓库素材逐一相同。五份构建件共 122,233,896 字节，草稿下载件的大小与 SHA-256 均与 CI 产物一致，校验清单逐项匹配。Android 设备交互和 iOS 真机交互待验。
 
 ## 书架快速滚动条
 

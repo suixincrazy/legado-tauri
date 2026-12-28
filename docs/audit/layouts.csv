@@ -125,7 +125,7 @@ legado,app/src/main/res/layout/fragment_books.xml,FrameLayout,4,26122805 标签�
 legado,app/src/main/res/layout/fragment_bookshelf1.xml,LinearLayout,4,26122804 标签页固定续读行及全架统计已验；仅此子范围
 legado,app/src/main/res/layout/fragment_bookshelf2.xml,androidx.constraintlayout.widget.ConstraintLayout,7,26122804 文件夹与组内顶部续读已验；仅此子范围；26122805 文件夹快速滚动与横排预览、进组返回位置和焦点通过
 legado,app/src/main/res/layout/fragment_chapter_list.xml,androidx.constraintlayout.widget.ConstraintLayout,6,26112709 扁平分卷底栏与长列表可见定位：三尺寸浏览器及ARMv7系统导入/首尾/当前行/搜索回退/倒序/折叠后定位/系统ZIP导出读回通过；ARM64/iOS未验收；多级EPUB/PDF未迁移
-legado,app/src/main/res/layout/fragment_explore.xml,androidx.constraintlayout.widget.ConstraintLayout,5,26122806 仅验快速滚动条：七组布局、书源筛选、展开分类后定位与收起归顶；见 docs/VALIDATION.md#发现页快速滚动条
+legado,app/src/main/res/layout/fragment_explore.xml,androidx.constraintlayout.widget.ConstraintLayout,5,26122806 仅验快速滚动条：Chromium、Windows 和 Linux WebKit 18 各七组布局通过；iPhone 和 iPad 模拟器均通过书源筛选、展开分类后定位和收起隐藏；见 docs/VALIDATION.md#发现页快速滚动条
 legado,app/src/main/res/layout/fragment_my_config.xml,LinearLayout,3,未逐页验收
 legado,app/src/main/res/layout/fragment_rss.xml,androidx.constraintlayout.widget.ConstraintLayout,4,未逐页验收
 legado,app/src/main/res/layout/fragment_rss_articles.xml,androidx.swiperefreshlayout.widget.SwipeRefreshLayout,2,未逐页验收
