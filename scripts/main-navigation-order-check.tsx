@@ -70,21 +70,69 @@ export async function checkMainNavigationOrder(){
   }finally{root.unmount();}
 }
 
+async function swipeMain(target:Element,dx:number,claimed=true){
+  await new Promise(resolve=>setTimeout(resolve,25));
+  for(const [type,offset] of [['touchstart',0],['touchmove',dx/2],['touchend',dx]] as const){
+    const point={clientX:175+offset,clientY:200,identifier:1};
+    const event=Object.assign(new Event(type,{bubbles:true,cancelable:true}),{
+      touches:type==='touchend'?[]:[point],changedTouches:[point],
+    });
+    target.dispatchEvent(event);
+    if(type!=='touchstart'&&event.defaultPrevented!==claimed)throw Error('Unexpected swipe handling: '+type);
+  }
+}
+
+export async function checkBottomNavigationVisibility(){
+  const {host,root,item,tabs,active,wait}=navigationFixture();
+  const hidden=()=>!host.querySelector('.bottom-nav')&&item('切换主页面');
+  const current=()=>host.querySelector('main')?.getAttribute('aria-label');
+  const close=()=>window.dispatchEvent(new Event('legado-back',{cancelable:true}));
+  const openTheme=async()=>{
+    Array.from(host.querySelectorAll<HTMLButtonElement>('.my-page button')).find(b=>b.textContent?.includes('主题设置'))!.click();
+    await wait(()=>item('显示导航栏'),'theme switch');
+  };
+  const picker=()=>host.querySelector('.main-page-picker');
+  const choose=async(name:string)=>{
+    item('切换主页面').click();
+    await wait(picker,'page picker');
+    const choices=Array.from(picker()!.querySelectorAll('button'));
+    if(choices.map(b=>b.textContent).join()!=='我的,书架,订阅'||picker()!.querySelector('[aria-current]')?.textContent!==current())throw Error('Page list');
+    choices.find(b=>b.textContent===name)!.click();
+    await wait(()=>current()===name&&!picker(),'select '+name);
+  };
+  try{
+    const book={...newBook('公开样本','txt',[{title:'第一章',content:'正文'}]),id:'public-navigation'};
+    await storage.put('books',book.id,book);
+    await storage.put('settings','reader',{welcomeShowTime:0,startPage:'profile',showDiscovery:false,
+      navigationOrder:['profile','books','discover','subscriptions'],navigationLabels:'selected'});
+    root.render(<App key={1}/>);
+    await wait(()=>active()==='我的'&&!host.querySelector('.welcome-screen'),'default bar');
+    await openTheme();item('显示导航栏').click();await wait(hidden,'hide bar');close();
+    await wait(()=>!item('显示导航栏')&&current()==='我的','stay on current page');
+    const snapshot=await storage.backup();
+    if(JSON.parse(snapshot).settings.showBottomNavigation!==false)throw Error('Persist hidden bar');
+    await choose('订阅');close();
+    await wait(()=>current()==='书架','back to shelf');
+    await choose('我的');await openTheme();item('显示导航栏').click();
+    await wait(()=>active()==='我的'&&tabs()==='我的书架订阅'&&!item('切换主页面'),'show bar');
+    await storage.settings();
+    await storage.restore(snapshot);
+    root.render(<App key={2}/>);
+    await wait(()=>hidden()&&current()==='我的'&&!host.querySelector('.welcome-screen'),'hidden after restore');
+    await swipeMain(host.querySelector('main')!,-110);
+    await wait(()=>current()==='书架'&&hidden(),'swipe with no bar');
+    await choose('我的');await openTheme();item('显示导航栏').click();
+    await wait(()=>active()==='我的'&&host.querySelector('.bottom-nav .nav-label')?.textContent==='我的','restore access');
+    if(!(await storage.all<typeof book>('books')).some(row=>row.id===book.id&&row.chapters[0].content==='正文'))throw Error('Book changed');
+    return {passed:true};
+  }finally{root.unmount();}
+}
+
 export async function checkMainPageSwipe(){
   const {host,root,item,tabs,active,settings,wait}=navigationFixture();
   const back=()=>window.dispatchEvent(new Event('legado-back',{cancelable:true}));
   const selected=()=>host.querySelector('.shelf-tabs [aria-selected=true]')?.textContent;
-  const swipe=async(dx:number,claimed=true,target:Element=host.querySelector('main')!)=>{
-    await new Promise(resolve=>setTimeout(resolve,25));
-    for(const [type,offset] of [['touchstart',0],['touchmove',dx/2],['touchend',dx]] as const){
-      const point={clientX:175+offset,clientY:200,identifier:1};
-      const event=Object.assign(new Event(type,{bubbles:true,cancelable:true}),{
-        touches:type==='touchend'?[]:[point],changedTouches:[point],
-      });
-      target.dispatchEvent(event);
-      if(type!=='touchstart'&&event.defaultPrevented!==claimed)throw Error('Unexpected swipe handling: '+type+' on '+active());
-    }
-  };
+  const swipe=(dx:number,claimed=true,target:Element=host.querySelector('main')!)=>swipeMain(target,dx,claimed);
   try{
     const groups=['甲','隐藏','空','乙'].map((name,order)=>({id:'public-'+order,order,name,enableRefresh:true,show:order!==1}));
     const book={...newBook('公开样书','txt',[{title:'第一章',content:'公开正文'}]),id:'public-swipe',groups:['public-0','public-3']};

@@ -1,6 +1,7 @@
 import {useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
 import {ChevronDown,ChevronUp,GripVertical} from 'lucide-react';
 import {LegadoIcon} from './LegadoIcon';
+import {Modal} from './ui';
 import {IconImage,NavigationIconSettings} from './NavigationIconSettings';
 import {MAIN_PAGE_LABELS as pages,MAIN_PAGE_ICON_NAMES as mainTabIcons} from './navigation-icons';
 import {displayNavigationIcons} from './navigation-icon-packs';
@@ -67,6 +68,12 @@ export function MainNavigationBar({tabs,tab,labels,icons,onSelect}:NavigationBar
       {showLabel&&<span className="nav-label" aria-hidden="true">{name}</span>}
     </button>;
   })}</nav>;
+}
+export function MainPagePicker({tabs,tab,onSelect,close}:Pick<NavigationBarProps,'tabs'|'tab'|'onSelect'>&{close:()=>void}){
+  return <Modal title="切换主页面" close={close} page={false} centered bodyClassName="main-page-picker">
+    {tabs.map(name=><button type="button" className="setting-row" key={name}
+      aria-current={tab===name?'page':undefined} onClick={()=>onSelect(name)}><span>{name}</span></button>)}
+  </Modal>;
 }
 type NavigationSettingsProps={prefs:Settings;save:(next:Settings)=>void};
 function NavigationOrder({prefs,save}:NavigationSettingsProps){

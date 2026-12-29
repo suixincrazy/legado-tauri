@@ -35,6 +35,9 @@ async function main(){
   await navigation.reload();
   assert.deepEqual(await navigation.evaluate(()=>window.checkMainPageSwipe()),{passed:true});
   console.log('Main page swipe: shelf groups, folder boundaries, hidden tabs, back and restore passed');
+  await navigation.reload();
+  assert.deepEqual(await navigation.evaluate(()=>window.checkBottomNavigationVisibility()),{passed:true});
+  console.log('Bottom navigation visibility: hide, choose, swipe, back, restore and show again passed');
   await navigation.close();
   console.log('Main navigation order: hidden tab, restart, launch and back passed');
   const startup=await browser.newPage({viewport:{width:390,height:844}});

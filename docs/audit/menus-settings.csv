@@ -905,7 +905,7 @@ md3,preference,app/src/main/res/xml/pref_config_theme.xml,showDiscovery,显示�
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,showRss,显示订阅,,true,,已实现浏览器及ARMv7验收,MainNavigation,26112806;417 tests;three viewports;ARMv7 four combinations;restart;own ZIP restore;ARM64/iOS pending;docs/VALIDATION.md
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,showStatusBar,显示状态栏,,true,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,swipeAnimation,启用滑动时动画,,true,,未逐项验收,,
-md3,preference,app/src/main/res/xml/pref_config_theme.xml,showBottomView,显示导航栏,仍可滑动切换页面,true,,未逐项验收,,
+md3,preference,app/src/main/res/xml/pref_config_theme.xml,showBottomView,显示导航栏,仍可滑动切换页面,true,,浏览器分项已验；移动端待验,src/ThemeSettings.tsx; src/MainNavigation.tsx; src/App.tsx; src/storage.ts,26123003 默认显示；隐藏、切页、重新显示、重载和新版备份恢复已验；移动端待验；见 docs/VALIDATION.md#显示导航栏
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,tabletInterface,导航布局,,auto,,未逐项验收,,
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,labelVisibilityMode,导航栏标签显示方式,,auto,,底栏四种模式分项验收,src/MainNavigation.tsx; src/legado.css; src/storage.ts,26122809 保留官方纯图标默认；自动与选中时显示均只标出当前页；常驻显示全部可见入口；浏览器七组布局及新版 ZIP 已验；iPhone 和 iPad 模拟器均验证四种选择与重载后切页；见 docs/VALIDATION.md#导航栏标签显示方式
 md3,preference,app/src/main/res/xml/pref_config_theme.xml,defaultHomePage,默认主页,,bookshelf,,已实现浏览器及ARMv7验收,MainNavigation,26112806;417 tests;three viewports;ARMv7 four combinations;restart;own ZIP restore;ARM64/iOS pending;docs/VALIDATION.md

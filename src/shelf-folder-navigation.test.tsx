@@ -87,6 +87,34 @@ it('respects horizontal book previews, hidden empty folders, dialogs and the res
   expect(host.querySelector('.shelf-folder-back')?.textContent).toBe('Public folder');
   expect(await storage.all('books')).toEqual(books);
 });
+it('keeps a folder reachable by touch and keyboard when the bottom navigation is hidden',async()=>{
+  await storage.put('settings','reader',{...await storage.settings(),showBottomNavigation:false,showDiscovery:false,
+    navigationOrder:['profile','books','discover','subscriptions']});
+  await render();
+  const trigger=()=>host.querySelector<HTMLButtonElement>('.main-page-trigger')!;
+  const picker=()=>host.querySelector('.main-page-picker');
+  const current=()=>host.querySelector('main')?.getAttribute('aria-label');
+  expect(host.querySelector('.bottom-nav')).toBeNull();
+  await act(async()=>folder().click());await click('切换主页面');
+  expect(Array.from(picker()!.querySelectorAll('button'),x=>x.textContent)).toEqual(['我的','书架','订阅']);
+  expect(picker()!.querySelector('[aria-current]')?.textContent).toBe('书架');
+  await swipe(-100);expect(host.querySelector('.shelf-folder-back')?.textContent).toBe('Public folder');
+  await act(async()=>{document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));});
+  expect(picker()).toBeNull();expect(document.activeElement).toBe(trigger());
+  await click('切换主页面');await click('订阅');
+  expect(current()).toBe('订阅');expect(document.activeElement).toBe(trigger());
+  await swipe(100);expect(current()).toBe('书架');
+  expect(host.querySelector('.shelf-folder-back')?.textContent).toBe('Public folder');
+  await click('切换主页面');await click('我的');
+  await act(async()=>Array.from(host.querySelectorAll<HTMLButtonElement>('.my-page button')).find(b=>b.textContent?.includes('主题设置'))!.click());
+  const control=host.querySelector<HTMLInputElement>('[aria-label="显示导航栏"]')!;
+  expect(control.checked).toBe(false);
+  await act(async()=>control.click());await click('关闭');
+  expect(trigger()).toBeNull();
+  expect(host.querySelector('.bottom-nav [aria-current]')?.getAttribute('aria-label')).toBe('我的');
+  expect((await storage.settings()).showBottomNavigation).toBe(true);
+  expect(await storage.all('books')).toEqual(books);
+});
 it('edits groups inside library management and restores only surviving memberships from the app ZIP',async()=>{
   const original=books.map((book,i)=>({...book,offset:0.4,groups:i===0?['group-a','empty']:['group-a']}));
   for(const book of original)await storage.put('books',book.id,book);

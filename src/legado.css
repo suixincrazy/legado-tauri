@@ -73,6 +73,14 @@
 .bottom-nav button:focus-visible{outline-offset:-3px}
 .bottom-nav button .nav-label{display:block;color:var(--nav-label-color,var(--text));font-size:12px;line-height:16px;white-space:nowrap}
 .bottom-nav button.selected .nav-label{font-weight:700}
+.app.main-nav-hidden{padding-bottom:env(safe-area-inset-bottom)}
+.main-page-trigger{margin-inline-end:4px}
+.main-page-trigger:focus-visible{outline-color:currentColor;outline-offset:-4px}
+.center-dialog.modal:has(>.main-page-picker){max-width:360px}
+.main-page-picker .setting-row{min-height:48px}
+.main-page-picker .setting-row[aria-current=page]{font-weight:700;background:var(--soft)}
+.main-page-picker .setting-row[aria-current=page]:after{content:'';width:7px;height:14px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.main-page-picker .setting-row:focus-visible{outline-offset:-3px}
 .nav-image{width:30px;height:30px;display:block;object-fit:contain;flex:none}
 .nav-icon-layer>.scrim{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 .nav-icon-layer>.center-scrim{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}

@@ -745,7 +745,7 @@ md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,1
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,1226,ThemeColorSelector,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,1260,ThemeColorButton,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,1380,ThemeCard,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/config/themeConfig/TopBottomBarSettingsSection.kt,28,TopBottomBarSettingsSection,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/config/themeConfig/TopBottomBarSettingsSection.kt,28,TopBottomBarSettingsSection,26123003 显示导航栏开关和新版主题恢复分项已验；移动端待验；全页未验；见 docs/VALIDATION.md#显示导航栏
 md3,app/src/main/java/io/legado/app/ui/config/themeManage/EditThemeSheet.kt,43,EditThemeSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeManage/EditThemeSheet.kt,365,SectionTitle,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeManage/EditThemeSheet.kt,375,ColorItem,未逐页验收
@@ -871,7 +871,7 @@ md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,39,update,未逐�
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,101,MainPagerPageChromeEffect,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,107,rememberMainPagerTopBarAppBarState,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,131,MainPagerTopBar,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,166,MainScreen,26122809 浏览器和双模拟器验证经典底栏标签随当前页、顺序与可见性变化；其他导航样式未整页验收；见 docs/VALIDATION.md#导航栏标签显示方式；26123002 浏览器已验经典可见入口横滑、底栏同步及边界，后台页面驻留和其他导航类型未整体验收；双模拟器验证可见入口切换与标签同步；设备手势待验；见 docs/VALIDATION.md#主界面滑动切页
+md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,166,MainScreen,26122809 浏览器和双模拟器验证经典底栏标签随当前页、顺序与可见性变化；其他导航样式未整页验收；见 docs/VALIDATION.md#导航栏标签显示方式；26123002 浏览器已验经典可见入口横滑、底栏同步及边界，后台页面驻留和其他导航类型未整体验收；双模拟器验证可见入口切换与标签同步；设备手势待验；见 docs/VALIDATION.md#主界面滑动切页；26123003 隐藏底栏后仍可滑动，保留主页面顺序、系统安全区和键盘切页；浏览器已验；移动端待验；见 docs/VALIDATION.md#显示导航栏
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1024,rememberMainPageLifecycleOwner,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1070,BookshelfRailGroupMenuRoute,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1111,BookshelfRailGroupMenu,未逐页验收
