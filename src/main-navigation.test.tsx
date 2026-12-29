@@ -14,7 +14,7 @@ async function fixture(){
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host),save=vi.fn();let nav:ReturnType<typeof useMainNavigation>;
   function Host({prefs,ready}:{prefs:Settings;ready:boolean}){
     nav=useMainNavigation(prefs,ready);
-    return <><MainNavigationBar tabs={nav.tabs} tab={nav.tab} labels={prefs.navigationLabels} onSelect={nav.setTab}/><MainNavigationSettings prefs={prefs} save={save}/></>;
+    return <><MainNavigationBar tabs={nav.tabs} tab={nav.tab} labels={prefs.navigationLabels} icons={prefs.navigationIcons} onSelect={nav.setTab}/><MainNavigationSettings prefs={prefs} save={save}/></>;
   }
   const render=(prefs:Partial<Settings>={},ready=true)=>act(async()=>root.render(<Host prefs={{...DEFAULT_SETTINGS,...prefs}} ready={ready}/>));
   const active=()=>host.querySelector('nav [aria-current]')!.getAttribute('aria-label');

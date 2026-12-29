@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前草稿构建版本为 `legado_app_3.26122809`。Tauri 包版本 `3.26.1228`，Android versionCode 和 iOS build number 均为 `26122809`。
+当前草稿构建版本为 `legado_app_3.26122810`。Tauri 包版本 `3.26.1228`，Android versionCode 和 iOS build number 均为 `26122810`。
+
+- [26122810 · 导航栏图标](docs/VALIDATION.md#导航栏图标)：在“我的 → 主界面设置 → 导航栏图标”给每个入口分别选择未选中和已选中图片。点已有图标可更换或删除。只选一张时，两种状态共用；移动或隐藏入口会保留图片。
 
 - [26122809 · 导航栏标签显示方式](docs/VALIDATION.md#导航栏标签显示方式)：在“我的 → 主界面设置”选择“常驻”，可以在每个底栏图标下看到入口名称。“自动”和“选中时显示”只标出当前页，默认的“不显示”保留纯图标底栏。
 

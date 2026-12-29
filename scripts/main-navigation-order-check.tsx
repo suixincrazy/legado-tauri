@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import App from '../src/App';
 import * as storage from '../src/storage';
+import {prepareNavigationIcon} from '../src/navigation-icons';
 
 function navigationFixture(){
   const host=document.getElementById('root')!,root=createRoot(host);
@@ -60,6 +61,54 @@ export async function checkMainNavigationOrder(){
     await wait(()=>active()==='发现'&&tabs()==='发现书架我的订阅','launch restored page');
     window.dispatchEvent(new Event('legado-back',{cancelable:true}));
     await wait(()=>active()==='书架','back to books');
+    return {passed:true};
+  }finally{root.unmount();}
+}
+
+export async function checkMainNavigationIcons(){
+  const {host,root,item,active,settings,toggle,wait}=navigationFixture();
+  const back=()=>window.dispatchEvent(new Event('legado-back',{cancelable:true}));
+  const picture=(name:string)=>item(name)?.querySelector('img');
+  const canvas=document.createElement('canvas');
+  canvas.width=256;canvas.height=128;
+  const ctx=canvas.getContext('2d')!;
+  const thumbnail=async(color:string)=>{
+    ctx.fillStyle=color;ctx.fillRect(0,0,canvas.width,canvas.height);
+    const bytes=Uint8Array.from(atob(canvas.toDataURL().split(',')[1]),c=>c.charCodeAt(0));
+    return prepareNavigationIcon(bytes,new AbortController().signal);
+  };
+  try{
+    const normal=await thumbnail('#573c42'),selected=await thumbnail('#cb4932');
+    await storage.put('settings','reader',{welcomeShowTime:0,startPage:'profile',navigationLabels:'labeled',
+      navigationIcons:{profile:{normal,selected},discover:{selected},books:{normal}}});
+    const backup=await storage.backup();
+    root.render(<App key={1}/>);
+    await wait(()=>active()==='我的'&&picture('我的')?.naturalWidth===120&&picture('发现')?.naturalWidth,'loaded');
+    if(picture('我的')?.naturalHeight!==60||picture('我的')?.src!==selected||
+      getComputedStyle(picture('发现')!).opacity!=='0.4')throw Error('Icon fit or fallback');
+    item('发现').click();
+    await wait(()=>active()==='发现'&&picture('我的')?.src===normal,'switch');
+    if(getComputedStyle(picture('发现')!).opacity!=='1')throw Error('Selected icon opacity');
+    item('我的').click();
+    await wait(()=>active()==='我的','settings page');
+    await settings();toggle();
+    await wait(()=>!item('发现'),'hidden');
+    item('导航栏图标').click();
+    await wait(()=>item('编辑发现已选中图标'),'hidden icon');
+    const buttons=host.querySelectorAll<HTMLButtonElement>('.nav-icon-row button');
+    if(buttons.length!==8||[...buttons].some(b=>b.offsetWidth<44||b.offsetHeight<44))throw Error('Icon slots');
+    item('编辑我的已选中图标').click();
+    await wait(()=>host.querySelector('.nav-icon-actions'),'actions');
+    Array.from(host.querySelectorAll<HTMLButtonElement>('.nav-icon-actions button')).find(b=>b.textContent==='删除图标')!.click();
+    await wait(()=>picture('我的')?.src===normal&&item('添加我的已选中图标'),'remove one state');
+    back();
+    await wait(()=>!host.querySelector('.nav-icon-body')&&item('上移发现'),'back to settings');
+    const saved=await storage.settings();
+    if(saved.navigationIcons.profile?.selected||saved.navigationIcons.discover?.selected!==selected)throw Error('Unrelated icon changed');
+    await storage.restore(backup);
+    root.render(<App key={2}/>);
+    await wait(()=>!host.querySelector('.main-navigation-body')&&picture('我的')?.src===selected&&picture('发现')?.naturalWidth,'restored icons');
+    back();await wait(()=>active()==='书架'&&picture('书架')?.src===normal,'books');
     return {passed:true};
   }finally{root.unmount();}
 }

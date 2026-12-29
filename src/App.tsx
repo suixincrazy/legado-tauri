@@ -398,7 +398,7 @@ export default function App() {
         <h3 className="preference-category">设置</h3>
         <button className="setting-row" onClick={() => setPanel('backup')}><LegadoIcon name="ic_cfg_backup" /><span>备份与恢复<small>备份和恢复本地书库</small></span></button>
         <button className="setting-row" onClick={() => setPanel('theme')}><LegadoIcon name="ic_cfg_theme" /><span>主题设置<small>主题颜色、启动界面样式</small></span></button>
-        <button className="setting-row" onClick={() => setPanel('main')}><LegadoIcon name="ic_cfg_other" /><span>主界面设置<small>底栏顺序与标签、显示入口、快速滚动条与启动设置</small></span></button>
+        <button className="setting-row" onClick={() => setPanel('main')}><LegadoIcon name="ic_cfg_other" /><span>主界面设置<small>底栏顺序、图标与标签，显示入口、快速滚动条与启动设置</small></span></button>
         <button className="setting-row" onClick={() => setPanel('settings')}><LegadoIcon name="ic_cfg_other" /><span>阅读设置<small>字体、排版与翻页</small></span></button>
         <h3 className="preference-category">其他</h3>
         <button className="setting-row" onClick={() => setPanel('bookmarks')}><LegadoIcon name="ic_bookmark" /><span>书签<small>所有书签</small></span></button>
@@ -410,7 +410,7 @@ export default function App() {
     </main>
     {fastScroll&&<FastScroller page={fastScroll} container={shelfMain}/>}
     </div>
-    <MainNavigationBar tabs={tabs} tab={tab} labels={prefs.navigationLabels} onSelect={name=>{setTab(name);setMenu(false);}}/>
+    <MainNavigationBar tabs={tabs} tab={tab} labels={prefs.navigationLabels} icons={prefs.navigationIcons} onSelect={name=>{setTab(name);setMenu(false);}}/>
     {panel === 'groups' && <Modal title="分组管理" bodyClassName="group-manager-body" close={closePanel}><GroupManager groups={bookGroups} save={saveGroups}/></Modal>}
     {panel === 'library' && <Modal title="书架管理" close={closePanel} bodyClassName="library-body">
       <LibraryManager books={books} sources={sources} groups={bookGroups} saveGroups={saveGroups} prefs={prefs} savePrefs={savePrefs} detail={setDetail} initialGroup={currentGroup} save={saveBook}

@@ -37,6 +37,7 @@ async function check(){
   // Keep a page alive while WebKit closes each isolated shelf context.
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await require('./check-main-navigation-order.cjs')(browser,origin,layouts,css);
+  await require('./check-main-navigation-icons.cjs')(browser,origin,layouts,css);
   await require('./check-start-recent-reading.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-recent-layouts.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-fast-scroll.cjs')(browser,origin,layouts,css);

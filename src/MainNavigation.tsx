@@ -1,12 +1,13 @@
 import {useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
 import {ChevronDown,ChevronUp,GripVertical} from 'lucide-react';
 import {LegadoIcon} from './LegadoIcon';
+import {IconImage,NavigationIconSettings} from './NavigationIconSettings';
 import {MAIN_PAGES,NAVIGATION_LABEL_MODES,isNavigationOrder,type MainPage,type Book,type Settings,type Source} from './model';
 
 const pages={books:'书架',discover:'发现',subscriptions:'订阅',profile:'我的'} as const;
 export type MainTab=typeof pages[keyof typeof pages];
 const labelNames={auto:'自动',selected:'选中时显示',labeled:'常驻',unlabeled:'不显示'};
-const mainTabIcons = { 书架: 'books', 发现: 'explore', 订阅: 'rss_feed', 我的: 'person' };
+const mainTabIcons={books:'books',discover:'explore',subscriptions:'rss_feed',profile:'person'};
 type NavigationPrefs=Pick<Settings,'showDiscovery'|'showRss'|'startPage'|'navigationOrder'>;
 export function startupBook(books:readonly Book[],sources:readonly Source[]):Book|undefined {
   // Unlike the bookshelf header, the launcher uses time even at the start of chapter one.
@@ -47,15 +48,22 @@ export function useMainNavigation(prefs:NavigationPrefs,ready:boolean){
   },[ready,prefs.startPage,prefs.showDiscovery,prefs.showRss,page,tab]);
   return {tab,tabs,setTab:setPage};
 }
-type NavigationBarProps={tabs:MainTab[];tab:MainTab;labels:Settings['navigationLabels'];onSelect:(name:MainTab)=>void};
-export function MainNavigationBar({tabs,tab,labels,onSelect}:NavigationBarProps){
+function NavigationIcon({page,icons,selected=false}:{page:MainPage;icons:Settings['navigationIcons'];selected?:boolean}){
+  const pair=icons?.[page];
+  const src=selected?pair?.selected||pair?.normal:pair?.normal||pair?.selected;
+  return <IconImage src={src} dimmed={!selected&&!pair?.normal}>
+    <LegadoIcon name={'ic_bottom_'+mainTabIcons[page]+(selected?'_s':'_e')}/>
+  </IconImage>;
+}
+type NavigationBarProps={tabs:MainTab[];tab:MainTab;labels:Settings['navigationLabels'];icons:Settings['navigationIcons'];onSelect:(name:MainTab)=>void};
+export function MainNavigationBar({tabs,tab,labels,icons,onSelect}:NavigationBarProps){
   return <nav className="bottom-nav" aria-label="主导航">{tabs.map(name=>{
-    const selected=tab===name;
+    const selected=tab===name,page=MAIN_PAGES.find(key=>pages[key]===name)!;
     // The MD3 bottom bar treats automatic mode like selected-only.
     const showLabel=labels==='labeled'||selected&&(labels==='selected'||labels==='auto');
     return <button key={name} type="button" aria-label={name} aria-current={selected?'page':undefined}
       title={name} className={selected?'selected':''} onClick={()=>onSelect(name)}>
-      <LegadoIcon name={'ic_bottom_'+mainTabIcons[name]+(selected?'_s':'_e')}/>
+      <NavigationIcon page={page} selected={selected} icons={icons}/>
       {showLabel&&<span className="nav-label" aria-hidden="true">{name}</span>}
     </button>;
   })}</nav>;
@@ -115,7 +123,7 @@ function NavigationOrder({prefs,save}:NavigationSettingsProps){
             const to=destination(e);cancel();
             if(to)move(index,order.indexOf(to));
           }}><GripVertical size={20}/></span>
-        <LegadoIcon name={'ic_bottom_'+mainTabIcons[name]+'_e'}/>
+        <NavigationIcon page={page} icons={prefs.navigationIcons}/>
         <span className="nav-name">{name}{hidden&&<small>已隐藏</small>}</span>
         <button type="button" className="icon-button" aria-label={'上移'+name} disabled={!index} onClick={e=>move(index,index-1,e.currentTarget)}><ChevronUp/></button>
         <button type="button" className="icon-button" aria-label={'下移'+name} disabled={index===order.length-1} onClick={e=>move(index,index+1,e.currentTarget)}><ChevronDown/></button>
@@ -137,6 +145,9 @@ export function MainNavigationSettings({prefs,save}:NavigationSettingsProps){
         {NAVIGATION_LABEL_MODES.map(mode=><option key={mode} value={mode}>{labelNames[mode]}</option>)}
       </select>
     </label>
+    <NavigationIconSettings prefs={prefs} save={save} entries={navigationPages(prefs).map(page=>({
+      page,name:pages[page],hidden:!visible(page,prefs),icon:'ic_bottom_'+mainTabIcons[page]+'_e',
+    }))}/>
     <NavigationOrder prefs={prefs} save={save}/>
   </div>;
 }

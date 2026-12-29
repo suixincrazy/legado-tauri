@@ -311,6 +311,11 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     XCTAssertGreaterThan(ProcessInfo.processInfo.systemUptime - start, 29); XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 33)
     XCTAssertEqual(server.retries.count, 2)
   }
+  func testMainNavigationIconsAndRestore() throws {
+    try openSpeechFixture()
+    XCTAssertEqual(javascript("window.checkMainNavigationIcons()")["passed"] as? Bool, true)
+    XCTAssertTrue(server.texts.isEmpty)
+  }
   func testMainNavigationLabelsAndSelection() throws {
     try openSpeechFixture()
     XCTAssertEqual(javascript("window.checkMainNavigationLabels()")["passed"] as? Bool, true)

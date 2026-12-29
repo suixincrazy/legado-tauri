@@ -7,9 +7,9 @@ export async function pickFiles(extensions: string[], multiple = false): Promise
     if (!picked) return [];
     return Promise.all((Array.isArray(picked) ? picked : [picked]).map(async path => ({ name: decodeURIComponent(path).split(/[\\/]/).pop() || 'book.txt', bytes: await readFile(path) })));
   }
-  return new Promise(resolve => {
+  return new Promise((resolve,reject) => {
     const input = document.createElement('input'); input.type = 'file'; input.accept = extensions.map(e => '.' + e).join(','); input.multiple = multiple;
-    input.onchange = async () => resolve(await Promise.all(Array.from(input.files || []).map(async f => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
+    input.onchange = () => { Promise.all(Array.from(input.files || []).map(async f => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))).then(resolve,reject); };
     input.oncancel = () => resolve([]); input.click();
   });
 }

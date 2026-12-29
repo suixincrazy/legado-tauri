@@ -26,6 +26,9 @@ async function main(){
   await navigation.reload();
   assert.deepEqual(await navigation.evaluate(()=>window.checkMainNavigationLabels()),{passed:true});
   console.log('Main navigation labels: four modes, hidden tab, reload, select and back passed');
+  await navigation.reload();
+  assert.deepEqual(await navigation.evaluate(()=>window.checkMainNavigationIcons()),{passed:true});
+  console.log('Main navigation icons: local thumbnail, selection, hide, remove, restore and restart passed');
   await navigation.close();
   console.log('Main navigation order: hidden tab, restart, launch and back passed');
   const startup=await browser.newPage({viewport:{width:390,height:844}});
