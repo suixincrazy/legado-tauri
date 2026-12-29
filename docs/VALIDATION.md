@@ -11,7 +11,13 @@
 
 全量测试 231 个文件，2319 项通过、2 项跳过。类型检查和生产构建通过。Windows WebKit 18 通过 52 个运行时场景和真实应用切页用例。Chromium 和 Windows WebKit 18 各验证七组生产布局，覆盖小屏、横竖屏、平板、分屏、长分组导航、安全区、44 像素触控范围及减弱动态效果。Chromium 触摸输入验证从书名横滑切组、纵向滚动和停稳后点按。定向用例覆盖短划、斜划、撤回、取消、手势冲突、返回位置和新版备份。
 
-Android 和 iOS 构建、iPhone 与 iPad 模拟器验收待完成。Android 设备与 iOS 真机的屏幕边缘手势、惯性滚动和长按交互待验。
+[CI #320](https://github.com/suixincrazy/legado-tauri/actions/runs/52621713033) 通过。Linux WebKit 18 通过 52 个运行时场景、七组布局和主界面切页用例。Rust 4 项、JVM 3 项通过。
+
+- Android：已核对 arm64-v8a、armeabi-v7a、x86_64 三份 APK 的签名、包名、版本 3.26.1230（26123002）和原生库架构。
+- iOS 18.5 模拟器：iPhone 和 iPad 各 81 项通过，均为零失败。`testMainPageSwipeGroupsAndRestore` 在 WKWebView 中合成触摸事件，验证自定义底栏顺序、跳过隐藏入口、隐藏分组和空分组、边界切页、底栏标签、设置弹层拦截和文件夹返回焦点。恢复新版备份后仍可切组，公开样书的分组和正文保持不变。
+- iOS 构建：未签名 arm64 IPA 支持 iPhone 和 iPad，最低系统版本为 iOS 15.0。Xcode 工程的 18 项应用图标与源码一致。五份构建文件的 SHA-256 与校验清单一致。
+
+Android 设备与 iOS 真机的屏幕边缘手势、惯性滚动和长按交互仍待验。
 
 ## 底栏图集
 

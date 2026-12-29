@@ -54,10 +54,10 @@ legado,3.26082102,legado_app_3.26082102,False,https://github.com/LegadoTeam/lega
 legado,3.26082102,legado_app_3.26082102,False,https://github.com/LegadoTeam/legado/releases/tag/3.26082102,- 其它、主题、备份、封面和启动页设置支持按标题、摘要和分类搜索,未逐项验证
 legado,3.26082102,legado_app_3.26082102,False,https://github.com/LegadoTeam/legado/releases/tag/3.26082102,- 备份与恢复支持通过二维码在同一局域网临时传输备份,未逐项验证
 legado,3.26082102,legado_app_3.26082102,False,https://github.com/LegadoTeam/legado/releases/tag/3.26082102,- 修复请求头内联脚本带首尾空白时未执行的问题,未逐项验证
-legado,3.26082102,legado_app_3.26082102,False,https://github.com/LegadoTeam/legado/releases/tag/3.26082102,- 文件夹模式书架支持左右滑动切换分组,26123002 本地验证文件夹组内滑动、分组边界和返回位置，首页不作为同级分组；移动端待验；见 docs/VALIDATION.md#主界面滑动切页
+legado,3.26082102,legado_app_3.26082102,False,https://github.com/LegadoTeam/legado/releases/tag/3.26082102,- 文件夹模式书架支持左右滑动切换分组,26123002 本地验证文件夹组内滑动、分组边界和返回位置，首页不作为同级分组；双模拟器验证相邻分组切换、返回焦点及首页切页；设备手势待验；见 docs/VALIDATION.md#主界面滑动切页
 legado,3.26082001,legado_app_3.26082001,False,https://github.com/LegadoTeam/legado/releases/tag/3.26082001,**2026/08/20**,未逐项验证
 legado,3.26082001,legado_app_3.26082001,False,https://github.com/LegadoTeam/legado/releases/tag/3.26082001,- 修复请求头内联脚本带首尾空白时未执行的问题,未逐项验证
-legado,3.26082001,legado_app_3.26082001,False,https://github.com/LegadoTeam/legado/releases/tag/3.26082001,- 文件夹模式书架支持左右滑动切换分组,26123002 本地验证文件夹组内滑动、分组边界和返回位置，首页不作为同级分组；移动端待验；见 docs/VALIDATION.md#主界面滑动切页
+legado,3.26082001,legado_app_3.26082001,False,https://github.com/LegadoTeam/legado/releases/tag/3.26082001,- 文件夹模式书架支持左右滑动切换分组,26123002 本地验证文件夹组内滑动、分组边界和返回位置，首页不作为同级分组；双模拟器验证相邻分组切换、返回焦点及首页切页；设备手势待验；见 docs/VALIDATION.md#主界面滑动切页
 legado,3.26081817,legado_app_3.26081817,False,https://github.com/LegadoTeam/legado/releases/tag/3.26081817,**2026/08/18**,未逐项验证
 legado,3.26081817,legado_app_3.26081817,False,https://github.com/LegadoTeam/legado/releases/tag/3.26081817,- 修复刷新正文后阅读位置偶尔回退的问题,未逐项验证
 legado,3.26081817,legado_app_3.26081817,False,https://github.com/LegadoTeam/legado/releases/tag/3.26081817,- 修复特定字体下页眉页脚电量图标与文字上下未对齐的问题,未逐项验证

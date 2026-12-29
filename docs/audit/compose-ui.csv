@@ -871,7 +871,7 @@ md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,39,update,未逐�
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,101,MainPagerPageChromeEffect,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,107,rememberMainPagerTopBarAppBarState,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,131,MainPagerTopBar,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,166,MainScreen,26122809 浏览器和双模拟器验证经典底栏标签随当前页、顺序与可见性变化；其他导航样式未整页验收；见 docs/VALIDATION.md#导航栏标签显示方式；26123002 浏览器已验经典可见入口横滑、底栏同步及边界，后台页面驻留和其他导航类型未整体验收；移动端待验；见 docs/VALIDATION.md#主界面滑动切页
+md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,166,MainScreen,26122809 浏览器和双模拟器验证经典底栏标签随当前页、顺序与可见性变化；其他导航样式未整页验收；见 docs/VALIDATION.md#导航栏标签显示方式；26123002 浏览器已验经典可见入口横滑、底栏同步及边界，后台页面驻留和其他导航类型未整体验收；双模拟器验证可见入口切换与标签同步；设备手势待验；见 docs/VALIDATION.md#主界面滑动切页
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1024,rememberMainPageLifecycleOwner,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1070,BookshelfRailGroupMenuRoute,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1111,BookshelfRailGroupMenu,未逐页验收
