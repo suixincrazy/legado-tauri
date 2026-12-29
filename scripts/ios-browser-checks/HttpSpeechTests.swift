@@ -311,6 +311,61 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     XCTAssertGreaterThan(ProcessInfo.processInfo.systemUptime - start, 29); XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 33)
     XCTAssertEqual(server.retries.count, 2)
   }
+  func testIconPackTransferWindowsAndCleanup() throws {
+    try openSpeechFixture()
+    let host = try XCTUnwrap(webView?.window?.rootViewController)
+    let encoded = "UEsDBBQAAAAAAAAAIVyCGW4dRgAAAEYAAAAVAAAAc2V0dGluZ3Nfc2VsZWN0ZWQucG5niVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMoyV34HwAFXQKCQwXHOAAAAABJRU5ErkJgglBLAQIUABQAAAAAAAAAIVyCGW4dRgAAAEYAAAAVAAAAAAAAAAAAAAAAAAAAAABzZXR0aW5nc19zZWxlY3RlZC5wbmdQSwUGAAAAAAEAAQBDAAAAeQAAAAAA"
+    let transfer = IconPackTransfer()
+    for (action, completed) in [("export", false), ("export", true), ("share", false), ("share", true)] {
+      var results = [Bool]()
+      transfer.start(action: action, name: "公开图集.zip", base64: encoded, host: host) { ok, error in
+        XCTAssertNil(error)
+        results.append(ok)
+      }
+      until("present icon pack " + action, {
+        guard let presented = host.presentedViewController else { return false }
+        return presented.viewIfLoaded?.window != nil && !presented.isBeingPresented
+      })
+      let file = try XCTUnwrap(transfer.file)
+      XCTAssertEqual(file.lastPathComponent, "公开图集.zip")
+      XCTAssertEqual(try Data(contentsOf: file), Data(base64Encoded: encoded))
+      if action == "share" {
+        let sheet = try XCTUnwrap(host.presentedViewController as? UIActivityViewController)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+          XCTAssertTrue(sheet.popoverPresentationController?.sourceView === host.view)
+          XCTAssertTrue(sheet.popoverPresentationController?.sourceRect.intersects(host.view.bounds) == true)
+        }
+        let callback = try XCTUnwrap(sheet.completionWithItemsHandler)
+        sheet.completionWithItemsHandler = nil
+        sheet.dismiss(animated: false) { callback(nil, completed, nil, nil) }
+      } else {
+        let picker = try XCTUnwrap(host.presentedViewController as? UIDocumentPickerViewController)
+        XCTAssertTrue(picker.delegate === transfer)
+        picker.dismiss(animated: false) {
+          if completed { transfer.documentPicker(picker, didPickDocumentsAt: [file]) }
+          else { transfer.documentPickerWasCancelled(picker) }
+          transfer.documentPickerWasCancelled(picker)
+        }
+      }
+      until("finish icon pack " + action, { !results.isEmpty && host.presentedViewController == nil })
+      XCTAssertEqual(results, [completed])
+      XCTAssertNil(transfer.file)
+      XCTAssertFalse(FileManager.default.fileExists(atPath: file.deletingLastPathComponent().path))
+    }
+    var rejected = false
+    transfer.start(action: "export", name: "../公开图集.zip", base64: encoded, host: host) { ok, error in
+      XCTAssertFalse(ok)
+      rejected = error != nil
+    }
+    until("reject unsafe pack name", { rejected })
+    XCTAssertNil(transfer.file)
+    XCTAssertNil(host.presentedViewController)
+  }
+  func testNavigationIconPacksAndRestore() throws {
+    try openSpeechFixture()
+    XCTAssertEqual(javascript("window.checkNavigationIconPacks()")["passed"] as? Bool, true)
+    XCTAssertTrue(server.texts.isEmpty)
+  }
   func testMainNavigationIconsAndRestore() throws {
     try openSpeechFixture()
     XCTAssertEqual(javascript("window.checkMainNavigationIcons()")["passed"] as? Bool, true)

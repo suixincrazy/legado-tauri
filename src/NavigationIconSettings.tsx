@@ -3,7 +3,8 @@ import {ChevronRight,Plus} from 'lucide-react';
 import {LegadoIcon} from './LegadoIcon';
 import {Modal} from './ui';
 import {pickFiles} from './files';
-import {isNavigationIcon,prepareNavigationIcon} from './navigation-icons';
+import {withAssignedIcon} from './navigation-icon-packs';
+import {isNavigationIcon,prepareNavigationIcon,NAVIGATION_ICON_STATES as states,NAVIGATION_ICON_STATE_LABELS as stateName,type NavigationIconState} from './navigation-icons';
 import type {MainPage,Settings} from './model';
 
 export function IconImage({src,dimmed,children}:{src?:string;dimmed?:boolean;children:ReactNode}){
@@ -13,10 +14,8 @@ export function IconImage({src,dimmed,children}:{src?:string;dimmed?:boolean;chi
   return <img className="nav-image" alt="" style={{opacity:dimmed ? .4 : 1}} src={src} onError={()=>setFailed(src)}/>;
 }
 
-const states=['normal','selected'] as const;
-const stateName={normal:'未选中',selected:'已选中'};
 type Entry={page:MainPage;name:string;hidden:boolean;icon:string};
-type Slot={page:MainPage;state:typeof states[number];label:string};
+type Slot={page:MainPage;state:NavigationIconState;label:string};
 type Props={prefs:Settings;save:(next:Settings)=>void;entries:Entry[]};
 
 export function NavigationIconSettings(props:Props){
@@ -28,7 +27,8 @@ export function NavigationIconSettings(props:Props){
         // WebKit does not focus a button on pointer activation. Give Modal a return target.
         e.currentTarget.focus({preventScroll:true});setOpen(true);
       }}>
-      <span>导航栏图标<small id="nav-icon-summary">{count?'已设置 '+count+' / '+props.entries.length*2+' 个图标':'使用默认图标'}</small></span>
+      <span>导航栏图标<small id="nav-icon-summary">{count?'已设置 '+count+' / '+props.entries.length*2+' 个图标':'使用默认图标'}
+        {props.prefs.navigationIconPacks.active!==null?'；切回个人图标时生效':''}</small></span>
       <ChevronRight aria-hidden="true"/>
     </button>
     {open&&<IconSheet {...props} close={()=>setOpen(false)}/>}
@@ -42,10 +42,7 @@ function IconSheet({prefs,save,entries,close}:Props&{close:()=>void}){
   useLayoutEffect(()=>()=>{active.current?.abort();},[]);
   function update({page,state}:Slot,data?:string){
     const current=latest.current;
-    const icons={...current.navigationIcons},pair={...icons[page]};
-    if(data)pair[state]=data;else delete pair[state];
-    if(pair.normal||pair.selected)icons[page]=pair;else delete icons[page];
-    save({...current,navigationIcons:icons});
+    save({...current,navigationIcons:withAssignedIcon(current.navigationIcons,page,state,data)});
   }
   async function choose(slot:Slot){
     if(active.current)return;
@@ -65,6 +62,7 @@ function IconSheet({prefs,save,entries,close}:Props&{close:()=>void}){
   return <div className="nav-icon-layer">
     <Modal title="导航栏图标" page={false} bodyClassName="nav-icon-body" close={close}>
       <div className="nav-icon-row nav-icon-head"><span>入口</span><span>未选中</span><span>已选中</span></div>
+      {prefs.navigationIconPacks.active!==null&&<p>这里的修改会保留。在“主题设置 → 底栏图集”切回个人图标后生效。</p>}
       {entries.map(({page,name,hidden,icon})=><div key={page} className="nav-icon-row">
         <div><LegadoIcon name={icon}/><span>{name}{hidden&&<small>已隐藏</small>}</span></div>
         {states.map(state=>{

@@ -13,7 +13,7 @@ vi.mock('@tauri-apps/api/core',()=>({isTauri:()=>true,invoke:vi.fn()}));
 afterEach(()=>{vi.unstubAllGlobals();vi.resetAllMocks();});
 it('persists the WiFi switch without resetting other cover choices and renders the original default',async()=>{
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host),save=vi.fn();
-  function Harness(){const [prefs,setPrefs]=useState({...DEFAULT_SETTINGS,coverConfig:{...defaultCover,horizontal:true}});return createElement(ThemeSettings,{prefs,save:next=>{save(next);setPrefs(next as typeof prefs);},welcome:vi.fn(),notify:vi.fn()});}
+  function Harness(){const [prefs,setPrefs]=useState({...DEFAULT_SETTINGS,coverConfig:{...defaultCover,horizontal:true}});return createElement(ThemeSettings,{prefs,save:next=>{save(next);setPrefs(next as typeof prefs);},savePacks:vi.fn(),welcome:vi.fn(),notify:vi.fn()});}
   const click=async(text:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.querySelector('span')?.firstChild?.textContent===text)!.click());
   try{
     await act(async()=>root.render(createElement(Harness)));await click('封面设置');

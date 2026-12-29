@@ -9,6 +9,7 @@ class SourceBrowserPlugin: Plugin {
   private var browser: SourceBrowserController?
   private var readerBrightness: CGFloat?
   private var sharing = false
+  private var iconTransfer: IconPackTransfer?
   private var scanner: QrScannerController?
   private var backupPicker: BackupDirectoryPicker?
   private var folderPicker: LocalFolderPicker?
@@ -83,8 +84,21 @@ class SourceBrowserPlugin: Plugin {
         self.scanner = scanner; scanner.modalPresentationStyle = .fullScreen
         host.present(scanner, animated: true); return
       }
+      if request["mode"] as? String == "iconPack" {
+        guard self.iconTransfer == nil, !self.sharing, let host = self.manager.viewController,
+              let action = request["action"] as? String, let name = request["name"] as? String,
+              let encoded = request["base64"] as? String else { invoke.reject("无法打开图集操作"); return }
+        let transfer = IconPackTransfer()
+        self.iconTransfer = transfer
+        transfer.start(action: action, name: name, base64: encoded, host: host) { completed, error in
+          self.iconTransfer = nil
+          if let error = error { invoke.reject(error.localizedDescription) }
+          else { invoke.resolve(["json": completed ? "{\"value\":true}" : "{\"value\":false}"]) }
+        }
+        return
+      }
       if request["mode"] as? String == "share" {
-        guard !self.sharing else { invoke.reject("分享窗口已经打开"); return }
+        guard !self.sharing, self.iconTransfer == nil else { invoke.reject("分享窗口已经打开"); return }
         guard let host = self.manager.viewController else { invoke.reject("无法打开分享窗口"); return }
         let text = request["text"] as? String ?? ""
         var item: Any = text, directory: URL?

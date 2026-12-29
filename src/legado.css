@@ -89,6 +89,38 @@
 .nav-icon-actions button{display:block;width:100%;min-height:48px;text-align:left;padding:0 12px}
 .nav-icon-body p{font-size:14px;color:var(--muted);line-height:1.5;margin:10px 6px 0;overflow-wrap:anywhere}
 .nav-icon-body p[role=alert]{color:var(--accent)}
+.icon-packs .activity-page>.pack-body{padding:16px;margin:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);scroll-padding-block:16px}
+.icon-packs .pack-toolbar{display:flex;gap:4px;align-items:center;justify-content:center;font-size:15px;min-width:56px;min-height:48px;padding:0 14px}
+.icon-packs .pack-toolbar[aria-disabled=true]{opacity:.55}
+.icon-packs .sheet-scrim{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.icon-packs .center-dialog.modal{max-width:360px;max-height:100%;width:100%}
+.icon-packs .modal-body{overflow-wrap:anywhere}
+.icon-packs .modal-body p,.pack-content [role=status]{margin:12px 0;line-height:1.5;color:var(--muted);font-size:14px}
+.icon-packs .modal-body [role=alert]{color:var(--accent)}
+.pack-content{max-width:800px;margin:auto}
+.pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,144px),1fr));gap:10px}
+@media(min-width:680px){.pack-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.pack-card{position:relative;border:1px solid var(--line);border-radius:14px;min-width:0;background:var(--surface)}
+.pack-card.current{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.pack-card>.icon-button{position:absolute;right:0;bottom:0;width:46px;height:46px;color:var(--muted)}
+.pack-select{width:100%;display:block;padding:10px 8px 0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pack-preview{display:flex;min-height:56px;align-items:center;justify-content:space-evenly;background:var(--soft);border-radius:8px;pointer-events:none;color:var(--accent)}
+.pack-preview>.nav-image,.pack-preview>.legado-icon{width:23px!important;height:23px!important}
+.pack-name{display:block;overflow-wrap:anywhere;padding:10px 2px 0;font-size:15px}
+.pack-mark{display:flex;gap:3px;align-items:center;height:46px;color:var(--accent);font-size:13px}
+.pack-editor{max-width:520px;margin:auto}
+.pack-editor label{display:block;font-size:14px}
+.pack-editor input{display:block;width:100%;min-height:48px;font-size:16px;margin-top:6px}
+.pack-editor .nav-icon-head{z-index:1}
+.pack-editor .nav-icon-row button{scroll-margin-top:36px}
+.pack-buttons{display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.pack-buttons button{color:var(--accent);min-width:64px;min-height:48px;padding:0 10px}
+.icon-packs .pack-palette{padding:0 16px max(16px,env(safe-area-inset-bottom))}
+.pack-images{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:10px}
+.pack-images button{padding:8px;min-width:0;min-height:84px;display:grid;justify-items:center;align-content:center;gap:6px;border-radius:10px;background:var(--soft);border:2px solid transparent}
+.pack-images button[aria-pressed=true]{border-color:var(--accent)}
+.pack-images img{width:44px;height:44px;object-fit:contain}
+.pack-images span{width:100%;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .activity-page>.modal-body.main-navigation-body{margin:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);padding:16px}
 .main-navigation-body .setting-row>select{min-height:44px;min-width:72px}
 .navigation-order .preference-category{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 0;gap:8px}

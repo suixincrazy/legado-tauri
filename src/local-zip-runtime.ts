@@ -1,12 +1,13 @@
 import {Inflate} from 'fflate';
-import {ZIP_FILE_LIMIT,ZIP_MEMBER_LIMIT,ZIP_TOTAL_LIMIT,ZIP_ENTRY_LIMIT,zipPath} from './local-zip-model';
+import {ICON_PACK_ZIP_LIMIT,ZIP_FILE_LIMIT,ZIP_MEMBER_LIMIT,ZIP_TOTAL_LIMIT,ZIP_ENTRY_LIMIT,zipPath} from './local-zip-model';
+import {LOCAL_IMAGE_BYTES} from './local-image';
 
 export type ZipEntry={index:number;name:string;path:string[];size:number;compressedSize:number;offset:number;crc:number;method:number;directory:boolean;blocked?:string};
 const table=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
 function crcStep(bytes:Uint8Array,value:number){for(const byte of bytes)value=table[(value^byte)&255]^(value>>>8);return value;}
 export const zipCrc32=(bytes:Uint8Array)=>(crcStep(bytes,0xffffffff)^0xffffffff)>>>0;
 const fail=(text='ZIP 结构损坏或读取不完整'):never=>{throw new Error(text);};
-export function inspectZip(bytes:Uint8Array,limits={member:ZIP_MEMBER_LIMIT,total:ZIP_TOTAL_LIMIT}):ZipEntry[] {
+export function inspectZip(bytes:Uint8Array,limits={member:ZIP_MEMBER_LIMIT,total:ZIP_TOTAL_LIMIT},maxEntries=ZIP_ENTRY_LIMIT):ZipEntry[] {
   if(bytes.length>ZIP_FILE_LIMIT)fail('ZIP 文件请不超过 50 MB');
   if(bytes.length<22)fail();
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),u16=(at:number)=>view.getUint16(at,true),u32=(at:number)=>view.getUint32(at,true);
@@ -16,7 +17,7 @@ export function inspectZip(bytes:Uint8Array,limits={member:ZIP_MEMBER_LIMIT,tota
   if(u16(end+4)||u16(end+6)||u16(end+8)!==u16(end+10))fail('暂不支持分卷 ZIP');
   const count=u16(end+10),length=u32(end+12),start=u32(end+16);
   if(count===65535||length===0xffffffff||start===0xffffffff||end>=20&&u32(end-20)===0x07064b50)fail('暂不支持 ZIP64');
-  if(count>ZIP_ENTRY_LIMIT)fail('ZIP 成员超过 1000 项');
+  if(count>maxEntries)fail('ZIP 成员超过 '+maxEntries+' 项');
   if(start+length!==end)fail();
   const entries:ZipEntry[]=[],paths=new Set<string>(),regions:{start:number;end:number}[]=[];let at=start,total=0;
   for(let index=0;index<count;index++){
@@ -83,6 +84,18 @@ export function extractZipEntry(compressed:Uint8Array,entry:ZipEntry):Uint8Array
   if(written!==entry.size)fail('成员实际解压大小与声明不符');
   if(((crc^0xffffffff)>>>0)!==entry.crc)fail('ZIP 成员 CRC 校验失败');
   return output;
+}
+export function extractIconImages(bytes:Uint8Array){
+  if(!bytes.length||bytes.length>ICON_PACK_ZIP_LIMIT)fail('图集 ZIP 不能为空且请不超过 16 MB');
+  const entries=inspectZip(bytes,{member:LOCAL_IMAGE_BYTES,total:32*1024*1024},64);
+  const images:{name:string;bytes:Uint8Array}[]=[];
+  for(const entry of entries){
+    if(entry.blocked)fail(entry.blocked);
+    if(entry.directory||entry.path[0]==='__MACOSX'||entry.path.at(-1)?.startsWith('._')||!/\.(png|jpe?g|webp)$/i.test(entry.name))continue;
+    images.push({name:entry.name,bytes:extractZipEntry(bytes.subarray(entry.offset,entry.offset+entry.compressedSize),entry)});
+  }
+  if(!images.length)fail('图集内没有 PNG、JPEG 或 WebP 图片');
+  return images;
 }
 export function extractBookMember(compressed:Uint8Array,entry:ZipEntry):{bytes:Uint8Array;epubFiles?:Record<string,Uint8Array>} {
   const bytes=extractZipEntry(compressed,entry);

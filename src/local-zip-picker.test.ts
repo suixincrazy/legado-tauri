@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {pickZipSource,browserZipSource} from './local-zip-picker';
-import {ZIP_FILE_LIMIT} from './local-zip-model';
+import {ZIP_FILE_LIMIT,ICON_PACK_ZIP_LIMIT} from './local-zip-model';
 
 const native=vi.hoisted(()=>({enabled:true,open:vi.fn(),fsOpen:vi.fn(),invoke:vi.fn()}));
 vi.mock('@tauri-apps/api/core',()=>({isTauri:()=>native.enabled,invoke:native.invoke}));
@@ -17,6 +17,15 @@ it('rejects oversized native streams without an unbounded read and closes on rea
   const handle={read:vi.fn(async(buffer:Uint8Array)=>buffer.length),close:vi.fn(async()=>{})};native.fsOpen.mockResolvedValue(handle);const source=await pickZipSource();await expect(source!.read(new AbortController().signal,()=>{})).rejects.toThrow('50 MB');expect(handle.read).toHaveBeenCalledTimes(201);expect(handle.close).toHaveBeenCalled();
   handle.read.mockRejectedValueOnce(new Error('Permission fixture'));await expect(source!.read(new AbortController().signal,()=>{})).rejects.toThrow('Permission');
   let finish!:(n:number)=>void;handle.read.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));const controller=new AbortController(),work=source!.read(controller.signal,()=>{});await vi.waitFor(()=>expect(finish).toBeDefined());controller.abort();finish(10);await expect(work).rejects.toMatchObject({name:'AbortError'});
+});
+it('enforces the smaller pack limit before copying browser files and while reading native streams',async()=>{
+  expect(()=>browserZipSource({size:ICON_PACK_ZIP_LIMIT+1} as File,ICON_PACK_ZIP_LIMIT)).toThrow('16 MB');
+  let received=0;
+  const handle={read:vi.fn(async(buffer:Uint8Array)=>{received+=buffer.length;return buffer.length;}),close:vi.fn(async()=>{})};
+  native.fsOpen.mockResolvedValue(handle);
+  const source=await pickZipSource(ICON_PACK_ZIP_LIMIT);
+  await expect(source!.read(new AbortController().signal,()=>{})).rejects.toThrow('16 MB');
+  expect(received).toBe(ICON_PACK_ZIP_LIMIT+1);expect(handle.close).toHaveBeenCalled();
 });
 it('preserves system picker cancellation and reads Android display names without using URI IDs as names',async()=>{
   native.open.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('File picker cancelled'));expect(await pickZipSource()).toBeNull();expect(await pickZipSource()).toBeNull();expect(native.fsOpen).not.toHaveBeenCalled();

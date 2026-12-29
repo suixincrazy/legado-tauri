@@ -1,6 +1,12 @@
 import {decodeLocalImage,localImageData} from './local-image';
 import {MAIN_PAGES,type NavigationIcons} from './model';
 
+export const MAIN_PAGE_LABELS={books:'书架',discover:'发现',subscriptions:'订阅',profile:'我的'} as const;
+export const MAIN_PAGE_ICON_NAMES={books:'books',discover:'explore',subscriptions:'rss_feed',profile:'person'} as const;
+export const NAVIGATION_ICON_STATES=['normal','selected'] as const;
+export const NAVIGATION_ICON_STATE_LABELS={normal:'未选中',selected:'已选中'} as const;
+export type NavigationIconState=typeof NAVIGATION_ICON_STATES[number];
+
 const edge=120;
 const prefix='data:image/png;base64,';
 const maxBytes=96*1024;

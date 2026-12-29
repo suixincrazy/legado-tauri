@@ -2,6 +2,7 @@ export const ZIP_FILE_LIMIT=50*1024*1024;
 export const ZIP_MEMBER_LIMIT=50*1024*1024;
 export const ZIP_TOTAL_LIMIT=200*1024*1024;
 export const ZIP_ENTRY_LIMIT=1000;
+export const ICON_PACK_ZIP_LIMIT=16*1024*1024;
 export type ArchiveOrigin={name:string;size:number;sha256:string;path:string[]};
 export function zipPath(value:string):string[] {
   const path=value.split('/');

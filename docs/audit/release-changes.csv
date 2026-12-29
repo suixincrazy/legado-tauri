@@ -277,7 +277,7 @@ legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/lega
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 修复书架布局设置中最近阅读与数量统计开关和排序选项重叠的问题,26122804 Chromium、Windows 和 Linux WebKit 18 各七组布局已验；两行开关位于排序区域上方且不受底部按钮遮挡
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 自定义字体文件列表为当前字体增加强调色描边，提升选中状态辨识度,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 修复自定义字体列表在 AppCompat 主题下加载时崩溃的问题,未逐项验证
-legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 新增底栏图集导入、图标分配、编辑、导出和分享功能,未逐项验证
+legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 新增底栏图集导入、图标分配、编辑、导出和分享功能,26123001 ZIP 导入、图标分配、编辑、导出再导入和分享参数已验；系统交互待验；见 docs/VALIDATION.md#底栏图集
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 修复旧版书源通过顶层 `this` 向共享 JavaScript 库传递运行时对象时 `java` 等绑定丢失的问题,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 点击区域设置弹窗底部内容避让系统导航栏,未逐项验证
 legado,3.26072522,legado_app_3.26072522,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072522,- 书籍详情页目录入口在书籍数据为空时显示明确提示,未逐项验证
@@ -350,7 +350,7 @@ legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/lega
 legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 书源导入弹窗的失败和空结果状态新增说明图标，同时保留原有错误提示,未逐项验证
 legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 书架新增统计信息和继续阅读入口，随书籍数据变化自动刷新,未逐项验证
 legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 自定义字体文件列表为当前字体增加强调色描边，提升选中状态辨识度,未逐项验证
-legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 新增底栏图集导入、图标分配、编辑、导出和分享功能,未逐项验证
+legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 新增底栏图集导入、图标分配、编辑、导出和分享功能,26123001 ZIP 导入、图标分配、编辑、导出再导入和分享参数已验；系统交互待验；见 docs/VALIDATION.md#底栏图集
 legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 修复旧版书源通过顶层 `this` 向共享 JavaScript 库传递运行时对象时 `java` 等绑定丢失的问题,未逐项验证
 legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 点击区域设置弹窗底部内容避让系统导航栏,未逐项验证
 legado,3.26072500,legado_app_3.26072500,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072500,- 书籍详情页目录入口在书籍数据为空时显示明确提示,未逐项验证
@@ -371,7 +371,7 @@ legado,3.26072400,legado_app_3.26072400,False,https://github.com/LegadoTeam/lega
 legado,3.26072400,legado_app_3.26072400,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072400,- 书源导入弹窗的失败和空结果状态新增说明图标，同时保留原有错误提示,未逐项验证
 legado,3.26072400,legado_app_3.26072400,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072400,- 书架新增统计信息和继续阅读入口，随书籍数据变化自动刷新,未逐项验证
 legado,3.26072400,legado_app_3.26072400,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072400,- 自定义字体文件列表为当前字体增加强调色描边，提升选中状态辨识度,未逐项验证
-legado,3.26072400,legado_app_3.26072400,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072400,- 新增底栏图集导入、图标分配、编辑、导出和分享功能,未逐项验证
+legado,3.26072400,legado_app_3.26072400,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072400,- 新增底栏图集导入、图标分配、编辑、导出和分享功能,26123001 ZIP 导入、图标分配、编辑、导出再导入和分享参数已验；系统交互待验；见 docs/VALIDATION.md#底栏图集
 legado,3.26072400,legado_app_3.26072400,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072400,- 修复旧版书源通过顶层 `this` 向共享 JavaScript 库传递运行时对象时 `java` 等绑定丢失的问题,未逐项验证
 legado,3.26072400,legado_app_3.26072400,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072400,- 点击区域设置弹窗底部内容避让系统导航栏,未逐项验证
 legado,3.26072400,legado_app_3.26072400,False,https://github.com/LegadoTeam/legado/releases/tag/3.26072400,- 书籍详情页目录入口在书籍数据为空时显示明确提示,未逐项验证
@@ -1763,7 +1763,7 @@ md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 下滑加书签支持拖动跟随、顶部提示与设置开关,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix: 按审查意见修复下滑书签手势与架构门禁,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 阅读页下滑手势切换书签并显示右上角角标,未逐项验证
-md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；浏览器已验两种状态与替换；双模拟器已验单格删除和恢复；整套图集和其他导航样式未验；见 docs/VALIDATION.md#导航栏图标
+md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；浏览器已验两种状态与替换；双模拟器已验单格删除和恢复；其他导航样式未验；见 docs/VALIDATION.md#导航栏图标；整套图集另见 26123001；见 docs/VALIDATION.md#底栏图集
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 听书相关,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 优化了m3的按钮,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 界面优化,未逐项验证
@@ -2599,7 +2599,7 @@ md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 下滑加书签支持拖动跟随、顶部提示与设置开关,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix: 按审查意见修复下滑书签手势与架构门禁,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 阅读页下滑手势切换书签并显示右上角角标,未逐项验证
-md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；浏览器已验两种状态与替换；双模拟器已验单格删除和恢复；整套图集和其他导航样式未验；见 docs/VALIDATION.md#导航栏图标
+md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；浏览器已验两种状态与替换；双模拟器已验单格删除和恢复；其他导航样式未验；见 docs/VALIDATION.md#导航栏图标；整套图集另见 26123001；见 docs/VALIDATION.md#底栏图集
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 听书相关,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 优化了m3的按钮,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 界面优化,未逐项验证
@@ -3638,7 +3638,7 @@ md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 下滑加书签支持拖动跟随、顶部提示与设置开关,未逐项验证
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* fix: 按审查意见修复下滑书签手势与架构门禁,未逐项验证
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 阅读页下滑手势切换书签并显示右上角角标,未逐项验证
-md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；浏览器已验两种状态与替换；双模拟器已验单格删除和恢复；整套图集和其他导航样式未验；见 docs/VALIDATION.md#导航栏图标
+md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；浏览器已验两种状态与替换；双模拟器已验单格删除和恢复；其他导航样式未验；见 docs/VALIDATION.md#导航栏图标；整套图集另见 26123001；见 docs/VALIDATION.md#底栏图集
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 听书相关,未逐项验证
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 优化了m3的按钮,未逐项验证
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 界面优化,未逐项验证

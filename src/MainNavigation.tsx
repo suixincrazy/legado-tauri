@@ -2,12 +2,12 @@ import {useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
 import {ChevronDown,ChevronUp,GripVertical} from 'lucide-react';
 import {LegadoIcon} from './LegadoIcon';
 import {IconImage,NavigationIconSettings} from './NavigationIconSettings';
+import {MAIN_PAGE_LABELS as pages,MAIN_PAGE_ICON_NAMES as mainTabIcons} from './navigation-icons';
+import {displayNavigationIcons} from './navigation-icon-packs';
 import {MAIN_PAGES,NAVIGATION_LABEL_MODES,isNavigationOrder,type MainPage,type Book,type Settings,type Source} from './model';
 
-const pages={books:'书架',discover:'发现',subscriptions:'订阅',profile:'我的'} as const;
 export type MainTab=typeof pages[keyof typeof pages];
 const labelNames={auto:'自动',selected:'选中时显示',labeled:'常驻',unlabeled:'不显示'};
-const mainTabIcons={books:'books',discover:'explore',subscriptions:'rss_feed',profile:'person'};
 type NavigationPrefs=Pick<Settings,'showDiscovery'|'showRss'|'startPage'|'navigationOrder'>;
 export function startupBook(books:readonly Book[],sources:readonly Source[]):Book|undefined {
   // Unlike the bookshelf header, the launcher uses time even at the start of chapter one.
@@ -48,7 +48,7 @@ export function useMainNavigation(prefs:NavigationPrefs,ready:boolean){
   },[ready,prefs.startPage,prefs.showDiscovery,prefs.showRss,page,tab]);
   return {tab,tabs,setTab:setPage};
 }
-function NavigationIcon({page,icons,selected=false}:{page:MainPage;icons:Settings['navigationIcons'];selected?:boolean}){
+export function NavigationIcon({page,icons,selected=false}:{page:MainPage;icons:Settings['navigationIcons'];selected?:boolean}){
   const pair=icons?.[page];
   const src=selected?pair?.selected||pair?.normal:pair?.normal||pair?.selected;
   return <IconImage src={src} dimmed={!selected&&!pair?.normal}>
@@ -71,6 +71,7 @@ export function MainNavigationBar({tabs,tab,labels,icons,onSelect}:NavigationBar
 type NavigationSettingsProps={prefs:Settings;save:(next:Settings)=>void};
 function NavigationOrder({prefs,save}:NavigationSettingsProps){
   const order=navigationPages(prefs);
+  const icons=displayNavigationIcons(prefs);
   const drag=useRef<number|null>(null);
   const [target,setTarget]=useState<MainPage|null>(null);
   const [notice,setNotice]=useState('');
@@ -123,7 +124,7 @@ function NavigationOrder({prefs,save}:NavigationSettingsProps){
             const to=destination(e);cancel();
             if(to)move(index,order.indexOf(to));
           }}><GripVertical size={20}/></span>
-        <NavigationIcon page={page} icons={prefs.navigationIcons}/>
+        <NavigationIcon page={page} icons={icons}/>
         <span className="nav-name">{name}{hidden&&<small>已隐藏</small>}</span>
         <button type="button" className="icon-button" aria-label={'上移'+name} disabled={!index} onClick={e=>move(index,index-1,e.currentTarget)}><ChevronUp/></button>
         <button type="button" className="icon-button" aria-label={'下移'+name} disabled={index===order.length-1} onClick={e=>move(index,index+1,e.currentTarget)}><ChevronDown/></button>

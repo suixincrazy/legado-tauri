@@ -2,6 +2,10 @@ import {createRoot} from 'react-dom/client';
 import App from '../src/App';
 import * as storage from '../src/storage';
 import {prepareNavigationIcon} from '../src/navigation-icons';
+import {zipSync,unzipSync} from 'fflate';
+import {browserZipSource} from '../src/local-zip-picker';
+import {importIconPack} from '../src/navigation-icon-pack-import';
+import {saveIconPack,buildIconPackArchive} from '../src/navigation-icon-packs';
 
 function navigationFixture(){
   const host=document.getElementById('root')!,root=createRoot(host);
@@ -109,6 +113,61 @@ export async function checkMainNavigationIcons(){
     root.render(<App key={2}/>);
     await wait(()=>!host.querySelector('.main-navigation-body')&&picture('我的')?.src===selected&&picture('发现')?.naturalWidth,'restored icons');
     back();await wait(()=>active()==='书架'&&picture('书架')?.src===normal,'books');
+    return {passed:true};
+  }finally{root.unmount();}
+}
+
+export async function checkNavigationIconPacks(){
+  const {host,root,item,active,wait}=navigationFixture();
+  const back=()=>window.dispatchEvent(new Event('legado-back',{cancelable:true}));
+  const action=(label:string)=>[...host.querySelectorAll<HTMLButtonElement>('.icon-packs button')].find(b=>b.textContent===label);
+  const main=()=>host.querySelector<HTMLImageElement>('.bottom-nav [aria-label="我的"] img');
+  const image=(color:string)=>{
+    const canvas=document.createElement('canvas');canvas.width=300;canvas.height=150;
+    const ctx=canvas.getContext('2d')!;ctx.fillStyle=color;ctx.fillRect(0,0,300,150);
+    return Uint8Array.from(atob(canvas.toDataURL().split(',')[1]),c=>c.charCodeAt(0));
+  };
+  try{
+    const signal=new AbortController().signal,personal=await prepareNavigationIcon(image('#334457'),signal);
+    const zip=zipSync({'子目录/SETTINGS_SELECTED.PNG':image('#ac5421'),'任意.png':image('#7566aa')});
+    const file=new File([zip as BlobPart],'桔色.zip',{type:'application/zip'});
+    const draft=await importIconPack(browserZipSource(file),signal,()=>{});
+    const selected=draft.icons.profile?.selected;
+    if(!selected||selected===personal||draft.images.length!==2)throw Error('Pack prefill');
+    const packs=saveIconPack({items:[],active:null},draft);
+    const files=unzipSync(buildIconPackArchive(packs.items[0]));
+    if(Object.keys(files).join()!=='settings_selected.png')throw Error('Unused image exported');
+    await storage.put('settings','reader',{welcomeShowTime:0,startPage:'profile',navigationIconPacks:packs,navigationIcons:{profile:{normal:personal}}});
+    root.render(<App key={1}/>);
+    await wait(()=>active()==='我的'&&main()?.naturalWidth===120&&main()?.src===selected,'load pack');
+    const open=async()=>{
+      [...host.querySelectorAll<HTMLButtonElement>('.my-page button')].find(b=>b.textContent?.includes('主题设置'))!.click();
+      await wait(()=>item('底栏图集'),'theme menu');item('底栏图集').click();
+      await wait(()=>item('使用桔色'),'packs');
+    };
+    await open();
+    item('使用内置图标').click();await wait(()=>!main()&&!item('使用个人图标').disabled,'builtin');
+    item('使用个人图标').click();await wait(()=>main()?.src===personal&&!item('使用桔色').disabled,'personal');
+    item('使用桔色').click();await wait(()=>main()?.src===selected&&!item('管理桔色').disabled,'activate');
+    item('管理桔色').click();await wait(()=>action('编辑图集'),'edit');
+    action('编辑图集')!.click();await wait(()=>item('分配发现未选中图标'),'assignment');
+    item('分配发现未选中图标').click();await wait(()=>item('选择 settings_selected.png'),'palette');
+    for(const button of host.querySelectorAll<HTMLButtonElement>('.icon-packs button')){
+      if(button.offsetWidth<44||button.offsetHeight<44)throw Error('Pack touch size: '+button.getAttribute('aria-label'));
+    }
+    item('选择 settings_selected.png').click();await wait(()=>!host.querySelector('.pack-palette'),'assigned');
+    action('保存图集')!.click();
+    await wait(()=>!host.querySelector('.pack-editor')&&item('发现')?.querySelector('img')?.src===selected,'saved');
+    const backup=await storage.backup();
+    item('管理桔色').click();await wait(()=>action('删除图集'),'delete');
+    action('删除图集')!.click();await wait(()=>action('确认删除'),'confirm');
+    back();await wait(()=>!action('确认删除')&&item('管理桔色'),'cancelled');
+    item('管理桔色').click();await wait(()=>action('删除图集'),'delete again');
+    action('删除图集')!.click();await wait(()=>action('确认删除'),'confirm again');action('确认删除')!.click();
+    await wait(()=>!item('使用桔色')&&main()?.src===personal,'delete and fall back');
+    if((await storage.settings()).navigationIconPacks.items.length)throw Error('Deleted pack persisted');
+    await storage.restore(backup);root.render(<App key={2}/>);
+    await wait(()=>main()?.src===selected&&item('发现')?.querySelector('img')?.src===selected&&!item('底栏图集'),'restore pack');
     return {passed:true};
   }finally{root.unmount();}
 }

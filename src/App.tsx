@@ -3,6 +3,7 @@ import {CoverNetworkContext,useCoverConnection} from './cover-network';
 import {ReadingRecords,type ReadingRecordView} from './ReadingRecords';
 import {readingRecordBook,type ReadingRecordRow} from './reading-records';
 import {MainNavigationBar,MainNavigationSettings,startupBook,useMainNavigation} from './MainNavigation';
+import {displayNavigationIcons} from './navigation-icon-packs';
 import {trackReaderTime} from './reader-time';
 import './reading-records.css';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -170,6 +171,10 @@ export default function App() {
   const saveBook = useCallback(async (book: Book,change?:import('./library-source-change').SourceChange) => { const saved=await storage.saveBook(book,change);book=saved.book;setDetachedBookmarks(saved.detached);setBooks(old => { const index = old.findIndex(b => b.id === book.id); return index < 0 ? [...old, book] : old.map(b => b.id === book.id ? book : b); }); }, []);
   useEffect(()=>{const loaded=(event:Event)=>{const book=(event as CustomEvent<{book:Book}>).detail.book;setBooks(old=>old.map(row=>row.id===book.id?book:row));};window.addEventListener('legado-speech-chapter',loaded);window.addEventListener('legado-speech-position',loaded);return()=>{window.removeEventListener('legado-speech-chapter',loaded);window.removeEventListener('legado-speech-position',loaded);};},[]);
   const savePrefs = (next: Settings) => { setPrefs(next); storage.put('settings', 'reader', next).catch(error => notify(String(error))); };
+  const savePacks = async (navigationIconPacks:Settings['navigationIconPacks']) => {
+    await storage.put('settings','reader',{...prefs,navigationIconPacks});
+    setPrefs(current=>({...current,navigationIconPacks}));
+  };
   const localImport = () => task('正在导入书籍', async () => {
     const files = await pickFiles(['txt', 'epub'], true); let imported = 0; const errors: string[] = [];
     const rules=await storage.preference<TxtTocRule[]>('txtTocRules',defaultTxtRules);
@@ -397,7 +402,7 @@ export default function App() {
         <label className="setting-row"><LegadoIcon name="ic_cfg_theme"/><span>主题模式</span><select aria-label="主题模式" value={prefs.themeMode||(prefs.dark?'night':'day')} onChange={e=>{const mode=e.target.value as Settings['themeMode'];savePrefs({...prefs,themeMode:mode,dark:mode==='night'||(mode==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)});}}><option value="system">跟随系统</option><option value="day">白天</option><option value="night">夜间</option><option value="eink">墨水屏</option></select></label>
         <h3 className="preference-category">设置</h3>
         <button className="setting-row" onClick={() => setPanel('backup')}><LegadoIcon name="ic_cfg_backup" /><span>备份与恢复<small>备份和恢复本地书库</small></span></button>
-        <button className="setting-row" onClick={() => setPanel('theme')}><LegadoIcon name="ic_cfg_theme" /><span>主题设置<small>主题颜色、启动界面样式</small></span></button>
+        <button className="setting-row" onClick={() => setPanel('theme')}><LegadoIcon name="ic_cfg_theme" /><span>主题设置<small>主题颜色、底栏图集、启动界面样式</small></span></button>
         <button className="setting-row" onClick={() => setPanel('main')}><LegadoIcon name="ic_cfg_other" /><span>主界面设置<small>底栏顺序、图标与标签，显示入口、快速滚动条与启动设置</small></span></button>
         <button className="setting-row" onClick={() => setPanel('settings')}><LegadoIcon name="ic_cfg_other" /><span>阅读设置<small>字体、排版与翻页</small></span></button>
         <h3 className="preference-category">其他</h3>
@@ -410,7 +415,7 @@ export default function App() {
     </main>
     {fastScroll&&<FastScroller page={fastScroll} container={shelfMain}/>}
     </div>
-    <MainNavigationBar tabs={tabs} tab={tab} labels={prefs.navigationLabels} icons={prefs.navigationIcons} onSelect={name=>{setTab(name);setMenu(false);}}/>
+    <MainNavigationBar tabs={tabs} tab={tab} labels={prefs.navigationLabels} icons={displayNavigationIcons(prefs)} onSelect={name=>{setTab(name);setMenu(false);}}/>
     {panel === 'groups' && <Modal title="分组管理" bodyClassName="group-manager-body" close={closePanel}><GroupManager groups={bookGroups} save={saveGroups}/></Modal>}
     {panel === 'library' && <Modal title="书架管理" close={closePanel} bodyClassName="library-body">
       <LibraryManager books={books} sources={sources} groups={bookGroups} saveGroups={saveGroups} prefs={prefs} savePrefs={savePrefs} detail={setDetail} initialGroup={currentGroup} save={saveBook}
@@ -430,7 +435,7 @@ export default function App() {
     {panel === 'txtRules' && <Modal title="TXT目录规则" close={closePanel} toolbarId="txt-rule-toolbar"><TxtTocManager notify={notify}/></Modal>}
     {panel === 'httpTts' && <HttpTtsManager close={closePanel} notify={notify}/>}
     {panel === 'dictRules' && <DictionaryManager close={closePanel} notify={notify}/>}
-    {panel === 'theme' && <Modal title="主题设置" close={closePanel}><ThemeSettings prefs={prefs} save={savePrefs} welcome={()=>setPanel('welcome')} notify={notify}/></Modal>}
+    {panel === 'theme' && <Modal title="主题设置" close={closePanel}><ThemeSettings prefs={prefs} save={savePrefs} savePacks={savePacks} welcome={()=>setPanel('welcome')} notify={notify}/></Modal>}
     {panel === 'welcome' && <Modal title="启动界面样式" close={() => setPanel('theme')}><WelcomeSettings prefs={prefs} save={savePrefs} notify={notify} /></Modal>}
     {panel === 'layout' && <BookshelfSettings prefs={prefs} save={savePrefs} close={closePanel}/>}
     {panel === 'backup' && <BackupPage close={closePanel} notify={notify} refresh={refresh}/>}

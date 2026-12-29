@@ -1,7 +1,7 @@
 import {checkBackupCancelled} from './backup-transport';
 import {localBookSupported,localEntryKey,type LocalFolder,type LocalFolderEntry} from './local-folder';
 import {ZIP_FILE_LIMIT,validateArchiveOrigin} from './local-zip-model';
-import type {ZipEntry} from './local-zip-runtime';
+import type {ZipEntry,extractIconImages} from './local-zip-runtime';
 
 export type ZipMember=LocalFolderEntry&{index:number;memberPath:string;compressedSize:number;blocked?:string};
 export type LocalZip=LocalFolder&{members:ZipMember[];archive:NonNullable<LocalFolder['archive']>};
@@ -9,10 +9,14 @@ export function visibleZipMembers(members:ZipMember[],query:string,type:'all'|'t
   const text=query.trim().toLocaleLowerCase();
   return members.filter(item=>item.memberPath.toLocaleLowerCase().includes(text)&&(type==='all'||item.name.toLowerCase().endsWith('.'+type))).sort((a,b)=>(sort==='size'?b.size-a.size:0)||a.memberPath.localeCompare(b.memberPath,'zh-CN',{numeric:true}));
 }
-async function workerTask<T>(action:'inspect'|'extract',bytes:Uint8Array,signal?:AbortSignal,entry?:ZipEntry):Promise<T> {
+export function readIconImages(bytes:Uint8Array,signal:AbortSignal){
+  return workerTask<ReturnType<typeof extractIconImages>>('icons',bytes,signal);
+}
+async function workerTask<T>(action:'inspect'|'extract'|'icons',bytes:Uint8Array,signal?:AbortSignal,entry?:ZipEntry):Promise<T> {
   checkBackupCancelled(signal);
   if(typeof Worker==='undefined'){
     const runtime=await import('./local-zip-runtime');checkBackupCancelled(signal);
+    if(action==='icons')return runtime.extractIconImages(bytes) as T;
     if(action==='extract')return runtime.extractBookMember(bytes,entry!) as T;
     const {bookFileSha256}=await import('./local-book-file');return {entries:runtime.inspectZip(bytes),sha256:bookFileSha256(bytes)} as T;
   }

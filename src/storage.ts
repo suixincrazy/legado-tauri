@@ -20,6 +20,7 @@ import {updatedBook} from './book-update';
 import { bookSourceCover, hasCoverOverrides, withEditedCover, DEFAULT_SETTINGS, MAIN_PAGES, NAVIGATION_LABEL_MODES, isNavigationOrder, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
 import {validateGroupCover} from './group-cover';
 import {decodeNavigationIcons,validateNavigationIcons} from './navigation-icons';
+import {decodeNavigationIconPacks,validateNavigationIconPacks} from './navigation-icon-packs';
 import { parseReplaceRules } from './replacement-engine';
 import { parseThemes,dayTheme,nightTheme,defaultCover,defaultThemes,mergeThemeImport } from './theme-model';
 import { mergeDictRules, parseDictRules, type DictRule } from './dictionary';
@@ -838,6 +839,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
     prefs.startPage!==undefined&&!MAIN_PAGES.includes(prefs.startPage)||
     !isNavigationOrder(prefs.navigationOrder)||!NAVIGATION_LABEL_MODES.includes(prefs.navigationLabels))throw new Error('备份主界面设置损坏');
   validateNavigationIcons(prefs.navigationIcons);
+  validateNavigationIconPacks(prefs.navigationIconPacks);
   if([prefs.shelfShowTags,prefs.shelfShowCustomTags,prefs.shelfShowSourceTags,prefs.shelfShowWordCount,prefs.shelfCustomTagColors].some(value=>typeof value!=='boolean'))throw new Error('备份书架标签设置损坏');
   if(!Array.isArray(prefs.shelfTagColors)||prefs.shelfTagColors.some(pair=>!isTagColor(pair?.text)||!isTagColor(pair?.background)))throw new Error('备份书架标签颜色损坏');
   if(typeof prefs.shelfTitleOpensDetails!=='boolean')throw new Error('备份书架管理设置损坏');
@@ -885,7 +887,10 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
   if (preferences.txtTocRules) preferences.txtTocRules = parseTxtRules(JSON.stringify(preferences.txtTocRules));
   if (preferences.bookGroups && (!Array.isArray(preferences.bookGroups) || preferences.bookGroups.some((g: any) => !g || typeof g.id !== 'string' || typeof g.name !== 'string'||g.onlyUpdateRead!==undefined&&typeof g.onlyUpdateRead!=='boolean'||g.bookSort!==undefined&&(!Number.isInteger(g.bookSort)||g.bookSort<-1||g.bookSort>5)))) throw new Error('备份书籍分组损坏');
   for(const group of preferences.bookGroups||[])validateGroupCover(group.cover);
-  if(raw.backupContent?.settings!==false&&!ignore.includes('reader'))await decodeNavigationIcons(data.settings.navigationIcons);
+  if(raw.backupContent?.settings!==false&&!ignore.includes('reader')){
+    await decodeNavigationIcons(data.settings.navigationIcons);
+    await decodeNavigationIconPacks(data.settings.navigationIconPacks);
+  }
   const currentSubscriptions=preferences.sourceSubscriptions!==undefined?await sourceSubscriptions():[];
   window.dispatchEvent(new Event('legado-data-restore'));
   window.dispatchEvent(new Event('legado-http-tts-change'));
