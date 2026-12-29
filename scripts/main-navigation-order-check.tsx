@@ -6,6 +6,7 @@ import {zipSync,unzipSync} from 'fflate';
 import {browserZipSource} from '../src/local-zip-picker';
 import {importIconPack} from '../src/navigation-icon-pack-import';
 import {saveIconPack,buildIconPackArchive} from '../src/navigation-icon-packs';
+import {newBook} from '../src/model';
 
 function navigationFixture(){
   const host=document.getElementById('root')!,root=createRoot(host);
@@ -65,6 +66,59 @@ export async function checkMainNavigationOrder(){
     await wait(()=>active()==='发现'&&tabs()==='发现书架我的订阅','launch restored page');
     window.dispatchEvent(new Event('legado-back',{cancelable:true}));
     await wait(()=>active()==='书架','back to books');
+    return {passed:true};
+  }finally{root.unmount();}
+}
+
+export async function checkMainPageSwipe(){
+  const {host,root,item,tabs,active,settings,wait}=navigationFixture();
+  const back=()=>window.dispatchEvent(new Event('legado-back',{cancelable:true}));
+  const selected=()=>host.querySelector('.shelf-tabs [aria-selected=true]')?.textContent;
+  const swipe=async(dx:number,claimed=true,target:Element=host.querySelector('main')!)=>{
+    await new Promise(resolve=>setTimeout(resolve,25));
+    for(const [type,offset] of [['touchstart',0],['touchmove',dx/2],['touchend',dx]] as const){
+      const point={clientX:175+offset,clientY:200,identifier:1};
+      const event=Object.assign(new Event(type,{bubbles:true,cancelable:true}),{
+        touches:type==='touchend'?[]:[point],changedTouches:[point],
+      });
+      target.dispatchEvent(event);
+      if(type!=='touchstart'&&event.defaultPrevented!==claimed)throw Error('Unexpected swipe handling: '+type+' on '+active());
+    }
+  };
+  try{
+    const groups=['甲','隐藏','空','乙'].map((name,order)=>({id:'public-'+order,order,name,enableRefresh:true,show:order!==1}));
+    const book={...newBook('公开样书','txt',[{title:'第一章',content:'公开正文'}]),id:'public-swipe',groups:['public-0','public-3']};
+    const prefs={welcomeShowTime:0,showDiscovery:false,showRss:true,startPage:'books',navigationLabels:'selected',
+      navigationOrder:['profile','books','discover','subscriptions'],shelfHideEmptyGroups:true,shelfGroupStyle:'tabs'};
+    await storage.put('settings','reader',prefs);await storage.put('settings','bookGroups',groups);await storage.put('books',book.id,book);
+    const snapshot=await storage.backup();
+    root.render(<App key={1}/>);
+    await wait(()=>selected()==='全部'&&tabs()==='我的书架订阅'&&!host.querySelector('.welcome-screen'),'swipe startup');
+    await swipe(-110,true,host.querySelector('.book-open')!);await wait(()=>selected()==='甲','next shelf group');
+    await swipe(-110);await wait(()=>selected()==='乙','skip hidden and empty');
+    await swipe(-110);await wait(()=>active()==='订阅'&&item('订阅分组'),'next visible tab');
+    if(host.querySelector('.bottom-nav .nav-label')?.textContent!=='订阅')throw Error('Swipe label');
+    await swipe(110,false,item('订阅分组'));await swipe(-110);
+    if(active()!=='订阅')throw Error('End wrapped');
+    back();await wait(()=>selected()==='乙','return to shelf');
+    await swipe(110);await wait(()=>selected()==='甲','previous group');
+    await swipe(110);await wait(()=>selected()==='全部','shelf start');
+    await swipe(110);await wait(()=>active()==='我的','custom first tab');
+    await settings();await swipe(-110,false);
+    if(active()!=='我的')throw Error('Swiped behind settings');
+    back();await wait(()=>!item('上移我的'),'close settings');
+    await storage.put('settings','reader',{...prefs,shelfGroupStyle:'folder'});
+    root.render(<App key={2}/>);
+    await wait(()=>item('打开分组 甲，1 本书'),'folder root');
+    item('打开分组 甲，1 本书').click();await wait(()=>item('返回书架文件夹'),'open folder');
+    await swipe(-110);await wait(()=>item('返回书架文件夹')?.textContent==='乙','adjacent folder');
+    back();await wait(()=>document.activeElement===item('打开分组 甲，1 本书'),'original folder focus');
+    await swipe(-110);await wait(()=>active()==='订阅','folder root passes swipe');
+    await storage.restore(snapshot);root.render(<App key={3}/>);
+    await wait(()=>selected()==='全部'&&tabs()==='我的书架订阅','restored tabs');
+    await swipe(-110);await wait(()=>selected()==='甲','restored group');
+    const saved=await storage.all<typeof book>('books');
+    if(!saved.some(row=>row.id===book.id&&row.groups?.join()===book.groups.join()&&row.chapters[0].content==='公开正文'))throw Error('Book changed');
     return {passed:true};
   }finally{root.unmount();}
 }

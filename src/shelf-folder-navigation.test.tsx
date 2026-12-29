@@ -24,6 +24,14 @@ afterEach(async()=>{await act(async()=>root.unmount());host.remove();vi.restoreA
 const render=async()=>{await act(async()=>root.render(<App/>));await vi.waitFor(async()=>{await act(async()=>{await storage.settings();});expect(host.querySelector('[data-shelf-group]')).not.toBeNull();});};
 const click=async(label:string)=>act(async()=>Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(button=>button.getAttribute('aria-label')===label||button.textContent===label)!.click());
 const folder=()=>host.querySelector<HTMLButtonElement>('[data-shelf-group="group-a"]')!;
+const swipe=async(dx:number,target:Element=host.querySelector('main')!)=>act(async()=>{
+  for(const [type,x] of [['touchstart',180],['touchmove',180+dx/2],['touchend',180+dx]] as const){
+    const point={identifier:7,clientX:x,clientY:200};
+    target.dispatchEvent(Object.assign(new Event(type,{cancelable:true,bubbles:true}),{
+      touches:type==='touchend'?[]:[point],changedTouches:[point],
+    }));
+  }
+});
 const filter=async(value:string)=>act(async()=>{const input=host.querySelector<HTMLInputElement>('[aria-label="筛选书架"]')!;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));});
 
 it.each(['toolbar','native','escape'])('returns from a folder via %s with the same filter, focus and scroll and no library writes',async method=>{
@@ -42,6 +50,42 @@ it('retains the open group while closing a settings modal and while changing mai
   await act(async()=>window.dispatchEvent(new Event('legado-back',{cancelable:true})));
   expect(host.querySelector('.shelf-folders')).toBeNull();expect(host.querySelector('[aria-label="返回书架文件夹"]')!.textContent).toContain('Public folder');
   await click('我的');await click('书架');expect(host.querySelector('.shelf-folders')).toBeNull();
+});
+it('swipes between adjacent folders without losing the original return location or writing to the library',async()=>{
+  await storage.put('settings','bookGroups',[...groups,{id:'hidden',name:'Hidden',order:.5,enableRefresh:true,show:false}]);
+  const before=JSON.parse(await storage.backup());
+  await render();await filter('Alpha');
+  const main=host.querySelector('main')!,title=()=>host.querySelector('.shelf-folder-back')?.textContent;
+  const active=()=>host.querySelector('.bottom-nav [aria-current]')?.getAttribute('aria-label');
+  main.scrollTop=135;await act(async()=>folder().click());
+  await swipe(100);expect(title()).toBe('Public folder');
+  await swipe(-100);expect(title()).toBe('Empty folder');expect(main.textContent).toContain('没有匹配的书籍');
+  await swipe(100);expect(title()).toBe('Public folder');expect(main.textContent).toContain('Alpha');expect(main.textContent).not.toContain('Beta');
+  await swipe(-100);await swipe(-100);expect(active()).toBe('发现');
+  await swipe(100);expect(active()).toBe('书架');expect(title()).toBe('Empty folder');
+  await click('返回书架文件夹');expect(main.scrollTop).toBe(135);expect(document.activeElement).toBe(folder());
+  await swipe(-100);expect(active()).toBe('发现');
+  const after=JSON.parse(await storage.backup());expect({...after,created:before.created}).toEqual(before);
+});
+it('respects horizontal book previews, hidden empty folders, dialogs and the restored tab order',async()=>{
+  const prefs={...await storage.settings(),shelfFolderLayout:'horizontal',shelfHideEmptyGroups:true,
+    showDiscovery:false,navigationOrder:['profile','books','discover','subscriptions']};
+  await storage.put('settings','reader',prefs);
+  const archive=await createBackupArchive();
+  await storage.put('settings','reader',DEFAULT_SETTINGS);await storage.put('settings','bookGroups',[]);
+  await storage.restoreData(await readBackupArchive(archive));
+  await render();
+  const active=()=>host.querySelector('.bottom-nav [aria-current]')?.getAttribute('aria-label');
+  await swipe(-100,host.querySelector('.shelf-folder-book')!);expect(active()).toBe('书架');
+  await act(async()=>folder().click());
+  await click('更多选项');await swipe(-100);expect(active()).toBe('书架');
+  await click('分组管理');await swipe(-100);expect(active()).toBe('书架');
+  await act(async()=>{window.dispatchEvent(new Event('legado-back',{cancelable:true}));});
+  await swipe(-100);expect(active()).toBe('订阅');await swipe(-100);expect(active()).toBe('订阅');
+  await swipe(100);expect(active()).toBe('书架');await swipe(100);expect(active()).toBe('我的');
+  await swipe(100);expect(active()).toBe('我的');await swipe(-100);expect(active()).toBe('书架');
+  expect(host.querySelector('.shelf-folder-back')?.textContent).toBe('Public folder');
+  expect(await storage.all('books')).toEqual(books);
 });
 it('edits groups inside library management and restores only surviving memberships from the app ZIP',async()=>{
   const original=books.map((book,i)=>({...book,offset:0.4,groups:i===0?['group-a','empty']:['group-a']}));

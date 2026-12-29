@@ -9,7 +9,7 @@ export function bindShelfRefresh(main:HTMLElement,refresh:()=>void) {
   const move=(event:TouchEvent)=>{
     if(!origin)return;
     const touch=event.touches[0];
-    if(event.touches.length!==1||touch.identifier!==origin.id||main.scrollTop>0){cancel();return;}
+    if(event.defaultPrevented||event.touches.length!==1||touch.identifier!==origin.id||main.scrollTop>0){cancel();return;}
     const x=Math.abs(touch.clientX-origin.x),y=touch.clientY-origin.y;
     if(Math.max(x,Math.abs(y))<8)return;
     if(y<=x){cancel();return;}
@@ -18,7 +18,7 @@ export function bindShelfRefresh(main:HTMLElement,refresh:()=>void) {
   const end=(event:TouchEvent)=>{
     const saved=origin;cancel();
     const touch=event.changedTouches[0];
-    if(!saved||event.touches.length||!touch||touch.identifier!==saved.id||main.scrollTop>0)return;
+    if(!saved||event.defaultPrevented||event.touches.length||!touch||touch.identifier!==saved.id||main.scrollTop>0)return;
     const dy=touch.clientY-saved.y;
     if(dy>=128&&dy>Math.abs(touch.clientX-saved.x))refresh();
   };

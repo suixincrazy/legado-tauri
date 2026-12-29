@@ -6,7 +6,7 @@ import {MainNavigationBar,MainNavigationSettings,startupBook,useMainNavigation} 
 import {displayNavigationIcons} from './navigation-icon-packs';
 import {trackReaderTime} from './reader-time';
 import './reading-records.css';
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, MoreVertical, Star, WifiOff } from 'lucide-react';
 import { DEFAULT_SETTINGS, VERSION, progress, type Book, type BookGroup, type Settings, type Source, type SearchResult, type ReadingRecord, type Feed } from './model';
 import * as storage from './storage';
@@ -64,6 +64,7 @@ import { Bookshelf, BookshelfSettings, ShelfHeader } from './Bookshelf';
 import {FastScroller} from './FastScroller';
 import { booksForShelfUpdate,effectiveShelfSort,isUserBookGroup,shelfGroupBooks,shelfGroupIds } from './bookshelf-model';
 import {bindShelfRefresh} from './shelf-refresh';
+import {bindMainPageSwipe} from './main-page-swipe';
 import { ThemeSettings } from './ThemeSettings';
 import { cssColor,contrastText,defaultCover,themeColors,readerColors,readerMode } from './theme-model';
 import { sourceGroups } from './source-management';
@@ -342,9 +343,39 @@ export default function App() {
     window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
   },[prefs.shelfGroupStyle,folderRoot,tab,panel,menu,reader,detail,previewBook]);
   const refreshFromTouch=useEffectEvent(updateBooks);
+  const swipeDirection=useRef<-1|0|1>(0);
+  const swipeBlocked=!ready||!!(panel||menu||busy||selectedBook||readingBook||pendingCloud||activeArticle||historyScope||
+    sourceSettings||sourceSearch||tab==='订阅'&&rssSearchSource||tab==='发现'&&exploreGroupsOpen);
+  const swipePage=useEffectEvent((direction:-1|1)=>{
+    // The shelf consumes a swipe only when the adjacent group is visible.
+    const sibling=tab==='书架'&&!folderRoot?shelfGroups[shelfGroups.indexOf(currentGroup)+direction]:undefined;
+    const next=tabs[tabs.indexOf(tab)+direction];
+    if(sibling!==undefined&&!(prefs.shelfGroupStyle==='folder'&&sibling==='全部'))setGroup(sibling);
+    else if(next!==undefined)setTab(next);
+    else return;
+    swipeDirection.current=direction;
+  });
+  const mainFrame=fastScroll==='发现'?'discovery':'main';
   useEffect(()=>{
-    if(tab==='书架'&&!busy&&activeShelfGroup?.enableRefresh!==false&&shelfMain.current)return bindShelfRefresh(shelfMain.current,refreshFromTouch);
-  },[tab,busy,currentGroup,activeShelfGroup?.enableRefresh]);
+    const main=shelfMain.current;
+    if(!main||swipeBlocked)return;
+    const enabled=()=>!main.closest('.app')?.querySelector('.welcome-screen,.source-popup,[aria-modal="true"]');
+    const offSwipe=bindMainPageSwipe(main,enabled,swipePage);
+    const offRefresh=tab==='书架'&&activeShelfGroup?.enableRefresh!==false?bindShelfRefresh(main,refreshFromTouch):undefined;
+    return ()=>{offSwipe();offRefresh?.();};
+  },[mainFrame,tab,currentGroup,swipeBlocked,activeShelfGroup?.enableRefresh]);
+  useLayoutEffect(()=>{
+    const main=shelfMain.current,direction=swipeDirection.current;
+    swipeDirection.current=0;
+    if(tab==='书架'&&prefs.shelfGroupStyle==='tabs'){
+      main?.closest('.app')?.querySelector('.shelf-tabs [aria-selected="true"]')?.scrollIntoView?.({inline:'nearest',block:'nearest'});
+    }
+    if(!main||!direction)return;
+    main.scrollTop=0;
+    if(prefs.themeMode==='eink'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    const slide=main.animate?.([{transform:'translateX('+(direction*32)+'px)'},{transform:'translateX(0)'}],{duration:160,easing:'ease-out'});
+    return ()=>slide?.cancel();
+  },[tab,currentGroup,prefs.shelfGroupStyle,prefs.themeMode]);
   const assignableGroups=bookGroups.filter(isUserBookGroup);
   const reorderBooks=(from:string,to:string)=>task('保存排序',async()=>{if(groupSort!=='manual'||from===to)return;const list=[...visible],index=list.findIndex(book=>book.id===from),target=list.findIndex(book=>book.id===to);if(index<0||target<0||!!list[index].pinned!==!!list[target].pinned)return;const [moved]=list.splice(index,1);list.splice(target,0,moved);const changed=await storage.saveShelfOrder(list.map(b=>b.id),prefs.shelfSortDirection);setBooks(old=>old.map(b=>changed.has(b.id)?{...b,order:changed.get(b.id)}:b));});
 
@@ -375,7 +406,7 @@ export default function App() {
     </header>
     {tab==='书架'&&(prefs.shelfShowRecentReading||prefs.showShelfStatus)&&
       <ShelfHeader books={books} prefs={prefs} filter={filter} setFilter={setFilter} open={openBook} detail={book=>setDetail(book.id)}/>}
-    <div key={fastScroll==='发现'?'discovery':'main'} className={fastScroll?'fast-scroll-frame':'main-slot'}>
+    <div key={mainFrame} className={fastScroll?'fast-scroll-frame':'main-slot'}>
     <main ref={shelfMain} id="main-content" className="main-content">
       {tab === '书架' && <>
         {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={prefs} filter={filter} open={openFolder} read={(book,id)=>void openBook(book,undefined,id)}/>}

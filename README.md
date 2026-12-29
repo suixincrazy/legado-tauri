@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前草稿构建版本为 `legado_app_3.26123001`。Tauri 包版本 `3.26.1230`，Android versionCode 和 iOS build number 均为 `26123001`。
+当前草稿构建版本为 `legado_app_3.26123002`。Tauri 包版本 `3.26.1230`，Android versionCode 和 iOS build number 均为 `26123002`。
+
+- [26123002 · 主界面滑动切页](docs/VALIDATION.md#主界面滑动切页)：在内容区向左滑到下一页，向右滑回上一页。书架优先切换可见分组，滑到分组边界后再切底栏入口。文件夹首页可直接切页，横排封面区仍可独立滚动。
 
 - [26123001 · 底栏图集](docs/VALIDATION.md#底栏图集)：在“我的 → 主题设置 → 底栏图集”导入 ZIP，预览并分配四个入口的图标。点按切换图集，长按可编辑、导出、分享或删除。原有个人图标会保留。
 

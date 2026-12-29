@@ -361,6 +361,11 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     XCTAssertNil(transfer.file)
     XCTAssertNil(host.presentedViewController)
   }
+  func testMainPageSwipeGroupsAndRestore() throws {
+    try openSpeechFixture()
+    XCTAssertEqual(javascript("window.checkMainPageSwipe()")["passed"] as? Bool, true)
+    XCTAssertTrue(server.texts.isEmpty)
+  }
   func testNavigationIconPacksAndRestore() throws {
     try openSpeechFixture()
     XCTAssertEqual(javascript("window.checkNavigationIconPacks()")["passed"] as? Bool, true)
