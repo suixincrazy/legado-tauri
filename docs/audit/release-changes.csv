@@ -1763,7 +1763,7 @@ md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 下滑加书签支持拖动跟随、顶部提示与设置开关,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix: 按审查意见修复下滑书签手势与架构门禁,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 阅读页下滑手势切换书签并显示右上角角标,未逐项验证
-md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；两种状态、替换与删除已验；整套图集和其他导航样式未验；见 docs/VALIDATION.md#导航栏图标
+md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；浏览器已验两种状态与替换；双模拟器已验单格删除和恢复；整套图集和其他导航样式未验；见 docs/VALIDATION.md#导航栏图标
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 听书相关,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 优化了m3的按钮,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 界面优化,未逐项验证
@@ -2599,7 +2599,7 @@ md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 下滑加书签支持拖动跟随、顶部提示与设置开关,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix: 按审查意见修复下滑书签手势与架构门禁,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 阅读页下滑手势切换书签并显示右上角角标,未逐项验证
-md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；两种状态、替换与删除已验；整套图集和其他导航样式未验；见 docs/VALIDATION.md#导航栏图标
+md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；浏览器已验两种状态与替换；双模拟器已验单格删除和恢复；整套图集和其他导航样式未验；见 docs/VALIDATION.md#导航栏图标
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 听书相关,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 优化了m3的按钮,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 界面优化,未逐项验证
@@ -3638,7 +3638,7 @@ md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 下滑加书签支持拖动跟随、顶部提示与设置开关,未逐项验证
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* fix: 按审查意见修复下滑书签手势与架构门禁,未逐项验证
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 阅读页下滑手势切换书签并显示右上角角标,未逐项验证
-md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；两种状态、替换与删除已验；整套图集和其他导航样式未验；见 docs/VALIDATION.md#导航栏图标
+md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 底栏图标相关,26122810 四个经典入口的图标分配；浏览器已验两种状态与替换；双模拟器已验单格删除和恢复；整套图集和其他导航样式未验；见 docs/VALIDATION.md#导航栏图标
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 听书相关,未逐项验证
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 优化了m3的按钮,未逐项验证
 md3,3.26.16-beta.13,Pre-release 3.26.16-beta.13,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.13,* feat: 界面优化,未逐项验证

@@ -703,7 +703,7 @@ legado,preference,app/src/main/res/xml/pref_config_theme.xml,barElevation,导航
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,fontScale,字体大小,当前字体大小：%.1f,,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,coverConfig,封面设置,通用封面规则及默认封面样式,,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,themeList,主题列表,使用、保存、导入或分享主题,,,未逐项验收,,
-legado,preference,app/src/main/res/xml/pref_config_theme.xml,bottomBarSkin,底栏图集,导入 zip 自定义底栏图标,,,图标分配分项已验；图集 ZIP 未迁移,src/NavigationIconSettings.tsx; src/MainNavigation.tsx,26122810 四个经典入口的图标分配通过本地验证；未实现整套导入、导出及分享；见 docs/VALIDATION.md#导航栏图标
+legado,preference,app/src/main/res/xml/pref_config_theme.xml,bottomBarSkin,底栏图集,导入 zip 自定义底栏图标,,,图标分配分项已验；图集 ZIP 未迁移,src/NavigationIconSettings.tsx; src/MainNavigation.tsx,26122810 四个经典入口的图标分配已验浏览器和双模拟器；未实现整套导入、导出及分享；见 docs/VALIDATION.md#导航栏图标
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,disablePredictiveBack,禁用预测性返回动画,开启后全局禁用预测性返回动画,false,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,wallpaperColorFollow,跟随壁纸配色,使用系统壁纸色板生成日间和夜间主题（Android 12+）,false,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,wallpaperColorAutoUpdate,壁纸变化时自动更新,系统壁纸变化后自动应用新色板,true,,未逐项验收,,
