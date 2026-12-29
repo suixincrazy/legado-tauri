@@ -236,8 +236,8 @@ legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_restore_source_c
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_check_selected_interval,选中所选区间,,,,浏览器与 iOS 模拟器通过，真机待验,LibraryManager.tsx;source-gestures.ts,26121301 按可见顺序补齐区间、隐藏勾选隔离、删除确认、重开和新版 ZIP 恢复、七组布局、iPhone 和 iPad 模拟器批量范围、Android 三种架构构建及签名
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_update_toc,更新详情和目录,,,,浏览器与 iOS 模拟器通过，真机待验,LibraryManager.tsx;App.tsx;library-catalog-update.ts;storage.ts;book-update.ts,26122801 可见勾选项和未读书、跳过本地和禁更、无正文预下载、停止与重试、进度和同源缓存、并发保护、新版 ZIP 恢复及七组布局；iPhone 和 iPad 模拟器验证筛选、取消及目录重排，Android 三种架构构建及签名通过
 legado,menu,app/src/main/res/menu/bookshelf_menage_sel.xml,menu_create_book_update_tasks,生成书籍更新任务,,,,未逐项验收,,
-legado,menu,app/src/main/res/menu/bottom_bar_skin.xml,menu_import,导入图集,,,always,浏览器已验；系统选取待验,src/NavigationIconPacksSetting.tsx; src/navigation-icon-pack-import.ts; src/local-zip-runtime.ts,26123001 导入 ZIP、预填、手动分配和坏包保护已验；见 docs/VALIDATION.md#底栏图集
-legado,menu,app/src/main/res/menu/bottom_bar_skin_assign.xml,menu_save,保存,,,always,浏览器已验；移动端待验,src/NavigationIconPacksSetting.tsx; src/navigation-icon-packs.ts; src/storage.ts,26123001 保存、重名编号、切换和新版应用备份恢复已验；见 docs/VALIDATION.md#底栏图集
+legado,menu,app/src/main/res/menu/bottom_bar_skin.xml,menu_import,导入图集,,,always,浏览器与双模拟器分项已验；系统选取待验,src/NavigationIconPacksSetting.tsx; src/navigation-icon-pack-import.ts; src/local-zip-runtime.ts,26123001 浏览器已验 ZIP 导入、预填、手动分配和坏包保护；双模拟器已验样本 ZIP 预填、手动分配和保存；见 docs/VALIDATION.md#底栏图集
+legado,menu,app/src/main/res/menu/bottom_bar_skin_assign.xml,menu_save,保存,,,always,浏览器与双模拟器分项已验；设备交互待验,src/NavigationIconPacksSetting.tsx; src/navigation-icon-packs.ts; src/storage.ts,26123001 浏览器已验保存和重名编号；双模拟器已验切换、编辑、删除和新版应用备份恢复；见 docs/VALIDATION.md#底栏图集
 legado,menu,app/src/main/res/menu/change_cover.xml,menu_start_stop,停止,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/change_source.xml,menu_screen,筛选,,,always,未逐项验收,,
 legado,menu,app/src/main/res/menu/change_source.xml,menu_start_stop,停止,,,always,未逐项验收,,
@@ -703,7 +703,7 @@ legado,preference,app/src/main/res/xml/pref_config_theme.xml,barElevation,导航
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,fontScale,字体大小,当前字体大小：%.1f,,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,coverConfig,封面设置,通用封面规则及默认封面样式,,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,themeList,主题列表,使用、保存、导入或分享主题,,,未逐项验收,,
-legado,preference,app/src/main/res/xml/pref_config_theme.xml,bottomBarSkin,底栏图集,导入 zip 自定义底栏图标,,,底栏图集浏览器分项已验,src/ThemeSettings.tsx; src/NavigationIconPacksSetting.tsx; src/navigation-icon-pack-transfer.ts,26123001 主题入口及整套 ZIP 管理；导出再导入和分享参数已验；系统交互待验；见 docs/VALIDATION.md#底栏图集
+legado,preference,app/src/main/res/xml/pref_config_theme.xml,bottomBarSkin,底栏图集,导入 zip 自定义底栏图标,,,底栏图集浏览器与双模拟器分项已验,src/ThemeSettings.tsx; src/NavigationIconPacksSetting.tsx; src/navigation-icon-pack-transfer.ts; src-tauri/tauri-plugin-source-browser/ios/Sources/IconPackTransfer.swift,26123001 主题入口、ZIP 导出再导入和分享参数已验；双模拟器已验原生导出和分享窗口；设备实际写入与接收待验；见 docs/VALIDATION.md#底栏图集
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,disablePredictiveBack,禁用预测性返回动画,开启后全局禁用预测性返回动画,false,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,wallpaperColorFollow,跟随壁纸配色,使用系统壁纸色板生成日间和夜间主题（Android 12+）,false,,未逐项验收,,
 legado,preference,app/src/main/res/xml/pref_config_theme.xml,wallpaperColorAutoUpdate,壁纸变化时自动更新,系统壁纸变化后自动应用新色板,true,,未逐项验收,,

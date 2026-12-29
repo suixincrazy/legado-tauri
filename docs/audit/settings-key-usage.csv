@@ -239,7 +239,7 @@ legado,app/src/main/java/io/legado/app/ui/config/ThemeConfigFragment.kt,247,font
 legado,app/src/main/java/io/legado/app/ui/config/ThemeConfigFragment.kt,251,fontScale,未逐项验收
 legado,app/src/main/java/io/legado/app/ui/config/ThemeConfigFragment.kt,255,bgImage,未逐项验收
 legado,app/src/main/java/io/legado/app/ui/config/ThemeConfigFragment.kt,256,bgImageN,未逐项验收
-legado,app/src/main/java/io/legado/app/ui/config/ThemeConfigFragment.kt,258,bottomBarSkin,26123001 主题设置可进入底栏图集；新版选择随应用备份恢复；移动端待验；见 docs/VALIDATION.md#底栏图集
+legado,app/src/main/java/io/legado/app/ui/config/ThemeConfigFragment.kt,258,bottomBarSkin,26123001 浏览器和双模拟器已验主题设置入口、图集选择与新版备份恢复；设备交互待验；见 docs/VALIDATION.md#底栏图集
 legado,app/src/main/java/io/legado/app/ui/config/ThemeConfigFragment.kt,298,bgImageN,未逐项验收
 legado,app/src/main/java/io/legado/app/ui/config/ThemeConfigFragment.kt,298,bgImage,未逐项验收
 legado,app/src/main/java/io/legado/app/ui/config/ThemeConfigFragment.kt,299,bgImageNBlurring,未逐项验收

@@ -12,7 +12,14 @@
 
 本地 230 个测试文件，2313 项通过、2 项跳过。类型检查和生产构建通过。Windows WebKit 18 通过 52 个运行时场景及图集应用用例。Chromium 和 Windows WebKit 18 各通过七组布局，覆盖小屏与常规手机、平板、横竖屏、分屏和模拟安全区。公开样图验证文件选择、后台解压、同名预填、分配和清除、ZIP 下载再导入、重命名、删除、重载、键盘焦点与滚动、至少 44 × 44 像素的触控范围。浏览器以模拟分享接口核对文件和取消重试。移动接口测试核对 Android 保存与分享、iPhone 和桌面模式 iPad 导出与分享的 ZIP 内容及取消结果。
 
-移动构建及 iPhone、iPad 模拟器验收待完成。Android 设备与 iOS 真机的系统选图、导入导出和接收方交互待验。
+[CI #319](https://github.com/suixincrazy/legado-tauri/actions/runs/52599694896) 四项作业通过。Linux WebKit 18 通过 52 个运行时场景、图集应用用例和七组布局检查。另有 4 项 Rust 测试和 3 项 JVM 书源测试通过。
+
+iOS 18.5 的 iPhone 和 iPad 模拟器各通过 80 项，零失败。两端均通过以下检查：
+
+- `testNavigationIconPacksAndRestore` 在 WKWebView 内生成含子目录和两张样图的 ZIP，验证按文件名预填、导出时排除未分配图片、切换内置图标与个人图标、手动分配、保存和触控范围。先取消删除，再确认删除，检查是否回到个人图标；恢复新版备份并重载后，“我的”和“发现”均显示原来的图集图片。
+- `testIconPackTransferWindowsAndCleanup` 显示原生导出选择器和分享面板，核对临时 ZIP 的名称与内容、iPad 弹出位置和无效文件名处理。模拟完成和取消回调，确认每次只返回一次结果并清理临时目录。
+
+已核对三份 Android 签名 APK 的包名、版本和原生库架构（armeabi-v7a、arm64-v8a、x86_64）。未签名 arm64 IPA 支持 iPhone 和 iPad，最低系统版本为 iOS 15.0。Xcode 工程中的 18 项应用图标与源文件一致。五份构建文件的大小和 SHA-256 与 CI 产物和草稿校验清单一致。Android 设备和 iOS 真机上的系统选图、从文件应用导入、写入目标位置及接收方打开分享文件仍待验。
 
 ## 导航栏图标
 
