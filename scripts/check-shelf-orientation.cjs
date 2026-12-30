@@ -31,7 +31,7 @@ module.exports=async function checkShelfOrientation(browser,origin,layouts,css){
       settings.put(Array.from({length:6},(_,i)=>({id:'g'+i,name:'公开组'+i,order:i,show:true,enableRefresh:true})),'bookGroups');
       for(let i=0;i<8;i++){
         const id='book'+i;
-        tx.objectStore('books').put({id,name:'书籍'+i,author:'公开作者',kind:'txt',groups:['g'+(i%6)],
+        tx.objectStore('books').put({id,name:'书籍'+i+'长标题测试文本'.repeat(3),intro:'测试简介位置和宽度',author:'公开作者',kind:'txt',groups:['g'+(i%6)],
           chapter:1,offset:0,lastRead:i,added:i+1,finished:false,bookmarks:[],note:'',
           chapters:[{title:'第一章',content:'首章正文'},{title:'第二章',content:'续读正文'}]},id);
       }
@@ -263,6 +263,89 @@ module.exports=async function checkShelfOrientation(browser,origin,layouts,css){
     assert.ok(await widthOf(read)>=43.95,JSON.stringify(await read.boundingBox()));
     assert.ok(await shelf.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     console.log(JSON.stringify({gridSizing:true,adaptiveCounts,manualTargets:true,range:[40,150],fill:true,overlay:true,independentFolders:true,groupBooks:true}));
+    await open();
+    const follow=panel.getByRole('checkbox',{name:'列表封面宽度跟随布局'});
+    const listWidth=panel.getByRole('slider',{name:'列表封面宽度',exact:true});
+    const image=cover.locator('.cover');
+    assert.equal(await follow.count(),0);
+    await folderChoice.selectOption('0');assert.ok(await follow.isChecked());
+    assert.equal(await widthOf(folderCover),60);
+    await choose('列表');assert.equal(await widthOf(image),66);
+    await choose('紧凑列表');await folderChoice.selectOption('1');
+    assert.equal(await widthOf(image),48);assert.equal(await widthOf(folderCover),48);
+    await follow.press('Space');assert.equal(await listWidth.inputValue(),'84');
+    await listWidth.press('Home');assert.equal(await widthOf(image),40);assert.equal(await widthOf(folderCover),40);
+    await listWidth.press('ArrowRight');assert.equal(await widthOf(image),41);
+    await listWidth.press('End');assert.equal(await widthOf(image),120);assert.equal(await widthOf(folderCover),120);
+    await listCount.selectOption('5');await folderCount.selectOption('5');
+    await choose('列表');await folderChoice.selectOption('0');
+    await panel.getByLabel('显示书籍简介').check();await panel.getByLabel('简介显示在书卡下方').check();
+    await toggle.check();await resize(844,390);
+    await choose('紧凑列表');await folderChoice.selectOption('1');
+    await folderCount.selectOption('5');
+    await close();await page.reload();await shelf.waitFor();
+    const listSizes=[];
+    for(const [width,height,top,side,bottom] of layouts){
+      const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
+      await resize(width,height);await open();
+      assert.ok(!await follow.isChecked());assert.equal(await listWidth.inputValue(),'120');
+      assert.equal(await listCount.inputValue(),'5');assert.equal(await folderCount.inputValue(),'5');
+      for(const target of [follow.locator('..'),listWidth]){
+        await target.evaluate(el=>el.scrollIntoView({block:'center'}));
+        const rect=await target.boundingBox();
+        assert.ok(rect.width>=44&&rect.height>=44&&rect.y>=top-1&&rect.y+rect.height<=height-bottom+1&&
+          rect.x>=side-1&&rect.x+rect.width<=width-side+1&&await target.evaluate(n=>{
+            const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          }),JSON.stringify({width,rect}));
+      }
+      await close();
+      const stats=await page.evaluate(()=>{
+        const shelf=document.querySelector('.bookshelf'),folders=document.querySelector('.shelf-folders');
+        const rail=document.querySelector('.fast-scroller')?.getBoundingClientRect();
+        const bounds=el=>el.getBoundingClientRect();
+        const measures=[shelf,folders].map(node=>{
+          const rows=Array.from(node.querySelectorAll('.book-open,:scope>button'),button=>{
+            const box=bounds(button),pic=bounds(button.querySelector('.shelf-cover>.cover,.group-cover'));
+            const name=bounds(button.querySelector('h2,.shelf-folder-info'));
+            const grip=button.parentElement.querySelector('.shelf-reorder')?.getBoundingClientRect();
+            const below=button.querySelector(':scope>.shelf-intro')?.getBoundingClientRect();
+            return {w:pic.width,h:pic.height,text:name.width,gap:name.left-pic.right,x:box.left,right:box.right,
+              target:box.width>=44&&box.height>=44,
+              grip:!grip||grip.width>=44&&grip.height>=44&&grip.left>=box.right&&(!rail||grip.right<=rail.left+1),
+              intro:!below||below.top>=pic.bottom-1&&Math.abs(below.width-box.width)<1};
+          });
+          return {overflow:node.scrollWidth-node.clientWidth,cols:getComputedStyle(node).gridTemplateColumns.split(' ').length,
+            compact:node.classList.contains('compact'),rows};
+        });
+        return measures;
+      });
+      for(const {cols,compact,overflow,rows} of stats){
+        assert.ok(cols>=1&&cols<=5&&compact===(width>height)&&overflow<=1&&rows.length>=6&&rows.every(r=>
+          r.w===120&&r.h===160&&r.text>=60&&r.gap>=10&&r.x>=side-1&&r.right<=width-side+1&&r.grip&&r.target&&r.intro),
+          JSON.stringify({width,cols,compact,overflow,first:rows[0]}));
+      }
+      if(width===320)assert.ok(stats.every(s=>s.cols===1));
+      if(width===1194)assert.deepEqual(stats.map(s=>s.cols),[3,5]);
+      listSizes.push([width,...stats.map(s=>s.cols)]);
+      await style.evaluate(el=>el.remove());
+    }
+    await resize(390,844);
+    await folders.locator('[data-shelf-group=g0]').tap();await button('返回书架文件夹').waitFor();
+    assert.equal(await widthOf(image),120);
+    assert.ok(await shelf.locator('.book-open>.shelf-intro').first().isVisible());
+    await button('返回书架文件夹').tap();await open();
+    await panel.getByLabel('文件夹布局',{exact:true}).selectOption('horizontal');
+    const strip=folders.locator('.shelf-folder-cover>.cover').first();
+    const stripWidth=await widthOf(strip);
+    await follow.locator('..').evaluate(el=>el.scrollIntoView({block:'center'}));
+    await follow.locator('..').tap();
+    assert.ok(await follow.isChecked());assert.equal(await widthOf(image),66);
+    assert.equal(await widthOf(strip),stripWidth);assert.equal(await listWidth.count(),0);
+    await panel.getByLabel('文件夹布局',{exact:true}).selectOption('standard');
+    assert.equal(await widthOf(folderCover),60);
+    await close();await page.reload();await shelf.waitFor();
+    assert.equal(await widthOf(image),66);assert.equal(await widthOf(folderCover),60);
+    console.log(JSON.stringify({listCoverWidths:true,listSizes,range:[40,120],manual:true,groupBooks:true,wideIntro:true,reset:true,horizontal:true}));
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({shelfOrientation:true,folderOrientation:true,listColumns:true,layouts:layouts.length,touch:true,keyboard:true,folders:true,order:true,progress:true,reload:true}));
   }finally{await page.close();}

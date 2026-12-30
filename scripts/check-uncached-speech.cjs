@@ -73,6 +73,15 @@ async function main(){
   }
   await grid.close();
   console.log('Shelf and folder grid sizing: fixed, adaptive, fill, ZIP restore, ignore layout and restart passed');
+  const listWidth=await browser.newPage({viewport:{width:390,height:700}});
+  listWidth.on('pageerror',e=>errors.push(e.message));
+  await listWidth.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await listWidth.setViewportSize({width,height});
+    assert.deepEqual(await listWidth.evaluate(step=>window.checkShelfListCoverWidth(step),step),{passed:true});
+  }
+  await listWidth.close();
+  console.log('Shelf and folder list cover widths: defaults, compact, automatic columns, ZIP restore, ignore layout and restart passed');
   const startup=await browser.newPage({viewport:{width:390,height:844}});
   startup.on('pageerror',e=>errors.push(e.message));
   await startup.goto(page.url());

@@ -54,6 +54,67 @@ function setCount(kind:'书架'|'文件夹',count:number){
   select.dispatchEvent(new Event('change',{bubbles:true}));
 }
 
+export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore'|'finish'){
+  const follow=()=>document.querySelector<HTMLInputElement>('[aria-label="列表封面宽度跟随布局"]')!;
+  const slider=()=>document.querySelector<HTMLInputElement>('input[aria-label="列表封面宽度"]')!;
+  const width=(selector:string)=>element(selector)?.getBoundingClientRect().width??0;
+  const covers=(book:number,folder=book)=>Math.abs(width('.bookshelf .shelf-cover>.cover')-book)<1&&
+    Math.abs(width('.shelf-folders .group-cover')-folder)<1;
+  if(step==='start'){
+    const group={id:'sample-group',name:'示例分组',order:0,show:true,enableRefresh:true};
+    const book={...newBook('公开的长书名示例','txt',[{title:'第一章',content:'正文'}]),id:'sample',
+      groups:[group.id],offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+    await storage.put('books',book.id,book);
+    await storage.put('settings','bookGroups',[group]);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',
+      layout:'list',shelfListColumns:2,shelfGridCoverWidth:100});
+    mount();
+    await wait(()=>covers(66,60)&&hasColumns('.bookshelf',2),'default list cover widths');
+    await openLayout();
+    if(!follow().checked||slider())throw Error('List widths should follow layout');
+    follow().click();
+    await wait(()=>slider()?.value==='84'&&covers(84),'shared custom width');
+    for(const control of [follow().parentElement!,slider()]){
+      if(control.offsetWidth<44||control.offsetHeight<44)throw Error('List cover touch target');
+    }
+    const range=slider();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(range,'120');
+    range.dispatchEvent(new Event('input',{bubbles:true}));
+    await wait(()=>covers(120)&&hasColumns('.bookshelf',1),'large list covers reduce columns');
+    element('[aria-label="横屏使用独立布局"]')!.click();
+    await wait(()=>heading()==='竖屏布局','separate list settings');
+  }else if(step==='landscape'){
+    await wait(()=>heading()==='横屏布局'&&covers(120)&&hasColumns('.bookshelf',2),'landscape list columns');
+    option('紧凑列表').click();await wait(()=>element('.bookshelf.compact')&&covers(120),'shared compact width');
+    folderToggle().click();await wait(()=>folderChoice()?.value==='1','separate compact folders');
+    chooseFolder('3');await wait(()=>covers(120,100)&&grid('.shelf-folders',3),'grid width unaffected');
+    chooseFolder('0');await wait(()=>covers(120)&&element('.shelf-folders.list'),'independent list width');
+  }else if(step==='restore'){
+    await wait(()=>heading()==='竖屏布局'&&covers(120)&&hasColumns('.bookshelf',2),'split width list');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!element('.bookshelf-config'),'close');
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false}));
+    await storage.put('settings','reader',{layout:'list',shelfListCoverWidth:40});
+    await storage.restoreData(backup,['layout']);
+    if((await storage.settings()).shelfListCoverWidth!==40)throw Error('Ignored list cover width changed');
+    await storage.restoreData(backup);
+    mount();await wait(()=>covers(120),'shared list cover width restored');
+  }else{
+    await wait(()=>element('.bookshelf.compact')&&element('.shelf-folders.list')&&covers(120),'landscape list widths after restore');
+    root.unmount();mount();
+    await wait(()=>covers(120),'custom width after restart');
+    await openLayout();
+    if(follow().checked||slider().value!=='120')throw Error('List slider lost its saved width');
+    follow().click();await wait(()=>!slider()&&covers(48,60),'restore layout defaults');
+    root.unmount();mount();await wait(()=>covers(48,60),'default list widths after restart');
+    const book=await storage.get<Book>('books','sample'),prefs=await storage.settings();
+    if(prefs.shelfListCoverWidth!==null||prefs.shelfGridCoverWidth!==100||book?.offset!==.25||
+      book.groups?.[0]!=='sample-group'||book.bookmarks[0]?.offset!==.5)throw Error('List sizing changed reading data or grid width');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfGridSizing(step:'start'|'landscape'|'restore'|'finish'){
   const input=(name:string)=>document.querySelector<HTMLInputElement>(`.bookshelf-config [aria-label="${name}"]`)!;
   const fixedColumns=()=>input('固定列数'),fixedWidth=()=>input('固定封面宽度'),slider=()=>input('网格封面宽度');

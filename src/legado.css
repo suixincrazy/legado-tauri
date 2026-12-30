@@ -164,9 +164,9 @@
 .main-navigation-body .setting-row>select{min-height:44px;min-width:72px}
 .setting-row>select.navigation-animation,.bookshelf-config .shelf-folder-orientation-choice,.bookshelf-config .shelf-list-columns{min-height:44px;min-width:88px;font-size:16px}
 .bookshelf-config .shelf-list-hint{margin:0 6px 6px;color:var(--muted);font-size:12px}
-.bookshelf-config .shelf-grid-sizing{margin-top:8px}
-.bookshelf-config .shelf-grid-width{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0}
-.bookshelf-config .shelf-grid-width input{width:100%;height:44px;margin:0}
+.bookshelf-config .shelf-list-sizing,.bookshelf-config .shelf-grid-sizing{margin-top:8px}
+.bookshelf-config .shelf-cover-width{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0}
+.bookshelf-config .shelf-cover-width input{width:100%;height:44px;margin:0}
 .navigation-order .preference-category{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 0;gap:8px}
 .navigation-order h3{font:inherit;margin:0}
 .navigation-order .preference-category button{min-height:44px;color:inherit;padding:0}
@@ -217,10 +217,22 @@
 .bookshelf{--shelf-inset:var(--shelf-margin);padding-left:max(var(--shelf-inset),env(safe-area-inset-left))!important;padding-right:max(var(--shelf-inset),env(safe-area-inset-right))!important}
 .bookshelf.grid{--shelf-inset:clamp(0px,(100% - var(--shelf-rail-space,0px) - var(--shelf-columns) * 44px) / 2,var(--shelf-margin))}
 .bookshelf.list,.shelf-folders.list,.shelf-folders.compact{
+  --shelf-list-min:max(168px,calc(var(--shelf-list-width,66px) + 102px));
   display:grid;column-gap:0;
-  grid-template-columns:repeat(auto-fill,minmax(min(100%,max(var(--shelf-list-min,168px),100% / var(--shelf-list-columns,1))),1fr));
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,max(var(--shelf-list-min),100% / var(--shelf-list-columns,1))),1fr));
 }
-.bookshelf.list.manual{--shelf-list-min:216px}
+.bookshelf.list.manual{--shelf-list-min:max(216px,calc(var(--shelf-list-width,66px) + 150px))}
+.bookshelf.list{
+  --shelf-inset:clamp(0px,(100% - var(--shelf-rail-space,0px) - var(--shelf-list-min)) / 2,var(--shelf-margin));
+  --list-cover:var(--shelf-list-width,66px)
+}
+.shelf-folders.list{--list-cover:var(--shelf-list-width,60px)}
+.bookshelf.list.compact,.shelf-folders.compact{--list-cover:var(--shelf-list-width,48px)}
+.bookshelf.list .shelf-cover,.shelf-folders.list .group-cover,.shelf-folders.compact .group-cover{
+  width:var(--list-cover);height:auto;aspect-ratio:3/4
+}
+.bookshelf.list .shelf-cover>.cover{width:100%;height:100%}
+.shelf-folders.list .group-cover-composite>.cover{width:100%;height:100%}
 .bookshelf.grid .book{padding-inline:clamp(0px,(100% - 44px) / 2,8px)}
 .bookshelf.grid .book-open{min-height:44px}
 .bookshelf.grid.manual .book{padding-top:44px}
@@ -262,7 +274,7 @@
 
 .list .has-shelf-intro .book-open{align-items:flex-start}.list .book-open .shelf-intro{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere;word-break:break-word;line-height:18px;margin:4px 0;color:var(--muted)}.list .book-open .shelf-intro-all{display:block}.bookshelf-config .shelf-intro-option{min-height:44px}.bookshelf-config .shelf-intro-hint{margin:0 0 4px;font-size:12px;color:var(--muted)}
 
-.list .shelf-intro-below .book-open{display:grid;grid-template-columns:66px minmax(0,1fr);row-gap:0}.list .shelf-intro-below .book-open>.shelf-intro{grid-column:1 / -1;width:100%;font-size:13px;text-align:left}
+.list .shelf-intro-below .book-open{display:grid;grid-template-columns:var(--list-cover,66px) minmax(0,1fr);row-gap:0}.list .shelf-intro-below .book-open>.shelf-intro{grid-column:1 / -1;width:100%;font-size:13px;text-align:left}
 
 .book-search-page .search-stop{right:calc(16px + env(safe-area-inset-right))}.book-search-page .search-stop button{width:44px;height:44px}.search-toolbar-form,.search-toolbar-form button{min-height:44px}.search-toolbar-form button{min-width:44px}.search-toolbar-form input{min-width:0;height:44px}.explore-heading,.explore-kinds .explore-control>button,.explore-kinds .explore-control>label,.explore-kinds .explore-control>input{min-height:44px}.explore-control select{min-height:44px}.explore-loading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}.explore-loading button{min-height:44px;flex-shrink:0}
 

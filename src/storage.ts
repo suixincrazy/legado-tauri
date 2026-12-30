@@ -17,7 +17,7 @@ import {sortBooks,shelfSortDirection,validShelfFolderLayouts,validShelfLandscape
 import {isTagColor} from './shelf-tag-colors';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
-import { bookSourceCover, hasCoverOverrides, withEditedCover, DEFAULT_SETTINGS, MAIN_PAGES, NAVIGATION_ANIMATIONS, NAVIGATION_LABEL_MODES, SHELF_GRID_SIZING, SHELF_GRID_WIDTH, isNavigationOrder, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
+import { bookSourceCover, hasCoverOverrides, withEditedCover, DEFAULT_SETTINGS, MAIN_PAGES, NAVIGATION_ANIMATIONS, NAVIGATION_LABEL_MODES, SHELF_LIST_WIDTH, SHELF_GRID_SIZING, SHELF_GRID_WIDTH, isNavigationOrder, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
 import {validateGroupCover} from './group-cover';
 import {decodeNavigationIcons,validateNavigationIcons} from './navigation-icons';
 import {decodeNavigationIconPacks,validateNavigationIconPacks} from './navigation-icon-packs';
@@ -847,6 +847,9 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(typeof prefs.shelfShowRecentReading!=='boolean'||typeof prefs.showShelfStatus!=='boolean')throw new Error('备份书架顶部设置损坏');
   if(typeof prefs.shelfFastScroller!=='boolean')throw new Error('备份书架快速滚动设置损坏');
   if(!validShelfListColumns(prefs.shelfListColumns))throw new Error('备份书架列表列数损坏');
+  const listWidth=prefs.shelfListCoverWidth;
+  if(listWidth!==null&&(!Number.isInteger(listWidth)||listWidth<SHELF_LIST_WIDTH.min||listWidth>SHELF_LIST_WIDTH.max))
+    throw new Error('备份书架列表封面宽度损坏');
   if(!SHELF_GRID_SIZING.includes(prefs.shelfGridSizing)||!Number.isInteger(prefs.shelfGridCoverWidth)||
     prefs.shelfGridCoverWidth<SHELF_GRID_WIDTH.min||prefs.shelfGridCoverWidth>SHELF_GRID_WIDTH.max)throw new Error('备份书架网格尺寸损坏');
   if(!validShelfLandscapeLayout(prefs.shelfLandscapeLayout))throw new Error('备份横屏书架布局损坏');
