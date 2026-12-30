@@ -745,7 +745,7 @@ md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,1
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,1226,ThemeColorSelector,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,1260,ThemeColorButton,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,1380,ThemeCard,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/config/themeConfig/TopBottomBarSettingsSection.kt,28,TopBottomBarSettingsSection,26123003 显示导航栏开关和新版主题恢复分项已验；双模拟器验证主题开关和恢复；设备交互待验；主题设置全页未验；见 docs/VALIDATION.md#显示导航栏；26123005 浏览器已验悬浮开关、底栏显隐和新版主题恢复分项；主题设置全页未验；见 docs/VALIDATION.md#悬浮底栏
+md3,app/src/main/java/io/legado/app/ui/config/themeConfig/TopBottomBarSettingsSection.kt,28,TopBottomBarSettingsSection,26123003 显示导航栏开关和新版主题恢复分项已验；双模拟器验证主题开关和恢复；设备交互待验；主题设置全页未验；见 docs/VALIDATION.md#显示导航栏；26123005 浏览器和双模拟器已验悬浮开关、底栏显隐和新版主题恢复分项；主题设置全页未验；见 docs/VALIDATION.md#悬浮底栏
 md3,app/src/main/java/io/legado/app/ui/config/themeManage/EditThemeSheet.kt,43,EditThemeSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeManage/EditThemeSheet.kt,365,SectionTitle,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeManage/EditThemeSheet.kt,375,ColorItem,未逐页验收
@@ -871,7 +871,7 @@ md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,39,update,未逐�
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,101,MainPagerPageChromeEffect,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,107,rememberMainPagerTopBarAppBarState,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainPagerTopBar.kt,131,MainPagerTopBar,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,166,MainScreen,26122809 浏览器和双模拟器验证经典底栏标签随当前页、顺序与可见性变化；其他导航样式未整页验收；见 docs/VALIDATION.md#导航栏标签显示方式；26123002 浏览器已验经典可见入口横滑、底栏同步及边界，后台页面驻留和其他导航类型未整体验收；双模拟器验证可见入口切换与标签同步；设备手势待验；见 docs/VALIDATION.md#主界面滑动切页；26123003 隐藏底栏后仍可滑动，保留主页面顺序、系统安全区和键盘切页；浏览器已验；双模拟器验证显隐、切页和恢复；设备交互待验；见 docs/VALIDATION.md#显示导航栏；26123005 浏览器已验经典主界面悬浮时四页末项和快滚条避让分项；其他导航布局未验；见 docs/VALIDATION.md#悬浮底栏
+md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,166,MainScreen,26122809 浏览器和双模拟器验证经典底栏标签随当前页、顺序与可见性变化；其他导航样式未整页验收；见 docs/VALIDATION.md#导航栏标签显示方式；26123002 浏览器已验经典可见入口横滑、底栏同步及边界，后台页面驻留和其他导航类型未整体验收；双模拟器验证可见入口切换与标签同步；设备手势待验；见 docs/VALIDATION.md#主界面滑动切页；26123003 隐藏底栏后仍可滑动，保留主页面顺序、系统安全区和键盘切页；浏览器已验；双模拟器验证显隐、切页和恢复；设备交互待验；见 docs/VALIDATION.md#显示导航栏；26123005 浏览器已验经典主界面悬浮时四页末项和快滚条避让分项；双模拟器已验入口顺序、横滑切页和标签同步；其他导航布局未验；见 docs/VALIDATION.md#悬浮底栏
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1024,rememberMainPageLifecycleOwner,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1070,BookshelfRailGroupMenuRoute,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainScreen.kt,1111,BookshelfRailGroupMenu,未逐页验收
@@ -1089,7 +1089,7 @@ md3,app/src/main/java/io/legado/app/ui/widget/components/explore/ExploreKindMult
 md3,app/src/main/java/io/legado/app/ui/widget/components/explore/ExploreKindSelectSheet.kt,41,ExploreKindSelectSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/explore/ExploreKindTextField.kt,25,ExploreKindCompactTextField,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/filePicker/FilePickerSheet.kt,21,FilePickerSheet,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/widget/components/FloatingBottomBar.kt,144,FloatingBottomBar,26123005 浏览器已验胶囊尺寸、选中项拖动与取消、键盘、从右向左排版、重启和恢复分项；液态玻璃与朗读胶囊未验；见 docs/VALIDATION.md#悬浮底栏
+md3,app/src/main/java/io/legado/app/ui/widget/components/FloatingBottomBar.kt,144,FloatingBottomBar,26123005 浏览器已验胶囊尺寸、选中项拖动与取消、键盘、从右向左排版、重启和恢复分项；双模拟器已验按钮尺寸、自定义图标、重启和恢复；设备拖动待验；液态玻璃与朗读胶囊未验；见 docs/VALIDATION.md#悬浮底栏
 md3,app/src/main/java/io/legado/app/ui/widget/components/FontSelectGrid.kt,97,FontSelectGrid,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/FontSelectGrid.kt,250,fontFolderMessage,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/widget/components/FontSelectGrid.kt,260,FontItem,未逐页验收
