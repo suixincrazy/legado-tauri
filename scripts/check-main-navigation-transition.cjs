@@ -55,11 +55,14 @@ module.exports=async function checkMainNavigationTransition(browser,origin,layou
       await page.evaluate(()=>{document.documentElement.removeAttribute('dir');});
       assert.ok(await open.evaluate(el=>el===document.activeElement));
       await open.evaluate(el=>{el.click();window.dispatchEvent(new Event('pagehide'));});
-      await frame();await theme.waitFor();assert.equal(await active(),undefined);
       await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+      await frame();await theme.waitFor();assert.equal(await active(),undefined);
       await theme.evaluate(el=>el.addEventListener('legado-page-back',e=>e.preventDefault(),{once:true}));
       await back();await frame();assert.ok(await select.isVisible());assert.equal(await active(),undefined);
-      await back();await theme.waitFor({state:'detached'});await idle();
+      // Reload while the return transition can still be waiting for its first snapshot.
+      await back();await page.reload();await page.locator('.welcome-screen').waitFor({state:'detached'});
+      await page.locator('.bottom-nav').getByRole('button',{name:'我的'}).click();
+      await open.waitFor();assert.equal(await active(),undefined);
     }else{await back();await theme.waitFor({state:'detached'});}
     await page.emulateMedia({reducedMotion:'reduce'});
     await open.click();await theme.waitFor();assert.equal(await active(),undefined);

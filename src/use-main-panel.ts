@@ -45,7 +45,11 @@ export function useMainPanel(prefs:Pick<Settings,'themeMode'|'navigationAnimatio
       update();
       return;
     }
-    const clear=()=>{if(active.current===route)cancel();};
+    const clear=()=>{
+      if(active.current!==route)return;
+      active.current=null;
+      delete element.dataset.navigationTransition;
+    };
     void route.view.ready.catch(()=>{}); // Native snapshots may be skipped, e.g. when the view is hidden.
     void route.view.finished.then(clear,clear);
   },[cancel,ready,prefs.themeMode,prefs.navigationAnimation]);
@@ -54,7 +58,9 @@ export function useMainPanel(prefs:Pick<Settings,'themeMode'|'navigationAnimatio
     const finish=()=>{active.current?.commit();cancel();};
     // A captured root is not hit-testable. Let a fresh gesture dismiss its snapshot.
     const onInput=()=>{if(active.current&&!active.current.pending)cancel();};
-    const onVisibility=()=>{if(document.hidden)finish();};
+    // WebKit can unload the document during a pending snapshot. Leave disposal to
+    // the browser and settle any surviving navigation when the page becomes visible.
+    const onVisibility=()=>{if(!document.hidden)finish();};
     const onMotion=()=>{if(media?.matches)finish();};
     const onBack=(event:Event)=>{
       const route=active.current;
@@ -65,7 +71,7 @@ export function useMainPanel(prefs:Pick<Settings,'themeMode'|'navigationAnimatio
       cancel();
     };
     document.addEventListener('visibilitychange',onVisibility);
-    window.addEventListener('pagehide',finish);
+    window.addEventListener('pageshow',finish);
     window.addEventListener('pointerdown',onInput,true);
     window.addEventListener('wheel',onInput,true);
     window.addEventListener('legado-back',onBack,true);
@@ -74,7 +80,7 @@ export function useMainPanel(prefs:Pick<Settings,'themeMode'|'navigationAnimatio
     return ()=>{
       cancel();
       document.removeEventListener('visibilitychange',onVisibility);
-      window.removeEventListener('pagehide',finish);
+      window.removeEventListener('pageshow',finish);
       window.removeEventListener('pointerdown',onInput,true);
       window.removeEventListener('wheel',onInput,true);
       window.removeEventListener('legado-back',onBack,true);
