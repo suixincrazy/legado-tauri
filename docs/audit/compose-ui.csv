@@ -738,7 +738,7 @@ md3,app/src/main/java/io/legado/app/ui/config/themeConfig/NavIconManageSheet.kt,
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/NavIconManageSheet.kt,167,NavigationIconSlot,26122810 四个经典入口的图标分配；浏览器核对三种图片和失败保留；双模拟器核对八个触控按钮；见 docs/VALIDATION.md#导航栏图标
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/NavIconManageSheet.kt,223,NavigationIconColumnHeader,26122810 四个经典入口的图标分配；两列独立保存，Chromium 和两端 WebKit 各验七组布局；见 docs/VALIDATION.md#导航栏图标
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigRouteScreen.kt,25,ThemeConfigRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,94,ThemeConfigScreen,26123004 浏览器已验导航动画的三种选择和新版主题恢复；主题设置全页未验；设备交互待验；见 docs/VALIDATION.md#导航动画
+md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,94,ThemeConfigScreen,26123004 浏览器和 iPhone、iPad 模拟器已验导航动画的三种选择和新版主题恢复；主题设置全页未验；设备交互待验；见 docs/VALIDATION.md#导航动画
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,1131,TextAnimationSettings,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,1157,BaseCardBorderColorSettingItem,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/config/themeConfig/ThemeConfigScreen.kt,1187,ThemeModeSelector,未逐页验收
@@ -862,7 +862,7 @@ md3,app/src/main/java/io/legado/app/ui/main/homepage/modules/SkeletonPlaceholder
 md3,app/src/main/java/io/legado/app/ui/main/homepage/modules/SkeletonPlaceholders.kt,298,GridRankingSkeletonModule,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/homepage/modules/SkeletonPlaceholders.kt,348,HomepageModuleSkeleton,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/homepage/modules/WaterfallModule.kt,42,WaterfallItem,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/main/MainActivity.kt,547,Content,26122807 浏览器和 iPhone、iPad 模拟器已验证启动选书、返回指定页面及主题切换不重开；见 docs/VALIDATION.md#自动跳转最近阅读；26123004 浏览器已验全屏功能页的默认、Miuix、缩放进出及新版主题恢复；不覆盖额外首页、并排双栏和预测式返回；设备交互待验；见 docs/VALIDATION.md#导航动画
+md3,app/src/main/java/io/legado/app/ui/main/MainActivity.kt,547,Content,26122807 浏览器和 iPhone、iPad 模拟器已验证启动选书、返回指定页面及主题切换不重开；见 docs/VALIDATION.md#自动跳转最近阅读；26123004 浏览器和 iPhone、iPad 模拟器已验全屏功能页的默认、Miuix、缩放进出及新版主题恢复；不覆盖额外首页、并排双栏和预测式返回；设备交互待验；见 docs/VALIDATION.md#导航动画
 md3,app/src/main/java/io/legado/app/ui/main/MainActivity.kt,1127,TextSheetHost,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainAdaptiveLayout.kt,70,currentMainAdaptiveLayoutEnvironment,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/main/MainNavGraph.kt,260,ConsumeBookPageResult,未逐页验收
