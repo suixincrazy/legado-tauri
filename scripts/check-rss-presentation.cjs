@@ -31,6 +31,14 @@ async function check(){
    const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);}),tx=db.transaction(['feeds','settings','sourceState'],'readwrite');
    tx.objectStore('feeds').put({id:'public-presentation',name:'Public presentation',url:origin+'/source',enabled:true,legacy:{sourceUrl:origin+'/source',articleStyle:0,ruleArticles:'article',ruleTitle:'h2@text',ruleLink:'a@href',ruleImage:'img@src',ruleDescription:'p@text',rulePubDate:'time@text',ruleNextPage:'a.next@href',ruleContent:'main@text',searchUrl:'/search?q={{key}}',extension:{public:true}}},'public-presentation');tx.objectStore('settings').put({startPage:'subscriptions',welcomeShowTime:0,readingRecordEnabled:false},'reader');tx.objectStore('sourceState').put({value:'preserve-session'},'public-unrelated');await new Promise(resolve=>tx.oncomplete=resolve);db.close();
   },origin);await page.reload();
+  // The first startup writes the backup configuration independently of editor actions.
+  await page.waitForFunction(async()=>{
+   const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+   try{
+    const config=await new Promise((resolve,reject)=>{const q=db.transaction('settings').objectStore('settings').get('backupConfig');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+    return !!config?.deviceName;
+   }finally{db.close();}
+  });
   const snapshot=()=>page.evaluate(async()=>{const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);}),out={};for(const name of db.objectStoreNames)if(name!=='backups')out[name]=await new Promise(resolve=>{const q=db.transaction(name).objectStore(name).getAll();q.onsuccess=()=>resolve(q.result);});db.close();return out;});
   const baseline=await snapshot(),openSource=()=>page.locator('.source-row strong').filter({hasText:/^Public presentation$/}).click();
   const edit=async()=>{await page.getByRole('button',{name:'更多选项',exact:true}).click();await page.getByRole('button',{name:'订阅源管理',exact:true}).click();await page.getByRole('button',{name:'编辑订阅 Public presentation',exact:true}).click();};
