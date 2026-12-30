@@ -171,6 +171,98 @@ module.exports=async function checkShelfOrientation(browser,origin,layouts,css){
     await folderToggle.uncheck();assert.equal(await columns(folders),5);
     await toggle.uncheck();assert.equal(await listCount.inputValue(),'2');await close();
     assert.equal(await columns(shelf),2);assert.equal(await columns(folders),2);
+    await open();
+    const fixedColumns=panel.getByLabel('固定列数',{exact:true}),fixedWidth=panel.getByLabel('固定封面宽度');
+    const slider=panel.getByRole('slider',{name:'网格封面宽度'}),cover=shelf.locator('.shelf-cover').first();
+    const folderCover=folders.locator('.group-cover').first(),widthOf=async loc=>(await loc.boundingBox()).width;
+    assert.equal(await fixedColumns.count(),0);
+    await choose('两列');await folderToggle.check();await folderChoice.selectOption('3');
+    assert.ok(await fixedColumns.isChecked()&&await fixedWidth.isChecked());
+    assert.equal(await slider.inputValue(),'120');
+    assert.equal(await widthOf(cover),120);assert.equal(await widthOf(folderCover),120);
+    await fixedWidth.locator('..').evaluate(el=>el.scrollIntoView({block:'center'}));
+    await fixedWidth.locator('..').tap();assert.equal(await slider.count(),0);
+    assert.ok(await widthOf(cover)>150&&await widthOf(folderCover)>150);
+    await fixedColumns.press('Space');
+    assert.ok(!await fixedColumns.isChecked()&&await fixedWidth.isChecked()&&await radio('网格').isChecked());
+    assert.equal(await radio('两列').count(),0);assert.equal(await folderChoice.locator('option').count(),3);
+    await slider.press('Home');assert.equal(await slider.inputValue(),'40');
+    assert.equal(await widthOf(cover),40);assert.equal(await widthOf(folderCover),40);
+    const smallCount=await columns(shelf);
+    await slider.press('End');assert.equal(await slider.inputValue(),'150');
+    assert.ok(await columns(shelf)<smallCount);
+    await slider.press('ArrowLeft');assert.equal(await slider.inputValue(),'149');
+    await radio('覆盖').check();await close();await page.reload();await shelf.waitFor();
+    const adaptiveCounts=[];
+    for(const [width,height,top,side,bottom] of layouts){
+      const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
+      await resize(width,height);await open();
+      assert.ok(!await fixedColumns.isChecked()&&await fixedWidth.isChecked());
+      assert.equal(await slider.inputValue(),'149');
+      for(const control of [fixedColumns.locator('..'),fixedWidth.locator('..'),slider]){
+        await control.evaluate(n=>n.scrollIntoView({block:'center'}));
+        const box=await control.boundingBox();
+        assert.ok(box.width>=44&&box.height>=44&&box.x>=side-1&&box.x+box.width<=width-side+1&&
+          box.y>=top-1&&box.y+box.height<=height-bottom+1&&await control.evaluate(n=>{
+            const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          }),JSON.stringify({width,box}));
+      }
+      assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+      await close();
+      const counts=[];
+      for(const [section,selector] of [[shelf,'.shelf-cover'],[folders,'.group-cover']]){
+        const check=await section.evaluate((node,selector)=>{
+          const targets=Array.from(node.querySelectorAll('.book-open,:scope>button'),el=>{
+            const t=el.getBoundingClientRect(),image=el.querySelector(selector).getBoundingClientRect();
+            const caption=el.querySelector('.book-meta h2,.shelf-folder-info').getBoundingClientRect();
+            return {x:t.x,w:t.width,h:t.height,cover:image.width,center:(image.x+image.width/2)-(t.x+t.width/2),title:caption.width};
+          });
+          return {targets,overflow:node.scrollWidth-node.clientWidth,columns:getComputedStyle(node).gridTemplateColumns.split(' ').length};
+        },selector);
+        assert.ok(check.overflow<=1&&check.targets.length>=6&&check.targets.every(t=>t.w>=44&&t.h>=44&&t.x>=side-1&&t.x+t.w<=width-side+1&&
+          Math.abs(t.cover-149)<1&&Math.abs(t.center)<1&&Math.abs(t.title-t.cover)<1),JSON.stringify({width,selector,check}));
+        counts.push(check.columns);
+      }
+      adaptiveCounts.push([width,...counts]);
+      if(width===320)assert.deepEqual(counts,[1,1]);
+      if(width===1194)assert.ok(counts.every(n=>n>=6));
+      assert.deepEqual(await order(),sorted);
+      assert.equal(await shelf.locator('.shelf-progress>span').first().evaluate(n=>n.style.width),'50%');
+      await style.evaluate(el=>el.remove());
+    }
+    await resize(1194,834);
+    await folders.locator('[data-shelf-group=g0]').tap();await button('返回书架文件夹').waitFor();
+    assert.deepEqual(await order(),['book6','book0']);assert.equal(await widthOf(cover),149);
+    await button('返回书架文件夹').tap();await open();
+    await choose('列表');assert.equal(await slider.inputValue(),'149');assert.equal(await widthOf(folderCover),149);
+    await panel.getByLabel('文件夹布局',{exact:true}).selectOption('horizontal');
+    assert.equal(await slider.count(),0);assert.equal(await panel.getByLabel('横排封面数量').inputValue(),'1');
+    await panel.getByLabel('文件夹布局',{exact:true}).selectOption('standard');
+    await choose('网格');await fixedWidth.press('Space');
+    assert.ok(await fixedColumns.isChecked()&&!await fixedWidth.isChecked());
+    assert.ok(await radio('两列').isChecked());assert.equal(await folderChoice.inputValue(),'3');
+    await fixedWidth.press('Space');assert.equal(await slider.inputValue(),'149');
+    await choose('六列');await resize(320,568);
+    assert.equal(await columns(shelf),6);assert.ok(await widthOf(cover)<=54&&await widthOf(cover)>=44);
+    await close();assert.deepEqual(await order(),sorted);
+    await open();await radio('手动排序').check();await radio('隐藏').check();
+    await slider.press('Home');await fixedColumns.press('Space');await close();
+    assert.equal(await widthOf(cover),40);
+    const manual=shelf.locator('.book').first();
+    const read=manual.locator('.book-open'),handle=manual.locator('.shelf-reorder');
+    await read.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const view=await read.boundingBox(),grip=await handle.boundingBox();
+    assert.ok(view.width>=44&&view.height>=44&&grip.width>=44&&grip.height>=44&&
+      grip.y+grip.height<=view.y+1,JSON.stringify({view,grip}));
+    for(const target of [read,handle])assert.ok(await target.evaluate(el=>{
+      const box=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+    }));
+    await open();await fixedColumns.press('Space');await panel.getByLabel('显示快速滚动条').check();await close();
+    assert.equal(await columns(shelf),6);
+    assert.ok(await widthOf(read)>=43.95,JSON.stringify(await read.boundingBox()));
+    assert.ok(await shelf.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    console.log(JSON.stringify({gridSizing:true,adaptiveCounts,manualTargets:true,range:[40,150],fill:true,overlay:true,independentFolders:true,groupBooks:true}));
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({shelfOrientation:true,folderOrientation:true,listColumns:true,layouts:layouts.length,touch:true,keyboard:true,folders:true,order:true,progress:true,reload:true}));
   }finally{await page.close();}

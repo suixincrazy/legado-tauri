@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前构建版本为 `legado_app_3.26123008`。Tauri 包版本 `3.26.1230`，Android versionCode 和 iOS build number 均为 `26123008`。
+当前构建版本为 `legado_app_3.26123101`。Tauri 包版本 `3.26.1231`，Android versionCode 和 iOS build number 均为 `26123101`。
+
+- [26123101 · 书架与文件夹的网格封面宽度](docs/VALIDATION.md#书架与文件夹的网格封面宽度)：在“书架 → 更多选项 → 书架布局”选用网格后，可将封面宽度设为 40 至 150。关闭“固定列数”可按宽度自动排列；关闭“固定封面宽度”可让封面随列宽缩放。切回固定列数会恢复之前的选择。
 
 - [26123008 · 书架与文件夹多列列表](docs/VALIDATION.md#书架与文件夹多列列表)：在“书架 → 更多选项 → 书架布局”选择“列表”或“紧凑列表”，再把“书架列表列数”设为一至五列。组合封面文件夹默认跟随书架，也可独立设置。窗口变窄时自动减列，变宽后恢复所选列数。
 

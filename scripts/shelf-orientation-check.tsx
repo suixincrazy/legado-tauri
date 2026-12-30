@@ -54,6 +54,83 @@ function setCount(kind:'书架'|'文件夹',count:number){
   select.dispatchEvent(new Event('change',{bubbles:true}));
 }
 
+export async function checkShelfGridSizing(step:'start'|'landscape'|'restore'|'finish'){
+  const input=(name:string)=>document.querySelector<HTMLInputElement>(`.bookshelf-config [aria-label="${name}"]`)!;
+  const fixedColumns=()=>input('固定列数'),fixedWidth=()=>input('固定封面宽度'),slider=()=>input('网格封面宽度');
+  const columns=(selector:string)=>getComputedStyle(element(selector)!).gridTemplateColumns.split(' ').length;
+  const width=(selector:string)=>element(selector)?.getBoundingClientRect().width??0;
+  const covers=(value:number)=>['.bookshelf.grid .shelf-cover','.shelf-folders.grid .group-cover']
+    .every(selector=>Math.abs(width(selector)-value)<1);
+  const wide=()=>covers(96)&&columns('.bookshelf')>=6&&columns('.shelf-folders')>=6;
+  if(step==='start'){
+    const groups=Array.from({length:6},(_,i)=>({id:'grid'+i,name:'示例组'+i,order:i,show:true,enableRefresh:true}));
+    for(const group of groups){
+      const book={...newBook('示例书'+group.order,'txt',[{title:'一',content:'正文'}]),id:group.id,offset:.25,groups:[group.id]};
+      await storage.put('books',book.id,book);
+    }
+    await storage.put('settings','bookGroups',groups);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',layout:'grid',shelfColumns:2,shelfSort:'name'});
+    mount();
+    await wait(()=>grid('.bookshelf',2)&&grid('.shelf-folders',2)&&covers(120),'default grid cover width');
+    await openLayout();
+    if(!fixedColumns().checked||!fixedWidth().checked||slider().value!=='120')throw Error('Grid sizing defaults');
+    for(const control of [fixedColumns().parentElement!,fixedWidth().parentElement!,slider()]){
+      if(control.offsetWidth<44||control.offsetHeight<44)throw Error('Grid sizing touch target');
+    }
+    input('横屏使用独立布局').click();
+    await wait(()=>heading()==='竖屏布局','grid portrait');
+    folderToggle().click();await wait(()=>folderChoice()?.value==='2','copy grid');
+    chooseFolder('3');await wait(()=>grid('.shelf-folders',3),'three portrait folders');
+    fixedWidth().click();
+    await wait(()=>!slider()&&width('.shelf-cover')>120&&grid('.bookshelf',2),'fill column');
+    fixedColumns().click();
+    await wait(()=>fixedWidth().checked&&slider()?.value==='120'&&option('网格')?.checked,'automatic columns');
+    const range=slider();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(range,'96');
+    range.dispatchEvent(new Event('input',{bubbles:true}));
+    await wait(()=>covers(96)&&grid('.bookshelf',3)&&grid('.shelf-folders',3),'adaptive portrait covers');
+  }else if(step==='landscape'){
+    await wait(()=>heading()==='横屏布局'&&wide(),'more columns on wide view');
+    fixedColumns().click();
+    await wait(()=>option('两列')?.checked&&grid('.bookshelf',2)&&grid('.shelf-folders',2),'saved landscape columns');
+    option('四列').click();await wait(()=>grid('.bookshelf',4),'four landscape books');
+    chooseFolder('5');await wait(()=>grid('.shelf-folders',5),'five landscape folders');
+    fixedColumns().click();await wait(wide,'adaptive after changing counts');
+    option('列表').click();
+    await wait(()=>element('.bookshelf.list')&&slider()?.value==='96','independent folder grid');
+    option('网格').click();await wait(wide,'return to adaptive grid');
+  }else if(step==='restore'){
+    await wait(()=>heading()==='竖屏布局'&&grid('.bookshelf',4)&&grid('.shelf-folders',4)&&covers(96),'split view covers');
+    fixedColumns().click();
+    await wait(()=>grid('.bookshelf',2)&&grid('.shelf-folders',3)&&covers(96),'saved portrait counts');
+    fixedColumns().click();await wait(()=>grid('.bookshelf',4),'adaptive portrait');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!element('.bookshelf-config'),'close');
+    root.unmount();
+    const snapshot=await readBackupArchive(await createBackupArchive());
+    await storage.put('settings','reader',{layout:'grid',shelfGridSizing:'fill',shelfGridCoverWidth:150});
+    await storage.restoreData(snapshot,['layout']);
+    const kept=await storage.settings();
+    if(kept.shelfGridSizing!=='fill'||kept.shelfGridCoverWidth!==150)throw Error('Ignored grid sizing was overwritten');
+    await storage.restoreData(snapshot);
+    const saved=await storage.settings();
+    if(saved.shelfGridSizing!=='adaptive'||saved.shelfGridCoverWidth!==96||saved.shelfColumns!==2||
+      saved.shelfLandscapeLayout?.columns!==4||saved.shelfFolderLayouts?.portrait.columns!==3||
+      saved.shelfFolderLayouts.landscape.columns!==5)throw Error('Grid sizing or columns lost in ZIP');
+    mount();await wait(()=>grid('.bookshelf',4)&&grid('.shelf-folders',4)&&covers(96),'adaptive after restore');
+  }else{
+    await wait(wide,'landscape after grid restore');
+    root.unmount();mount();await wait(wide,'adaptive after restart');
+    await openLayout();
+    fixedWidth().click();
+    await wait(()=>fixedColumns().checked&&!slider()&&grid('.bookshelf',4)&&grid('.shelf-folders',5),'fill restores fixed counts');
+    fixedWidth().click();await wait(()=>covers(96),'previous cover width');
+    const book=await storage.get<Book>('books','grid0');
+    if(book?.offset!==.25||book.groups?.[0]!=='grid0')throw Error('Grid sizing changed the book');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfListColumns(step:'start'|'landscape'|'restore'|'finish'){
   const layout=(shelf:number,folders:number)=>hasColumns('.bookshelf.list',shelf)&&hasColumns('.shelf-folders:not(.grid)',folders);
   if(step==='start'){

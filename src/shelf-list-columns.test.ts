@@ -11,6 +11,7 @@ const book={...newBook('示例书','txt',[{title:'第一章',content:'正文'}])
 const portrait={layout:'list',columns:4},landscape={layout:'compact',columns:6};
 const local={
   layout:'compact',shelfColumns:3,shelfListColumns:2,
+  shelfGridSizing:'adaptive',shelfGridCoverWidth:40,
   shelfLandscapeLayout:{...landscape,listColumns:5},
   shelfFolderLayouts:{portrait:{...portrait,listColumns:1},landscape:{...landscape,listColumns:4}},
 };
@@ -27,7 +28,8 @@ it('keeps local shelf and folder columns when excluding settings or ignoring lay
   const full=await readBackupArchive(await createBackupArchive());
   const partial=await readBackupArchive(await createBackupArchive({...defaultContent,settings:false}));
   expect(partial.settings).toEqual({});
-  const other={layout:'list',shelfColumns:5,shelfListColumns:3,shelfLandscapeLayout:null,shelfFolderLayouts:null};
+  const other={layout:'list',shelfColumns:5,shelfListColumns:3,shelfLandscapeLayout:null,shelfFolderLayouts:null,
+    shelfGridSizing:'fill',shelfGridCoverWidth:150};
   await storage.put('settings','reader',other);
   await storage.remove('books',book.id);
   await storage.restoreData(partial);
@@ -45,11 +47,35 @@ it('opens a previous app ZIP with single-column lists and keeps the saved grid s
   }};
   await storage.restoreData(await readBackupArchive(zipSync({'legado-tauri.json':strToU8(JSON.stringify(snapshot))})));
   const prefs=await storage.settings();
-  expect(prefs).toMatchObject({...snapshot.settings,shelfListColumns:1});
+  expect(prefs).toMatchObject({...snapshot.settings,shelfListColumns:1,shelfGridSizing:'fixed',shelfGridCoverWidth:120});
   for(const orientation of ['portrait','landscape'] as const){
     const expected=orientation==='portrait'?portrait:landscape;
     expect(shelfLayoutFor(prefs,orientation)).toEqual({...expected,listColumns:1});
     expect(shelfFolderLayoutFor(prefs,orientation)).toEqual({...expected,listColumns:1});
+  }
+});
+
+it('restores the saved grid width even when covers fill the cell and cover images are excluded',async()=>{
+  const grid={...local,layout:'grid',shelfGridSizing:'fill',shelfGridCoverWidth:150};
+  await storage.put('settings','reader',grid);
+  const snapshot=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false}));
+  await storage.put('settings','reader',local);
+  const localBook={...book,cover:'https://example.test/current.png'};
+  await storage.put('books',book.id,localBook);
+  await storage.restoreData(snapshot,['covers']);
+  expect(await storage.settings()).toMatchObject(grid);
+  expect(await storage.get('books',book.id)).toEqual(localBook);
+});
+
+it('rejects invalid grid sizes before overwriting the library or settings',async()=>{
+  const before=await storage.backupData();
+  for(const invalid of [{shelfGridSizing:'both-off'},{shelfGridSizing:null},
+    ...[39,151,'120',80.5,null].map(shelfGridCoverWidth=>({shelfGridCoverWidth}))]){
+    const damaged={...before,books:[],settings:{...before.settings,...invalid}};
+    const zip=zipSync({'legado-tauri.json':strToU8(JSON.stringify(damaged))});
+    await expect(storage.restoreData(await readBackupArchive(zip))).rejects.toThrow('书架网格尺寸');
+    expect(await storage.get('books',book.id)).toEqual(book);
+    expect(await storage.settings()).toMatchObject(local);
   }
 });
 

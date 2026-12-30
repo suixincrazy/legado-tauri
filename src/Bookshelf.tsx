@@ -5,7 +5,7 @@ import {shelfTagOptions,shelfTags,type ShelfTagSettings} from './shelf-tags';
 import {ShelfTagColors} from './ShelfTagColors';
 import {themeColors} from './theme-model';
 import { LegadoIcon } from './LegadoIcon';
-import { progress, type Book, type Settings, type ShelfLayoutConfig } from './model';
+import { progress, SHELF_GRID_WIDTH, type Book, type Settings, type ShelfLayoutConfig } from './model';
 import {shelfIntroLines,shelfIntroText} from './shelf-intro';
 import { shelfSortOptions,unreadChapters,folderCoverCount,shelfBookType,shelfSummary,shelfRecentProgress,shelfLayoutFor,validShelfFolderLayouts,type ShelfOrientation } from './bookshelf-model';
 
@@ -101,13 +101,8 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
   </article>;
 }
 export function Bookshelf({books,prefs,sort=prefs.shelfSort,open,detail,reorder}:{books:Book[];prefs:Settings;sort?:Settings['shelfSort'];open:(book:Book)=>void;detail:(book:Book)=>void;reorder:(from:string,to:string)=>void}) {
-  return <div className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} style={{'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
+  return <div className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} data-grid-sizing={prefs.shelfGridSizing} style={{'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
 }
-const layoutChoices=['列表','紧凑列表','两列','三列','四列','五列','六列'];
-const layoutIndex=({layout,columns}:ShelfLayoutConfig)=>layout==='list'?0:layout==='compact'?1:layout==='grid'?columns:-1;
-const layoutChoice=(index:number,current:ShelfLayoutConfig):ShelfLayoutConfig=>({
-  ...current,layout:index===0?'list':index===1?'compact':'grid',columns:index>=2?index:current.columns,
-});
 function ListColumns({label,layout,save}:{label:string;layout:ShelfLayoutConfig;save:(layout:ShelfLayoutConfig)=>void}) {
   if(layout.layout==='grid')return null;
   return <label className="option-row">{label}<select aria-label={label} className="shelf-list-columns" value={layout.listColumns??1} onChange={e=>save({...layout,listColumns:Number(e.target.value)})}>
@@ -121,8 +116,14 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
   const summary=shelfTagOptions.filter(([key])=>prefs[key]!==false).map(([,label])=>label).join(' · ');
   const separate=!!prefs.shelfLandscapeLayout,landscape=separate&&orientation==='landscape';
   const shelfLayout=shelfLayoutFor(prefs,orientation);
+  const adaptive=prefs.shelfGridSizing==='adaptive',fill=prefs.shelfGridSizing==='fill';
+  const layoutChoices=adaptive?['列表','紧凑列表','网格']:['列表','紧凑列表','两列','三列','四列','五列','六列'];
+  const layoutIndex=({layout,columns}:ShelfLayoutConfig)=>layout==='list'?0:layout==='compact'?1:adaptive?2:columns;
+  const layoutChoice=(index:number,current:ShelfLayoutConfig):ShelfLayoutConfig=>({
+    ...current,layout:index===0?'list':index===1?'compact':'grid',columns:index>=2&&!adaptive?index:current.columns,
+  });
   const folderLayouts=validShelfFolderLayouts(prefs.shelfFolderLayouts)?prefs.shelfFolderLayouts:null;
-  const folderLayout=folderLayouts?.[orientation];
+  const folderLayout=prefs.shelfGroupStyle==='folder'&&prefs.shelfFolderLayout!=='horizontal'?folderLayouts?.[orientation]:undefined;
   const folderLayoutLabel=orientation==='landscape'?'横屏文件夹布局':'竖屏文件夹布局';
   const saveLayout=(next:ShelfLayoutConfig)=>save(landscape?{...prefs,shelfLandscapeLayout:next}:{
     ...prefs,layout:next.layout,shelfColumns:next.columns,shelfListColumns:next.listColumns??1,
@@ -176,8 +177,20 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
     <label className="option-row">横屏使用独立布局<input aria-label="横屏使用独立布局" type="checkbox" checked={separate} onChange={e=>save({...prefs,shelfLandscapeLayout:e.target.checked?shelfLayoutFor(prefs,'portrait'):null})}/></label>
     <div className="shelf-config-columns"><fieldset><legend>{separate?(landscape?'横屏布局':'竖屏布局'):'横竖屏共用布局'}</legend>{layoutChoices.map((label,index)=><label key={label}><input type="radio" name="shelf-layout" checked={layoutIndex(shelfLayout)===index} onChange={()=>selectLayout(index)}/>{label}</label>)}</fieldset><fieldset><legend>排序</legend>{shelfSortOptions.map(([value,label])=><label key={label}><input type="radio" name="shelf-sort" checked={prefs.shelfSort===value} onChange={()=>save({...prefs,shelfSort:value})}/>{label}</label>)}</fieldset></div>
     <ListColumns label="书架列表列数" layout={shelfLayout} save={saveLayout}/>
-    {(shelfLayout.layout!=='grid'||(prefs.shelfGroupStyle==='folder'&&prefs.shelfFolderLayout!=='horizontal'&&folderLayout&&folderLayout.layout!=='grid'))&&
+    {(shelfLayout.layout!=='grid'||(folderLayout&&folderLayout.layout!=='grid'))&&
       <p className="shelf-list-hint">列表最多显示所选列数，空间不足时自动减少。</p>}
+    {(shelfLayout.layout==='grid'||folderLayout?.layout==='grid')&&<fieldset className="shelf-grid-sizing">
+      <legend>网格尺寸</legend>
+      <label className="option-row">固定列数<input type="checkbox" aria-label="固定列数" checked={!adaptive}
+        onChange={e=>save({...prefs,shelfGridSizing:e.target.checked?'fixed':'adaptive'})}/></label>
+      <label className="option-row">固定封面宽度<input type="checkbox" aria-label="固定封面宽度" checked={!fill}
+        onChange={e=>save({...prefs,shelfGridSizing:e.target.checked?'fixed':'fill'})}/></label>
+      {!fill&&<label className="shelf-grid-width"><span>网格封面宽度</span><span>{prefs.shelfGridCoverWidth}</span>
+        <input type="range" aria-label="网格封面宽度" min={SHELF_GRID_WIDTH.min} max={SHELF_GRID_WIDTH.max}
+          value={prefs.shelfGridCoverWidth} onChange={e=>save({...prefs,shelfGridCoverWidth:Number(e.target.value)})}/>
+      </label>}
+      <p className="shelf-list-hint">书架和组合封面文件夹共用。{adaptive?'按封面宽度自动调整列数。':fill?'封面随列宽缩放。':'列宽不足时，封面自动缩小。'}</p>
+    </fieldset>}
     <label className="option-row">排序方向<select className="shelf-sort-direction" aria-label="排序方向" value={prefs.shelfSortDirection==='asc'||prefs.shelfSortDirection==='desc'?prefs.shelfSortDirection:'auto'} onChange={e=>save({...prefs,shelfSortDirection:e.target.value as Settings['shelfSortDirection']})}><option value="auto">默认（随排序方式）</option><option value="asc">升序</option><option value="desc">降序</option></select></label>
     <fieldset className="shelf-name-options"><legend>书名</legend>{([['show','显示'],['hide','隐藏'],['overlay','覆盖']] as const).map(([value,label])=><label key={value}><input type="radio" name="shelf-name" checked={prefs.shelfName===value} onChange={()=>save({...prefs,shelfName:value})}/>{label}</label>)}</fieldset>
     <label className="option-row">边距 {prefs.shelfMargin}<input aria-label="书架边距" type="range" min={0} max={60} value={prefs.shelfMargin} onChange={e=>save({...prefs,shelfMargin:+e.target.value})}/></label><label className="option-row">阅读状态分组<input type="checkbox" checked={prefs.shelfSmartGroups} onChange={e=>save({...prefs,shelfSmartGroups:e.target.checked})}/></label><footer><button onClick={close}>确定</button></footer>
