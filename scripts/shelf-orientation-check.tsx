@@ -54,6 +54,92 @@ function setCount(kind:'书架'|'文件夹',count:number){
   select.dispatchEvent(new Event('change',{bubbles:true}));
 }
 
+export async function checkShelfDrag(step:'start'|'landscape'|'restore'|'finish'){
+  const ids=()=>Array.from(document.querySelectorAll<HTMLElement>('.bookshelf .book'),n=>n.dataset.bookId!);
+  const startOrder=Array.from({length:25},(_,i)=>'sample-'+i).filter(k=>k!=='sample-3');
+  const savedOrder=[...startOrder];
+  savedOrder.splice(8,0,savedOrder.splice(1,1)[0]);
+  const group=async()=>{
+    await wait(()=>element('[data-shelf-group="drag"]'),'drag group');
+    element('[data-shelf-group="drag"]')!.click();
+    await wait(()=>element('.bookshelf.manual')&&ids().length===24,'group manual sort');
+  };
+  const orderIs=(expected:string[])=>ids().join(',')===expected.join(',');
+  const settled=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+  const drag=(id:string)=>{
+    const grip=element('[data-book-id="'+id+'"] .shelf-reorder')!;
+    const box=grip.getBoundingClientRect();
+    if(box.width<44||box.height<44)throw Error('Shelf drag target too small');
+    // Scripted PointerEvents have no active system pointer to capture in WKWebView.
+    grip.setPointerCapture=()=>{};
+    const send=(type:string,clientX:number,clientY:number)=>grip.dispatchEvent(new PointerEvent(type,
+      {bubbles:true,cancelable:true,clientX,clientY,isPrimary:true,pointerId:37,pointerType:'touch'}));
+    send('pointerdown',box.left+22,box.top+22);
+    return send;
+  };
+  if(step==='start'){
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',
+      layout:'list',shelfSort:'name',shelfFastScroller:true,shelfLandscapeLayout:{layout:'grid',columns:3,listColumns:1}});
+    await storage.put('settings','bookGroups',[{id:'drag',name:'示例分组',order:0,show:true,enableRefresh:true,bookSort:3}]);
+    for(let i=0;i<25;i++){
+      const book={...newBook('样书 '+i,'txt',[{title:'正文',content:'示例'}]),id:'sample-'+i,order:i+1,
+        groups:i===3?[]:['drag'],pinned:i===0,offset:.25,bookmarks:[{chapter:0,offset:.5,title:'示例',created:1}]};
+      await storage.put('books',book.id,book);
+    }
+    mount();await group();await settled();
+    if(!orderIs(startOrder))throw Error('Initial manual order');
+    const main=element('main')!,area=main.getBoundingClientRect(),send=drag('sample-1');
+    send('pointermove',140,area.bottom-12);
+    await wait(()=>main.scrollTop>480,'drag down past first screen');
+    send('pointermove',140,area.top+area.height/2);
+    const paused=main.scrollTop;
+    await settled();
+    if(main.scrollTop!==paused||!orderIs(startOrder))throw Error('Drag moved books before release');
+    const goal=element('[data-book-id="'+savedOrder[7]+'"]')!.getBoundingClientRect();
+    const y=Math.min(area.bottom-10,goal.top+goal.height/2);
+    if(y<area.top||y<goal.top||y>=goal.bottom)throw Error('Drag destination outside view');
+    send('pointermove',140,y);
+    if(element('[data-drop-target]')?.dataset.bookId!==savedOrder[7])throw Error('Drag destination');
+    send('pointerup',140,y);
+    await wait(()=>orderIs(savedOrder),'drop order');
+    if(element('[data-drop-target],.reader,[role=dialog]'))throw Error('Drop opened a book or left a highlight');
+  }else if(step==='landscape'){
+    await wait(()=>grid('.bookshelf',3),'landscape manual grid');
+    const main=element('main')!,area=main.getBoundingClientRect();
+    main.scrollTop=0;
+    const send=drag('sample-2');
+    send('pointermove',150,area.bottom-10);
+    await wait(()=>main.scrollTop>130,'grid down');
+    send('pointermove',150,area.top+10);
+    await wait(()=>main.scrollTop===0,'grid up');
+    if(element('[data-drop-target]'))throw Error('Pinned book accepted an unpinned drop');
+    send('pointerup',150,area.top+10);
+    const cancel=drag('sample-2');
+    cancel('pointermove',150,area.bottom-10);
+    await wait(()=>main.scrollTop>90,'scroll before cancellation');
+    cancel('pointercancel',150,area.bottom-10);
+    const at=main.scrollTop;
+    await settled();
+    if(!orderIs(savedOrder)||at!==main.scrollTop||element('[data-drop-target]'))throw Error('Cancelled reorder');
+  }else if(step==='restore'){
+    await wait(()=>element('.bookshelf.list'),'split width list');
+    root.unmount();
+    const snapshot=await readBackupArchive(await createBackupArchive());
+    await storage.put('books','sample-1',{...await storage.get<Book>('books','sample-1'),order:2});
+    await storage.restoreData(snapshot);
+    mount();await group();
+    if(!orderIs(savedOrder))throw Error('Restored manual order');
+  }else{
+    await wait(()=>grid('.bookshelf',3),'restored grid');
+    root.unmount();mount();await group();
+    const moved=await storage.get<Book>('books','sample-1'),outside=await storage.get<Book>('books','sample-3');
+    if(!orderIs(savedOrder)||outside?.order!==4||moved?.offset!==.25||moved.groups?.[0]!=='drag'||
+      moved.bookmarks[0]?.offset!==.5||!element('[data-book-id="sample-0"][data-pinned]'))throw Error('Shelf drag lost data');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore'|'finish'){
   const follow=()=>document.querySelector<HTMLInputElement>('[aria-label="列表封面宽度跟随布局"]')!;
   const slider=()=>document.querySelector<HTMLInputElement>('input[aria-label="列表封面宽度"]')!;

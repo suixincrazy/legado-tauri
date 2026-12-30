@@ -82,6 +82,15 @@ async function main(){
   }
   await listWidth.close();
   console.log('Shelf and folder list cover widths: defaults, compact, automatic columns, ZIP restore, ignore layout and restart passed');
+  const drag=await browser.newPage({viewport:{width:390,height:700}});
+  drag.on('pageerror',e=>errors.push(e.message));
+  await drag.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await drag.setViewportSize({width,height});
+    assert.deepEqual(await drag.evaluate(step=>window.checkShelfDrag(step),step),{passed:true});
+  }
+  await drag.close();
+  console.log('Shelf drag: manual group, edge scroll, pinned boundary, cancellation, ZIP restore and restart passed');
   const startup=await browser.newPage({viewport:{width:390,height:844}});
   startup.on('pageerror',e=>errors.push(e.message));
   await startup.goto(page.url());

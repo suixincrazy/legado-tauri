@@ -367,6 +367,9 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
   func testShelfListColumnsAndRestore() throws {
     try exerciseShelfLayout("checkShelfListColumns", landscapeWidth: 844)
   }
+  func testShelfDragScrollAndRestore() throws {
+    try exerciseShelfLayout("checkShelfDrag", landscapeWidth: 844)
+  }
   func testShelfListCoverWidthAndRestore() throws {
     try exerciseShelfLayout("checkShelfListCoverWidth", landscapeWidth: 844)
   }

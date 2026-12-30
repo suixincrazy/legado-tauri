@@ -122,8 +122,8 @@ legado,app/src/main/res/layout/dialog_webdav_server.xml,FrameLayout,10,26113008 
 legado,app/src/main/res/layout/floating_video_player.xml,FrameLayout,2,未逐页验收
 legado,app/src/main/res/layout/fragment_bookmark.xml,androidx.constraintlayout.widget.ConstraintLayout,2,26112703 对应书签页面已在手机和平板尺寸浏览器及ARMv7原生验证;ARM64/iOS待验收
 legado,app/src/main/res/layout/fragment_books.xml,FrameLayout,4,26122805 标签页纵向快滚、首尾定位、筛选至单本归顶和恢复长列表已验；仅此子范围
-legado,app/src/main/res/layout/fragment_bookshelf1.xml,LinearLayout,4,26122804 标签页固定续读行及全架统计已验；仅此子范围；26123002 浏览器已验左右滑动先切可见组、分组标签滚入视野及边界回到底栏；双模拟器验证跳过隐藏和空分组、组间切换及边界切页；设备手势待验；见 docs/VALIDATION.md#主界面滑动切页
-legado,app/src/main/res/layout/fragment_bookshelf2.xml,androidx.constraintlayout.widget.ConstraintLayout,7,26122804 文件夹与组内顶部续读已验；仅此子范围；26122805 文件夹快速滚动与横排预览、进组返回位置和焦点通过；26123002 本地验证组内横滑保持初始返回位置和焦点，首页可横滑切底栏入口；双模拟器验证相邻分组切换、返回焦点及首页切页；设备手势待验；见 docs/VALIDATION.md#主界面滑动切页
+legado,app/src/main/res/layout/fragment_bookshelf1.xml,LinearLayout,4,26122804 标签页固定续读行及全架统计已验；仅此子范围；26123002 浏览器已验左右滑动先切可见组、分组标签滚入视野及边界回到底栏；双模拟器验证跳过隐藏和空分组、组间切换及边界切页；设备手势待验；见 docs/VALIDATION.md#主界面滑动切页；26123103 标签页书架手动排序已验上下滚动、首尾落点和重载。本版 Linux WebKit、Android 和 iOS 构建、iPhone 与 iPad 模拟器及真机交互待验。见 docs/VALIDATION.md#书架拖动排序时自动滚动
+legado,app/src/main/res/layout/fragment_bookshelf2.xml,androidx.constraintlayout.widget.ConstraintLayout,7,26122804 文件夹与组内顶部续读已验；仅此子范围；26122805 文件夹快速滚动与横排预览、进组返回位置和焦点通过；26123002 本地验证组内横滑保持初始返回位置和焦点，首页可横滑切底栏入口；双模拟器验证相邻分组切换、返回焦点及首页切页；设备手势待验；见 docs/VALIDATION.md#主界面滑动切页；26123103 文件夹内独立手动排序已验纵向列表拖动、横屏网格取消和新版 ZIP 恢复。本版 Linux WebKit、Android 和 iOS 构建、iPhone 与 iPad 模拟器及真机交互待验。见 docs/VALIDATION.md#书架拖动排序时自动滚动
 legado,app/src/main/res/layout/fragment_chapter_list.xml,androidx.constraintlayout.widget.ConstraintLayout,6,26112709 扁平分卷底栏与长列表可见定位：三尺寸浏览器及ARMv7系统导入/首尾/当前行/搜索回退/倒序/折叠后定位/系统ZIP导出读回通过；ARM64/iOS未验收；多级EPUB/PDF未迁移
 legado,app/src/main/res/layout/fragment_explore.xml,androidx.constraintlayout.widget.ConstraintLayout,5,26122806 仅验快速滚动条：Chromium、Windows 和 Linux WebKit 18 各七组布局通过；iPhone 和 iPad 模拟器均通过书源筛选、展开分类后定位和收起隐藏；见 docs/VALIDATION.md#发现页快速滚动条
 legado,app/src/main/res/layout/fragment_my_config.xml,LinearLayout,3,未逐页验收

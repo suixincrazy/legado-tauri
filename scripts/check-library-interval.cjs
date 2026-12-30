@@ -46,6 +46,7 @@ async function check(){
   await require('./check-start-recent-reading.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-recent-layouts.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-fast-scroll.cjs')(browser,origin,layouts,css);
+  await require('./check-shelf-drag.cjs')(browser,origin,layouts,css);
   await require('./check-discovery-fast-scroll.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-tag-layouts.cjs')(browser,origin,layouts,css);
   page.on('pageerror',e=>errors.push(e.message));await page.goto(origin);await page.getByRole('button',{name:'搜索书籍',exact:true}).waitFor();

@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前构建版本为 `legado_app_3.26123102`。Tauri 包版本 `3.26.1231`，Android versionCode 和 iOS build number 均为 `26123102`。
+当前构建版本为 `legado_app_3.26123103`。Tauri 包版本 `3.26.1231`，Android versionCode 和 iOS build number 均为 `26123103`。
+
+- [26123103 · 书架拖动排序时自动滚动](docs/VALIDATION.md#书架拖动排序时自动滚动)：在“书架布局”选择“手动排序”，按住手柄拖到上下边缘即可滚动。移回中间暂停，松手把书移到高亮位置。按 Esc 可取消。
 
 - [26123102 · 书架与文件夹的列表封面宽度](docs/VALIDATION.md#书架与文件夹的列表封面宽度)：在“书架 → 更多选项 → 书架布局”选择普通或紧凑列表，取消“跟随布局”即可把封面宽度设为 40 至 120。重新勾选恢复默认。网格宽度和横排书籍预览独立保留。
 

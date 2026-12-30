@@ -1,5 +1,6 @@
 import { useEffect, useRef, useMemo, useId, useState, useSyncExternalStore, type CSSProperties, type DOMAttributes, type PointerEvent } from 'react';
 import { GripVertical } from 'lucide-react';
+import {useShelfReorder} from './useShelfReorder';
 import { Cover, Modal } from './ui';
 import {shelfTagOptions,shelfTags,type ShelfTagSettings} from './shelf-tags';
 import {ShelfTagColors} from './ShelfTagColors';
@@ -66,7 +67,6 @@ export function ShelfHeader({books,prefs,filter,setFilter,open,detail}:ShelfActi
 
 function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settings;sort:Settings['shelfSort'];open:()=>void;detail:()=>void;reorder:(from:string,to:string)=>void}) {
   const {handlers,stop}=useShelfPress(open,detail);
-  const drag=useRef<{id:number;x:number;y:number}|null>(null);
   const introId=useId(),showIntro=prefs.layout==='list'&&prefs.shelfShowIntro===true,lines=shelfIntroLines(prefs);
   const intro=useMemo(()=>showIntro?shelfIntroText(book.intro):'',[showIntro,book.intro]);
   const tagId=useId(),tags=prefs.layout==='list'&&prefs.shelfShowTags===true?shelfTags(book,prefs):[];
@@ -76,7 +76,7 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
   const synopsis=intro&&<p id={introId} className={`shelf-intro${lines===0?' shelf-intro-all':''}`} style={{WebkitLineClamp:lines||undefined}}>{intro}</p>;
   const showLatest=prefs.shelfShowLatestChapter!==false;
   const unread=unreadChapters(book),type=prefs.shelfShowBookType===true?shelfBookType(book):'';
-  return <article className={`book${intro?' has-shelf-intro':''}${below?' shelf-intro-below':''}`} data-book-id={book.id} draggable={sort==='manual'} onDragStart={event=>{if(sort!=='manual'||drag.current){event.preventDefault();return;}event.dataTransfer.setData('text/legado-book',book.id);stop();}} onDragOver={event=>{if(sort==='manual')event.preventDefault();}} onDrop={event=>{if(sort!=='manual')return;event.preventDefault();const from=event.dataTransfer.getData('text/legado-book');if(from)reorder(from,book.id);}}>
+  return <article className={`book${intro?' has-shelf-intro':''}${below?' shelf-intro-below':''}`} data-book-id={book.id} data-pinned={book.pinned||undefined} draggable={sort==='manual'} onDragStart={event=>{if(sort!=='manual'||event.defaultPrevented){event.preventDefault();return;}event.dataTransfer.setData('text/legado-book',book.id);stop();}} onDragOver={event=>{if(sort==='manual')event.preventDefault();}} onDrop={event=>{if(sort!=='manual')return;event.preventDefault();const from=event.dataTransfer.getData('text/legado-book');if(from)reorder(from,book.id);}}>
     <button className={tags.length?'book-open has-shelf-tags':'book-open'} aria-describedby={descriptions||undefined} aria-label={`阅读 ${book.name}${type?`，类型：${type}`:''}`} {...handlers}>
       <div className="shelf-cover"><Cover book={book}/>{type&&<span className="shelf-book-type" aria-hidden="true">{type}</span>}{prefs.layout==='grid'&&prefs.shelfUnread&&unread>0&&<span className="shelf-unread">{unread}</span>}</div>
       <div className="book-meta"><h2>{book.name}{prefs.layout!=='grid'&&prefs.shelfUnread&&unread>0&&<small className="shelf-unread">{unread}</small>}</h2>{prefs.layout!=='grid'&&<><p className="shelf-author"><LegadoIcon name="ic_author" size={18}/><span>{book.author}</span>{prefs.layout==='compact'&&<><span>·</span><span>{book.chapters[book.chapter]?.title}</span></>}{prefs.shelfUpdateTime&&book.latestChapterTime&&<time>{new Date(book.latestChapterTime).toLocaleDateString()}</time>}</p>{prefs.layout!=='compact'&&<p><LegadoIcon name="ic_history" size={18}/><span>{book.chapters[book.chapter]?.title}</span></p>}{(showLatest||prefs.shelfProgress>0)&&<p>{showLatest&&<><LegadoIcon name="ic_book_last" size={18}/><span className="shelf-latest">{book.chapters[book.chapters.length-1]?.title}</span></>}{prefs.shelfProgress>0&&<small>{progress(book)}%</small>}</p>}
@@ -87,13 +87,7 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
         {!below&&synopsis}</>}{prefs.shelfProgress>0&&<div className="shelf-progress" style={{height:prefs.shelfProgress}}><span style={{width:`${progress(book)}%`}}/></div>}</div>
       {below&&synopsis}
     </button>
-    {sort==='manual'&&<button type="button" className="shelf-reorder" aria-label={`移动 ${book.name}`} title="拖动排序，或使用方向键" onPointerDown={e=>{
-      if(e.button!==0||!e.isPrimary)return;e.preventDefault();drag.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
-    }} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}} onPointerUp={e=>{
-      const d=drag.current;drag.current=null;if(!d||d.id!==e.pointerId||Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)return;
-      const target=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>('[data-book-id]');
-      if(target?.dataset.bookId&&target.closest('.bookshelf')===e.currentTarget.closest('.bookshelf'))reorder(book.id,target.dataset.bookId);
-    }} onKeyDown={e=>{
+    {sort==='manual'&&<button type="button" className="shelf-reorder" aria-label={`移动 ${book.name}`} title="拖至上下边缘可滚动排序，也可使用方向键" onKeyDown={e=>{
       if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const card=e.currentTarget.closest('.book');
       const target=(['ArrowUp','ArrowLeft'].includes(e.key)?card?.previousElementSibling:card?.nextElementSibling) as HTMLElement|null;
       if(target?.dataset.bookId)reorder(book.id,target.dataset.bookId);
@@ -101,7 +95,9 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
   </article>;
 }
 export function Bookshelf({books,prefs,sort=prefs.shelfSort,open,detail,reorder}:{books:Book[];prefs:Settings;sort?:Settings['shelfSort'];open:(book:Book)=>void;detail:(book:Book)=>void;reorder:(from:string,to:string)=>void}) {
-  return <div className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} data-grid-sizing={prefs.shelfGridSizing} style={{'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
+  const {active,start}=useShelfReorder(books,sort==='manual',reorder);
+  return <div onPointerDown={start} onDragStartCapture={e=>{if(active.current)e.preventDefault();}}
+    className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} data-grid-sizing={prefs.shelfGridSizing} style={{'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
 }
 function ListColumns({label,layout,save}:{label:string;layout:ShelfLayoutConfig;save:(layout:ShelfLayoutConfig)=>void}) {
   if(layout.layout==='grid')return null;
