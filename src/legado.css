@@ -210,12 +210,17 @@
 
 .shelf-cover,.shelf-folder-cover{isolation:isolate}.shelf-book-type{position:absolute;z-index:3;bottom:0;left:0;max-width:100%;padding:1px 3px;border-radius:0 3px 0 4px;background:#000b;color:#fff;font-size:10px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}.grid.shelf-name-overlay .shelf-book-type{top:0;bottom:auto}.bookshelf-config .shelf-type-option,.bookshelf-config .shelf-latest-option{min-height:44px}
 
-.bookshelf.shelf-tag-list{padding-left:max(var(--shelf-margin),env(safe-area-inset-left))!important;padding-right:max(var(--shelf-margin),env(safe-area-inset-right))!important}
+.bookshelf{--shelf-inset:var(--shelf-margin);padding-left:max(var(--shelf-inset),env(safe-area-inset-left))!important;padding-right:max(var(--shelf-inset),env(safe-area-inset-right))!important}
+.bookshelf.grid{--shelf-inset:clamp(0px,(100% - var(--shelf-columns) * 44px) / 2,var(--shelf-margin))}
+.bookshelf.grid .book{padding-inline:clamp(0px,(100% - 44px) / 2,8px)}
+.bookshelf.grid .book-open{min-height:44px}
+.shelf-folders[aria-label]{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+@media(max-width:420px){.shelf-folders.grid{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right));column-gap:clamp(0px,(100% - var(--shelf-columns) * 44px) / 5,8px)}}
 .shelf-header{position:relative;flex:none;padding:8px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));color:var(--muted);font-size:14px}
 .shelf-header .shelf-tools{padding:0;font-size:inherit;flex-wrap:wrap;gap:0 8px}.shelf-tools input{min-height:44px;flex:1 1 128px;max-width:210px}
 .shelf-recent{display:flex;gap:4px;align-items:center;text-align:left;width:100%;margin-top:4px;min-height:48px;padding:8px 0;white-space:nowrap;touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .shelf-recent:active{background:var(--soft)}.shelf-recent-name,.shelf-recent-chapter{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.shelf-recent-name{color:var(--text);margin-left:4px}
-.bookshelf-config .option-row{min-height:44px}
+.bookshelf-config .option-row,.bookshelf-config fieldset label{min-height:44px}
 .list .book-open.has-shelf-tags{touch-action:auto;align-items:flex-start}.shelf-tags{display:flex;gap:4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:4px 0;white-space:nowrap}.shelf-tags::-webkit-scrollbar{display:none}.shelf-tags>span{flex:none;border-radius:4px;padding:2px 6px;font-size:12px;line-height:16px;color:var(--text);background:var(--soft);background:color-mix(in srgb,var(--primary) 15%,var(--surface))}
 .bookshelf-config{scroll-padding-bottom:60px}.bookshelf-config .shelf-tag-option,.bookshelf-config .shelf-color-option{min-height:44px}.shelf-tag-content{width:100%;min-height:52px;font-size:14px;text-align:left;padding:6px}.shelf-tag-content small,#user-tags-hint{display:block;color:var(--muted);margin-top:4px;font-size:12px;line-height:1.4}
 .shelf-tag-colors .sheet-scrim{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}

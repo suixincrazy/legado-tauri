@@ -13,7 +13,7 @@ import {validateFeedDocument} from './rss-transfer';
 import {rssEditorChanges,rssEditorAddress,validateRssEditorRules,type RssSourceDraft} from './rss-source-editor';
 import {validRssArticleStyle} from './rss-presentation';
 import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type FeedArticle,type RssFavorite} from './rss-favorites';
-import {sortBooks,shelfSortDirection} from './bookshelf-model';
+import {sortBooks,shelfSortDirection,validShelfLandscapeLayout} from './bookshelf-model';
 import {isTagColor} from './shelf-tag-colors';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
@@ -846,6 +846,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(typeof prefs.shelfTitleOpensDetails!=='boolean')throw new Error('备份书架管理设置损坏');
   if(typeof prefs.shelfShowRecentReading!=='boolean'||typeof prefs.showShelfStatus!=='boolean')throw new Error('备份书架顶部设置损坏');
   if(typeof prefs.shelfFastScroller!=='boolean')throw new Error('备份书架快速滚动设置损坏');
+  if(!validShelfLandscapeLayout(prefs.shelfLandscapeLayout))throw new Error('备份横屏书架布局损坏');
   if(!Number.isInteger(prefs.batchChangeSourceDelay)||prefs.batchChangeSourceDelay<0||prefs.batchChangeSourceDelay>9999)throw new Error('备份换源间隔无效');
   if(prefs.rssHistoryEnabled!==undefined&&typeof prefs.rssHistoryEnabled!=='boolean')throw new Error('备份订阅历史设置损坏');
   if(typeof prefs.readingRecordEnabled!=='boolean')throw new Error('备份阅读记录开关损坏');

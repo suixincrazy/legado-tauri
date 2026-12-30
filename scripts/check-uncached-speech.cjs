@@ -46,6 +46,15 @@ async function main(){
   console.log('Floating bottom bar: hide, show, custom order, icon, tap, swipe, restart and restore passed');
   await navigation.close();
   console.log('Main navigation order: hidden tab, restart, launch and back passed');
+  const shelf=await browser.newPage({viewport:{width:390,height:700}});
+  shelf.on('pageerror',e=>errors.push(e.message));
+  await shelf.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',700,390],['restore',507,768],['finish',844,390]]){
+    await shelf.setViewportSize({width,height});
+    assert.deepEqual(await shelf.evaluate(step=>window.checkShelfOrientation(step),step),{passed:true});
+  }
+  await shelf.close();
+  console.log('Shelf orientation: resize with dialog, ZIP restore, ignore layout, invalid values and restart passed');
   const startup=await browser.newPage({viewport:{width:390,height:844}});
   startup.on('pageerror',e=>errors.push(e.message));
   await startup.goto(page.url());

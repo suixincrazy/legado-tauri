@@ -6,6 +6,7 @@ import './speech-response-fixture';
 import './speech-request-fixture';
 import App from '../src/App';
 import {checkStartRecentReading} from './start-recent-reading-check';
+import {checkShelfOrientation} from './shelf-orientation-check';
 import {checkFloatingBottomBar,checkMainNavigationTransition,checkBottomNavigationVisibility,checkMainPageSwipe,checkNavigationIconPacks,checkMainNavigationIcons,checkMainNavigationLabels,checkMainNavigationOrder} from './main-navigation-order-check';
 import {createRoot} from 'react-dom/client';
 import * as storage from '../src/storage';
@@ -73,7 +74,7 @@ async function checkReaderRegex(){
   const remembered=(await openReaderSearch()).checked;
   return {invalid,matches,hit,remembered};
 }
-Object.assign(window,{selectSpeechText,checkReaderRegex,openReaderSearch,checkStartRecentReading,checkFloatingBottomBar,checkMainNavigationTransition,checkBottomNavigationVisibility,checkMainPageSwipe,checkNavigationIconPacks,checkMainNavigationIcons,checkMainNavigationLabels,checkMainNavigationOrder});
+Object.assign(window,{selectSpeechText,checkReaderRegex,openReaderSearch,checkStartRecentReading,checkShelfOrientation,checkFloatingBottomBar,checkMainNavigationTransition,checkBottomNavigationVisibility,checkMainPageSwipe,checkNavigationIconPacks,checkMainNavigationIcons,checkMainNavigationLabels,checkMainNavigationOrder});
 async function seed(path='/chapter',address=location.origin){
   base=address;await speechCommand('stop');
   const source:Source={bookSourceUrl:base+'/source',bookSourceName:'公开连续朗读书源',mainJs:"function getContent(chapter){cache.put('chapter','temporary');return java.ajax(chapter.url);}"};

@@ -60,9 +60,9 @@ import { layoutPages, pagination } from './pagination';
 import { SourceSettings } from './SourceSettings';
 import { SourceManager } from './SourceManager';
 import { ExplorePage } from './ExplorePage';
-import { Bookshelf, BookshelfSettings, ShelfHeader } from './Bookshelf';
+import { Bookshelf, BookshelfSettings, ShelfHeader, useShelfOrientation } from './Bookshelf';
 import {FastScroller} from './FastScroller';
-import { booksForShelfUpdate,effectiveShelfSort,isUserBookGroup,shelfGroupBooks,shelfGroupIds } from './bookshelf-model';
+import { booksForShelfUpdate,effectiveShelfSort,isUserBookGroup,shelfGroupBooks,shelfGroupIds,shelfLayoutFor } from './bookshelf-model';
 import {bindShelfRefresh} from './shelf-refresh';
 import {bindMainPageSwipe} from './main-page-swipe';
 import {useMainPanel,type Panel} from './use-main-panel';
@@ -329,6 +329,9 @@ export default function App() {
   const groupName=(id:string)=>(id==='全部'?allGroup:bookGroups.find(g=>g.id===id))?.name||id;
   const activeShelfGroup=currentGroup==='全部'?allGroup:bookGroups.find(g=>g.id===currentGroup);
   const groupSort=effectiveShelfSort(activeShelfGroup,prefs.shelfSort);
+  const orientation=useShelfOrientation();
+  const {layout,columns}=shelfLayoutFor(prefs,orientation);
+  const shelfPrefs={...prefs,layout,shelfColumns:columns};
   const visible=shelfGroupBooks(books,currentGroup,bookGroups,prefs,filter);
   const shelfMain=useRef<HTMLElement>(null);
   const fastScroll=tab==='书架'&&prefs.shelfFastScroller===true?'书架':
@@ -405,7 +408,7 @@ export default function App() {
   const closePanel = useCallback(() => {navigatePanel(recordReturn.current?'stats':null,'back');setRecordSearchTitle('');setEditSource(null);}, [navigatePanel]);
   const showBottomNavigation=prefs.showBottomNavigation!==false;
   const floating=showBottomNavigation&&prefs.floatingBottomBar===true;
-  return <CoverNetworkContext.Provider value={{onlyWifi:prefs.coverConfig?.onlyWifi===true,connection:coverConnection}}><CoverSettingsContext.Provider value={{...defaultCover,...prefs.coverConfig,night:prefs.dark}}><div className={!showBottomNavigation?'app main-nav-hidden':floating?'app main-nav-floating':'app'} style={{ '--shelf-columns': prefs.shelfColumns } as CSSProperties}>
+  return <CoverNetworkContext.Provider value={{onlyWifi:prefs.coverConfig?.onlyWifi===true,connection:coverConnection}}><CoverSettingsContext.Provider value={{...defaultCover,...prefs.coverConfig,night:prefs.dark}}><div className={!showBottomNavigation?'app main-nav-hidden':floating?'app main-nav-floating':'app'}>
     <Welcome ready={ready} prefs={prefs} error={ready ? '' : toast} />
     <header className="toolbar">
       {!showBottomNavigation&&<button type="button" className="icon-button main-page-trigger" aria-label="切换主页面"
@@ -420,8 +423,8 @@ export default function App() {
     <div key={mainFrame} className={fastScroll?'fast-scroll-frame':'main-slot'}>
     <main ref={shelfMain} id="main-content" className="main-content" aria-label={showBottomNavigation?undefined:tab}>
       {tab === '书架' && <>
-        {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={prefs} filter={filter} open={openFolder} read={(book,id)=>void openBook(book,undefined,id)}/>}
-        {visible.length ? <Bookshelf books={visible} prefs={prefs} sort={groupSort} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">{filter?'没有匹配的书籍':currentGroup!=='全部'?'此分组暂无书籍':'书架还空着，先去搜索书籍或从发现里添加吧!'}</div>}
+        {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={shelfPrefs} filter={filter} open={openFolder} read={(book,id)=>void openBook(book,undefined,id)}/>}
+        {visible.length ? <Bookshelf books={visible} prefs={shelfPrefs} sort={groupSort} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">{filter?'没有匹配的书籍':currentGroup!=='全部'?'此分组暂无书籍':'书架还空着，先去搜索书籍或从发现里添加吧!'}</div>}
       </>}
       {tab === '发现' && <ExplorePage sources={sources} query={exploreQuery} group={exploreGroup} browse={(source,url)=>{setSearchTarget(source);setExploreUrl(url);openPanel('search');}} login={setSourceSettings} search={source=>{setSearchTarget(source);setExploreUrl(undefined);openPanel('search');}} edit={source=>{setEditSource(source);openPanel('sources');}} save={async source=>{await storage.saveSources([source]);await refresh();}} notify={notify}/>}
       {tab === '订阅' && <div className="rss-page">{rssAdd && <form className="input-row" onSubmit={e => { e.preventDefault(); void loadFeed(feedUrl, true); }}><input required type="url" aria-label="订阅地址" placeholder="输入 RSS / Atom 地址" value={feedUrl} onChange={e => setFeedUrl(e.target.value)} /><button className="primary" disabled={!!busy||feedLoading}>添加</button><button type="button" onClick={() => {stopFeed();setRssAdd(false);}}>取消</button></form>}
@@ -481,7 +484,7 @@ export default function App() {
     {panel === 'dictRules' && <DictionaryManager close={closePanel} notify={notify}/>}
     {panel === 'theme' && <Modal title="主题设置" close={closePanel}><ThemeSettings prefs={prefs} save={savePrefs} savePacks={savePacks} welcome={()=>openPanel('welcome')} notify={notify}/></Modal>}
     {panel === 'welcome' && <Modal title="启动界面样式" close={() => navigatePanel('theme','back')}><WelcomeSettings prefs={prefs} save={savePrefs} notify={notify} /></Modal>}
-    {panel === 'layout' && <BookshelfSettings prefs={prefs} save={savePrefs} close={closePanel}/>}
+    {panel === 'layout' && <BookshelfSettings prefs={prefs} orientation={orientation} save={savePrefs} close={closePanel}/>}
     {panel === 'backup' && <BackupPage close={closePanel} notify={notify} refresh={refresh}/>}
     {panel === 'filenameRule' && <FilenameRuleSettings close={closePanel} notify={notify}/>}
     {panel === 'localFolder' && <LocalFolderImport books={books} close={closePanel} refresh={refresh} notify={notify}/>}

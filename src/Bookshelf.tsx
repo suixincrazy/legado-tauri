@@ -1,4 +1,4 @@
-import { useEffect, useRef, useMemo, useId, useState, type CSSProperties, type DOMAttributes, type PointerEvent } from 'react';
+import { useEffect, useRef, useMemo, useId, useState, useSyncExternalStore, type CSSProperties, type DOMAttributes, type PointerEvent } from 'react';
 import { GripVertical } from 'lucide-react';
 import { Cover, Modal } from './ui';
 import {shelfTagOptions,shelfTags,type ShelfTagSettings} from './shelf-tags';
@@ -7,7 +7,17 @@ import {themeColors} from './theme-model';
 import { LegadoIcon } from './LegadoIcon';
 import { progress, type Book, type Settings } from './model';
 import {shelfIntroLines,shelfIntroText} from './shelf-intro';
-import { shelfSortOptions,unreadChapters,folderCoverCount,shelfBookType,shelfSummary,shelfRecentProgress } from './bookshelf-model';
+import { shelfSortOptions,unreadChapters,folderCoverCount,shelfBookType,shelfSummary,shelfRecentProgress,shelfLayoutFor,type ShelfOrientation } from './bookshelf-model';
+
+const landscapeQuery=typeof window==='undefined'?undefined:window.matchMedia?.('(orientation: landscape)');
+function subscribeOrientation(onChange:()=>void) {
+  landscapeQuery?.addEventListener('change',onChange);
+  return ()=>landscapeQuery?.removeEventListener('change',onChange);
+}
+const shelfOrientation=():ShelfOrientation=>landscapeQuery?.matches?'landscape':'portrait';
+export function useShelfOrientation() {
+  return useSyncExternalStore<ShelfOrientation>(subscribeOrientation,shelfOrientation,()=>'portrait');
+}
 
 function useShelfPress(open:()=>void,detail:()=>void) {
   const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),held=useRef(false),opened=useRef(false),origin=useRef<{id:number;x:number;y:number}|null>(null);
@@ -91,13 +101,19 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
   </article>;
 }
 export function Bookshelf({books,prefs,sort=prefs.shelfSort,open,detail,reorder}:{books:Book[];prefs:Settings;sort?:Settings['shelfSort'];open:(book:Book)=>void;detail:(book:Book)=>void;reorder:(from:string,to:string)=>void}) {
-  return <div className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}${prefs.layout==='list'&&prefs.shelfShowTags===true?' shelf-tag-list':''}`} style={{'--shelf-margin':`${prefs.shelfMargin}px`} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
+  return <div className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} style={{'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
 }
-export function BookshelfSettings({prefs,save,close}:{prefs:Settings;save:(settings:Settings)=>void;close:()=>void}) {
+export function BookshelfSettings({prefs,orientation='portrait',save,close}:{prefs:Settings;orientation?:ShelfOrientation;save:(settings:Settings)=>void;close:()=>void}) {
   const [tagDraft,setTagDraft]=useState<ShelfTagSettings|null>(null);
   const [colorOpen,setColorOpen]=useState(false);
   const trigger=useRef<HTMLButtonElement|null>(null),editing=!!tagDraft||colorOpen;
   const summary=shelfTagOptions.filter(([key])=>prefs[key]!==false).map(([,label])=>label).join(' · ');
+  const separate=!!prefs.shelfLandscapeLayout,landscape=separate&&orientation==='landscape';
+  const {layout,columns}=shelfLayoutFor(prefs,orientation);
+  const selectLayout=(index:number)=>{
+    const next={layout:index===0?'list':index===1?'compact':'grid',columns:index>=2?index:columns} as const;
+    save(landscape?{...prefs,shelfLandscapeLayout:next}:{...prefs,layout:next.layout,shelfColumns:next.columns});
+  };
   useEffect(()=>{
     if(!editing&&trigger.current){trigger.current.focus({preventScroll:true});trigger.current=null;}
     const back=(event:Event)=>{
@@ -127,7 +143,8 @@ export function BookshelfSettings({prefs,save,close}:{prefs:Settings;save:(setti
     <label className="option-row shelf-intro-option">显示书籍简介<input aria-label="显示书籍简介" type="checkbox" checked={prefs.shelfShowIntro===true} onChange={e=>save({...prefs,shelfShowIntro:e.target.checked})}/></label>
     {prefs.shelfShowIntro===true&&<><p className="shelf-intro-hint">仅普通列表显示书籍已有简介。</p><label className="option-row shelf-intro-option">简介显示在书卡下方<input aria-label="简介显示在书卡下方" type="checkbox" checked={prefs.shelfIntroBelow===true} onChange={e=>save({...prefs,shelfIntroBelow:e.target.checked})}/></label><label className="option-row shelf-intro-option">简介行数<select aria-label="简介行数" value={shelfIntroLines(prefs)} onChange={e=>save({...prefs,shelfIntroLines:Number(e.target.value)})}>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1} 行</option>)}<option value={0}>全部</option></select></label></>}
     {([['shelfUnread','显示未读角标'],['shelfUpdateTime','显示更新时间'],['shelfFastScroller','显示快速滚动条'],['shelfShowRecentReading','最近阅读'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" aria-label={label} checked={prefs[key]===true} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
-    <div className="shelf-config-columns"><fieldset><legend>布局</legend>{['列表','紧凑列表','两列','三列','四列','五列','六列'].map((label,index)=><label key={label}><input type="radio" name="shelf-layout" checked={index===0?prefs.layout==='list':index===1?prefs.layout==='compact':prefs.layout==='grid'&&prefs.shelfColumns===index} onChange={()=>save({...prefs,layout:index===0?'list':index===1?'compact':'grid',shelfColumns:index>=2?index:prefs.shelfColumns})}/>{label}</label>)}</fieldset><fieldset><legend>排序</legend>{shelfSortOptions.map(([value,label])=><label key={value}><input type="radio" name="shelf-sort" checked={prefs.shelfSort===value} onChange={()=>save({...prefs,shelfSort:value})}/>{label}</label>)}</fieldset></div>
+    <label className="option-row">横屏使用独立布局<input aria-label="横屏使用独立布局" type="checkbox" checked={separate} onChange={e=>save({...prefs,shelfLandscapeLayout:e.target.checked?shelfLayoutFor(prefs,'portrait'):null})}/></label>
+    <div className="shelf-config-columns"><fieldset><legend>{separate?(landscape?'横屏布局':'竖屏布局'):'横竖屏共用布局'}</legend>{['列表','紧凑列表','两列','三列','四列','五列','六列'].map((label,index)=><label key={label}><input type="radio" name="shelf-layout" checked={index===0?layout==='list':index===1?layout==='compact':layout==='grid'&&columns===index} onChange={()=>selectLayout(index)}/>{label}</label>)}</fieldset><fieldset><legend>排序</legend>{shelfSortOptions.map(([value,label])=><label key={label}><input type="radio" name="shelf-sort" checked={prefs.shelfSort===value} onChange={()=>save({...prefs,shelfSort:value})}/>{label}</label>)}</fieldset></div>
     <label className="option-row">排序方向<select className="shelf-sort-direction" aria-label="排序方向" value={prefs.shelfSortDirection==='asc'||prefs.shelfSortDirection==='desc'?prefs.shelfSortDirection:'auto'} onChange={e=>save({...prefs,shelfSortDirection:e.target.value as Settings['shelfSortDirection']})}><option value="auto">默认（随排序方式）</option><option value="asc">升序</option><option value="desc">降序</option></select></label>
     <fieldset className="shelf-name-options"><legend>书名</legend>{([['show','显示'],['hide','隐藏'],['overlay','覆盖']] as const).map(([value,label])=><label key={value}><input type="radio" name="shelf-name" checked={prefs.shelfName===value} onChange={()=>save({...prefs,shelfName:value})}/>{label}</label>)}</fieldset>
     <label className="option-row">边距 {prefs.shelfMargin}<input aria-label="书架边距" type="range" min={0} max={60} value={prefs.shelfMargin} onChange={e=>save({...prefs,shelfMargin:+e.target.value})}/></label><label className="option-row">阅读状态分组<input type="checkbox" checked={prefs.shelfSmartGroups} onChange={e=>save({...prefs,shelfSmartGroups:e.target.checked})}/></label><footer><button onClick={close}>确定</button></footer>
