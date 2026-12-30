@@ -1,6 +1,6 @@
 import {isTauri} from '@tauri-apps/api/core';
 import { useEffect,useState } from 'react';
-import type { CoverConfig,Settings,ThemeConfig } from './model';
+import { NAVIGATION_ANIMATIONS,type CoverConfig,type Settings,type ThemeConfig } from './model';
 import { cssColor,dayTheme,nightTheme,defaultThemes,defaultCover,parseThemes } from './theme-model';
 import { assetData } from './ReaderSettings';
 import { Modal,Cover } from './ui';
@@ -8,6 +8,8 @@ import {NavigationIconPacksSetting} from './NavigationIconPacksSetting';
 import { pickFiles,saveFile } from './files';
 import { decodeText } from './import';
 import * as storage from './storage';
+
+const animationNames={default:'默认',miuix:'Miuix',scale:'缩放'};
 
 export function ThemeSettings({prefs,save,savePacks,welcome,notify}:{prefs:Settings;save:(prefs:Settings)=>void;savePacks:(packs:Settings['navigationIconPacks'])=>Promise<void>;welcome:()=>void;notify:(text:string)=>void}) {
   const [panel,setPanel]=useState(''),[themes,setThemes]=useState<ThemeConfig[]>(defaultThemes),[name,setName]=useState(''),[night,setNight]=useState(false),[json,setJson]=useState(''),[remove,setRemove]=useState(-1);
@@ -21,6 +23,13 @@ export function ThemeSettings({prefs,save,savePacks,welcome,notify}:{prefs:Setti
       <span>显示导航栏<small id="bottom-navigation-hint">关闭后仍可左右滑动，或点左上角菜单切换页面</small></span>
       <input type="checkbox" role="switch" aria-label="显示导航栏" aria-describedby="bottom-navigation-hint"
         checked={prefs.showBottomNavigation!==false} onChange={e=>save({...prefs,showBottomNavigation:e.target.checked})}/>
+    </label>
+    <label className="setting-row">
+      <span>导航动画<small id="navigation-animation-hint">打开和返回全屏页面时的过渡效果</small></span>
+      <select className="navigation-animation" aria-label="导航动画" aria-describedby="navigation-animation-hint"
+        value={prefs.navigationAnimation} onChange={event=>save({...prefs,navigationAnimation:event.target.value as Settings['navigationAnimation']})}>
+        {NAVIGATION_ANIMATIONS.map(value=><option key={value} value={value}>{animationNames[value]}</option>)}
+      </select>
     </label>
     <NavigationIconPacksSetting prefs={prefs} save={savePacks}/>
     {[false,true].map(isNight=>{const theme=isNight?prefs.themeNight||nightTheme:prefs.themeDay||dayTheme;return <div key={String(isNight)}><h3 className="preference-category">{isNight?'夜间':'白天'}</h3>{([['primaryColor','主色调'],['accentColor','强调色'],['backgroundColor','背景颜色'],['bottomBackground','底部背景颜色']] as const).map(([key,label])=><label className="setting-row" key={key}><span>{label}<small>{theme[key]}</small></span><input type="color" aria-label={`${isNight?'夜间':'白天'}${label}`} value={cssColor(theme[key]).slice(0,7)} onChange={e=>change(isNight,{[key]:e.target.value})}/></label>)}<button className="setting-row" onClick={()=>{setNight(isNight);setPanel('background');}}><span>背景图片<small>{theme.backgroundImgPath?'已设置':'未设置'}</small></span></button><label className="setting-row"><span>底部导航栏透明</span><input type="checkbox" checked={!!theme.transparentNavBar} onChange={e=>change(isNight,{transparentNavBar:e.target.checked})}/></label><button className="setting-row" onClick={()=>{setNight(isNight);setName('');setPanel('save');}}><span>保存主题配置</span></button></div>;})}

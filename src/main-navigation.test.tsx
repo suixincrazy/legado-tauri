@@ -205,10 +205,29 @@ it('restores bottom navigation visibility with the theme, independently of navig
   expect((await storage.settings()).showBottomNavigation).toBe(true);
   expect(await storage.all('books')).toEqual([book]);
 });
+it('stores page transitions with the theme and defaults older backups without changing library data',async()=>{
+  const book=newBook('Sample','txt',[{title:'One',content:'Original'}]);
+  await storage.put('books',book.id,book);
+  await storage.put('settings','reader',{navigationAnimation:'miuix',fontSize:26});
+  const full=await readBackupArchive(await createBackupArchive());
+  const excluded=await readBackupArchive(await createBackupArchive({...defaultContent,settings:false}));
+  await storage.put('settings','reader',{navigationAnimation:'scale',fontSize:19});
+  await storage.restoreData(excluded);
+  expect(await storage.settings()).toMatchObject({navigationAnimation:'scale',fontSize:19});
+  await storage.restoreData(full,['theme']);
+  expect(await storage.settings()).toMatchObject({navigationAnimation:'scale',fontSize:26});
+  await storage.put('settings','reader',{navigationAnimation:'scale',fontSize:19});
+  await storage.restoreData(full,['reader','layout']);
+  expect(await storage.settings()).toMatchObject({navigationAnimation:'miuix',fontSize:19});
+  await storage.restoreData({...full,settings:{fontSize:22}});
+  expect(await storage.settings()).toMatchObject({navigationAnimation:'default',fontSize:22});
+  expect(await storage.all('books')).toEqual([book]);
+});
 it('rejects damaged navigation prefs before writing library or settings',async()=>{
   const before=JSON.parse(await storage.backup());
   for(const invalid of [{startRecentReading:'true'},{startRecentReading:null},{showDiscovery:'false'},{showDiscoveryFastScroller:'true'},{showDiscoveryFastScroller:null},{showRss:0},{startPage:'missing'},
     {showBottomNavigation:'false'},{showBottomNavigation:null},{showBottomNavigation:0},
+    {navigationAnimation:'unknown'},{navigationAnimation:null},{navigationAnimation:1},{navigationAnimation:['miuix']},
     {navigationLabels:'missing'},{navigationLabels:false},{navigationLabels:null},{navigationLabels:['selected']},
     {navigationOrder:'books,discover,subscriptions,profile'},{navigationOrder:null},{navigationOrder:['profile','books']},
     {navigationOrder:['books','books','subscriptions','profile']},{navigationOrder:['books','discover','unknown','profile']}]){

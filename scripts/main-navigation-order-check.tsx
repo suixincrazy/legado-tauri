@@ -84,6 +84,73 @@ async function swipeMain(target:Element,dx:number,claimed=true,step=1){
   }
 }
 
+export async function checkMainNavigationTransition(){
+  const {host,root,active,wait,item}=navigationFixture();
+  const doc=document.documentElement;
+  const animating=()=>doc.dataset.navigationTransition;
+  const dialog=(name:string)=>host.querySelector('.activity-page[aria-label="'+name+'"]');
+  const open=(label:string)=>Array.from(host.querySelectorAll<HTMLButtonElement>('button.setting-row'))
+    .find(button=>button.textContent?.startsWith(label))!.click();
+  const choose=(value:string)=>{
+    const select=host.querySelector<HTMLSelectElement>('select[aria-label="导航动画"]')!;
+    select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  const back=()=>window.dispatchEvent(new Event('legado-back',{cancelable:true}));
+  const settle=async(check:()=>unknown,label:string)=>wait(()=>check()&&!animating(),label);
+  const animated=typeof document.startViewTransition==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.hidden;
+  const checkMotion=async(mode:string,direction:'forward'|'back',check:()=>unknown)=>{
+    if(animated){
+      const name=mode+'-'+direction;
+      if(animating()!==name)throw Error('Expected '+name+', got '+animating());
+      const target=direction==='forward'?'new':'old';
+      const expected=direction==='forward'||mode==='miuix'?'nav-enter':mode==='scale'?'nav-scale-away':'nav-shrink';
+      await wait(()=>getComputedStyle(doc,'::view-transition-'+target+'(root)').animationName.includes(expected)||
+        document.getAnimations().some(a=>a instanceof CSSAnimation&&a.animationName===expected),name+' '+expected);
+    }
+    await settle(check,mode+' '+direction);
+  };
+  try{
+    await storage.put('settings','reader',{startPage:'profile',welcomeShowTime:0});
+    root.render(<App key={1}/>);
+    await wait(()=>active()==='我的'&&!host.querySelector('.welcome-screen'),'profile ready');
+    open('主题设置');await checkMotion('default','forward',()=>item('导航动画'));
+    const select=host.querySelector<HTMLSelectElement>('select[aria-label="导航动画"]')!;
+    if(select.value!=='default'||Array.from(select.options,o=>o.text).join()!=='默认,Miuix,缩放'||
+      select.offsetHeight<44||select.offsetWidth<44)throw Error('Transition choices or touch size');
+    choose('miuix');await wait(()=>select.value==='miuix','select miuix');
+    const backup=await storage.backup();
+    open('启动界面样式');await checkMotion('miuix','forward',()=>dialog('启动界面样式'));
+    back();await checkMotion('miuix','back',()=>item('导航动画')?.value==='miuix');
+    choose('scale');await wait(()=>item('导航动画').value==='scale','select scale');
+    open('主题配置');await wait(()=>host.querySelector('.center-dialog'),'theme dialog');
+    if(animating())throw Error('Dialog ran a page animation');
+    back();await wait(()=>!host.querySelector('.center-dialog'),'dialog closed');
+    back();await checkMotion('scale','back',()=>!dialog('主题设置')&&active()==='我的');
+    open('主题设置');await checkMotion('scale','forward',()=>item('导航动画')?.value==='scale');
+    if((await storage.settings()).navigationAnimation!=='scale')throw Error('Not saved');
+    await storage.restore(backup);
+    root.render(<App key={2}/>);
+    await settle(()=>active()==='我的'&&!host.querySelector('.welcome-screen')&&!dialog('主题设置'),'restore');
+    open('主题设置');await checkMotion('miuix','forward',()=>item('导航动画')?.value==='miuix');
+    choose('default');await wait(()=>item('导航动画').value==='default','select default');
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    await checkMotion('default','back',()=>!dialog('主题设置'));
+    open('关于');open('主题设置');
+    await settle(()=>dialog('主题设置')&&!dialog('关于阅读'),'latest action wins');
+    back();await settle(()=>!dialog('主题设置'),'finish back');
+    open('关于');if(!animated)await wait(()=>dialog('关于阅读'),'direct open');back();
+    await settle(()=>!host.querySelector('.activity-page')&&active()==='我的','immediate back');
+    await storage.put('settings','reader',{startPage:'profile',welcomeShowTime:0,themeMode:'eink',navigationAnimation:'scale'});
+    root.render(<App key={3}/>);
+    await wait(()=>doc.dataset.eink==='true'&&active()==='我的'&&!host.querySelector('.welcome-screen'),'eink');
+    open('主题设置');if(animating())throw Error('Motion on e-ink');
+    await wait(()=>item('导航动画')?.value==='scale','eink retains choice');
+    back();if(animating())throw Error('Motion on e-ink return');
+    await settle(()=>!dialog('主题设置'),'eink return');
+    return {passed:true};
+  }finally{root.unmount();}
+}
+
 export async function checkBottomNavigationVisibility(){
   const {host,root,item,tabs,active,wait}=navigationFixture();
   const hidden=()=>!host.querySelector('.bottom-nav')&&item('切换主页面');

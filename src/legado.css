@@ -135,7 +135,7 @@
 .toolbar .shelf-tabs button:last-child{margin-right:auto}
 .toolbar .shelf-tabs::-webkit-scrollbar{display:none}
 .activity-page>.modal-body.main-navigation-body{margin:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);padding:16px}
-.main-navigation-body .setting-row>select{min-height:44px;min-width:72px}
+.main-navigation-body .setting-row>select,.setting-row>select.navigation-animation{min-height:44px;min-width:72px}
 .navigation-order .preference-category{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 0;gap:8px}
 .navigation-order h3{font:inherit;margin:0}
 .navigation-order .preference-category button{min-height:44px;color:inherit;padding:0}

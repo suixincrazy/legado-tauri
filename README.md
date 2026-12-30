@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前草稿构建版本为 `legado_app_3.26123003`。Tauri 包版本 `3.26.1230`，Android versionCode 和 iOS build number 均为 `26123003`。
+当前草稿构建版本为 `legado_app_3.26123004`。Tauri 包版本 `3.26.1230`，Android versionCode 和 iOS build number 均为 `26123004`。
+
+- [26123004 · 导航动画](docs/VALIDATION.md#导航动画)：在“我的 → 主题设置 → 导航动画”选择默认、Miuix 或缩放。打开全屏功能页和返回时生效。开启系统减弱动态效果或墨水屏模式时直接切换。
 
 - [26123003 · 显示导航栏](docs/VALIDATION.md#显示导航栏)：在“我的 → 主题设置”关闭底栏，仍可左右滑动切页。也可用左上角菜单选择可见入口，回到“我的”重新显示。
 

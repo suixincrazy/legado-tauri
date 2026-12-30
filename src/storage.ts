@@ -17,7 +17,7 @@ import {sortBooks,shelfSortDirection} from './bookshelf-model';
 import {isTagColor} from './shelf-tag-colors';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
-import { bookSourceCover, hasCoverOverrides, withEditedCover, DEFAULT_SETTINGS, MAIN_PAGES, NAVIGATION_LABEL_MODES, isNavigationOrder, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
+import { bookSourceCover, hasCoverOverrides, withEditedCover, DEFAULT_SETTINGS, MAIN_PAGES, NAVIGATION_ANIMATIONS, NAVIGATION_LABEL_MODES, isNavigationOrder, type Book, type BookGroup, type Chapter, type Source, type Settings, type ReadingRecord, type RecordDisplay, type Feed } from './model';
 import {validateGroupCover} from './group-cover';
 import {decodeNavigationIcons,validateNavigationIcons} from './navigation-icons';
 import {decodeNavigationIconPacks,validateNavigationIconPacks} from './navigation-icon-packs';
@@ -837,7 +837,8 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   const prefs = { ...DEFAULT_SETTINGS, ...(typeof data.settings === 'object' && data.settings ? data.settings : {}) } as Settings;
   if([prefs.showDiscovery,prefs.showDiscoveryFastScroller,prefs.showRss,prefs.startRecentReading].some(value=>value!==undefined&&typeof value!=='boolean')||
     prefs.startPage!==undefined&&!MAIN_PAGES.includes(prefs.startPage)||
-    typeof prefs.showBottomNavigation!=='boolean'||!isNavigationOrder(prefs.navigationOrder)||!NAVIGATION_LABEL_MODES.includes(prefs.navigationLabels))throw new Error('备份主界面设置损坏');
+    typeof prefs.showBottomNavigation!=='boolean'||!NAVIGATION_ANIMATIONS.includes(prefs.navigationAnimation)||
+    !isNavigationOrder(prefs.navigationOrder)||!NAVIGATION_LABEL_MODES.includes(prefs.navigationLabels))throw new Error('备份主界面设置损坏');
   validateNavigationIcons(prefs.navigationIcons);
   validateNavigationIconPacks(prefs.navigationIconPacks);
   if([prefs.shelfShowTags,prefs.shelfShowCustomTags,prefs.shelfShowSourceTags,prefs.shelfShowWordCount,prefs.shelfCustomTagColors].some(value=>typeof value!=='boolean'))throw new Error('备份书架标签设置损坏');
@@ -963,7 +964,7 @@ export async function restoreData(snapshot:unknown,ignore:string[]=[]) {
     if(ignore.includes('covers')||raw.backupContent?.covers===false)for(const key of ['readRecordCover','readRecordCoverDark'] as const){
       if(current[key]!==undefined)data.settings[key]=current[key];else delete data.settings[key];
     }
-    const themeKeys=['dark','themeMode','themeDay','themeNight','barElevation','showBottomNavigation'],layoutKeys=Object.keys(DEFAULT_SETTINGS).filter(key=>key.startsWith('shelf')||['layout','showShelfStatus'].includes(key));
+    const themeKeys=['dark','themeMode','themeDay','themeNight','barElevation','showBottomNavigation','navigationAnimation'],layoutKeys=Object.keys(DEFAULT_SETTINGS).filter(key=>key.startsWith('shelf')||['layout','showShelfStatus'].includes(key));
     for(const key of Object.keys(data.settings))if((ignore.includes('reader')&&!themeKeys.includes(key)&&!layoutKeys.includes(key)&&key!=='coverConfig')||(ignore.includes('theme')&&themeKeys.includes(key))||(ignore.includes('layout')&&layoutKeys.includes(key))||((ignore.includes('covers')||raw.backupContent?.covers===false)&&['coverConfig','fontData','fontName'].includes(key))||(raw.backupContent?.backgrounds===false&&['welcomeImage','welcomeImageDark','readerBackground'].includes(key))){if(current[key]!==undefined)(data.settings as any)[key]=current[key];else delete(data.settings as any)[key];}
     if(raw.backupContent?.backgrounds===false)for(const key of ['themeDay','themeNight'])if((data.settings as any)[key]&&current[key])(data.settings as any)[key].backgroundImgPath=current[key].backgroundImgPath;
     if(raw.backupContent?.backgrounds===false&&data.settings.readerColors)for(const [mode,color]of Object.entries(data.settings.readerColors))color.readerBackground=current.readerColors?.[mode]?.readerBackground||'';

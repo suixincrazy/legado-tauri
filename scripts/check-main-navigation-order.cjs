@@ -16,6 +16,8 @@ module.exports=async function checkNavigationOrder(browser,origin,layouts,css){
   const current=()=>navigation.locator('[aria-current]').getAttribute('aria-label');
   const drag=async(from,to)=>{
     const grip=rows.nth(from).locator('.nav-grip');
+    // Raw pointer coordinates bypass the locator's normal hit-target checks.
+    await grip.click({trial:true});
     const a=await grip.boundingBox(),b=await rows.nth(to).boundingBox();
     const x=a.x+a.width/2;
     await page.mouse.move(x,a.y+a.height/2);await page.mouse.down();

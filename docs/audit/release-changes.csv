@@ -4254,12 +4254,12 @@ md3,3.26.10,Release 3.26.10,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.10,Release 3.26.10,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.10,* [优化] 修复列数封面等问题,未逐项验证
 md3,3.26.10,Release 3.26.10,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.10,* [优化] 添加未开启模糊时的顶栏与底栏透明度选项,未逐项验证
 md3,3.26.10,Release 3.26.10,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.10,* [优化] 优化Tab栏样式,未逐项验证
-md3,3.26.10,Release 3.26.10,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.10,* [优化] 优化导航动画,未逐项验证
+md3,3.26.10,Release 3.26.10,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.10,* [优化] 优化导航动画,26123004 浏览器已验默认、Miuix 和缩放三种全屏页面过渡及新版主题恢复；设备交互待验；见 docs/VALIDATION.md#导航动画
 md3,3.26.10,Release 3.26.10,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.10,* [优化] 优化封面背景,未逐项验证
 md3,3.26.9,Release 3.26.9,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.9,### 更新内容,未逐项验证
 md3,3.26.9,Release 3.26.9,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.9,- [优化] 添加未开启模糊时的顶栏与底栏透明度选项,未逐项验证
 md3,3.26.9,Release 3.26.9,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.9,- [优化] 优化Tab栏样式,未逐项验证
-md3,3.26.9,Release 3.26.9,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.9,- [优化] 优化导航动画,未逐项验证
+md3,3.26.9,Release 3.26.9,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.9,- [优化] 优化导航动画,26123004 浏览器已验默认、Miuix 和缩放三种全屏页面过渡及新版主题恢复；设备交互待验；见 docs/VALIDATION.md#导航动画
 md3,3.26.9,Release 3.26.9,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.9,- [优化] 优化封面背景,未逐项验证
 md3,3.26.8,Release 3.26.8,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.8,### 更新内容,未逐项验证
 md3,3.26.8,Release 3.26.8,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.8,* [新增] 由Compose重写的,未逐项验证
