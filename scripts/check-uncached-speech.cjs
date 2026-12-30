@@ -55,6 +55,15 @@ async function main(){
   }
   await shelf.close();
   console.log('Shelf and folder orientation: resize with dialog, ZIP restore, ignore layout, invalid values and restart passed');
+  const lists=await browser.newPage({viewport:{width:390,height:700}});
+  lists.on('pageerror',e=>errors.push(e.message));
+  await lists.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await lists.setViewportSize({width,height});
+    assert.deepEqual(await lists.evaluate(step=>window.checkShelfListColumns(step),step),{passed:true});
+  }
+  await lists.close();
+  console.log('Shelf and folder list columns: orientation, compact, grid, ZIP restore, ignore layout and restart passed');
   const startup=await browser.newPage({viewport:{width:390,height:844}});
   startup.on('pageerror',e=>errors.push(e.message));
   await startup.goto(page.url());

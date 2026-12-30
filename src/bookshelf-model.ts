@@ -5,10 +5,12 @@ import {originalReadConfig} from './toc-config';
 export const shelfSortOptions=[['recent','最近阅读'],['updated','更新时间'],['name','书名'],['manual','手动排序'],['combined','综合排序'],['author','作者']] as const;
 export type ShelfOrientation = keyof ShelfFolderLayouts;
 const validShelfColumns=(value:unknown):value is number=>typeof value==='number'&&Number.isInteger(value)&&value>=2&&value<=6;
+export const validShelfListColumns=(value:unknown):value is number=>typeof value==='number'&&Number.isInteger(value)&&value>=1&&value<=5;
 function validShelfLayout(value:unknown):value is ShelfLayoutConfig {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
-  const {layout,columns}=value as Partial<ShelfLayoutConfig>;
-  return (layout==='list'||layout==='compact'||layout==='grid')&&validShelfColumns(columns);
+  const {layout,columns,listColumns}=value as Partial<ShelfLayoutConfig>;
+  return (layout==='list'||layout==='compact'||layout==='grid')&&validShelfColumns(columns)
+    &&(listColumns===undefined||validShelfListColumns(listColumns));
 }
 export function validShelfLandscapeLayout(value:unknown):value is ShelfLayoutConfig|null {
   return value===null||validShelfLayout(value);
@@ -19,14 +21,18 @@ export function validShelfFolderLayouts(value:unknown):value is ShelfFolderLayou
   const {portrait,landscape}=value as Partial<ShelfFolderLayouts>;
   return validShelfLayout(portrait)&&validShelfLayout(landscape);
 }
-export function shelfLayoutFor(prefs:Settings,orientation:ShelfOrientation):ShelfLayoutConfig {
+const withListColumns=(config:ShelfLayoutConfig)=>({...config,listColumns:config.listColumns??DEFAULT_SETTINGS.shelfListColumns});
+export function shelfLayoutFor(prefs:Settings,orientation:ShelfOrientation) {
   const landscape=prefs.shelfLandscapeLayout;
-  if(orientation==='landscape'&&validShelfLayout(landscape))return landscape;
-  return {layout:prefs.layout,columns:validShelfColumns(prefs.shelfColumns)?prefs.shelfColumns:DEFAULT_SETTINGS.shelfColumns};
+  if(orientation==='landscape'&&validShelfLayout(landscape))return withListColumns(landscape);
+  return {
+    layout:prefs.layout,columns:validShelfColumns(prefs.shelfColumns)?prefs.shelfColumns:DEFAULT_SETTINGS.shelfColumns,
+    listColumns:validShelfListColumns(prefs.shelfListColumns)?prefs.shelfListColumns:DEFAULT_SETTINGS.shelfListColumns,
+  };
 }
-export function shelfFolderLayoutFor(prefs:Settings,orientation:ShelfOrientation):ShelfLayoutConfig {
+export function shelfFolderLayoutFor(prefs:Settings,orientation:ShelfOrientation) {
   const layouts=prefs.shelfFolderLayouts;
-  return validShelfFolderLayouts(layouts)&&layouts?layouts[orientation]:shelfLayoutFor(prefs,orientation);
+  return validShelfFolderLayouts(layouts)&&layouts?withListColumns(layouts[orientation]):shelfLayoutFor(prefs,orientation);
 }
 export function shelfBookType(book:Pick<Book,'kind'>):string {
   return book.kind==='txt'?'TXT':book.kind==='epub'?'EPUB':book.kind==='online'?'在线':'';

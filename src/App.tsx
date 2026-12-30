@@ -330,8 +330,8 @@ export default function App() {
   const activeShelfGroup=currentGroup==='全部'?allGroup:bookGroups.find(g=>g.id===currentGroup);
   const groupSort=effectiveShelfSort(activeShelfGroup,prefs.shelfSort);
   const orientation=useShelfOrientation();
-  const {layout,columns}=shelfLayoutFor(prefs,orientation);
-  const shelfPrefs={...prefs,layout,shelfColumns:columns};
+  const {layout,columns,listColumns}=shelfLayoutFor(prefs,orientation);
+  const shelfPrefs={...prefs,layout,shelfColumns:columns,shelfListColumns:listColumns};
   const visible=shelfGroupBooks(books,currentGroup,bookGroups,prefs,filter);
   const shelfMain=useRef<HTMLElement>(null);
   const fastScroll=tab==='书架'&&prefs.shelfFastScroller===true?'书架':

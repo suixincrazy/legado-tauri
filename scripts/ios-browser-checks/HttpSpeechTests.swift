@@ -362,12 +362,18 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     XCTAssertNil(host.presentedViewController)
   }
   func testShelfOrientationAndRestore() throws {
+    try exerciseShelfLayout("checkShelfOrientation", landscapeWidth: 700)
+  }
+  func testShelfListColumnsAndRestore() throws {
+    try exerciseShelfLayout("checkShelfListColumns", landscapeWidth: 844)
+  }
+  private func exerciseShelfLayout(_ check: String, landscapeWidth: Int) throws {
     try openSpeechFixture()
     let view = try XCTUnwrap(webView)
-    for (step, width, height) in [("start", 390, 700), ("landscape", 700, 390), ("restore", 507, 768), ("finish", 844, 390)] {
+    for (step, width, height) in [("start", 390, 700), ("landscape", landscapeWidth, 390), ("restore", 507, 768), ("finish", 844, 390)] {
       view.frame = CGRect(x: 0, y: 0, width: width, height: height)
       view.layoutIfNeeded()
-      let result = javascript("window.checkShelfOrientation('\(step)')")["passed"] as? Bool
+      let result = javascript("window.\(check)('\(step)')")["passed"] as? Bool
       XCTAssertEqual(result, true, step)
       guard result == true else { return }
     }

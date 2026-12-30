@@ -101,13 +101,19 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
   </article>;
 }
 export function Bookshelf({books,prefs,sort=prefs.shelfSort,open,detail,reorder}:{books:Book[];prefs:Settings;sort?:Settings['shelfSort'];open:(book:Book)=>void;detail:(book:Book)=>void;reorder:(from:string,to:string)=>void}) {
-  return <div className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} style={{'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
+  return <div className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} style={{'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
 }
 const layoutChoices=['列表','紧凑列表','两列','三列','四列','五列','六列'];
 const layoutIndex=({layout,columns}:ShelfLayoutConfig)=>layout==='list'?0:layout==='compact'?1:layout==='grid'?columns:-1;
-const layoutChoice=(index:number,columns:number):ShelfLayoutConfig=>({
-  layout:index===0?'list':index===1?'compact':'grid',columns:index>=2?index:columns,
+const layoutChoice=(index:number,current:ShelfLayoutConfig):ShelfLayoutConfig=>({
+  ...current,layout:index===0?'list':index===1?'compact':'grid',columns:index>=2?index:current.columns,
 });
+function ListColumns({label,layout,save}:{label:string;layout:ShelfLayoutConfig;save:(layout:ShelfLayoutConfig)=>void}) {
+  if(layout.layout==='grid')return null;
+  return <label className="option-row">{label}<select aria-label={label} className="shelf-list-columns" value={layout.listColumns??1} onChange={e=>save({...layout,listColumns:Number(e.target.value)})}>
+    {[1,2,3,4,5].map(count=><option key={count} value={count}>{count} 列</option>)}
+  </select></label>;
+}
 export function BookshelfSettings({prefs,orientation='portrait',save,close}:{prefs:Settings;orientation?:ShelfOrientation;save:(settings:Settings)=>void;close:()=>void}) {
   const [tagDraft,setTagDraft]=useState<ShelfTagSettings|null>(null);
   const [colorOpen,setColorOpen]=useState(false);
@@ -118,9 +124,12 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
   const folderLayouts=validShelfFolderLayouts(prefs.shelfFolderLayouts)?prefs.shelfFolderLayouts:null;
   const folderLayout=folderLayouts?.[orientation];
   const folderLayoutLabel=orientation==='landscape'?'横屏文件夹布局':'竖屏文件夹布局';
-  const selectLayout=(index:number)=>{
-    const next=layoutChoice(index,shelfLayout.columns);
-    save(landscape?{...prefs,shelfLandscapeLayout:next}:{...prefs,layout:next.layout,shelfColumns:next.columns});
+  const saveLayout=(next:ShelfLayoutConfig)=>save(landscape?{...prefs,shelfLandscapeLayout:next}:{
+    ...prefs,layout:next.layout,shelfColumns:next.columns,shelfListColumns:next.listColumns??1,
+  });
+  const selectLayout=(index:number)=>saveLayout(layoutChoice(index,shelfLayout));
+  const saveFolderLayout=(next:ShelfLayoutConfig)=>{
+    if(folderLayouts)save({...prefs,shelfFolderLayouts:{...folderLayouts,[orientation]:next}});
   };
   useEffect(()=>{
     if(!editing&&trigger.current){trigger.current.focus({preventScroll:true});trigger.current=null;}
@@ -141,9 +150,12 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
         <label className="option-row">文件夹使用独立布局<input type="checkbox" aria-label="文件夹使用独立布局" checked={!!folderLayouts} onChange={e=>save({...prefs,shelfFolderLayouts:e.target.checked?{
           portrait:shelfLayoutFor(prefs,'portrait'),landscape:shelfLayoutFor(prefs,'landscape'),
         }:null})}/></label>
-        {folderLayouts&&folderLayout&&<label className="option-row">{folderLayoutLabel}<select className="shelf-folder-orientation-choice" aria-label={folderLayoutLabel} value={layoutIndex(folderLayout)} onChange={e=>save({
-          ...prefs,shelfFolderLayouts:{...folderLayouts,[orientation]:layoutChoice(Number(e.target.value),folderLayout.columns)},
-        })}>{layoutChoices.map((label,index)=><option key={label} value={index}>{label}</option>)}</select></label>}
+        {folderLayout&&<>
+          <label className="option-row">{folderLayoutLabel}<select className="shelf-folder-orientation-choice" aria-label={folderLayoutLabel} value={layoutIndex(folderLayout)} onChange={e=>saveFolderLayout(layoutChoice(Number(e.target.value),folderLayout))}>
+            {layoutChoices.map((label,index)=><option key={label} value={index}>{label}</option>)}
+          </select></label>
+          <ListColumns label="文件夹列表列数" layout={folderLayout} save={saveFolderLayout}/>
+        </>}
       </>}
     </>}
     <label className="option-row">阅读进度<select aria-label="阅读进度" value={prefs.shelfProgress} onChange={e=>save({...prefs,shelfProgress:+e.target.value as 0|2|4})}><option value={0}>隐藏</option><option value={2}>标准（2dp）</option><option value={4}>增强（4dp）</option></select></label>
@@ -163,6 +175,9 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
     {([['shelfUnread','显示未读角标'],['shelfUpdateTime','显示更新时间'],['shelfFastScroller','显示快速滚动条'],['shelfShowRecentReading','最近阅读'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" aria-label={label} checked={prefs[key]===true} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
     <label className="option-row">横屏使用独立布局<input aria-label="横屏使用独立布局" type="checkbox" checked={separate} onChange={e=>save({...prefs,shelfLandscapeLayout:e.target.checked?shelfLayoutFor(prefs,'portrait'):null})}/></label>
     <div className="shelf-config-columns"><fieldset><legend>{separate?(landscape?'横屏布局':'竖屏布局'):'横竖屏共用布局'}</legend>{layoutChoices.map((label,index)=><label key={label}><input type="radio" name="shelf-layout" checked={layoutIndex(shelfLayout)===index} onChange={()=>selectLayout(index)}/>{label}</label>)}</fieldset><fieldset><legend>排序</legend>{shelfSortOptions.map(([value,label])=><label key={label}><input type="radio" name="shelf-sort" checked={prefs.shelfSort===value} onChange={()=>save({...prefs,shelfSort:value})}/>{label}</label>)}</fieldset></div>
+    <ListColumns label="书架列表列数" layout={shelfLayout} save={saveLayout}/>
+    {(shelfLayout.layout!=='grid'||(prefs.shelfGroupStyle==='folder'&&prefs.shelfFolderLayout!=='horizontal'&&folderLayout&&folderLayout.layout!=='grid'))&&
+      <p className="shelf-list-hint">列表最多显示所选列数，空间不足时自动减少。</p>}
     <label className="option-row">排序方向<select className="shelf-sort-direction" aria-label="排序方向" value={prefs.shelfSortDirection==='asc'||prefs.shelfSortDirection==='desc'?prefs.shelfSortDirection:'auto'} onChange={e=>save({...prefs,shelfSortDirection:e.target.value as Settings['shelfSortDirection']})}><option value="auto">默认（随排序方式）</option><option value="asc">升序</option><option value="desc">降序</option></select></label>
     <fieldset className="shelf-name-options"><legend>书名</legend>{([['show','显示'],['hide','隐藏'],['overlay','覆盖']] as const).map(([value,label])=><label key={value}><input type="radio" name="shelf-name" checked={prefs.shelfName===value} onChange={()=>save({...prefs,shelfName:value})}/>{label}</label>)}</fieldset>
     <label className="option-row">边距 {prefs.shelfMargin}<input aria-label="书架边距" type="range" min={0} max={60} value={prefs.shelfMargin} onChange={e=>save({...prefs,shelfMargin:+e.target.value})}/></label><label className="option-row">阅读状态分组<input type="checkbox" checked={prefs.shelfSmartGroups} onChange={e=>save({...prefs,shelfSmartGroups:e.target.checked})}/></label><footer><button onClick={close}>确定</button></footer>

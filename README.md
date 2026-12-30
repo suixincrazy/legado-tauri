@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前构建版本为 `legado_app_3.26123007`。Tauri 包版本 `3.26.1230`，Android versionCode 和 iOS build number 均为 `26123007`。
+当前构建版本为 `legado_app_3.26123008`。Tauri 包版本 `3.26.1230`，Android versionCode 和 iOS build number 均为 `26123008`。
+
+- [26123008 · 书架与文件夹多列列表](docs/VALIDATION.md#书架与文件夹多列列表)：在“书架 → 更多选项 → 书架布局”选择“列表”或“紧凑列表”，再把“书架列表列数”设为一至五列。组合封面文件夹默认跟随书架，也可独立设置。窗口变窄时自动减列，变宽后恢复所选列数。
 
 - [26123007 · 横竖屏独立文件夹布局](docs/VALIDATION.md#横竖屏独立文件夹布局)：在“书架 → 更多选项 → 书架布局”选择“文件夹”和“组合封面”，再开启“文件夹使用独立布局”。可为横竖屏分别选择普通列表、紧凑列表或两至六列网格。默认跟随书架；组内书籍布局和横排封面不受影响。
 
