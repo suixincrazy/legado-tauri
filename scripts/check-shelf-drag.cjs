@@ -91,7 +91,7 @@ module.exports=async function checkShelfDrag(browser,origin,layouts,css){
     }
     await page.setViewportSize({width:390,height:844});await setup('list',true);
     const view=await bounds(),before=await ids();
-    for(const action of ['rail','bottom','cancel','blur','lost','other']){
+    for(const action of ['rail','bottom','cancel','blur','lost','other','resize']){
       await main.evaluate(n=>{n.scrollTop=0;});
       const {x}=await begin();
       try{
@@ -100,6 +100,11 @@ module.exports=async function checkShelfDrag(browser,origin,layouts,css){
         if(action==='rail')await page.mouse.move(378,view.down);
         if(action==='bottom')await page.mouse.move(195,view.bottom+36);
         if(action==='blur')await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+        if(action==='resize'){
+          await page.setViewportSize({width:844,height:390});
+          await settle();
+          await page.mouse.move(x,(await bounds()).down);
+        }
         if(action==='other')await page.evaluate(()=>document.body.dispatchEvent(
           new PointerEvent('pointerdown',{pointerType:'touch',pointerId:61,isPrimary:false,bubbles:true})));
         if(action==='lost'){
@@ -111,7 +116,13 @@ module.exports=async function checkShelfDrag(browser,origin,layouts,css){
           grip.dispatchEvent(new PointerEvent('pointercancel',{pointerId:window.dragPointer,bubbles:true}));
         });
         await stopped();
-      }finally{await page.mouse.up();}
+      }finally{
+        await page.mouse.up();
+        if(action==='resize'){
+          await page.setViewportSize({width:390,height:844});
+          await settle();
+        }
+      }
       assert.deepEqual(await ids(),before);
     }
     await main.evaluate(n=>{n.scrollTop=n.scrollHeight-n.clientHeight-150;});await settle();
@@ -153,6 +164,6 @@ module.exports=async function checkShelfDrag(browser,origin,layouts,css){
       }finally{await input.detach();}
     }
     assert.deepEqual(errors,[]);
-    console.log('Shelf drag:',layouts.length,'layouts, both ends, live targets, cancellation and lost capture, floating bar, fast scroller and saved order passed');
+    console.log('Shelf drag:',layouts.length,'layouts, both ends, live targets, cancellation on resize and lost capture, floating bar, fast scroller and saved order passed');
   }finally{await page.close();}
 };

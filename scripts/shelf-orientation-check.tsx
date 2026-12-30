@@ -105,8 +105,11 @@ export async function checkShelfDrag(step:'start'|'landscape'|'restore'|'finish'
     if(element('[data-drop-target],.reader,[role=dialog]'))throw Error('Drop opened a book or left a highlight');
   }else if(step==='landscape'){
     await wait(()=>grid('.bookshelf',3),'landscape manual grid');
-    const main=element('main')!,area=main.getBoundingClientRect();
+    const main=element('main')!;
     main.scrollTop=0;
+    // WKWebView can deliver the rotation resize after the grid changes. It cancels an active drag.
+    await settled();
+    const area=main.getBoundingClientRect();
     const send=drag('sample-2');
     send('pointermove',150,area.bottom-10);
     await wait(()=>main.scrollTop>130,'grid down');
