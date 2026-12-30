@@ -1075,9 +1075,9 @@ md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.22,* fix(reorder): 修复列表拖拽状态与书源排序同步,未逐项验证
 md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.22,* feat(about): 添加第三方开源许可页面 (#2548),未逐项验证
 md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.22,* refactor(reader): 简化 iOS Curl 内核并修复 Google Curl 阴影 (#2533),未逐项验证
-md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.22,* fix: 恢复段评网页兼容性并修复悬浮底栏避让 (#2545),未逐项验证
+md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.22,* fix: 恢复段评网页兼容性并修复悬浮底栏避让 (#2545),26123005 浏览器仅验主界面悬浮底栏避让子项；段评网页兼容性未验；见 docs/VALIDATION.md#悬浮底栏
 md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.22,## What's Changed,未逐项验证
-md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.22,* fix: 段评网页回到半屏 WebView 弹窗；悬浮底栏不再重复让出底部 inset by @2408893730 in https://github.com/HapeLee/legado-with-MD3/pull/2545,未逐项验证
+md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.22,* fix: 段评网页回到半屏 WebView 弹窗；悬浮底栏不再重复让出底部 inset by @2408893730 in https://github.com/HapeLee/legado-with-MD3/pull/2545,26123005 浏览器仅验底部安全区不重复占位子项；段评网页弹窗未验；见 docs/VALIDATION.md#悬浮底栏
 md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.22,* refactor(reader): 简化 iOS Curl 内核并修复 Google Curl 阴影 by @Peyilo in https://github.com/HapeLee/legado-with-MD3/pull/2533,未逐项验证
 md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.22,* feat(about): 添加第三方开源许可页面 by @HapeLee in https://github.com/HapeLee/legado-with-MD3/pull/2548,未逐项验证
 md3,3.26.22,Release 3.26.22,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.22,**Full Changelog**: https://github.com/HapeLee/legado-with-MD3/compare/3.26.20...3.26.22,未逐项验证
@@ -1089,7 +1089,7 @@ md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(reorder): 修复列表拖拽状态与书源排序同步,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* feat(about): 添加第三方开源许可页面 (#2548),未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* refactor(reader): 简化 iOS Curl 内核并修复 Google Curl 阴影 (#2533),未逐项验证
-md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix: 恢复段评网页兼容性并修复悬浮底栏避让 (#2545),未逐项验证
+md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix: 恢复段评网页兼容性并修复悬浮底栏避让 (#2545),26123005 浏览器仅验主界面悬浮底栏避让子项；段评网页兼容性未验；见 docs/VALIDATION.md#悬浮底栏
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* ci(verify): core/full 改为并行 job；版本号 3.26.20,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(test): 移除合并解冲突留下的重复 import,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* ci(verify): 拆分 core / full 两个变体的构建，避免并行编译 OOM,未逐项验证
@@ -1165,7 +1165,7 @@ md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* feat(video): 视频播放器对齐上游（重整 #2482） by @HapeLee in https://github.com/HapeLee/legado-with-MD3/pull/2515,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(reader): keep underlines inside the content clip by @izumisagirii in https://github.com/HapeLee/legado-with-MD3/pull/2529,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(reader): 长按翻译按钮重新翻译当前章节 by @wu5bocheng in https://github.com/HapeLee/legado-with-MD3/pull/2526,未逐项验证
-md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix: 段评网页回到半屏 WebView 弹窗；悬浮底栏不再重复让出底部 inset by @2408893730 in https://github.com/HapeLee/legado-with-MD3/pull/2545,未逐项验证
+md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix: 段评网页回到半屏 WebView 弹窗；悬浮底栏不再重复让出底部 inset by @2408893730 in https://github.com/HapeLee/legado-with-MD3/pull/2545,26123005 浏览器仅验底部安全区不重复占位子项；段评网页弹窗未验；见 docs/VALIDATION.md#悬浮底栏
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* refactor(reader): 简化 iOS Curl 内核并修复 Google Curl 阴影 by @Peyilo in https://github.com/HapeLee/legado-with-MD3/pull/2533,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* feat(about): 添加第三方开源许可页面 by @HapeLee in https://github.com/HapeLee/legado-with-MD3/pull/2548,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,## New Contributors,未逐项验证
@@ -4166,7 +4166,7 @@ md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,### [新增],未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 独属于 MD3 的主题管理与分享系统,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* Compose 下的亮暗色种子色设置，为 MIUIX 主题增加自定义取色功能及专属的关于界面,未逐项验证
-md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 悬浮底栏与液态玻璃底栏效果,未逐项验证
+md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 悬浮底栏与液态玻璃底栏效果,26123005 浏览器仅验悬浮底栏子项；液态玻璃未验；见 docs/VALIDATION.md#悬浮底栏
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 列表模式背景颜色设置，发现页支持更多样式,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 阅读记录展览界面与成就卡片总览，书籍详情界面的阅读历史,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 文件夹列表横排封面布局，文件夹样式可与书架样式分开独立设置,未逐项验证
@@ -4210,7 +4210,7 @@ md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,### [新增],未逐项验证
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 独属于 MD3 的雷霆主题管理与分享系统,未逐项验证
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* Compose 下的亮暗色种子色设置，为 MIUIX 主题增加自定义取色功能及专属的关于界面,未逐项验证
-md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 悬浮底栏与液态玻璃底栏效果,未逐项验证
+md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 悬浮底栏与液态玻璃底栏效果,26123005 浏览器仅验悬浮底栏子项；液态玻璃未验；见 docs/VALIDATION.md#悬浮底栏
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 列表模式背景颜色设置，发现页支持更多样式,未逐项验证
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 阅读记录展览界面与成就卡片总览，书籍详情界面的阅读历史,未逐项验证
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 文件夹列表横排封面布局，文件夹样式可与书架样式分开独立设置,未逐项验证

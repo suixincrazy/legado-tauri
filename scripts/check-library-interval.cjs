@@ -38,6 +38,7 @@ async function check(){
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await require('./check-main-navigation-order.cjs')(browser,origin,layouts,css);
   await require('./check-main-navigation-transition.cjs')(browser,origin,layouts,css);
+  await require('./check-floating-bottom-bar.cjs')(browser,origin,layouts,css);
   await require('./check-main-page-swipe.cjs')(browser,origin,layouts,css);
   await require('./check-main-navigation-icons.cjs')(browser,origin,layouts,css);
   await require('./check-navigation-icon-packs.cjs')(browser,origin,layouts,css);

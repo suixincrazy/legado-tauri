@@ -145,6 +145,8 @@ export default function App() {
   useEffect(() => {
     const root=document.documentElement,theme=themeColors(prefs);
     root.dataset.theme = prefs.dark ? 'dark' : 'light';root.dataset.eink=String(prefs.themeMode==='eink');
+    root.style.setProperty('--capsule-bg',cssColor(theme.bottomBackground).slice(0,7));
+    root.style.setProperty('--capsule-ink',contrastText(theme.bottomBackground));
     for(const [key,value] of Object.entries({'--primary':cssColor(theme.primaryColor),'--accent':cssColor(theme.accentColor),'--bg':cssColor(theme.backgroundColor),'--surface':cssColor(theme.backgroundColor),'--bottom':cssColor(theme.bottomBackground),'--toolbar-text':contrastText(theme.primaryColor),'--bar-shadow':prefs.barElevation===false?'none':'0 2px 4px #0003','--theme-image':theme.backgroundImgPath&&/^(data:image\/|https?:)/.test(theme.backgroundImgPath)?`url(${JSON.stringify(theme.backgroundImgPath)})`:'none','--theme-blur':`${theme.backgroundImgBlur||0}px`,'--nav-label-color':contrastText(theme.transparentNavBar?theme.backgroundColor:theme.bottomBackground),'--nav-background':theme.transparentNavBar?'transparent':cssColor(theme.bottomBackground)}))root.style.setProperty(key,value);
     if (isTauri() && /Android/i.test(navigator.userAgent)) invoke('java_bridge', { payload: JSON.stringify({ operation: 'systemUi', dark: prefs.dark,primaryColor:theme.primaryColor,bottomBackground:theme.bottomBackground,lightStatusBar:contrastText(theme.primaryColor)==='#212121' }) }).catch(error => notify(String(error)));
   }, [prefs.dark,prefs.themeMode,prefs.themeDay,prefs.themeNight,prefs.barElevation,notify]);
@@ -402,7 +404,8 @@ export default function App() {
   };
   const closePanel = useCallback(() => {navigatePanel(recordReturn.current?'stats':null,'back');setRecordSearchTitle('');setEditSource(null);}, [navigatePanel]);
   const showBottomNavigation=prefs.showBottomNavigation!==false;
-  return <CoverNetworkContext.Provider value={{onlyWifi:prefs.coverConfig?.onlyWifi===true,connection:coverConnection}}><CoverSettingsContext.Provider value={{...defaultCover,...prefs.coverConfig,night:prefs.dark}}><div className={showBottomNavigation?'app':'app main-nav-hidden'} style={{ '--shelf-columns': prefs.shelfColumns } as CSSProperties}>
+  const floating=showBottomNavigation&&prefs.floatingBottomBar===true;
+  return <CoverNetworkContext.Provider value={{onlyWifi:prefs.coverConfig?.onlyWifi===true,connection:coverConnection}}><CoverSettingsContext.Provider value={{...defaultCover,...prefs.coverConfig,night:prefs.dark}}><div className={!showBottomNavigation?'app main-nav-hidden':floating?'app main-nav-floating':'app'} style={{ '--shelf-columns': prefs.shelfColumns } as CSSProperties}>
     <Welcome ready={ready} prefs={prefs} error={ready ? '' : toast} />
     <header className="toolbar">
       {!showBottomNavigation&&<button type="button" className="icon-button main-page-trigger" aria-label="切换主页面"
@@ -454,7 +457,7 @@ export default function App() {
     </main>
     {fastScroll&&<FastScroller page={fastScroll} container={shelfMain}/>}
     </div>
-    {showBottomNavigation&&<MainNavigationBar tabs={tabs} tab={tab} labels={prefs.navigationLabels} icons={displayNavigationIcons(prefs)} onSelect={name=>{setTab(name);setMenu(false);}}/>}
+    {showBottomNavigation&&<MainNavigationBar tabs={tabs} tab={tab} floating={floating} labels={prefs.navigationLabels} icons={displayNavigationIcons(prefs)} onSelect={name=>{setTab(name);setMenu(false);}}/>}
     {panel==='mainPages'&&<MainPagePicker tabs={tabs} tab={tab} close={()=>navigatePanel(null)}
       onSelect={name=>{setTab(name);navigatePanel(null);}}/>}
     {panel === 'groups' && <Modal title="分组管理" bodyClassName="group-manager-body" close={closePanel}><GroupManager groups={bookGroups} save={saveGroups}/></Modal>}

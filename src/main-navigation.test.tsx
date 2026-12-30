@@ -184,25 +184,25 @@ it('keeps own navigation prefs and all library data through full and settings-ex
   expect(await storage.all('books')).toEqual([book]);expect(await storage.all('sources')).toEqual([source]);expect(await storage.all('feeds')).toEqual([feed]);
   const f=await fixture();try{await f.render(await storage.settings());expect(f.active()).toBe('我的');}finally{await f.done();}
 });
-it('restores bottom navigation visibility with the theme, independently of navigation order and the library',async()=>{
+it('restores bottom navigation visibility and floating style with the theme without changing the library',async()=>{
   const book=newBook('Sample','txt',[{title:'One',content:'Original'}]);
   await storage.put('books',book.id,book);
-  const prefs={showBottomNavigation:false,navigationOrder:customOrder,navigationLabels:'selected',showRss:false};
+  const prefs={showBottomNavigation:false,floatingBottomBar:true,navigationOrder:customOrder,navigationLabels:'selected',showRss:false};
   await storage.put('settings','reader',prefs);
   const full=await readBackupArchive(await createBackupArchive());
   const excluded=await readBackupArchive(await createBackupArchive({...defaultContent,settings:false}));
   await storage.put('settings','reader',DEFAULT_SETTINGS);
   await storage.restoreData(excluded);
-  expect((await storage.settings()).showBottomNavigation).toBe(true);
+  expect(await storage.settings()).toMatchObject({showBottomNavigation:true,floatingBottomBar:false});
   await storage.restoreData(full,['theme']);
-  expect(await storage.settings()).toMatchObject({...prefs,showBottomNavigation:true});
+  expect(await storage.settings()).toMatchObject({...prefs,showBottomNavigation:true,floatingBottomBar:false});
   await storage.put('settings','reader',DEFAULT_SETTINGS);
   await storage.restoreData(full,['reader','layout']);
-  expect(await storage.settings()).toMatchObject({showBottomNavigation:false,navigationOrder:DEFAULT_SETTINGS.navigationOrder});
+  expect(await storage.settings()).toMatchObject({showBottomNavigation:false,floatingBottomBar:true,navigationOrder:DEFAULT_SETTINGS.navigationOrder});
   await storage.restoreData(full);
   expect(await storage.settings()).toMatchObject(prefs);
   await storage.restoreData({...full,settings:{showRss:true}});
-  expect((await storage.settings()).showBottomNavigation).toBe(true);
+  expect(await storage.settings()).toMatchObject({showBottomNavigation:true,floatingBottomBar:false});
   expect(await storage.all('books')).toEqual([book]);
 });
 it('stores page transitions with the theme and defaults older backups without changing library data',async()=>{
@@ -227,6 +227,7 @@ it('rejects damaged navigation prefs before writing library or settings',async()
   const before=JSON.parse(await storage.backup());
   for(const invalid of [{startRecentReading:'true'},{startRecentReading:null},{showDiscovery:'false'},{showDiscoveryFastScroller:'true'},{showDiscoveryFastScroller:null},{showRss:0},{startPage:'missing'},
     {showBottomNavigation:'false'},{showBottomNavigation:null},{showBottomNavigation:0},
+    {floatingBottomBar:'true'},{floatingBottomBar:null},{floatingBottomBar:1},
     {navigationAnimation:'unknown'},{navigationAnimation:null},{navigationAnimation:1},{navigationAnimation:['miuix']},
     {navigationLabels:'missing'},{navigationLabels:false},{navigationLabels:null},{navigationLabels:['selected']},
     {navigationOrder:'books,discover,subscriptions,profile'},{navigationOrder:null},{navigationOrder:['profile','books']},

@@ -41,6 +41,9 @@ async function main(){
   await navigation.reload();
   assert.deepEqual(await navigation.evaluate(()=>window.checkMainNavigationTransition()),{passed:true});
   console.log('Main navigation transitions: three styles, forward, back, dialog, quick switch, restore and e-ink passed');
+  await navigation.reload();
+  assert.deepEqual(await navigation.evaluate(()=>window.checkFloatingBottomBar()),{passed:true});
+  console.log('Floating bottom bar: hide, show, custom order, icon, tap, swipe, restart and restore passed');
   await navigation.close();
   console.log('Main navigation order: hidden tab, restart, launch and back passed');
   const startup=await browser.newPage({viewport:{width:390,height:844}});

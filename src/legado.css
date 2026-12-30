@@ -74,6 +74,32 @@
 .bottom-nav button .nav-label{display:block;color:var(--nav-label-color,var(--text));font-size:12px;line-height:16px;white-space:nowrap}
 .bottom-nav button.selected .nav-label{font-weight:700}
 .app.main-nav-hidden{padding-bottom:env(safe-area-inset-bottom)}
+.app.main-nav-floating{
+  position:relative;--capsule-height:64px;--capsule-bottom:calc(12px + env(safe-area-inset-bottom));
+  --capsule-clearance:calc(var(--capsule-bottom) + var(--capsule-height) + 12px)
+}
+.main-nav-floating .main-content{padding-bottom:var(--capsule-clearance);scroll-padding-bottom:var(--capsule-clearance)}
+.main-nav-floating .rss-page{height:auto;min-height:100%}
+.main-nav-floating .fast-scroller{bottom:var(--capsule-clearance)}
+.app.main-nav-floating>.bottom-nav{
+  position:absolute;z-index:5;bottom:var(--capsule-bottom);height:var(--capsule-height);padding:4px;
+  left:calc(16px + env(safe-area-inset-left));right:calc(16px + env(safe-area-inset-right));margin:0 auto;
+  width:calc(76px * var(--nav-count) + 8px);max-width:calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  border-radius:32px;background:var(--capsule-bg);color:var(--capsule-ink);--nav-label-color:var(--capsule-ink);
+  user-select:none;-webkit-user-select:none
+}
+.main-nav-floating .bottom-nav:before{
+  content:"";position:absolute;top:4px;bottom:4px;border-radius:28px;pointer-events:none;
+  width:calc((100% - 8px) / var(--nav-count));inset-inline-start:calc(4px + (100% - 8px) * var(--nav-position) / var(--nav-count));
+  background:currentColor;opacity:.1
+}
+@media(prefers-reduced-motion:no-preference){
+  .main-nav-floating .bottom-nav[data-dragging=false]:before{transition:inset-inline-start .22s ease-out}
+}
+.main-nav-floating .bottom-nav button{position:relative;border-radius:28px;min-width:44px;gap:1px;color:inherit}
+.main-nav-floating .bottom-nav button.selected{touch-action:none;color:var(--accent)}
+.main-nav-floating .bottom-nav button>*{pointer-events:none}
+.main-nav-floating .bottom-nav button:not(.selected) .legado-icon{opacity:.7}
 .main-page-trigger{margin-inline-end:4px}
 .main-page-trigger:focus-visible{outline-color:currentColor;outline-offset:-4px}
 .center-dialog.modal:has(>.main-page-picker){max-width:360px}

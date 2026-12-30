@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
+import {useLayoutEffect,useRef,useState,type CSSProperties,type PointerEvent} from 'react';
 import {ChevronDown,ChevronUp,GripVertical} from 'lucide-react';
 import {LegadoIcon} from './LegadoIcon';
 import {Modal} from './ui';
@@ -56,9 +56,38 @@ export function NavigationIcon({page,icons,selected=false}:{page:MainPage;icons:
     <LegadoIcon name={'ic_bottom_'+mainTabIcons[page]+(selected?'_s':'_e')}/>
   </IconImage>;
 }
-type NavigationBarProps={tabs:MainTab[];tab:MainTab;labels:Settings['navigationLabels'];icons:Settings['navigationIcons'];onSelect:(name:MainTab)=>void};
-export function MainNavigationBar({tabs,tab,labels,icons,onSelect}:NavigationBarProps){
-  return <nav className="bottom-nav" aria-label="主导航">{tabs.map(name=>{
+type NavigationBarProps={tabs:MainTab[];tab:MainTab;floating?:boolean;labels:Settings['navigationLabels'];icons:Settings['navigationIcons'];onSelect:(name:MainTab)=>void};
+export function MainNavigationBar({tabs,tab,floating,labels,icons,onSelect}:NavigationBarProps){
+  const drag=useRef<{id:number;x:number;step:number}|null>(null);
+  const [preview,setPreview]=useState<number|null>(null);
+  const index=tabs.indexOf(tab);
+  const offset=(x:number)=>Math.max(0,Math.min(tabs.length-1,index+(x-drag.current!.x)/drag.current!.step));
+  function cancel(e:PointerEvent){
+    if(drag.current?.id!==e.pointerId)return;
+    drag.current=null;setPreview(null);
+  }
+  const capsule=floating?{
+    style:{'--nav-count':tabs.length,'--nav-position':preview??index} as CSSProperties,
+    'data-dragging':preview!==null,
+    onPointerDown(e:PointerEvent<HTMLElement>){
+      const button=(e.target as Element).closest('button[aria-current]');
+      if(!button||!e.isPrimary||e.button!==0)return;
+      const step=button.getBoundingClientRect().width*(getComputedStyle(button).direction==='rtl'?-1:1);
+      // Capture on the bar so releasing a drag cannot click the original button.
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current={id:e.pointerId,x:e.clientX,step};
+    },
+    onPointerMove(e:PointerEvent){
+      if(drag.current?.id===e.pointerId)setPreview(offset(e.clientX));
+    },
+    onPointerUp(e:PointerEvent){
+      if(drag.current?.id!==e.pointerId)return;
+      const target=tabs[Math.round(offset(e.clientX))];
+      cancel(e);onSelect(target);
+    },
+    onPointerCancel:cancel,onLostPointerCapture:cancel,
+  }:undefined;
+  return <nav className="bottom-nav" aria-label="主导航" {...capsule}>{tabs.map(name=>{
     const selected=tab===name,page=MAIN_PAGES.find(key=>pages[key]===name)!;
     // The MD3 bottom bar treats automatic mode like selected-only.
     const showLabel=labels==='labeled'||selected&&(labels==='selected'||labels==='auto');

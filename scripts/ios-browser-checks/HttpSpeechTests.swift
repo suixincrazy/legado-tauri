@@ -361,6 +361,11 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     XCTAssertNil(transfer.file)
     XCTAssertNil(host.presentedViewController)
   }
+  func testFloatingBottomBarAndRestore() throws {
+    try openSpeechFixture()
+    XCTAssertEqual(javascript("window.checkFloatingBottomBar()")["passed"] as? Bool, true)
+    XCTAssertTrue(server.texts.isEmpty)
+  }
   func testMainNavigationTransitionAndRestore() throws {
     try openSpeechFixture()
     XCTAssertEqual(javascript("window.checkMainNavigationTransition()")["passed"] as? Bool, true)

@@ -153,6 +153,53 @@ export async function checkMainNavigationTransition(){
   }finally{root.unmount();}
 }
 
+export async function checkFloatingBottomBar(){
+  const {host,root,item,tabs,active,wait}=navigationFixture();
+  const bar=()=>host.querySelector<HTMLElement>('.bottom-nav')!;
+  const floating=()=>bar()&&getComputedStyle(bar()).position==='absolute';
+  const toggle=()=>host.querySelector<HTMLInputElement>('input[aria-label="悬浮底栏"]')!;
+  const theme=async()=>{
+    Array.from(host.querySelectorAll<HTMLButtonElement>('.my-page button')).find(b=>b.textContent?.startsWith('主题设置'))!.click();
+    await wait(()=>toggle()&&!document.documentElement.dataset.navigationTransition,'theme');
+  };
+  const close=async()=>{
+    window.dispatchEvent(new Event('legado-back',{cancelable:true}));
+    await wait(()=>!toggle()&&!document.documentElement.dataset.navigationTransition,'close theme');
+  };
+  const ready=()=>active()==='我的'&&tabs()==='我的书架订阅'&&!host.querySelector('.welcome-screen');
+  try{
+    const book={...newBook('公开样书','txt',[{title:'一',content:'原文'}]),id:'floating-book'};
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=24;
+    canvas.getContext('2d')!.fillRect(0,0,24,24);
+    const icon=canvas.toDataURL();
+    await storage.put('books',book.id,book);
+    await storage.put('settings','bookGroups',[]);
+    await storage.put('settings','reader',{welcomeShowTime:0,startPage:'profile',showDiscovery:false,
+      navigationOrder:['profile','books','discover','subscriptions'],navigationLabels:'selected',navigationIcons:{books:{selected:icon}}});
+    root.render(<App key={1}/>);await wait(ready,'initial tabs');await theme();
+    if(floating()||toggle().checked||toggle().closest('label')!.offsetHeight<44)throw Error('Default or switch row size');
+    toggle().click();await wait(floating,'floating on');
+    item('显示导航栏').click();await wait(()=>!bar()&&item('切换主页面'),'hide bar');
+    if(!toggle().checked||!(await storage.settings()).floatingBottomBar)throw Error('Lost floating preference');
+    item('显示导航栏').click();await wait(floating,'show bar again');await close();
+    const backup=await storage.backup(),previous=bar();
+    root.render(<App key={2}/>);await wait(()=>bar()!==previous&&ready()&&floating(),'floating after restart');
+    if(bar().offsetHeight!==64||[...bar().querySelectorAll('button')].some(b=>b.offsetHeight<44||b.offsetWidth<44))
+      throw Error('Floating bar or button size');
+    item('书架').click();
+    await wait(()=>active()==='书架'&&item('书架')?.querySelector('img')?.naturalWidth===24,'custom icon');
+    await swipeMain(host.querySelector('main')!,-110);
+    await wait(()=>active()==='订阅'&&bar().querySelector('.nav-label')?.textContent==='订阅','swipe and label');
+    item('我的').click();await wait(ready,'return');await theme();
+    toggle().click();await wait(()=>bar()&&!floating(),'classic bar');await close();
+    if((await storage.settings()).floatingBottomBar)throw Error('Classic bar not saved');
+    await storage.restore(backup);
+    root.render(<App key={3}/>);await wait(()=>ready()&&floating(),'restore capsule');
+    if(!(await storage.all<typeof book>('books')).some(row=>row.id===book.id&&row.chapters[0].content==='原文'))throw Error('Book changed');
+    return {passed:true};
+  }finally{root.unmount();}
+}
+
 export async function checkBottomNavigationVisibility(){
   const {host,root,item,tabs,active,wait}=navigationFixture();
   const hidden=()=>!host.querySelector('.bottom-nav')&&item('切换主页面');

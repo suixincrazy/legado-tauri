@@ -25,6 +25,11 @@ export function ThemeSettings({prefs,save,savePacks,welcome,notify}:{prefs:Setti
         checked={prefs.showBottomNavigation!==false} onChange={e=>save({...prefs,showBottomNavigation:e.target.checked})}/>
     </label>
     <label className="setting-row">
+      <span>悬浮底栏<small id="floating-bar-hint">{prefs.showBottomNavigation===false?'重新显示导航栏后生效':'底栏以胶囊样式悬浮在页面下方，可拖动选中项切换页面'}</small></span>
+      <input type="checkbox" role="switch" aria-label="悬浮底栏" aria-describedby="floating-bar-hint"
+        checked={prefs.floatingBottomBar===true} onChange={e=>save({...prefs,floatingBottomBar:e.target.checked})}/>
+    </label>
+    <label className="setting-row">
       <span>导航动画<small id="navigation-animation-hint">打开和返回全屏页面时的过渡效果</small></span>
       <select className="navigation-animation" aria-label="导航动画" aria-describedby="navigation-animation-hint"
         value={prefs.navigationAnimation} onChange={event=>save({...prefs,navigationAnimation:event.target.value as Settings['navigationAnimation']})}>

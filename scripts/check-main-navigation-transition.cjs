@@ -28,7 +28,11 @@ module.exports=async function checkMainNavigationTransition(browser,origin,layou
         box.y>=top+55&&box.y+box.height<=height-bottom+1,JSON.stringify({width,height,box}));
       assert.ok(await select.locator('..').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       await select.focus();await page.keyboard.press('Shift+Tab');
+      const floating=theme.getByRole('switch',{name:'悬浮底栏',exact:true});
+      assert.ok(await floating.evaluate(el=>document.activeElement===el));
+      await page.keyboard.press('Shift+Tab');
       assert.ok(await theme.getByRole('switch',{name:'显示导航栏'}).evaluate(el=>document.activeElement===el));
+      await page.keyboard.press('Tab');
       await page.keyboard.press('Tab');
       assert.ok(await select.evaluate(el=>document.activeElement===el));
       await style.evaluate(el=>el.remove());
