@@ -4573,7 +4573,7 @@ md3,3.25.091819,3.25.091819,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.25.091819,3.25.091819,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.091819,修复自动打开书籍失效的问题,未逐项验证
 md3,3.25.091819,3.25.091819,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.091819,修复由于阅读界面测量错误造成的一些问题,未逐项验证
 md3,3.25.091802,3.25.091802,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.091802,修复自动填充点击没反应的问题,未逐项验证
-md3,3.25.091802,3.25.091802,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.091802,修复隐藏底部导航栏无效的问题,26123003 浏览器已验关闭底栏、滑动切页并重新显示；移动端待验；见 docs/VALIDATION.md#显示导航栏
+md3,3.25.091802,3.25.091802,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.091802,修复隐藏底部导航栏无效的问题,26123003 浏览器已验关闭底栏、滑动切页并重新显示；双模拟器验证显隐、切页和恢复；设备交互待验；见 docs/VALIDATION.md#显示导航栏
 md3,3.25.091802,3.25.091802,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.091802,修复发现列表错位的问题,未逐项验证
 md3,3.25.091802,3.25.091802,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.091802,修复图片显示的问题,未逐项验证
 md3,3.25.091802,3.25.091802,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.25.091802,还原为官方绿红色代表发现状态的逻辑,未逐项验证
