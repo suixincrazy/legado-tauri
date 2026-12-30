@@ -22,6 +22,12 @@ const grid=(selector:string,columns:number)=>{
 };
 const folderToggle=()=>document.querySelector<HTMLInputElement>('[aria-label="文件夹使用独立布局"]')!;
 const folderChoice=()=>document.querySelector<HTMLSelectElement>('.shelf-folder-orientation-choice')!;
+const checkFolderChoice=(expected:string)=>{
+  const select=folderChoice();
+  if(select.value!==expected)throw Error(`Folder layout: expected ${expected}, got ${select.value}`);
+  const {width,height}=select.getBoundingClientRect();
+  if(width<44||height<44)throw Error(`Folder layout touch target: ${width}×${height} at ${innerWidth}×${innerHeight}`);
+};
 const chooseFolder=(value:string)=>{
   const input=folderChoice();
   input.value=value;
@@ -57,14 +63,15 @@ export async function checkShelfOrientation(step:'start'|'landscape'|'restore'|'
     await wait(()=>grid('.bookshelf',5)&&grid('.shelf-folders',5),'landscape shelf and folders follow the same layout');
     folderToggle().click();
     await wait(()=>folderChoice()?.getAttribute('aria-label')==='横屏文件夹布局','independent landscape folder layout');
-    if(folderChoice().value!=='5'||folderChoice().offsetHeight<44||folderChoice().offsetWidth<44)throw Error('Landscape folder layout was not copied or select target is too small');
+    checkFolderChoice('5');
     chooseFolder('6');await wait(landscapeIndependent,'independent landscape folders');
     const saved=await storage.settings();
     if(saved.layout!=='compact'||saved.shelfLandscapeLayout?.columns!==5||
        saved.shelfFolderLayouts?.portrait.layout!=='compact'||saved.shelfFolderLayouts.landscape.columns!==6)throw Error('Portrait overwritten');
   }else if(step==='restore'){
     await wait(()=>heading()==='竖屏布局'&&option('紧凑列表').checked&&element('.bookshelf.compact')&&
-      folderChoice()?.getAttribute('aria-label')==='竖屏文件夹布局'&&folderChoice().value==='1'&&element('.shelf-folders.compact'),'portrait selection retained');
+      folderChoice()?.getAttribute('aria-label')==='竖屏文件夹布局'&&element('.shelf-folders.compact'),'portrait selection retained');
+    checkFolderChoice('1');
     chooseFolder('0');await wait(()=>element('.bookshelf.compact')&&element('.shelf-folders.list'),'independent portrait folders');
     element('.bookshelf-config footer button')!.click();
     await wait(()=>!element('.bookshelf-config'),'close');

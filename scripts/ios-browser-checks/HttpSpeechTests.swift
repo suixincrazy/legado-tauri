@@ -367,7 +367,9 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     for (step, width, height) in [("start", 390, 700), ("landscape", 700, 390), ("restore", 507, 768), ("finish", 844, 390)] {
       view.frame = CGRect(x: 0, y: 0, width: width, height: height)
       view.layoutIfNeeded()
-      XCTAssertEqual(javascript("window.checkShelfOrientation('\(step)')")["passed"] as? Bool, true, step)
+      let result = javascript("window.checkShelfOrientation('\(step)')")["passed"] as? Bool
+      XCTAssertEqual(result, true, step)
+      guard result == true else { return }
     }
     XCTAssertTrue(server.texts.isEmpty)
   }
