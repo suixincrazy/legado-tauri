@@ -115,8 +115,10 @@ export async function checkMainNavigationTransition(){
     await wait(()=>active()==='我的'&&!host.querySelector('.welcome-screen'),'profile ready');
     open('主题设置');await checkMotion('default','forward',()=>item('导航动画'));
     const select=host.querySelector<HTMLSelectElement>('select[aria-label="导航动画"]')!;
-    if(select.value!=='default'||Array.from(select.options,o=>o.text).join()!=='默认,Miuix,缩放'||
-      select.offsetHeight<44||select.offsetWidth<44)throw Error('Transition choices or touch size');
+    if(select.value!=='default')throw Error('Initial transition: '+select.value);
+    const choices=Array.from(select.options,o=>o.text).join();
+    if(choices!=='默认,Miuix,缩放')throw Error('Transition choices: '+choices);
+    if(select.offsetHeight<44||select.offsetWidth<44)throw Error('Transition size: '+select.offsetWidth+'x'+select.offsetHeight);
     choose('miuix');await wait(()=>select.value==='miuix','select miuix');
     const backup=await storage.backup();
     open('启动界面样式');await checkMotion('miuix','forward',()=>dialog('启动界面样式'));

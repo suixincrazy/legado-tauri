@@ -10,7 +10,9 @@
 
 全量测试 231 个文件，2322 项通过，2 项跳过。类型检查和生产构建通过。Chromium 与 Windows WebKit 18 各通过七组生产布局及三种样式的进入和返回，检查小屏、横竖屏、平板、分屏、安全区与 44px 触控区域；验证快速切换、键盘焦点、取消返回、从右向左排版、重启、新版备份、减弱动态效果与不支持动画的分支。模拟页面隐藏与恢复后，当前页可操作。两种引擎均验证返回时立即重载；Windows WebKit 18 另验证搜索取消和结果排序后的重载。Windows WebKit 18 的 52 个运行时场景通过；该环境的朗读脚本通过导航检查，播放音频时返回 `NotSupportedError`。Chromium 完整朗读脚本通过。
 
-移动构建与 iPhone、iPad 模拟器待 CI。Android 设备和 iOS 真机交互待验。
+[CI #324 第 2 次执行](https://github.com/suixincrazy/legado-tauri/actions/runs/52664573112/attempts/2)通过 Linux WebKit 18 的 52 个运行时场景和七组导航布局，Rust 4 项、JVM 3 项通过。核对了 arm64-v8a、armeabi-v7a、x86_64 三份 Android APK 的签名、包名、版本 3.26.1230（26123004）和原生库架构。该次未运行 iOS 测试。
+
+[第 3 次执行](https://github.com/suixincrazy/legado-tauri/actions/runs/52664573112/attempts/3)中，iOS 18.5 的 iPhone 和 iPad 模拟器各执行 83 项，均在 `testMainNavigationTransitionAndRestore` 中出现两条断言失败。原检查未区分默认值、选项文本和触控尺寸。现已分开检查三项，并为选择框明确设置高度和下拉箭头。Windows WebKit 18 和 Chromium 实测均为 88 × 46 CSS 像素，两端的导航动画和书架管理七组布局回归通过。修订后的移动构建和双模拟器待 CI。Android 设备和 iOS 真机交互待验。
 
 ## 显示导航栏
 
