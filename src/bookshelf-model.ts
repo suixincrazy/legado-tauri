@@ -1,20 +1,32 @@
-import {DEFAULT_SETTINGS,smartGroup,type Book,type BookGroup,type Settings,type ShelfLayoutConfig} from './model';
+import {DEFAULT_SETTINGS,smartGroup,type Book,type BookGroup,type Settings,type ShelfFolderLayouts,type ShelfLayoutConfig} from './model';
 import {shelfTags} from './shelf-tags';
 import {originalReadConfig} from './toc-config';
 
 export const shelfSortOptions=[['recent','最近阅读'],['updated','更新时间'],['name','书名'],['manual','手动排序'],['combined','综合排序'],['author','作者']] as const;
-export type ShelfOrientation = 'portrait'|'landscape';
+export type ShelfOrientation = keyof ShelfFolderLayouts;
 const validShelfColumns=(value:unknown):value is number=>typeof value==='number'&&Number.isInteger(value)&&value>=2&&value<=6;
-export function validShelfLandscapeLayout(value:unknown):value is ShelfLayoutConfig|null {
-  if(value===null)return true;
+function validShelfLayout(value:unknown):value is ShelfLayoutConfig {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const {layout,columns}=value as Partial<ShelfLayoutConfig>;
   return (layout==='list'||layout==='compact'||layout==='grid')&&validShelfColumns(columns);
 }
+export function validShelfLandscapeLayout(value:unknown):value is ShelfLayoutConfig|null {
+  return value===null||validShelfLayout(value);
+}
+export function validShelfFolderLayouts(value:unknown):value is ShelfFolderLayouts|null {
+  if(value===null)return true;
+  if(!value||typeof value!=='object'||Array.isArray(value))return false;
+  const {portrait,landscape}=value as Partial<ShelfFolderLayouts>;
+  return validShelfLayout(portrait)&&validShelfLayout(landscape);
+}
 export function shelfLayoutFor(prefs:Settings,orientation:ShelfOrientation):ShelfLayoutConfig {
   const landscape=prefs.shelfLandscapeLayout;
-  if(orientation==='landscape'&&validShelfLandscapeLayout(landscape)&&landscape)return landscape;
+  if(orientation==='landscape'&&validShelfLayout(landscape))return landscape;
   return {layout:prefs.layout,columns:validShelfColumns(prefs.shelfColumns)?prefs.shelfColumns:DEFAULT_SETTINGS.shelfColumns};
+}
+export function shelfFolderLayoutFor(prefs:Settings,orientation:ShelfOrientation):ShelfLayoutConfig {
+  const layouts=prefs.shelfFolderLayouts;
+  return validShelfFolderLayouts(layouts)&&layouts?layouts[orientation]:shelfLayoutFor(prefs,orientation);
 }
 export function shelfBookType(book:Pick<Book,'kind'>):string {
   return book.kind==='txt'?'TXT':book.kind==='epub'?'EPUB':book.kind==='online'?'在线':'';

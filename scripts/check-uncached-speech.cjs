@@ -54,7 +54,7 @@ async function main(){
     assert.deepEqual(await shelf.evaluate(step=>window.checkShelfOrientation(step),step),{passed:true});
   }
   await shelf.close();
-  console.log('Shelf orientation: resize with dialog, ZIP restore, ignore layout, invalid values and restart passed');
+  console.log('Shelf and folder orientation: resize with dialog, ZIP restore, ignore layout, invalid values and restart passed');
   const startup=await browser.newPage({viewport:{width:390,height:844}});
   startup.on('pageerror',e=>errors.push(e.message));
   await startup.goto(page.url());

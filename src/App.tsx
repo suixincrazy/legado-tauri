@@ -423,7 +423,7 @@ export default function App() {
     <div key={mainFrame} className={fastScroll?'fast-scroll-frame':'main-slot'}>
     <main ref={shelfMain} id="main-content" className="main-content" aria-label={showBottomNavigation?undefined:tab}>
       {tab === '书架' && <>
-        {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={shelfPrefs} filter={filter} open={openFolder} read={(book,id)=>void openBook(book,undefined,id)}/>}
+        {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={prefs} orientation={orientation} filter={filter} open={openFolder} read={(book,id)=>void openBook(book,undefined,id)}/>}
         {visible.length ? <Bookshelf books={visible} prefs={shelfPrefs} sort={groupSort} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">{filter?'没有匹配的书籍':currentGroup!=='全部'?'此分组暂无书籍':'书架还空着，先去搜索书籍或从发现里添加吧!'}</div>}
       </>}
       {tab === '发现' && <ExplorePage sources={sources} query={exploreQuery} group={exploreGroup} browse={(source,url)=>{setSearchTarget(source);setExploreUrl(url);openPanel('search');}} login={setSourceSettings} search={source=>{setSearchTarget(source);setExploreUrl(undefined);openPanel('search');}} edit={source=>{setEditSource(source);openPanel('sources');}} save={async source=>{await storage.saveSources([source]);await refresh();}} notify={notify}/>}
