@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前构建版本为 `legado_app_3.26123103`。Tauri 包版本 `3.26.1231`，Android versionCode 和 iOS build number 均为 `26123103`。
+当前构建版本为 `legado_app_3.26123104`。Tauri 包版本 `3.26.1231`，Android versionCode 和 iOS build number 均为 `26123104`。
+
+- [26123104 · 书架与文件夹的沉浸网格](docs/VALIDATION.md#书架与文件夹的沉浸网格)：在“书架布局”选择网格，书名选“覆盖”或“隐藏”，再开启“沉浸网格”。封面直角贴边排列，关闭后恢复原来的宽度和边距。
 
 - [26123103 · 书架拖动排序时自动滚动](docs/VALIDATION.md#书架拖动排序时自动滚动)：在“书架布局”选择“手动排序”，按住手柄拖到上下边缘即可滚动。移回中间暂停，松手把书移到高亮位置。按 Esc 可取消。
 

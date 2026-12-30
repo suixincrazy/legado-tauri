@@ -251,6 +251,44 @@
 .shelf-folders.grid .group-cover,.shelf-folders.grid .shelf-folder-info{
   max-width:var(--shelf-cover-limit,var(--shelf-grid-width,120px));margin-inline:auto
 }
+.bookshelf.grid[data-immersive],.shelf-folders.grid[data-immersive]{
+  --shelf-inset:0px;--shelf-cover-limit:100%;
+  --grid-min:calc((100% + 1px) / var(--shelf-columns) - 1px);
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,max(44px,var(--grid-min))),1fr));
+  padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);gap:1px
+}
+.grid[data-immersive][data-grid-sizing=adaptive]{--grid-min:var(--shelf-grid-width)}
+.fast-scroll-frame .bookshelf.grid.manual[data-immersive]{padding-right:0!important}
+.shelf-folders.grid[data-immersive]+.bookshelf.grid[data-immersive]{margin-top:1px}
+.bookshelf.grid[data-immersive] .book{padding:0}
+.bookshelf.grid.manual[data-immersive] .book{padding-top:44px}
+.grid[data-immersive] .book-open,.shelf-folders.grid[data-immersive]>button{
+  position:relative;display:block;padding:0;overflow:hidden;border-radius:0
+}
+.grid[data-immersive] button:focus-visible{outline-offset:-3px}
+.bookshelf.grid[data-immersive] .book[data-drop-target]::after{
+  content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px var(--accent);pointer-events:none
+}
+.grid[data-immersive] .cover,.grid[data-immersive] .group-cover{border-radius:0;box-shadow:none}
+.shelf-folders.grid[data-immersive]>button{width:100%;aspect-ratio:3/4}
+.shelf-folders.grid[data-immersive] .group-cover{position:absolute;inset:0;display:flex;height:100%;isolation:isolate}
+.grid[data-immersive] .group-cover-composite{padding:0;gap:1px}
+.grid[data-immersive] .shelf-progress{position:absolute;bottom:0;inset-inline:0;margin:0}
+.grid[data-immersive] .shelf-cover>.shelf-unread{z-index:3;max-width:50%;overflow:hidden}
+.grid[data-immersive] .shelf-book-type{top:0;bottom:auto;max-width:50%;border-radius:0}
+.grid[data-immersive].shelf-name-overlay .book-meta{
+  position:absolute;bottom:0;inset-inline:0;background:linear-gradient(transparent,#000b 10px,#000c);padding:10px 3px 5px
+}
+.grid[data-immersive].shelf-name-overlay .book-meta h2{position:static;background:none;padding:0;overflow-wrap:anywhere}
+.shelf-folders.grid[data-immersive] .shelf-folder-info{
+  position:absolute;bottom:0;inset-inline:0;gap:0;color:white;background:#0009;padding:2px;font-size:12px;line-height:16px
+}
+.shelf-folders.grid[data-immersive] .shelf-folder-name{
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;padding:0
+}
+.shelf-folders.grid[data-immersive] .shelf-folder-info small{
+  color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:14px
+}
 .shelf-header{position:relative;flex:none;padding:8px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));color:var(--muted);font-size:14px}
 .shelf-header .shelf-tools{padding:0;font-size:inherit;flex-wrap:wrap;gap:0 8px}.shelf-tools input{min-height:44px;flex:1 1 128px;max-width:210px}
 .shelf-recent{display:flex;gap:4px;align-items:center;text-align:left;width:100%;margin-top:4px;min-height:48px;padding:8px 0;white-space:nowrap;touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

@@ -1,0 +1,114 @@
+const assert=require('node:assert/strict');
+
+module.exports=async function checkShelfImmersive(browser,origin,layouts,css){
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const panel=page.locator('.bookshelf-config'),books=page.locator('.bookshelf'),folders=page.locator('.shelf-folders');
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const radio=name=>panel.getByRole('radio',{name,exact:true});
+  const toggle=panel.getByLabel('沉浸网格',{exact:true}),row=toggle.locator('..');
+  const fixed=panel.getByLabel('固定列数'),slider=panel.getByLabel('网格封面宽度');
+  const open=async()=>{await button('更多选项').click();await button('书架布局').click();await panel.waitFor();};
+  const close=async()=>{await panel.locator('footer button').click();await panel.waitFor({state:'detached'});};
+  const resize=async(width,height)=>{
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+  };
+  const widthOf=async loc=>(await loc.first().boundingBox()).width;
+  const columns=section=>section.evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length);
+  try{
+    await page.goto(origin);await button('搜索书籍').waitFor();page.setDefaultTimeout(8000);
+    await page.evaluate(async()=>{
+      const db=await new Promise(resolve=>{const q=indexedDB.open('legado-reader');q.onsuccess=()=>resolve(q.result);});
+      const tx=db.transaction(['books','settings'],'readwrite'),settings=tx.objectStore('settings');
+      settings.put({startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',shelfMargin:36,shelfProgress:4,
+        layout:'grid',shelfColumns:3,shelfGridCoverWidth:80,shelfSort:'name',shelfShowBookType:true,
+        shelfFolderLayouts:{portrait:{layout:'grid',columns:2},landscape:{layout:'grid',columns:4}},
+        shelfLandscapeLayout:{layout:'grid',columns:5}},'reader');
+      settings.put(Array.from({length:8},(_,i)=>({id:'g'+i,name:'分组'+i+'长名称示例'.repeat(4),order:i,show:true,enableRefresh:true})),'bookGroups');
+      for(let i=0;i<24;i++){
+        const id='demo'+i;
+        tx.objectStore('books').put({id,name:'示例书'+i+'长标题'.repeat(6),author:'示例作者',kind:'txt',groups:['g'+(i%6)],
+          chapter:1,offset:0,lastRead:i,added:i+1,finished:false,bookmarks:[],note:'',
+          chapters:[{title:'第一章',content:'初始正文'},{title:'第二章',content:'续读正文'}]},id);
+      }
+      await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=reject;});db.close();
+    });
+    await page.reload();await books.waitFor();
+    const cover=books.locator('.shelf-cover'),group=folders.locator('.group-cover');
+    assert.equal(await widthOf(cover),80);assert.equal(await widthOf(group),80);
+    await open();assert.equal(await toggle.count(),0);
+    await radio('覆盖').check();assert.ok(!await toggle.isChecked());
+    await row.evaluate(n=>n.scrollIntoView({block:'center'}));await row.tap();
+    assert.ok(await toggle.isChecked());assert.equal(await slider.count(),0);
+    await close();await page.reload();await books.waitFor();
+
+    for(const [width,height,top,side,bottom] of layouts){
+      const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
+      await resize(width,height);await open();
+      await row.evaluate(n=>n.scrollIntoView({block:'center'}));
+      const box=await row.boundingBox();
+      assert.ok(await toggle.isChecked()&&box.width>=44&&box.height>=44&&box.x>=side-1&&box.x+box.width<=width-side+1&&
+        box.y>=top-1&&box.y+box.height<=height-bottom+1&&await row.evaluate(n=>{
+          const b=n.getBoundingClientRect();return n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+        }),JSON.stringify({width,box}));
+      assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));await close();
+      const sizes=await page.evaluate(()=>['.shelf-folders','.bookshelf'].map(selector=>{
+        const n=document.querySelector(selector),cols=getComputedStyle(n).gridTemplateColumns.split(' ').length;
+        const rect=el=>el.getBoundingClientRect();
+        const buttons=[...n.querySelectorAll('.book-open,:scope>button')];
+        const covers=buttons.map(b=>b.querySelector('.shelf-cover>.cover,.group-cover'));
+        const rects=covers.map(rect);
+        return {cols,available:n.parentElement.clientWidth,overflow:n.scrollWidth-n.clientWidth,left:rects[0].left,right:rects[cols-1].right,
+          hGap:rects[1].left-rects[0].right,vGap:rects[cols].top-rects[0].bottom,
+          first:rects[0].top,last:rects.at(-1).bottom,
+          fit:buttons.every((b,i)=>{
+            const t=rect(b),c=rects[i],info=rect(b.querySelector('h2,.shelf-folder-info'));
+            return t.width>=44&&t.height>=44&&Math.abs(t.width-c.width)<1&&Math.abs(t.height-c.height)<1&&
+              getComputedStyle(covers[i]).borderRadius==='0px'&&info.top>=c.top-1&&info.bottom<=c.bottom+1;
+          })};
+      }));
+      assert.deepEqual(sizes.map(s=>s.cols),width>height?[4,5]:[2,3]);
+      assert.ok(sizes.every(s=>s.fit&&s.overflow<=1&&Math.abs(s.left-side)<1&&Math.abs(s.right-s.available+side)<1&&
+        Math.abs(s.hGap-1)<.1&&Math.abs(s.vGap-1)<.1)&&Math.abs(sizes[1].first-sizes[0].last-1)<.1,JSON.stringify({width,sizes}));
+      assert.equal(await books.locator('.shelf-progress>span').first().evaluate(n=>n.style.width),'50%');
+      await style.evaluate(el=>el.remove());
+    }
+
+    await resize(390,844);await folders.locator('[data-shelf-group=g0]').tap();
+    await button('返回书架文件夹').waitFor();
+    const filled=async(node,cols)=>((await node.evaluate(n=>n.parentElement.clientWidth))+1)/cols-1;
+    assert.equal(await cover.count(),4);assert.ok(Math.abs(await widthOf(cover)-await filled(books,3))<1);
+    await button('返回书架文件夹').tap();await open();
+    await radio('显示').check();assert.equal(await toggle.count(),0);assert.equal(await widthOf(cover),80);
+    assert.equal(await books.evaluate(n=>getComputedStyle(n).paddingLeft),'36px');
+    await radio('隐藏').check();assert.ok(await toggle.isChecked());
+    assert.equal(await books.locator('h2').first().isVisible(),false);
+    assert.equal(await folders.locator('.shelf-folder-name').first().isVisible(),false);
+    assert.ok(await folders.locator('.shelf-folder-count').first().isVisible());
+    await fixed.press('Space');assert.equal(await slider.inputValue(),'80');
+    assert.equal(await columns(books),4);assert.equal(await columns(folders),4);
+    assert.ok(Math.abs(await widthOf(cover)-await filled(books,4))<1);
+    await radio('列表').check();assert.equal(await books.getAttribute('data-immersive'),null);
+    assert.ok(await toggle.isChecked());assert.ok(Math.abs(await widthOf(group)-await filled(folders,4))<1);
+    await panel.getByLabel('文件夹布局',{exact:true}).selectOption('horizontal');
+    assert.equal(await toggle.count(),0);assert.equal(await folders.getAttribute('data-immersive'),null);
+    await radio('网格').check();assert.ok(await toggle.isChecked());
+    await resize(320,568);await slider.press('Home');
+    const maxColumns=Math.floor((await books.evaluate(n=>n.parentElement.clientWidth)+1)/45);
+    assert.equal(await columns(books),maxColumns);assert.ok(await widthOf(cover)>=44);
+    await fixed.press('Space');await radio('六列').check();await radio('手动排序').check();
+    await panel.getByLabel('显示快速滚动条').check();await close();
+    assert.equal(await columns(books),6);
+    const read=books.locator('.book-open').first(),grip=books.locator('.shelf-reorder').first();
+    await read.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const r=await read.boundingBox(),g=await grip.boundingBox();
+    assert.ok(r.width>=44&&r.height>=44&&g.width>=44&&g.height>=44&&g.y+g.height<=r.y+1);
+    assert.ok(await books.locator('.shelf-reorder').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().right<=innerWidth-44+.1)));
+    await open();await toggle.press('Space');assert.ok(!await toggle.isChecked());
+    assert.equal(await slider.inputValue(),'40');assert.equal(await panel.getByLabel('书架边距').inputValue(),'36');
+    await close();await page.reload();await books.waitFor();assert.equal(await widthOf(cover),40);
+    assert.deepEqual(errors,[]);
+    console.log('Immersive grid:',layouts.length,'layouts, 1px seams, overlay, hidden titles, safe areas, folders, manual sorting targets, adaptive columns, keyboard and reload passed');
+  }finally{await page.close();}
+};

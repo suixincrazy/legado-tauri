@@ -34,6 +34,9 @@ export function shelfFolderLayoutFor(prefs:Settings,orientation:ShelfOrientation
   const layouts=prefs.shelfFolderLayouts;
   return validShelfFolderLayouts(layouts)&&layouts?withListColumns(layouts[orientation]):shelfLayoutFor(prefs,orientation);
 }
+export function immersiveGrid(prefs:Settings,layout:Settings['layout']|'horizontal'=prefs.layout) {
+  return layout==='grid'&&prefs.shelfGridImmersive===true&&(prefs.shelfName==='overlay'||prefs.shelfName==='hide');
+}
 export function shelfBookType(book:Pick<Book,'kind'>):string {
   return book.kind==='txt'?'TXT':book.kind==='epub'?'EPUB':book.kind==='online'?'在线':'';
 }

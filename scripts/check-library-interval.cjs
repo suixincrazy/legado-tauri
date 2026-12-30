@@ -37,6 +37,7 @@ async function check(){
   // Keep a page alive while WebKit closes each isolated shelf context.
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await require('./check-shelf-orientation.cjs')(browser,origin,layouts,css);
+  await require('./check-shelf-immersive.cjs')(browser,origin,layouts,css);
   await require('./check-main-navigation-order.cjs')(browser,origin,layouts,css);
   await require('./check-main-navigation-transition.cjs')(browser,origin,layouts,css);
   await require('./check-floating-bottom-bar.cjs')(browser,origin,layouts,css);

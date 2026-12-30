@@ -204,6 +204,76 @@ export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore
   return {passed:true};
 }
 
+export async function checkShelfImmersive(step:'start'|'landscape'|'restore'|'finish'){
+  const toggle=()=>document.querySelector<HTMLInputElement>('[aria-label="沉浸网格"]');
+  const title=(value:string)=>Array.from(document.querySelectorAll<HTMLInputElement>('[name="shelf-name"]')).find(n=>n.parentElement?.textContent===value)!;
+  const input=(label:string)=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="'+label+'"]');
+  const normal=()=>['.bookshelf .shelf-cover','.shelf-folders .group-cover'].every(s=>element(s)?.offsetWidth===80);
+  const flush=(selector:string,cols:number)=>{
+    const node=element(selector+'.grid');
+    if(!node||!grid(selector,cols))return false;
+    const images=node.querySelectorAll<HTMLElement>('.shelf-cover>.cover,.group-cover');
+    if(images.length<=cols)return false;
+    const first=images[0].getBoundingClientRect(),next=images[1].getBoundingClientRect(),below=images[cols].getBoundingClientRect();
+    return first.width>=44&&Math.abs(first.left-node.getBoundingClientRect().left)<1&&
+      Math.abs(images[cols-1].getBoundingClientRect().right-node.getBoundingClientRect().right)<1&&
+      Math.abs(next.left-first.right-1)<.1&&Math.abs(below.top-first.bottom-1)<.1&&getComputedStyle(images[0]).borderRadius==='0px';
+  };
+  const portrait=()=>flush('.bookshelf',3)&&flush('.shelf-folders',2);
+  const wide=()=>flush('.bookshelf',5)&&flush('.shelf-folders',4);
+  if(step==='start'){
+    const groups=Array.from({length:6},(_,i)=>({id:'g'+i,name:'示例分组'+i,order:i,show:true,enableRefresh:true}));
+    await storage.put('settings','bookGroups',groups);
+    for(const group of groups){
+      const book={...newBook('示例书'+group.order,'txt',[{title:'正文',content:'示例'}]),id:group.id,groups:[group.id],
+        offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+      await storage.put('books',book.id,book);
+    }
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',
+      layout:'grid',shelfColumns:3,shelfGridCoverWidth:80,shelfMargin:24,shelfProgress:4,
+      shelfLandscapeLayout:{layout:'grid',columns:5},shelfFolderLayouts:{portrait:{layout:'grid',columns:2},landscape:{layout:'grid',columns:4}}});
+    mount();await wait(normal,'initial fixed widths');
+    await openLayout();
+    if(toggle())throw Error('Immersive switch shown for standard titles');
+    title('覆盖').click();await wait(toggle,'immersive option');
+    const label=toggle()!.parentElement!;
+    if(toggle()!.checked||label.offsetWidth<44||label.offsetHeight<44)throw Error('Immersive default or touch target');
+    toggle()!.click();await wait(portrait,'flush portrait covers');
+    if(input('固定封面宽度')||input('书架边距'))throw Error('Inactive controls in immersive grid');
+  }else if(step==='landscape'){
+    await wait(()=>heading()==='横屏布局'&&wide(),'landscape flush grids');
+    title('显示').click();await wait(()=>!toggle()&&normal(),'standard titles restore widths');
+    if(input('书架边距')?.value!=='24')throw Error('Margin lost on returning to standard titles');
+    title('隐藏').click();await wait(()=>toggle()?.checked&&wide(),'hidden titles keep immersive choice');
+    if(element('.bookshelf h2')!.offsetHeight||element('.shelf-folder-name')!.offsetHeight)throw Error('Visible title');
+    option('列表').click();
+    await wait(()=>element('.bookshelf.list')&&flush('.shelf-folders',4)&&input('书架边距')?.value==='24','independent folder grid');
+    option('五列').click();await wait(wide,'landscape book grid');
+  }else if(step==='restore'){
+    await wait(()=>heading()==='竖屏布局'&&portrait(),'split view flush grids');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!element('.bookshelf-config'),'close');
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false}));
+    await storage.put('settings','reader',{layout:'list',shelfGridImmersive:false,shelfGridCoverWidth:48});
+    await storage.restoreData(backup,['layout']);
+    const kept=await storage.settings();
+    if(kept.layout!=='list'||kept.shelfGridImmersive||kept.shelfGridCoverWidth!==48)throw Error('Ignored grid settings changed');
+    await storage.restoreData(backup);
+    mount();await wait(portrait,'immersive grid restored from ZIP');
+  }else{
+    await wait(wide,'landscape after restore');
+    root.unmount();mount();await wait(wide,'immersive grid after restart');
+    await openLayout();
+    if(!toggle()?.checked)throw Error('Immersive setting not persisted');
+    toggle()!.click();await wait(normal,'turning off restores widths');
+    const prefs=await storage.settings(),book=await storage.get<Book>('books','g0');
+    if(prefs.shelfGridImmersive||prefs.shelfMargin!==24||prefs.shelfGridCoverWidth!==80||prefs.shelfName!=='hide'||
+      book?.groups?.[0]!=='g0'||book.offset!==.25||book.bookmarks[0]?.offset!==.5)throw Error('Grid settings or book changed');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfGridSizing(step:'start'|'landscape'|'restore'|'finish'){
   const input=(name:string)=>document.querySelector<HTMLInputElement>(`.bookshelf-config [aria-label="${name}"]`)!;
   const fixedColumns=()=>input('固定列数'),fixedWidth=()=>input('固定封面宽度'),slider=()=>input('网格封面宽度');

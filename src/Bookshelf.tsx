@@ -8,7 +8,7 @@ import {themeColors} from './theme-model';
 import { LegadoIcon } from './LegadoIcon';
 import { progress, SHELF_LIST_WIDTH, SHELF_GRID_WIDTH, type Book, type Settings, type ShelfLayoutConfig } from './model';
 import {shelfIntroLines,shelfIntroText} from './shelf-intro';
-import { shelfSortOptions,unreadChapters,folderCoverCount,shelfBookType,shelfSummary,shelfRecentProgress,shelfLayoutFor,validShelfFolderLayouts,type ShelfOrientation } from './bookshelf-model';
+import { shelfSortOptions,unreadChapters,folderCoverCount,immersiveGrid,shelfBookType,shelfSummary,shelfRecentProgress,shelfLayoutFor,validShelfFolderLayouts,type ShelfOrientation } from './bookshelf-model';
 
 const landscapeQuery=typeof window==='undefined'?undefined:window.matchMedia?.('(orientation: landscape)');
 function subscribeOrientation(onChange:()=>void) {
@@ -97,7 +97,7 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
 export function Bookshelf({books,prefs,sort=prefs.shelfSort,open,detail,reorder}:{books:Book[];prefs:Settings;sort?:Settings['shelfSort'];open:(book:Book)=>void;detail:(book:Book)=>void;reorder:(from:string,to:string)=>void}) {
   const {active,start}=useShelfReorder(books,sort==='manual',reorder);
   return <div onPointerDown={start} onDragStartCapture={e=>{if(active.current)e.preventDefault();}}
-    className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} data-grid-sizing={prefs.shelfGridSizing} style={{'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
+    className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} data-immersive={immersiveGrid(prefs)||undefined} data-grid-sizing={prefs.shelfGridSizing} style={{'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
 }
 function ListColumns({label,layout,save}:{label:string;layout:ShelfLayoutConfig;save:(layout:ShelfLayoutConfig)=>void}) {
   if(layout.layout==='grid')return null;
@@ -120,6 +120,8 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
   });
   const folderLayouts=validShelfFolderLayouts(prefs.shelfFolderLayouts)?prefs.shelfFolderLayouts:null;
   const folderLayout=prefs.shelfGroupStyle==='folder'&&prefs.shelfFolderLayout!=='horizontal'?folderLayouts?.[orientation]:undefined;
+  const hasGrid=shelfLayout.layout==='grid'||folderLayout?.layout==='grid';
+  const immersive=hasGrid&&immersiveGrid(prefs,'grid');
   const folderLayoutLabel=orientation==='landscape'?'横屏文件夹布局':'竖屏文件夹布局';
   const saveLayout=(next:ShelfLayoutConfig)=>save(landscape?{...prefs,shelfLandscapeLayout:next}:{
     ...prefs,layout:next.layout,shelfColumns:next.columns,shelfListColumns:next.listColumns??1,
@@ -184,21 +186,29 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
       </label>}
       <p className="shelf-list-hint">{prefs.shelfListCoverWidth==null?'普通和紧凑列表各用默认宽度。':'书架和组合封面文件夹共用。'}空间不足时自动减少列数。</p>
     </fieldset>}
-    {(shelfLayout.layout==='grid'||folderLayout?.layout==='grid')&&<fieldset className="shelf-grid-sizing">
+    {hasGrid&&<fieldset className="shelf-grid-sizing">
       <legend>网格尺寸</legend>
       <label className="option-row">固定列数<input type="checkbox" aria-label="固定列数" checked={!adaptive}
         onChange={e=>save({...prefs,shelfGridSizing:e.target.checked?'fixed':'adaptive'})}/></label>
-      <label className="option-row">固定封面宽度<input type="checkbox" aria-label="固定封面宽度" checked={!fill}
-        onChange={e=>save({...prefs,shelfGridSizing:e.target.checked?'fixed':'fill'})}/></label>
-      {!fill&&<label className="shelf-cover-width"><span>网格封面宽度</span><span>{prefs.shelfGridCoverWidth}</span>
+      {!immersive&&<label className="option-row">固定封面宽度<input type="checkbox" aria-label="固定封面宽度" checked={!fill}
+        onChange={e=>save({...prefs,shelfGridSizing:e.target.checked?'fixed':'fill'})}/></label>}
+      {(adaptive||!immersive&&!fill)&&<label className="shelf-cover-width"><span>网格封面宽度</span><span>{prefs.shelfGridCoverWidth}</span>
         <input type="range" aria-label="网格封面宽度" min={SHELF_GRID_WIDTH.min} max={SHELF_GRID_WIDTH.max}
           value={prefs.shelfGridCoverWidth} onChange={e=>save({...prefs,shelfGridCoverWidth:Number(e.target.value)})}/>
       </label>}
-      <p className="shelf-list-hint">书架和组合封面文件夹共用。{adaptive?'按封面宽度自动调整列数。':fill?'封面随列宽缩放。':'列宽不足时，封面自动缩小。'}</p>
+      <p className="shelf-list-hint">书架和组合封面文件夹共用。{immersive?
+        (adaptive?'按封面宽度自动排列，再铺满列宽。':'沉浸网格下封面铺满列宽。'):
+        adaptive?'按封面宽度自动调整列数。':fill?'封面随列宽缩放。':'列宽不足时，封面自动缩小。'}</p>
     </fieldset>}
     <label className="option-row">排序方向<select className="shelf-sort-direction" aria-label="排序方向" value={prefs.shelfSortDirection==='asc'||prefs.shelfSortDirection==='desc'?prefs.shelfSortDirection:'auto'} onChange={e=>save({...prefs,shelfSortDirection:e.target.value as Settings['shelfSortDirection']})}><option value="auto">默认（随排序方式）</option><option value="asc">升序</option><option value="desc">降序</option></select></label>
     <fieldset className="shelf-name-options"><legend>书名</legend>{([['show','显示'],['hide','隐藏'],['overlay','覆盖']] as const).map(([value,label])=><label key={value}><input type="radio" name="shelf-name" checked={prefs.shelfName===value} onChange={()=>save({...prefs,shelfName:value})}/>{label}</label>)}</fieldset>
-    <label className="option-row">边距 {prefs.shelfMargin}<input aria-label="书架边距" type="range" min={0} max={60} value={prefs.shelfMargin} onChange={e=>save({...prefs,shelfMargin:+e.target.value})}/></label><label className="option-row">阅读状态分组<input type="checkbox" checked={prefs.shelfSmartGroups} onChange={e=>save({...prefs,shelfSmartGroups:e.target.checked})}/></label><footer><button onClick={close}>确定</button></footer>
+    {hasGrid&&(prefs.shelfName==='show'?<p className="shelf-list-hint">书名选“隐藏”或“覆盖”后，可开启沉浸网格。</p>:<>
+      <label className="option-row">沉浸网格<input type="checkbox" aria-label="沉浸网格" aria-describedby="shelf-immersive-hint"
+        checked={immersive} onChange={e=>save({...prefs,shelfGridImmersive:e.target.checked})}/></label>
+      <p className="shelf-list-hint" id="shelf-immersive-hint">封面直角贴边，间隔 1 像素。关闭后恢复原来的封面宽度和边距。</p>
+    </>)}
+    {(!immersive||shelfLayout.layout!=='grid')&&<label className="option-row">边距 {prefs.shelfMargin}<input aria-label="书架边距" type="range" min={0} max={60} value={prefs.shelfMargin} onChange={e=>save({...prefs,shelfMargin:+e.target.value})}/></label>}
+    <label className="option-row">阅读状态分组<input type="checkbox" checked={prefs.shelfSmartGroups} onChange={e=>save({...prefs,shelfSmartGroups:e.target.checked})}/></label><footer><button onClick={close}>确定</button></footer>
   </div></div>
   {colorOpen&&<ShelfTagColors primary={themeColors(prefs).primaryColor} colors={prefs.shelfTagColors??[]} close={()=>setColorOpen(false)} save={shelfTagColors=>{
     save({...prefs,shelfTagColors});setColorOpen(false);

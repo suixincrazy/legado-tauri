@@ -73,6 +73,15 @@ async function main(){
   }
   await grid.close();
   console.log('Shelf and folder grid sizing: fixed, adaptive, fill, ZIP restore, ignore layout and restart passed');
+  const immersive=await browser.newPage({viewport:{width:390,height:700}});
+  immersive.on('pageerror',e=>errors.push(e.message));
+  await immersive.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await immersive.setViewportSize({width,height});
+    assert.deepEqual(await immersive.evaluate(step=>window.checkShelfImmersive(step),step),{passed:true});
+  }
+  await immersive.close();
+  console.log('Immersive grid: books, folders, title modes, ZIP restore, ignore layout and restart passed');
   const listWidth=await browser.newPage({viewport:{width:390,height:700}});
   listWidth.on('pageerror',e=>errors.push(e.message));
   await listWidth.goto(page.url());
