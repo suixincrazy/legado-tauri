@@ -71,11 +71,32 @@ it('distinguishes the total timeout from explicit cancellation and aborts the tr
   const controller=new AbortController(),task=checkSource(source,'',domainOnly,{signal:controller.signal},()=>{});const rejected=expect(task).rejects.toMatchObject({name:'AbortError'});await vi.waitFor(()=>expect(fetchText).toHaveBeenCalledTimes(2));controller.abort();await rejected;expect(aborted).toBe(2);
 });
 it('uses a single deadline across stages and never starts work after timeout',async()=>{
-  let canceled=false;vi.mocked(fetchText).mockImplementation(async(request,signal)=>{
-    if(request.url.endsWith('/search')){await new Promise(resolve=>setTimeout(resolve,650));return response(request.url);}
-    return new Promise((_resolve,reject)=>signal!.addEventListener('abort',()=>{canceled=true;reject(new DOMException('Stopped','AbortError'));},{once:true}));
-  });
-  const start=Date.now(),result=await checkSource(source,'Public',{...searchOnly,timeoutSeconds:1},{},()=>{});expect(result.checkResult?.message).toBe('校验超时（1 秒）');expect(Date.now()-start).toBeLessThan(1600);expect(canceled).toBe(true);expect(paths()).toEqual(['/search','/search-book']);
+  let canceled=false,started!:()=>void;
+  const details=new Promise<void>(resolve=>{started=resolve;});
+  vi.useFakeTimers({toFake:['Date','setTimeout','clearTimeout']});
+  try{
+    vi.mocked(fetchText).mockImplementation(async(request,signal)=>{
+      if(request.url.endsWith('/search')){
+        vi.advanceTimersByTime(650);
+        return response(request.url);
+      }
+      return new Promise((_resolve,reject)=>{
+        signal!.addEventListener('abort',()=>{canceled=true;reject(new DOMException('Stopped','AbortError'));},{once:true});
+        started();
+      });
+    });
+    const task=checkSource(source,'Public',{...searchOnly,timeoutSeconds:1},{},()=>{});
+    await Promise.race([details,task]);
+    expect(paths()).toEqual(['/search','/search-book']);
+    vi.advanceTimersByTime(349);
+    expect(canceled).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(canceled).toBe(true);
+    const result=await task;
+    expect(result.respondTime).toBe(1000);
+    expect(result.checkResult?.message).toBe('校验超时（1 秒）');
+    expect(paths()).toEqual(['/search','/search-book']);
+  }finally{vi.useRealTimers();}
 });
 it('reports a transport AbortError without caller cancellation as a retryable failure',async()=>{
   vi.mocked(fetchText).mockRejectedValue(new DOMException('Request timed out','AbortError'));expect((await checkSource(source,'',domainOnly,{},()=>{})).checkResult).toMatchObject({status:'error',message:'请求中断或超时，请重试'});
