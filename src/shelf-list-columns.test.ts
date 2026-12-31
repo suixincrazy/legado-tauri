@@ -12,7 +12,7 @@ const book={...newBook('示例书','txt',[{title:'第一章',content:'正文'}])
 const portrait={layout:'list',columns:4},landscape={layout:'compact',columns:6};
 const local={
   layout:'compact',shelfColumns:3,shelfListColumns:2,shelfListCoverWidth:40,
-  shelfGridSizing:'adaptive',shelfGridCoverWidth:40,shelfGridImmersive:true,shelfName:'overlay',
+  shelfGridSizing:'adaptive',shelfGridCoverWidth:40,shelfGridImmersive:true,shelfName:'overlay',shelfTitleMaxLines:5,
   shelfLandscapeLayout:{...landscape,listColumns:5},
   shelfFolderLayouts:{portrait:{...portrait,listColumns:1},landscape:{...landscape,listColumns:4}},
 };
@@ -25,12 +25,12 @@ beforeEach(async()=>{
   await storage.put('settings','reader',local);
 });
 
-it('keeps local shelf and folder columns and cover sizes when excluding settings or ignoring layout',async()=>{
+it('keeps local columns, cover sizes and title lines when excluding settings or ignoring layout',async()=>{
   const full=await readBackupArchive(await createBackupArchive());
   const partial=await readBackupArchive(await createBackupArchive({...defaultContent,settings:false}));
   expect(partial.settings).toEqual({});
   const other={layout:'list',shelfColumns:5,shelfListColumns:3,shelfLandscapeLayout:null,shelfFolderLayouts:null,
-    shelfListCoverWidth:120,shelfGridSizing:'fill',shelfGridCoverWidth:150,shelfGridImmersive:false,shelfName:'show'};
+    shelfListCoverWidth:120,shelfGridSizing:'fill',shelfGridCoverWidth:150,shelfGridImmersive:false,shelfName:'show',shelfTitleMaxLines:1};
   await storage.put('settings','reader',other);
   await storage.remove('books',book.id);
   await storage.restoreData(partial);
@@ -48,7 +48,7 @@ it('opens a previous app ZIP with single-column lists and keeps the saved grid s
   }};
   await storage.restoreData(await readBackupArchive(zipSync({'legado-tauri.json':strToU8(JSON.stringify(snapshot))})));
   const prefs=await storage.settings();
-  expect(prefs).toMatchObject({...snapshot.settings,shelfListColumns:1,shelfListCoverWidth:null,shelfGridSizing:'fixed',shelfGridCoverWidth:120,shelfGridImmersive:false});
+  expect(prefs).toMatchObject({...snapshot.settings,shelfListColumns:1,shelfListCoverWidth:null,shelfGridSizing:'fixed',shelfGridCoverWidth:120,shelfGridImmersive:false,shelfTitleMaxLines:2});
   for(const orientation of ['portrait','landscape'] as const){
     const expected=orientation==='portrait'?portrait:landscape;
     expect(shelfLayoutFor(prefs,orientation)).toEqual({...expected,listColumns:1});
@@ -57,7 +57,7 @@ it('opens a previous app ZIP with single-column lists and keeps the saved grid s
 });
 
 it('restores list and grid widths when grid covers fill the cell and cover images are excluded',async()=>{
-  const grid={...local,shelfListCoverWidth:96,layout:'grid',shelfGridSizing:'fill',shelfGridCoverWidth:150};
+  const grid={...local,shelfListCoverWidth:96,layout:'grid',shelfGridSizing:'fill',shelfGridCoverWidth:150,shelfTitleMaxLines:3};
   await storage.put('settings','reader',grid);
   const snapshot=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false}));
   await storage.put('settings','reader',local);
@@ -74,6 +74,17 @@ it('rejects damaged list cover widths before replacing settings, books or bookma
     const damaged={...before,books:[],settings:{...before.settings,shelfListCoverWidth}};
     const zip=zipSync({'legado-tauri.json':strToU8(JSON.stringify(damaged))});
     await expect(storage.restoreData(await readBackupArchive(zip))).rejects.toThrow('书架列表封面宽度');
+    expect(await storage.get('books',book.id)).toEqual(book);
+    expect(await storage.settings()).toMatchObject(local);
+  }
+});
+
+it('rejects damaged title limits in a ZIP before replacing books, bookmarks or layout',async()=>{
+  const before=await storage.backupData();
+  for(const shelfTitleMaxLines of [0,6,2.5,'2',null,false,[]]){
+    const damaged={...before,books:[],settings:{...before.settings,shelfTitleMaxLines}};
+    const archive=zipSync({'legado-tauri.json':strToU8(JSON.stringify(damaged))});
+    await expect(storage.restoreData(await readBackupArchive(archive))).rejects.toThrow('标题最大行数');
     expect(await storage.get('books',book.id)).toEqual(book);
     expect(await storage.settings()).toMatchObject(local);
   }

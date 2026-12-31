@@ -82,6 +82,15 @@ async function main(){
   }
   await immersive.close();
   console.log('Immersive grid: books, folders, title modes, ZIP restore, ignore layout and restart passed');
+  const titles=await browser.newPage({viewport:{width:390,height:700}});
+  titles.on('pageerror',e=>errors.push(e.message));
+  await titles.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await titles.setViewportSize({width,height});
+    assert.deepEqual(await titles.evaluate(step=>window.checkShelfTitleLines(step),step),{passed:true});
+  }
+  await titles.close();
+  console.log('Shelf title lines: list, compact, grid, ZIP restore, ignore layout and restart passed');
   const listWidth=await browser.newPage({viewport:{width:390,height:700}});
   listWidth.on('pageerror',e=>errors.push(e.message));
   await listWidth.goto(page.url());

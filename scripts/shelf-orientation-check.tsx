@@ -205,6 +205,66 @@ export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore
   return {passed:true};
 }
 
+export async function checkShelfTitleLines(step:'start'|'landscape'|'restore'|'finish'){
+  const slider=()=>document.querySelector<HTMLInputElement>('[aria-label="标题最大行数"]')!;
+  const bookName='公开样书长标题'.repeat(24),groupName='书架分组名称'.repeat(22);
+  const card='[data-book-id=long-title] ';
+  const rows=(selector:string)=>{
+    const node=element(selector);
+    return node?Math.round(node.getBoundingClientRect().height/parseFloat(getComputedStyle(node).lineHeight)):0;
+  };
+  const titles=(lines:number)=>{
+    const key=element('.bookshelf.grid')?'.book-meta h2':'.shelf-book-name';
+    return rows(card+key)===lines&&rows('.shelf-folder-name')===lines;
+  };
+  const setLines=async(lines:number)=>{
+    const input=slider();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,String(lines));
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    await wait(()=>slider().value===String(lines)&&titles(lines),'title limit '+lines);
+  };
+  if(step==='start'){
+    const group={id:'group-title',name:groupName,order:0,show:true,enableRefresh:true};
+    const book={...newBook(bookName,'txt',[{title:'上',content:'一'},{title:'下',content:'二'}]),
+      id:'long-title',groups:[group.id],offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+    await storage.put('books',book.id,book);
+    await storage.put('settings','bookGroups',[group]);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',layout:'list',
+      shelfProgress:4,shelfLandscapeLayout:{layout:'grid',columns:4},
+      shelfFolderLayouts:{portrait:{layout:'compact',columns:2},landscape:{layout:'grid',columns:3}}});
+    mount();await wait(()=>element('.bookshelf.list')&&element('.shelf-folders.compact')&&titles(2),'default title lines');
+    await openLayout();
+    if(slider().value!=='2'||slider().offsetHeight<44||slider().offsetWidth<44)throw Error('Title limit control');
+    await setLines(5);
+    const badge=element(card+'.shelf-unread')!;
+    if(badge.textContent!=='1'||badge.getBoundingClientRect().left<element(card+'.shelf-book-name')!.getBoundingClientRect().right||
+      element(card+'.book-open')?.getAttribute('aria-label')!=='阅读 '+bookName||
+      !element('[data-shelf-group=group-title]')?.getAttribute('aria-label')?.includes(groupName))throw Error('Long title, label or badge');
+  }else if(step==='landscape'){
+    await wait(()=>grid('.bookshelf',4)&&grid('.shelf-folders',3)&&titles(5),'landscape title lines');
+    await setLines(1);
+    await setLines(3);
+  }else if(step==='restore'){
+    await wait(()=>element('.bookshelf.list')&&element('.shelf-folders.compact')&&titles(3),'split view titles');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!element('.bookshelf-config'),'close');
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive());
+    await storage.put('settings','reader',{layout:'compact',shelfTitleMaxLines:1});
+    await storage.restoreData(backup,['layout']);
+    if((await storage.settings()).shelfTitleMaxLines!==1)throw Error('Local title limit changed');
+    await storage.restoreData(backup);
+    mount();await wait(()=>titles(3),'title limit restored');
+  }else{
+    await wait(()=>grid('.bookshelf',4)&&titles(3),'title limit after rotation');
+    root.unmount();mount();await wait(()=>grid('.shelf-folders',3)&&titles(3),'title limit after restart');
+    const book=await storage.get<Book>('books','long-title');
+    if(book?.name!==bookName||book.groups?.[0]!=='group-title'||book.offset!==.25||
+      book.bookmarks[0]?.offset!==.5||element('.shelf-folder-name')?.textContent!==groupName)throw Error('Title or reading data lost');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfImmersive(step:'start'|'landscape'|'restore'|'finish'){
   const toggle=()=>document.querySelector<HTMLInputElement>('[aria-label="沉浸网格"]');
   const title=(value:string)=>Array.from(document.querySelectorAll<HTMLInputElement>('[name="shelf-name"]')).find(n=>n.parentElement?.textContent===value)!;
