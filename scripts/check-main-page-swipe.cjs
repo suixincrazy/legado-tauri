@@ -34,8 +34,17 @@ module.exports=async function checkMainPageSwipe(browser,origin,layouts,css){
       }
       await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=reject;});db.close();
     });
-    await page.reload();await main.locator('.book').first().waitFor();
-    assert.equal(await page.locator('.shelf-tabs button').count(),9);
+    const reloadShelf=async()=>{
+      await page.reload();
+      // The default shelf tab renders before the saved books and groups have loaded.
+      await main.waitFor();
+      await page.locator('.welcome-screen').waitFor({state:'detached'});
+      await group('全部');
+      assert.equal(await page.locator('.shelf-tabs button').count(),9);
+      assert.equal(await main.locator('.book').count(),26);
+      assert.equal(await current(),'书架');
+    };
+    await reloadShelf();
     for(const [width,height,top,side,bottom] of layouts){
       await page.setViewportSize({width,height});
       const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
@@ -105,8 +114,7 @@ module.exports=async function checkMainPageSwipe(browser,origin,layouts,css){
     }
     await page.emulateMedia({reducedMotion:'reduce'});
     await swipe(-100);await group('测试分组0');assert.equal(await main.evaluate(e=>e.getAnimations().length),0);
-    await page.reload();await group('全部');
-    assert.equal(await page.locator('.book').count(),26);assert.equal(await current(),'书架');
+    await reloadShelf();
     const trigger=page.getByRole('button',{name:'切换主页面',exact:true});
     const picker=page.getByRole('dialog',{name:'切换主页面'});
     const toggle=page.getByRole('switch',{name:'显示导航栏',exact:true});
