@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前构建版本为 `legado_app_3.26123105`。Tauri 包版本 `3.26.1231`，Android versionCode 和 iOS build number 均为 `26123105`。
+当前构建版本为 `legado_app_3.26123106`。Tauri 包版本 `3.26.1231`，Android versionCode 和 iOS build number 均为 `26123106`。
+
+- [26123106 · 书架与文件夹的网格标题居中](docs/VALIDATION.md#书架与文件夹的网格标题居中)：在“书架 → 更多选项 → 书架布局”中，关闭默认开启的“网格标题居中”，可让书名和文件夹名靠行首对齐。封面下方和覆盖在封面上的标题都适用。
 
 - [26123105 · 书架与文件夹的标题最大行数](docs/VALIDATION.md#书架与文件夹的标题最大行数)：在“书架 → 更多选项 → 书架布局”把“标题最大行数”调到 1 至 5 行。默认 2 行，用于列表和网格封面下方的标题。
 

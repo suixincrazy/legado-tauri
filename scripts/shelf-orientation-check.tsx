@@ -218,6 +218,63 @@ export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore
   return {passed:true};
 }
 
+export async function checkShelfTitleCenter(step:'start'|'landscape'|'restore'|'finish'){
+  const toggle=()=>document.querySelector<HTMLInputElement>('[aria-label="网格标题居中"]')!;
+  const folder='.shelf-folder-name',title='[data-book-id=align] h2';
+  const aligned=(selector:string,centered:boolean)=>{
+    const node=element(selector);
+    if(!node)return false;
+    const range=document.createRange();
+    range.selectNodeContents(node.querySelector('.shelf-book-name')??node);
+    const text=range.getBoundingClientRect(),box=node.getBoundingClientRect(),style=getComputedStyle(node);
+    const left=text.left-box.left-parseFloat(style.paddingLeft),right=box.right-text.right-parseFloat(style.paddingRight);
+    return text.width>0&&left+right>8&&(centered?Math.abs(left-right)<3:Math.abs(left)<2);
+  };
+  const portrait=()=>element('.bookshelf.list')&&grid('.shelf-folders',2);
+  const wide=(centered:boolean)=>grid('.bookshelf',4)&&grid('.shelf-folders',3)&&aligned(title,centered)&&aligned(folder,centered);
+  if(step==='start'){
+    const group={id:'align-group',name:'组',order:0,show:true,enableRefresh:true};
+    const book={...newBook('文','txt',[{title:'上',content:'一'},{title:'下',content:'二'}]),id:'align',groups:[group.id],
+      offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+    await storage.put('books',book.id,book);
+    await storage.put('settings','bookGroups',[group]);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',layout:'list',
+      shelfTitleMaxLines:3,shelfGridImmersive:true,shelfLandscapeLayout:{layout:'grid',columns:4},
+      shelfFolderLayouts:{portrait:{layout:'grid',columns:2},landscape:{layout:'grid',columns:3}}});
+    mount();await wait(()=>portrait()&&aligned(folder,true),'centered folder with book list');
+    await openLayout();
+    const label=toggle().parentElement!,listTitle=element(title)!;
+    if(!toggle().checked||label.offsetWidth<44||label.offsetHeight<44)throw Error('Grid alignment control');
+    const align=getComputedStyle(listTitle).textAlign;
+    label.click();await wait(()=>!toggle().checked&&aligned(folder,false),'folder at line start');
+    if(getComputedStyle(listTitle).textAlign!==align)throw Error('Changed list alignment');
+  }else if(step==='landscape'){
+    await wait(()=>wide(false),'grid titles at line start');
+    Array.from(document.querySelectorAll<HTMLInputElement>('[name="shelf-name"]')).find(n=>n.parentElement?.textContent==='覆盖')!.click();
+    await wait(()=>element('.bookshelf.grid[data-immersive]')&&wide(false),'overlay at line start');
+    toggle().click();await wait(()=>wide(true),'centered overlay');
+    toggle().click();await wait(()=>wide(false),'overlay aligned again');
+  }else if(step==='restore'){
+    await wait(()=>portrait()&&aligned(folder,false),'split view folder alignment');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!element('.bookshelf-config'),'close');
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive());
+    await storage.put('settings','reader',{layout:'list',shelfTitleCenter:true});
+    await storage.restoreData(backup,['layout']);
+    if(!(await storage.settings()).shelfTitleCenter)throw Error('Ignored layout changed title alignment');
+    await storage.restoreData(backup);
+    mount();await wait(()=>portrait()&&aligned(folder,false),'folder alignment restored from ZIP');
+  }else{
+    await wait(()=>wide(false),'book alignment after restore');
+    root.unmount();mount();await wait(()=>wide(false),'grid titles after restart');
+    const prefs=await storage.settings(),book=await storage.get<Book>('books','align');
+    if(prefs.shelfTitleCenter||prefs.shelfTitleMaxLines!==3||prefs.shelfName!=='overlay'||!prefs.shelfGridImmersive||
+      book?.groups?.[0]!=='align-group'||book.offset!==.25||book.bookmarks[0]?.offset!==.5)throw Error('Grid alignment or reading data changed');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfTitleLines(step:'start'|'landscape'|'restore'|'finish'){
   const slider=()=>document.querySelector<HTMLInputElement>('[aria-label="标题最大行数"]')!;
   const bookName='公开样书长标题'.repeat(24),groupName='书架分组名称'.repeat(22);

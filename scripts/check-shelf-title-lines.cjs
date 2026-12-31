@@ -17,9 +17,10 @@ module.exports=async function checkShelfTitleLines(browser,origin,layouts,css){
       const tx=db.transaction(['books','settings'],'readwrite'),settings=tx.objectStore('settings');
       settings.put({startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',shelfProgress:4,layout:'grid',
         shelfColumns:3,shelfListColumns:2,shelfSort:'name',shelfUnread:true},'reader');
-      settings.put([{id:'long',name:group,order:0,show:true,enableRefresh:true}],'bookGroups');
+      settings.put([{id:'long',name:group,order:0,show:true,enableRefresh:true},
+        {id:'short',name:'组',order:1,show:true,enableRefresh:true}],'bookGroups');
       for(const [id,name] of [['long',title],['short','短']]){
-        tx.objectStore('books').put({id,name,author:'作者',kind:'txt',groups:['long'],chapter:0,offset:.5,
+        tx.objectStore('books').put({id,name,author:'作者',kind:'txt',groups:id==='short'?['long','short']:['long'],chapter:0,offset:.5,
           lastRead:1,added:1,finished:false,bookmarks:[],note:'',
           chapters:[{title:'第一章',content:'甲'},{title:'第二章',content:'乙'}]},id);
       }
@@ -29,6 +30,33 @@ module.exports=async function checkShelfTitleLines(browser,origin,layouts,css){
     const read=shelf.locator('[data-book-id=long] .book-open'),folder=folders.locator('[data-shelf-group=long]');
     assert.equal(await read.getAttribute('aria-label'),'阅读 '+title);
     assert.equal(await folder.getAttribute('aria-label'),'打开分组 '+group+'，2 本书');
+    const toggle=panel.getByRole('checkbox',{name:'网格标题居中'}),row=toggle.locator('..');
+    const alignment=async centered=>{
+      const positions=await page.evaluate(()=>{
+        const box=s=>document.querySelector(s).getBoundingClientRect();
+        const measure=(selector,text)=>{
+          const node=document.querySelector(selector),style=getComputedStyle(node),rect=box(selector);
+          const range=document.createRange();range.selectNodeContents(text?node.querySelector(text):node);
+          const label=range.getBoundingClientRect();
+          const left=label.left-rect.left-parseFloat(style.paddingLeft);
+          const right=rect.right-label.right-parseFloat(style.paddingRight);
+          return {left,right,start:style.direction==='rtl'?right:left,width:label.width};
+        };
+        const book='[data-book-id=short] ',group='[data-shelf-group=short] ';
+        const labels=[measure(book+'h2','.shelf-book-name')];
+        if(document.querySelector('.shelf-folders.grid'))labels.push(measure(group+'.shelf-folder-name'));
+        const fixed=[book+'.shelf-cover',book+'.shelf-unread',group+'.group-cover',group+'.shelf-folder-count'];
+        const others=fixed.filter(s=>document.querySelector(s)).map(s=>{
+          const b=box(s);return [b.left,b.top,b.width,b.height];
+        });
+        if(labels.length===2)others.push(measure(group+'.shelf-folder-count'));
+        return {labels,others};
+      });
+      for(const {left,right,start,width} of positions.labels){
+        assert.ok(width>0&&left+right>8&&(centered?Math.abs(left-right)<3:Math.abs(start)<2),JSON.stringify({centered,positions}));
+      }
+      return positions.others;
+    };
     const check=async(lines,side=0)=>{
       const state=await page.evaluate(()=>{
         const one=s=>document.querySelector(s),box=s=>one(s).getBoundingClientRect();
@@ -51,9 +79,18 @@ module.exports=async function checkShelfTitleLines(browser,origin,layouts,css){
         state.fits&&state.controls&&state.left>=side-1&&state.right>=side-1,JSON.stringify({lines,side,state}));
     };
     await check(2);await open();assert.equal(await slider.inputValue(),'2');
+    assert.ok(await toggle.isChecked());
     for(const [width,height,top,side,bottom] of layouts){
       const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
       await page.setViewportSize({width,height});
+      await row.evaluate(n=>n.scrollIntoView({block:'center'}));
+      const target=await row.boundingBox();
+      assert.ok(target.height>=44&&target.width>=44&&target.x>=side-1&&target.x+target.width<=width-side+1&&
+        target.y>=top-1&&target.y+target.height<=height-bottom+1,JSON.stringify({width,target}));
+      const fixed=await alignment(true);
+      await row.tap();assert.ok(!await toggle.isChecked());
+      assert.deepEqual(await alignment(false),fixed);
+      await toggle.press('Space');assert.ok(await toggle.isChecked());await alignment(true);
       await slider.evaluate(n=>n.scrollIntoView({block:'center'}));
       const box=await slider.boundingBox();
       assert.ok(box.width>=44&&box.height>=44&&box.x>=side-1&&box.x+box.width<=width-side+1&&
@@ -67,28 +104,37 @@ module.exports=async function checkShelfTitleLines(browser,origin,layouts,css){
       await slider.press('ArrowLeft');await check(4,side);
       await style.evaluate(el=>el.remove());
     }
-    await close();await page.reload();await shelf.waitFor();await check(4);
+    await toggle.uncheck();
+    await page.evaluate(()=>document.documentElement.dir='rtl');await alignment(false);
+    await close();await page.reload();await shelf.waitFor();await check(4);await alignment(false);
     await folder.tap();await button('返回书架文件夹').waitFor();
-    assert.equal(await read.locator('h2').evaluate(n=>n.offsetHeight),64);
+    assert.equal(await read.locator('h2').evaluate(n=>n.offsetHeight),64);await alignment(false);
     await button('返回书架文件夹').tap();await open();
-    await choose('列表');await check(4);await slider.press('ArrowLeft');await check(3);
-    await choose('紧凑列表');await check(3);await slider.press('End');await check(5);
+    await choose('列表');assert.equal(await toggle.count(),0);await check(4);await slider.press('ArrowLeft');await check(3);
+    await choose('紧凑列表');assert.equal(await toggle.count(),0);await check(3);await slider.press('End');await check(5);
     await choose('三列');await choose('覆盖');
+    await alignment(false);await toggle.check();await alignment(true);
     const caption=read.locator('h2');
     assert.equal(await caption.evaluate(n=>n.clientHeight-parseFloat(getComputedStyle(n).paddingTop)-
       parseFloat(getComputedStyle(n).paddingBottom)),32);
     await panel.getByLabel('沉浸网格',{exact:true}).check();
     assert.equal(await caption.evaluate(n=>n.offsetHeight),32);
+    await alignment(true);await toggle.uncheck();await alignment(false);
     await choose('隐藏');assert.equal(await caption.isVisible(),false);
     assert.equal(await folders.locator('.shelf-folder-name').first().isVisible(),false);
-    await choose('显示');await check(5);
+    await choose('显示');await check(5);await alignment(false);
     await panel.getByLabel('文件夹布局',{exact:true}).selectOption('horizontal');
     const heading=folders.locator('.shelf-folder-heading>span').first();
     const single=await heading.evaluate(n=>n.scrollWidth>n.clientWidth&&n.clientHeight<32);
     assert.ok(single);
+    const preview=folders.locator('.shelf-folder-book>span').first();
+    const previewAlign=async()=>Promise.all([heading,preview].map(l=>l.evaluate(n=>getComputedStyle(n).textAlign)));
+    const before=await previewAlign();await toggle.check();await alignment(true);
+    assert.deepEqual(await previewAlign(),before);
     await slider.press('Home');
     assert.equal(await folders.locator('.shelf-folder-book>span').first().evaluate(n=>getComputedStyle(n).webkitLineClamp),'2');
     assert.deepEqual(errors,[]);
+    console.log('Grid title alignment:',layouts.length,'layouts, centered and start, RTL, touch, keyboard, folders, overlays and reload passed');
     console.log('Shelf title lines:',layouts.length,'layouts, 1-5 lines, badges, folders, keyboard, safe areas, fixed overlays and reload passed');
   }finally{await page.close();}
 }
