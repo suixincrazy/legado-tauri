@@ -239,6 +239,9 @@
   min-width:0;white-space:normal;overflow-wrap:anywhere;overflow:hidden
 }
 .list .shelf-book-name{flex:1}
+.bookshelf.grid[data-small-title] .book-meta h2,.shelf-folders.grid[data-small-title] .shelf-folder-name{
+  font-size:11px;line-height:16px
+}
 .shelf-folders.grid .shelf-folder-name{text-align:var(--shelf-title-align,center)}
 .shelf-folders.grid.shelf-name-overlay .shelf-folder-name{-webkit-line-clamp:2}
 .bookshelf.list .shelf-cover>.cover{width:100%;height:100%}

@@ -850,6 +850,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   const listWidth=prefs.shelfListCoverWidth;
   if(listWidth!==null&&(!Number.isInteger(listWidth)||listWidth<SHELF_LIST_WIDTH.min||listWidth>SHELF_LIST_WIDTH.max))
     throw new Error('备份书架列表封面宽度损坏');
+  if(typeof prefs.shelfTitleSmallFont!=='boolean')throw new Error('备份书架网格小号标题设置损坏');
   if(typeof prefs.shelfTitleCenter!=='boolean')throw new Error('备份书架网格标题居中设置损坏');
   if(!Number.isInteger(prefs.shelfTitleMaxLines)||prefs.shelfTitleMaxLines<1||prefs.shelfTitleMaxLines>5)
     throw new Error('备份书架标题最大行数损坏');
