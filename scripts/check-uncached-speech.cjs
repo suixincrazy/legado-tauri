@@ -91,6 +91,15 @@ async function main(){
   }
   await titles.close();
   console.log('Shelf title lines: list, compact, grid, ZIP restore, ignore layout and restart passed');
+  const shadows=await browser.newPage({viewport:{width:390,height:700}});
+  shadows.on('pageerror',e=>errors.push(e.message));
+  await shadows.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await shadows.setViewportSize({width,height});
+    assert.deepEqual(await shadows.evaluate(step=>window.checkShelfCoverShadow(step),step),{passed:true});
+  }
+  await shadows.close();
+  console.log('Shelf cover shadows: independent lists, landscape grids, immersive seams, ZIP without images, ignore layout and restart passed');
   const smallTitle=await browser.newPage({viewport:{width:390,height:700}});
   smallTitle.on('pageerror',e=>errors.push(e.message));
   await smallTitle.goto(page.url());

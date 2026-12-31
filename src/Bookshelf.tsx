@@ -97,7 +97,7 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
 export function Bookshelf({books,prefs,sort=prefs.shelfSort,open,detail,reorder}:{books:Book[];prefs:Settings;sort?:Settings['shelfSort'];open:(book:Book)=>void;detail:(book:Book)=>void;reorder:(from:string,to:string)=>void}) {
   const {active,start}=useShelfReorder(books,sort==='manual',reorder);
   return <div onPointerDown={start} onDragStartCapture={e=>{if(active.current)e.preventDefault();}}
-    className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} data-immersive={immersiveGrid(prefs)||undefined} data-small-title={prefs.shelfTitleSmallFont||undefined} data-grid-sizing={prefs.shelfGridSizing} style={{'--shelf-title-align':prefs.shelfTitleCenter===false?'start':'center','--shelf-title-lines':prefs.shelfTitleMaxLines,'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
+    className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} data-immersive={immersiveGrid(prefs)||undefined} data-cover-shadow={prefs.shelfCoverShadow||undefined} data-small-title={prefs.shelfTitleSmallFont||undefined} data-grid-sizing={prefs.shelfGridSizing} style={{'--shelf-title-align':prefs.shelfTitleCenter===false?'start':'center','--shelf-title-lines':prefs.shelfTitleMaxLines,'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
 }
 function ListColumns({label,layout,save}:{label:string;layout:ShelfLayoutConfig;save:(layout:ShelfLayoutConfig)=>void}) {
   if(layout.layout==='grid')return null;
@@ -213,6 +213,8 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
         value={prefs.shelfTitleMaxLines} onChange={e=>save({...prefs,shelfTitleMaxLines:Number(e.target.value)})}/>
     </label>
     <p className="shelf-list-hint" id="shelf-title-lines-hint">用于列表和网格封面下方的书名、文件夹名。覆盖书名和横排预览不受影响。</p>
+    <label className="option-row">封面阴影<input type="checkbox" aria-label="封面阴影"
+      checked={prefs.shelfCoverShadow} onChange={e=>save({...prefs,shelfCoverShadow:e.target.checked})}/></label>
     {hasGrid&&(prefs.shelfName==='show'?<p className="shelf-list-hint">书名选“隐藏”或“覆盖”后，可开启沉浸网格。</p>:<>
       <label className="option-row">沉浸网格<input type="checkbox" aria-label="沉浸网格" aria-describedby="shelf-immersive-hint"
         checked={immersive} onChange={e=>save({...prefs,shelfGridImmersive:e.target.checked})}/></label>

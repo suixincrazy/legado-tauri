@@ -218,6 +218,60 @@ export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore
   return {passed:true};
 }
 
+export async function checkShelfCoverShadow(step:'start'|'landscape'|'restore'|'finish'){
+  const toggle=()=>document.querySelector<HTMLInputElement>('[aria-label="封面阴影"]')!;
+  const book='[data-book-id=shadow] ',folder='[data-shelf-group=shadows]';
+  const cover=book+'.shelf-cover>.cover',group=folder+' .group-cover';
+  const shadow=(selector:string,enabled:boolean)=>{
+    const n=element(selector);
+    return n&&(getComputedStyle(n).boxShadow!=='none')===enabled;
+  };
+  const portrait=(enabled:boolean)=>element('.bookshelf.list')&&element('.shelf-folders.compact')&&
+    shadow(cover,enabled)&&shadow(group,enabled)&&shadow(group+' .cover',false);
+  const immersive=()=>grid('.bookshelf[data-immersive]',4)&&grid('.shelf-folders[data-immersive]',3)&&
+    shadow(book+'.book-open',true)&&shadow(folder,true)&&shadow(cover,false)&&shadow(group,false);
+  if(step==='start'){
+    const groupInfo={id:'shadows',name:'封面示例',order:0,show:true,enableRefresh:true};
+    const demo={...newBook('带封面的书','txt',[{title:'一',content:'甲'},{title:'二',content:'乙'}]),
+      id:'shadow',groups:[groupInfo.id],offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+    await storage.put('books',demo.id,demo);
+    await storage.put('settings','bookGroups',[groupInfo]);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',layout:'list',
+      shelfListCoverWidth:84,shelfLandscapeLayout:{layout:'grid',columns:4},shelfName:'overlay',
+      shelfFolderLayouts:{portrait:{layout:'compact',columns:2},landscape:{layout:'grid',columns:3}}});
+    mount();await wait(()=>portrait(false),'default cover shadows');
+    await openLayout();
+    const label=toggle().parentElement!;
+    if(toggle().checked||label.offsetWidth<44||label.offsetHeight<44)throw Error('Shadow control default or size');
+    label.click();await wait(()=>portrait(true),'book and compact folder shadows');
+    if(element(cover)?.offsetWidth!==84||element(group)?.offsetWidth!==84)throw Error('Shadow changed cover width');
+  }else if(step==='landscape'){
+    await wait(()=>grid('.bookshelf',4)&&grid('.shelf-folders',3)&&shadow(cover,true)&&shadow(group,true),'grid shadows');
+    toggle().click();await wait(()=>shadow(cover,false)&&shadow(group,false),'disable shadows');
+    element('[aria-label="沉浸网格"]')!.click();
+    await wait(()=>element('.bookshelf[data-immersive]')&&shadow(book+'.book-open',false)&&shadow(folder,false),'flat seams');
+    toggle().click();await wait(immersive,'shadowed seams');
+  }else if(step==='restore'){
+    await wait(()=>portrait(true),'shadows at split width');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!element('.bookshelf-config'),'close');
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false}));
+    await storage.put('settings','reader',{layout:'list',shelfCoverShadow:false});
+    await storage.restoreData(backup,['layout']);
+    if((await storage.settings()).shelfCoverShadow)throw Error('Ignored layout changed cover shadows');
+    await storage.restoreData(backup);
+    mount();await wait(()=>portrait(true),'restore shadows without images');
+  }else{
+    await wait(immersive,'shadow after rotation');
+    root.unmount();mount();await wait(immersive,'shadow after restart');
+    const prefs=await storage.settings(),saved=await storage.get<Book>('books','shadow');
+    if(!prefs.shelfCoverShadow||prefs.shelfListCoverWidth!==84||saved?.groups?.[0]!=='shadows'||
+      saved.offset!==.25||saved.bookmarks[0]?.offset!==.5)throw Error('Shadow setting or reading data lost');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfTitleSmallFont(step:'start'|'landscape'|'restore'|'finish'){
   const toggle=()=>document.querySelector<HTMLInputElement>('[aria-label="网格小号标题"]')!;
   const title='[data-book-id=small-title] h2',folder='[data-shelf-group=small-folder] .shelf-folder-name';

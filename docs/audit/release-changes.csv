@@ -4198,7 +4198,7 @@ md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 修复上传文件 JSON 解析的 NPE、文件夹崩溃及备份恢复重复插入崩溃,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 修复封面缓存未命中导致每次启动都向网络请求、封面不透明、下载失败及列数错误等异常,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 修复阅读书籍未下载时的白屏问题,未逐项验证
-md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 修复列表模式下封面阴影不生效的问题，在未开启模糊时正确裁切边距,未逐项验证
+md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 修复列表模式下封面阴影不生效的问题，在未开启模糊时正确裁切边距,未逐项验证；27010101 仅核对列表阴影开关和封面边界，上游模糊裁切未验。Windows WebKit 18、Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的封面阴影
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 修复主页面、听书界面、设置项的文字重叠及底部边距显示错误,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 修复规则项多选时的错位问题，以及某些界面错误应用淡入淡出动画的问题,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 修复 WebDav 及书签添加异常、RSS 加载状态缺失、订阅源视频播放问题,未逐项验证
@@ -4242,7 +4242,7 @@ md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 修复上传文件 JSON 解析的 NPE、文件夹崩溃及备份恢复重复插入崩溃,未逐项验证
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 修复封面缓存未命中导致每次启动都向网络请求、封面不透明、下载失败及列数错误等异常,未逐项验证
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 修复阅读书籍未下载时的白屏问题,未逐项验证
-md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 修复列表模式下封面阴影不生效的问题，在未开启模糊时正确裁切边距,未逐项验证
+md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 修复列表模式下封面阴影不生效的问题，在未开启模糊时正确裁切边距,未逐项验证；27010101 仅核对列表阴影开关和封面边界，上游模糊裁切未验。Windows WebKit 18、Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的封面阴影
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 修复主页面、听书界面、设置项的文字重叠及底部边距显示错误,未逐项验证
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 修复规则项多选时的错位问题，以及某些界面错误应用淡入淡出动画的问题,未逐项验证
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 修复 WebDav 及书签添加异常、RSS 加载状态缺失、订阅源视频播放问题,未逐项验证
