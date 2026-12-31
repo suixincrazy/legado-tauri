@@ -1786,7 +1786,7 @@ md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix: 移除不必要的环境变量，简化推送条件,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* [优化] 增强手柄功能支持，统一代码风格，简化接口定义,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 优化了一下容器相关实现,未逐项验证
-md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 封面垂直居中相关选项,未逐项验证
+md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 封面垂直居中相关选项,27010102 已验列表封面默认居中、顶部对齐及切换布局后保留选择。Windows WebKit 18 和 Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的列表封面垂直居中
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: WebView相关优化,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 在书架的分组管理中添加“AI自动分组”入口,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 优规范代码,未逐项验证
@@ -1829,7 +1829,7 @@ md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 整理阅读配置和更多菜单,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 书源列表溢出菜单,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 刷新时刷新之后章节的问题,未逐项验证
-md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix: 书架布局模式切换不生效及列表封面未垂直居中,未逐项验证
+md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix: 书架布局模式切换不生效及列表封面未垂直居中,27010102 已验列表与网格切换、横竖屏独立布局及列表封面居中。Windows WebKit 18 和 Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的列表封面垂直居中
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat:阅读界面更多设置里补充按钮切换新旧目录显示,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 删除未使用的环境变量,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 添加自助还原日志工作流,未逐项验证
@@ -2120,7 +2120,7 @@ md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat:阅读设置里增加按钮切换新旧目录显示 by @todoXu in https://github.com/HapeLee/legado-with-MD3/pull/1898,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* refactor: 阅读器核心 MAD 收敛 + 全应用 UI→DAO 直连清零 by @5151561 in https://github.com/HapeLee/legado-with-MD3/pull/1904,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 添加自助还原日志工作流 by @woruteyqi in https://github.com/HapeLee/legado-with-MD3/pull/1908,未逐项验证
-md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix: 书架布局模式切换不生效及列表封面未垂直居中 by @maker255 in https://github.com/HapeLee/legado-with-MD3/pull/1913,未逐项验证
+md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix: 书架布局模式切换不生效及列表封面未垂直居中 by @maker255 in https://github.com/HapeLee/legado-with-MD3/pull/1913,27010102 已验列表与网格切换、横竖屏独立布局及列表封面居中。Windows WebKit 18 和 Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的列表封面垂直居中
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* refactor (read & typography): 清理废弃功能并规范化排版配置键名 by @52fisher in https://github.com/HapeLee/legado-with-MD3/pull/1899,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat:阅读界面更多设置里补充按钮切换新旧目录显示 by @todoXu in https://github.com/HapeLee/legado-with-MD3/pull/1912,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* MAD 遗留修复 by @5151561 in https://github.com/HapeLee/legado-with-MD3/pull/1926,未逐项验证
@@ -2622,7 +2622,7 @@ md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix: 移除不必要的环境变量，简化推送条件,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* [优化] 增强手柄功能支持，统一代码风格，简化接口定义,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 优化了一下容器相关实现,未逐项验证
-md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 封面垂直居中相关选项,未逐项验证
+md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 封面垂直居中相关选项,27010102 已验列表封面默认居中、顶部对齐及切换布局后保留选择。Windows WebKit 18 和 Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的列表封面垂直居中
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: WebView相关优化,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 在书架的分组管理中添加“AI自动分组”入口,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 优规范代码,未逐项验证
@@ -2665,7 +2665,7 @@ md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 整理阅读配置和更多菜单,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 书源列表溢出菜单,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 刷新时刷新之后章节的问题,未逐项验证
-md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix: 书架布局模式切换不生效及列表封面未垂直居中,未逐项验证
+md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix: 书架布局模式切换不生效及列表封面未垂直居中,27010102 已验列表与网格切换、横竖屏独立布局及列表封面居中。Windows WebKit 18 和 Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的列表封面垂直居中
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat:阅读界面更多设置里补充按钮切换新旧目录显示,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 删除未使用的环境变量,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 添加自助还原日志工作流,未逐项验证
@@ -2957,7 +2957,7 @@ md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat:阅读设置里增加按钮切换新旧目录显示 by @todoXu in https://github.com/HapeLee/legado-with-MD3/pull/1898,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* refactor: 阅读器核心 MAD 收敛 + 全应用 UI→DAO 直连清零 by @5151561 in https://github.com/HapeLee/legado-with-MD3/pull/1904,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 添加自助还原日志工作流 by @woruteyqi in https://github.com/HapeLee/legado-with-MD3/pull/1908,未逐项验证
-md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix: 书架布局模式切换不生效及列表封面未垂直居中 by @maker255 in https://github.com/HapeLee/legado-with-MD3/pull/1913,未逐项验证
+md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix: 书架布局模式切换不生效及列表封面未垂直居中 by @maker255 in https://github.com/HapeLee/legado-with-MD3/pull/1913,27010102 已验列表与网格切换、横竖屏独立布局及列表封面居中。Windows WebKit 18 和 Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的列表封面垂直居中
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* refactor (read & typography): 清理废弃功能并规范化排版配置键名 by @52fisher in https://github.com/HapeLee/legado-with-MD3/pull/1899,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat:阅读界面更多设置里补充按钮切换新旧目录显示 by @todoXu in https://github.com/HapeLee/legado-with-MD3/pull/1912,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* MAD 遗留修复 by @5151561 in https://github.com/HapeLee/legado-with-MD3/pull/1926,未逐项验证
@@ -3674,7 +3674,7 @@ md3,3.26.16-beta.12,Pre-release 3.26.16-beta.12,True,https://github.com/HapeLee/
 md3,3.26.16-beta.12,Pre-release 3.26.16-beta.12,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.12,* feat: 阅读界面改成nav3导航,未逐项验证
 md3,3.26.16-beta.12,Pre-release 3.26.16-beta.12,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.12,* feat: 优化了听书相关功能,未逐项验证
 md3,3.26.16-beta.12,Pre-release 3.26.16-beta.12,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.12,* feat: 优化了一下容器相关实现,未逐项验证
-md3,3.26.16-beta.12,Pre-release 3.26.16-beta.12,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.12,* feat: 封面垂直居中相关选项,未逐项验证
+md3,3.26.16-beta.12,Pre-release 3.26.16-beta.12,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.12,* feat: 封面垂直居中相关选项,27010102 已验列表封面默认居中、顶部对齐及切换布局后保留选择。Windows WebKit 18 和 Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的列表封面垂直居中
 md3,3.26.16-beta.12,Pre-release 3.26.16-beta.12,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.12,* feat: WebView相关优化,未逐项验证
 md3,3.26.16-beta.12,Pre-release 3.26.16-beta.12,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.12,* 优规范代码,未逐项验证
 md3,3.26.16-beta.12,Pre-release 3.26.16-beta.12,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.12,* 修复书源校验通知消失的问题，修复锁屏书源校验异常退出的问题，修复书源校验时文字显示不全的问题，修复在书源管理页面进行架构迁移时，遗留的其余问题,未逐项验证
@@ -3724,7 +3724,7 @@ md3,3.26.16-beta.10,Pre-release 3.26.16-beta.10,True,https://github.com/HapeLee/
 md3,3.26.16-beta.10,Pre-release 3.26.16-beta.10,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.10,* feat: 整理阅读配置和更多菜单,未逐项验证
 md3,3.26.16-beta.10,Pre-release 3.26.16-beta.10,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.10,* feat: 书源列表溢出菜单,未逐项验证
 md3,3.26.16-beta.10,Pre-release 3.26.16-beta.10,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.10,* feat: 刷新时刷新之后章节的问题,未逐项验证
-md3,3.26.16-beta.10,Pre-release 3.26.16-beta.10,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.10,* fix: 书架布局模式切换不生效及列表封面未垂直居中,未逐项验证
+md3,3.26.16-beta.10,Pre-release 3.26.16-beta.10,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.10,* fix: 书架布局模式切换不生效及列表封面未垂直居中,27010102 已验列表与网格切换、横竖屏独立布局及列表封面居中。Windows WebKit 18 和 Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的列表封面垂直居中
 md3,3.26.16-beta.10,Pre-release 3.26.16-beta.10,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.10,* feat:阅读界面更多设置里补充按钮切换新旧目录显示,未逐项验证
 md3,3.26.16-beta.10,Pre-release 3.26.16-beta.10,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.10,* 删除未使用的环境变量,未逐项验证
 md3,3.26.16-beta.10,Pre-release 3.26.16-beta.10,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.10,* 添加自助还原日志工作流,未逐项验证

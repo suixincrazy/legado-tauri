@@ -97,7 +97,7 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
 export function Bookshelf({books,prefs,sort=prefs.shelfSort,open,detail,reorder}:{books:Book[];prefs:Settings;sort?:Settings['shelfSort'];open:(book:Book)=>void;detail:(book:Book)=>void;reorder:(from:string,to:string)=>void}) {
   const {active,start}=useShelfReorder(books,sort==='manual',reorder);
   return <div onPointerDown={start} onDragStartCapture={e=>{if(active.current)e.preventDefault();}}
-    className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} data-immersive={immersiveGrid(prefs)||undefined} data-cover-shadow={prefs.shelfCoverShadow||undefined} data-small-title={prefs.shelfTitleSmallFont||undefined} data-grid-sizing={prefs.shelfGridSizing} style={{'--shelf-title-align':prefs.shelfTitleCenter===false?'start':'center','--shelf-title-lines':prefs.shelfTitleMaxLines,'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
+    className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`} data-immersive={immersiveGrid(prefs)||undefined} data-cover-shadow={prefs.shelfCoverShadow||undefined} data-small-title={prefs.shelfTitleSmallFont||undefined} data-grid-sizing={prefs.shelfGridSizing} style={{'--shelf-title-align':prefs.shelfTitleCenter===false?'start':'center','--shelf-title-lines':prefs.shelfTitleMaxLines,'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-align':prefs.shelfListCoverCenter===false?'flex-start':'center','--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
 }
 function ListColumns({label,layout,save}:{label:string;layout:ShelfLayoutConfig;save:(layout:ShelfLayoutConfig)=>void}) {
   if(layout.layout==='grid')return null;
@@ -120,6 +120,7 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
   });
   const folderLayouts=validShelfFolderLayouts(prefs.shelfFolderLayouts)?prefs.shelfFolderLayouts:null;
   const folderLayout=prefs.shelfGroupStyle==='folder'&&prefs.shelfFolderLayout!=='horizontal'?folderLayouts?.[orientation]:undefined;
+  const hasList=shelfLayout.layout!=='grid'||(folderLayout&&folderLayout.layout!=='grid');
   const hasGrid=shelfLayout.layout==='grid'||folderLayout?.layout==='grid';
   const immersive=hasGrid&&immersiveGrid(prefs,'grid');
   const folderLayoutLabel=orientation==='landscape'?'横屏文件夹布局':'竖屏文件夹布局';
@@ -175,7 +176,7 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
     <label className="option-row">横屏使用独立布局<input aria-label="横屏使用独立布局" type="checkbox" checked={separate} onChange={e=>save({...prefs,shelfLandscapeLayout:e.target.checked?shelfLayoutFor(prefs,'portrait'):null})}/></label>
     <div className="shelf-config-columns"><fieldset><legend>{separate?(landscape?'横屏布局':'竖屏布局'):'横竖屏共用布局'}</legend>{layoutChoices.map((label,index)=><label key={label}><input type="radio" name="shelf-layout" checked={layoutIndex(shelfLayout)===index} onChange={()=>selectLayout(index)}/>{label}</label>)}</fieldset><fieldset><legend>排序</legend>{shelfSortOptions.map(([value,label])=><label key={label}><input type="radio" name="shelf-sort" checked={prefs.shelfSort===value} onChange={()=>save({...prefs,shelfSort:value})}/>{label}</label>)}</fieldset></div>
     <ListColumns label="书架列表列数" layout={shelfLayout} save={saveLayout}/>
-    {(shelfLayout.layout!=='grid'||(folderLayout&&folderLayout.layout!=='grid'))&&<fieldset className="shelf-list-sizing">
+    {hasList&&<fieldset className="shelf-list-sizing">
       <legend>列表封面宽度</legend>
       <label className="option-row">跟随布局<input type="checkbox" aria-label="列表封面宽度跟随布局"
         checked={prefs.shelfListCoverWidth==null}
@@ -186,6 +187,11 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
       </label>}
       <p className="shelf-list-hint">{prefs.shelfListCoverWidth==null?'普通和紧凑列表各用默认宽度。':'书架和组合封面文件夹共用。'}空间不足时自动减少列数。</p>
     </fieldset>}
+    {hasList&&prefs.shelfShowIntro===true&&<>
+      <label className="option-row">封面垂直居中<input type="checkbox" aria-label="封面垂直居中" aria-describedby="shelf-list-align-hint"
+        checked={prefs.shelfListCoverCenter!==false} onChange={e=>save({...prefs,shelfListCoverCenter:e.target.checked})}/></label>
+      <p className="shelf-list-hint" id="shelf-list-align-hint">关闭时，列表中的书籍和文件夹封面顶部对齐。</p>
+    </>}
     {hasGrid&&<fieldset className="shelf-grid-sizing">
       <legend>网格尺寸</legend>
       <label className="option-row">固定列数<input type="checkbox" aria-label="固定列数" checked={!adaptive}

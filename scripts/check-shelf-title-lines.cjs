@@ -22,6 +22,7 @@ module.exports=async function checkShelfTitleLines(browser,origin,layouts,css){
       for(const [id,name] of [['long',title],['short','短']]){
         tx.objectStore('books').put({id,name,author:'作者',kind:'txt',groups:id==='short'?['long','short']:['long'],chapter:0,offset:.5,
           lastRead:1,added:1,finished:false,bookmarks:[],note:'',
+          ...(id==='long'?{intro:'长篇简介示例'.repeat(40)}:{userTags:'横向滚动的标签'.repeat(40)}),
           chapters:[{title:'第一章',content:'甲'},{title:'第二章',content:'乙'}]},id);
       }
       await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=reject;});db.close();
@@ -162,6 +163,70 @@ module.exports=async function checkShelfTitleLines(browser,origin,layouts,css){
     assert.deepEqual(await previewAlign(),before);
     await slider.press('Home');
     assert.equal(await folders.locator('.shelf-folder-book>span').first().evaluate(n=>getComputedStyle(n).webkitLineClamp),'2');
+    const center=panel.getByLabel('封面垂直居中',{exact:true}),centerRow=center.locator('..');
+    const intro=panel.getByLabel('显示书籍简介'),below=panel.getByLabel('简介显示在书卡下方');
+    const listPositions=async(centered,selectors)=>{
+      const rows=await page.evaluate(selectors=>selectors.map(selector=>{
+        const button=document.querySelector(selector),box=button.getBoundingClientRect();
+        const rect=s=>button.querySelector(s).getBoundingClientRect();
+        const image=rect('.shelf-cover,.group-cover'),text=rect('.book-meta,.shelf-folder-info');
+        const below=button.querySelector(':scope>.shelf-intro')?.getBoundingClientRect();
+        return {extra:text.height-image.height,offset:image.top-text.top,
+          fixed:[box.width,box.height,text.left-box.left,text.top-box.top,text.width,text.height,image.width,image.height],
+          fits:button.scrollWidth<=button.clientWidth+1&&image.right<text.left&&
+            (!below||below.top>=Math.max(image.bottom,text.bottom)-1&&Math.abs(below.width-box.width)<1)};
+      }),selectors);
+      for(const {extra,offset,fits} of rows)assert.ok(extra>8&&Math.abs(offset-(centered?extra/2:0))<1&&fits,
+        JSON.stringify({centered,selectors,rows}));
+      return rows.map(r=>r.fixed);
+    };
+    const bookList=['[data-book-id=long] .book-open','[data-book-id=short] .book-open'];
+    const folderList=['[data-shelf-group=long]'],all=[...bookList,...folderList];
+    await page.setViewportSize({width:390,height:844});
+    await choose('列表');assert.equal(await center.count(),0);
+    await intro.check();assert.ok(await center.isChecked());
+    await panel.getByLabel('显示标签',{exact:true}).check();
+    await slider.press('End');
+    await panel.getByLabel('列表封面宽度跟随布局').uncheck();
+    await panel.getByRole('slider',{name:'列表封面宽度',exact:true}).press('Home');
+    const strip=folders.locator('.shelf-folder-cover').first(),stripBox=await strip.boundingBox();
+    await center.uncheck();await listPositions(false,bookList);
+    assert.deepEqual(await strip.boundingBox(),stripBox);
+    await center.check();
+    await panel.getByLabel('文件夹布局',{exact:true}).selectOption('standard');
+    for(const [width,height,top,side,bottom] of layouts){
+      const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
+      await page.setViewportSize({width,height});
+      await centerRow.evaluate(n=>n.scrollIntoView({block:'center'}));
+      const hit=await centerRow.boundingBox();
+      assert.ok(hit.width>=44&&hit.height>=44&&hit.x>=side-1&&hit.x+hit.width<=width-side+1&&
+        hit.y>=top-1&&hit.y+hit.height<=height-bottom+1&&await centerRow.evaluate(n=>{
+          const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+8,r.y+r.height/2));
+        }),JSON.stringify({width,hit}));
+      const fixed=await listPositions(true,all);
+      await centerRow.tap();assert.ok(!await center.isChecked());
+      assert.deepEqual(await listPositions(false,all),fixed);
+      await center.press('Space');await listPositions(true,all);
+      assert.ok(await shelf.locator('.shelf-tags').first().evaluate(n=>n.scrollWidth>n.clientWidth));
+      await style.evaluate(n=>n.remove());
+    }
+    await page.setViewportSize({width:390,height:844});
+    await below.check();assert.ok(await read.locator(':scope>.shelf-intro').isVisible());
+    await listPositions(true,all);
+    await choose('紧凑列表');await listPositions(true,[bookList[0],...folderList]);
+    await center.uncheck();await listPositions(false,[bookList[0],...folderList]);
+    await choose('列表');await intro.uncheck();assert.equal(await center.count(),0);
+    await listPositions(false,all);await intro.check();assert.ok(!await center.isChecked());
+    await panel.getByLabel('文件夹使用独立布局').check();
+    await choose('三列');await listPositions(false,folderList);
+    const image=read.locator('.shelf-cover'),gridBox=await image.boundingBox();
+    await center.check();await listPositions(true,folderList);assert.deepEqual(await image.boundingBox(),gridBox);
+    await panel.locator('.shelf-folder-orientation-choice').selectOption('3');assert.equal(await center.count(),0);
+    await choose('列表');await center.uncheck();await close();
+    await page.reload();await read.waitFor();await listPositions(false,bookList);
+    await folder.tap();await button('返回书架文件夹').waitFor();await listPositions(false,bookList);
+    await open();await center.press('Space');await close();await listPositions(true,bookList);
+    console.log('List cover alignment:',layouts.length,'layouts, inline and below intro, tags, folders, compact, grid, horizontal, group, touch, keyboard and reload passed');
     assert.deepEqual(errors,[]);
     console.log('Small grid titles:',layouts.length,'layouts, book and folder fonts, badges, overlays, horizontal preview, keyboard, touch and reload passed');
     console.log('Grid title alignment:',layouts.length,'layouts, centered and start, RTL, touch, keyboard, folders, overlays and reload passed');

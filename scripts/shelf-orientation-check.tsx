@@ -218,6 +218,66 @@ export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore
   return {passed:true};
 }
 
+export async function checkShelfListCoverCenter(step:'start'|'landscape'|'restore'|'finish'){
+  const toggle=()=>document.querySelector<HTMLInputElement>('[aria-label="封面垂直居中"]');
+  const group='[data-shelf-group=align]',item='[data-book-id=align-book]';
+  const aligned=(selector:string,center:boolean)=>{
+    const row=element(selector);
+    const img=row?.querySelector('.shelf-cover,.group-cover')?.getBoundingClientRect();
+    const info=row?.querySelector('.book-meta,.shelf-folder-info')?.getBoundingClientRect();
+    if(!img||!info||Math.abs(img.width-40)>1||info.height-img.height<8)return false;
+    return Math.abs(img.top-info.top-(center?(info.height-img.height)/2:0))<1;
+  };
+  const portrait=(center:boolean)=>element('.bookshelf.list')&&element('.shelf-folders.compact')&&
+    aligned(item,center)&&aligned(group,center);
+  const landscape=(center:boolean)=>element('.bookshelf.compact')&&grid('.shelf-folders',3)&&aligned(item,center);
+  if(step==='start'){
+    const folder={id:'align',name:'长分组名称'.repeat(28),order:0,show:true,enableRefresh:true};
+    const book={...newBook('长书名示例'.repeat(32),'txt',[{title:'示例章节',content:'示例正文'}]),id:'align-book',
+      intro:'简介内容'.repeat(60),userTags:'科幻,收藏',groups:[folder.id],offset:.25,
+      bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+    await storage.put('books',book.id,book);
+    await storage.put('settings','bookGroups',[folder]);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',
+      layout:'list',shelfListCoverWidth:40,shelfTitleMaxLines:5,shelfShowTags:true,shelfLandscapeLayout:{layout:'compact',columns:3},
+      shelfFolderLayouts:{portrait:{layout:'compact',columns:2},landscape:{layout:'grid',columns:3}}});
+    mount();await wait(()=>portrait(true),'default list cover alignment');
+    await openLayout();
+    if(toggle())throw Error('List cover option shown without details');
+    element('[aria-label="显示书籍简介"]')!.click();
+    await wait(()=>toggle()?.checked&&element('.book-meta .shelf-intro')&&portrait(true),'inline intro with centered covers');
+    const label=toggle()!.parentElement!;
+    if(label.offsetWidth<44||label.offsetHeight<44)throw Error('List cover alignment touch target');
+    label.click();await wait(()=>portrait(false),'list and compact folder aligned at top');
+    element('[aria-label="简介显示在书卡下方"]')!.click();
+    await wait(()=>element('.book-open>.shelf-intro')&&portrait(false),'top alignment with intro below');
+    toggle()!.click();await wait(()=>portrait(true),'center within first row only');
+  }else if(step==='landscape'){
+    await wait(()=>landscape(true)&&!element('.shelf-intro'),'compact list with independent grid folders');
+    toggle()!.click();await wait(()=>landscape(false),'top aligned compact books');
+    option('四列').click();await wait(()=>grid('.bookshelf',4)&&!toggle(),'hide list option in grids');
+    option('紧凑列表').click();await wait(()=>landscape(false)&&toggle()?.checked===false,'return to compact list');
+  }else if(step==='restore'){
+    await wait(()=>portrait(false)&&element('.book-open>.shelf-intro'),'split view top alignment');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!element('.bookshelf-config'),'close');
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false}));
+    await storage.put('settings','reader',{layout:'list',shelfListCoverCenter:true});
+    await storage.restoreData(backup,['layout']);
+    if(!(await storage.settings()).shelfListCoverCenter)throw Error('Ignored layout changed cover alignment');
+    await storage.restoreData(backup);
+    mount();await wait(()=>portrait(false)&&element('.book-open>.shelf-intro'),'restored top alignment and bottom intro');
+  }else{
+    await wait(()=>landscape(false),'rotated after restore');
+    root.unmount();mount();await wait(()=>landscape(false),'compact alignment after restart');
+    const saved=await storage.get<Book>('books','align-book'),prefs=await storage.settings();
+    if(prefs.shelfListCoverCenter!==false||!prefs.shelfIntroBelow||saved?.offset!==.25||
+      saved.groups?.[0]!=='align'||saved.bookmarks[0]?.offset!==.5)throw Error('Lost cover alignment or reading data');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfCoverShadow(step:'start'|'landscape'|'restore'|'finish'){
   const toggle=()=>document.querySelector<HTMLInputElement>('[aria-label="封面阴影"]')!;
   const book='[data-book-id=shadow] ',folder='[data-shelf-group=shadows]';

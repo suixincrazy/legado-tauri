@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前构建版本为 `legado_app_3.27010101`。Tauri 包版本 `3.27.101`，Android versionCode 和 iOS build number 均为 `27010101`。
+当前构建版本为 `legado_app_3.27010102`。Tauri 包版本 `3.27.102`，Android versionCode 和 iOS build number 均为 `27010102`。
+
+- [27010102 · 书架与文件夹的列表封面垂直居中](docs/VALIDATION.md#书架与文件夹的列表封面垂直居中)：列表里的封面默认垂直居中。要让封面靠上，在“书架布局”中启用“显示书籍简介”，再关闭“封面垂直居中”。
 
 - [27010101 · 书架与文件夹的封面阴影](docs/VALIDATION.md#书架与文件夹的封面阴影)：在“书架 → 更多选项 → 书架布局”中开启“封面阴影”，为列表和网格里的书籍、文件夹加上投影。组合封面只在外框投影，横排预览保持原样。
 

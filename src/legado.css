@@ -232,7 +232,7 @@
 .shelf-folders.list{--list-cover:var(--shelf-list-width,60px)}
 .bookshelf.list.compact,.shelf-folders.compact{--list-cover:var(--shelf-list-width,48px)}
 .bookshelf.list .shelf-cover,.shelf-folders.list .group-cover,.shelf-folders.compact .group-cover{
-  width:var(--list-cover);height:auto;aspect-ratio:3/4
+  width:var(--list-cover);height:auto;aspect-ratio:3/4;align-self:var(--shelf-list-align,center)
 }
 .list .shelf-book-name,.shelf-folder-name{
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--shelf-title-lines,2);
