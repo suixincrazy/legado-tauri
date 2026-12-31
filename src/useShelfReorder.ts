@@ -14,6 +14,7 @@ export function useShelfReorder(books:Book[],manual:boolean,reorder:(from:string
     if(!main)return;
     const grip=handle,container=main,source=grip.closest<HTMLElement>('[data-book-id]')!;
     const {pointerId,clientX:startX,clientY:startY}=event;
+    const width=window.innerWidth,height=window.innerHeight;
     event.preventDefault();
     grip.setPointerCapture(pointerId);
     let x=startX,y=startY,moved=false,frame=0,last=0;
@@ -72,7 +73,9 @@ export function useShelfReorder(books:Book[],manual:boolean,reorder:(from:string
       cancel();
     }
     const interrupts=['pagehide','pointerdown','resize','legado-back'];
-    function cancel() {
+    function cancel(e?:Event) {
+      // WebKit may report the previous rotation after a drag has started in the new viewport.
+      if(e?.type==='resize'&&window.innerWidth===width&&window.innerHeight===height)return;
       active.current=null;
       cancelAnimationFrame(frame);
       highlight(null);
