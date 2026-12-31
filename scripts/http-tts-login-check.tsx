@@ -50,3 +50,4 @@ Object.assign(window,{
   },
   httpLoginFixture:()=>publicHttpTtsRule(base),
 });
+(window as any).webkit?.messageHandlers?.httpLogin?.postMessage({ready:'http-login'});

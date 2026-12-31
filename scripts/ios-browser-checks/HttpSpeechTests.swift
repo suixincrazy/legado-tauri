@@ -715,13 +715,16 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     let configuration = WKWebViewConfiguration(); configuration.websiteDataStore = .nonPersistent(); configuration.userContentController.add(self, name: "httpLogin")
     let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: configuration); webView = view; view.navigationDelegate = self
     UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.windows.first?.rootViewController?.view.addSubview(view)
-    let loaded = expectation(description: "HTTP login fixture loaded"); fixtureLoaded = loaded
-    view.load(URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)/fixture")!)); wait(for: [loaded], timeout: 60)
-    let result = expectation(description: "real catalog login and encrypted restore"), invoked = expectation(description: "login JS invocation")
-    var prepared: [String: Any] = [:]
-    fixtureResult = { value in prepared = value; result.fulfill() }
-    view.evaluateJavaScript("window.httpLoginNativeFlow('http://127.0.0.1:\(server.port)').then(value=>window.webkit.messageHandlers.httpLogin.postMessage(value),error=>window.webkit.messageHandlers.httpLogin.postMessage({error:String(error)})); null") { _, error in XCTAssertNil(error); invoked.fulfill() }
-    wait(for: [invoked, result], timeout: 20); XCTAssertNil(prepared["error"], "\(prepared)")
+    // Navigation and module initialization can finish in either order.
+    let loaded = XCTestExpectation(description: "HTTP login fixture loaded")
+    let ready = XCTestExpectation(description: "HTTP login functions registered")
+    fixtureLoaded = loaded
+    fixtureResult = { value in if value["ready"] as? String == "http-login" { ready.fulfill() } }
+    view.load(URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)/fixture")!))
+    guard XCTWaiter.wait(for: [loaded, ready], timeout: 60) == .completed else {
+      throw NSError(domain: "SourceBrowserChecks", code: 3, userInfo: [NSLocalizedDescriptionKey: "HTTP login fixture did not become ready"])
+    }
+    let prepared = javascript("window.httpLoginNativeFlow('http://127.0.0.1:\(server.port)')", timeout: 20)
     let request = try XCTUnwrap(prepared["request"] as? [String: Any]), chunks = try XCTUnwrap(prepared["chunks"] as? [[String: Any]])
     XCTAssertEqual((request["headers"] as? [String: String])?["authorization"], "Bearer public")
     XCTAssertEqual((prepared["backup"] as? [String: Any])?["restored"] as? Bool, true)
