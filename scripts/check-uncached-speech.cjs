@@ -202,7 +202,10 @@ async function main(){
   await action('朗读').press('Shift+F10');await action('连续朗读').waitFor();assert.equal(requests.length,1);
   await action('连续朗读').click();await until(async()=>(await command('status')).chapter===2&&(await command('status')).audioSeconds>.1);
   assert.deepEqual(requests.slice(1,4).map(r=>r.text),['正文。',null,'下一章']);
+  // Playback can advance before the reader's resegmentation and replacement workers finish.
+  await page.locator('.chapter-body').filter({hasText:'下一章'}).filter({hasText:'净化成功。'}).waitFor();
   await command('stop');await page.reload();requests.length=0;await page.setViewportSize({width:390,height:844});
+  assert.deepEqual(errors,[]);
   console.log(JSON.stringify({selectionSpeech:true,engine,selectionLayouts:7,holdWithoutPlayback:true,coldRestart:true,chapterContinuation:true}));
   await seed('/chapter');await page.evaluate(()=>window.showUncachedPanel());assert.equal(requests.length,0);await page.getByRole('button',{name:'播放',exact:true}).click();await until(async()=>(await command('status')).audioSeconds>.1);await until(async()=>(await command('status')).chapter===2&&(await command('status')).audioSeconds>.1);
   await command('pause');const paused=await command('status');assert.ok(paused.remaining>280);const count=requests.length;await page.waitForTimeout(120);assert.equal((await command('status')).audioSeconds,paused.audioSeconds);await command('resume');await until(async()=>(await command('status')).state==='playing');assert.equal(requests.length,count);await until(async()=>(await command('status')).state==='ended');
