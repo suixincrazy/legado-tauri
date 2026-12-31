@@ -84,7 +84,7 @@ export async function checkShelfDrag(step:'start'|'landscape'|'restore'|'finish'
     grip.setPointerCapture=()=>{};
     const send=(type:string,clientX:number,clientY:number)=>grip.dispatchEvent(new PointerEvent(type,
       {bubbles:true,cancelable:true,clientX,clientY,isPrimary:true,pointerId:37,pointerType:'touch'}));
-    send('pointerdown',box.left+22,box.top+22);
+    if(send('pointerdown',box.left+22,box.top+22))throw Error('Shelf drag did not start: '+id);
     return send;
   };
   if(step==='start'){
@@ -114,11 +114,14 @@ export async function checkShelfDrag(step:'start'|'landscape'|'restore'|'finish'
     await wait(()=>orderIs(savedOrder),'drop order');
     if(element('[data-drop-target],.reader,[role=dialog]'))throw Error('Drop opened a book or left a highlight');
   }else if(step==='landscape'){
-    await wait(()=>grid('.bookshelf',3),'landscape manual grid');
+    // A landscape media query can match while the scroller still has its portrait height.
+    await wait(()=>innerWidth===844&&innerHeight===390&&grid('.bookshelf.manual',3)&&
+      Math.abs(element('.app')!.getBoundingClientRect().height-innerHeight)<=1,'landscape manual grid and viewport');
     const main=element('main')!;
     main.scrollTop=0;
     await settled();
     const area=main.getBoundingClientRect();
+    if(area.bottom>innerHeight+1||main.scrollTop!==0||!orderIs(savedOrder))throw Error('Unsettled landscape shelf');
     const send=drag('sample-2');
     send('pointermove',150,area.bottom-10);
     // A late rotation notification without a new size must not cancel this landscape drag.

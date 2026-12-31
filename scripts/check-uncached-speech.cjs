@@ -105,7 +105,18 @@ async function main(){
   await drag.goto(page.url());
   for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
     await drag.setViewportSize({width,height});
-    assert.deepEqual(await drag.evaluate(step=>window.checkShelfDrag(step),step),{passed:true});
+    if(step==='landscape')await drag.waitForSelector('.bookshelf.manual.grid');
+    assert.deepEqual(await drag.evaluate(step=>{
+      if(step==='landscape'){
+        // The media query can switch to grid before the dynamic viewport height catches up.
+        const app=document.querySelector('.app');
+        app.style.height='700px';
+        let frames=3;
+        const rotate=()=>{if(--frames)requestAnimationFrame(rotate);else app.style.removeProperty('height');};
+        requestAnimationFrame(rotate);
+      }
+      return window.checkShelfDrag(step);
+    },step),{passed:true});
   }
   await drag.close();
   console.log('Shelf drag: manual group, edge scroll, pinned boundary, cancellation, ZIP restore and restart passed');
