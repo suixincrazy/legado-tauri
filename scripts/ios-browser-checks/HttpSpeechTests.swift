@@ -316,6 +316,8 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     let host = try XCTUnwrap(webView?.window?.rootViewController)
     let encoded = "UEsDBBQAAAAAAAAAIVyCGW4dRgAAAEYAAAAVAAAAc2V0dGluZ3Nfc2VsZWN0ZWQucG5niVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMoyV34HwAFXQKCQwXHOAAAAABJRU5ErkJgglBLAQIUABQAAAAAAAAAIVyCGW4dRgAAAEYAAAAVAAAAAAAAAAAAAAAAAAAAAABzZXR0aW5nc19zZWxlY3RlZC5wbmdQSwUGAAAAAAEAAQBDAAAAeQAAAAAA"
     let transfer = IconPackTransfer()
+    // DocumentManager may still deliver layout updates after a simulated dismissal.
+    var exportPickers = [UIDocumentPickerViewController]()
     for (action, completed) in [("export", false), ("export", true), ("share", false), ("share", true)] {
       var results = [Bool]()
       transfer.start(action: action, name: "公开图集.zip", base64: encoded, host: host) { ok, error in
@@ -324,7 +326,7 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
       }
       until("present icon pack " + action, {
         guard let presented = host.presentedViewController else { return false }
-        return presented.viewIfLoaded?.window != nil && !presented.isBeingPresented
+        return presented.viewIfLoaded?.window != nil && !presented.isBeingPresented && presented.transitionCoordinator == nil
       })
       let file = try XCTUnwrap(transfer.file)
       XCTAssertEqual(file.lastPathComponent, "公开图集.zip")
@@ -341,7 +343,8 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
       } else {
         let picker = try XCTUnwrap(host.presentedViewController as? UIDocumentPickerViewController)
         XCTAssertTrue(picker.delegate === transfer)
-        picker.dismiss(animated: false) {
+        exportPickers.append(picker)
+        picker.dismiss(animated: true) {
           if completed { transfer.documentPicker(picker, didPickDocumentsAt: [file]) }
           else { transfer.documentPickerWasCancelled(picker) }
           transfer.documentPickerWasCancelled(picker)
@@ -360,6 +363,10 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
     until("reject unsafe pack name", { rejected })
     XCTAssertNil(transfer.file)
     XCTAssertNil(host.presentedViewController)
+    for picker in exportPickers {
+      XCTAssertNil(picker.presentingViewController)
+      XCTAssertNil(picker.viewIfLoaded?.window)
+    }
   }
   func testShelfOrientationAndRestore() throws {
     try exerciseShelfLayout("checkShelfOrientation", landscapeWidth: 700)
