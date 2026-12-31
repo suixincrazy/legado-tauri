@@ -11,7 +11,7 @@ const book={...newBook('示例书','txt',[{title:'第一章',content:'正文'}])
   bookmarks:[{chapter:0,offset:.25,title:'第一章',created:123}]};
 const portrait={layout:'list',columns:4},landscape={layout:'compact',columns:6};
 const local={
-  layout:'compact',shelfColumns:3,shelfListColumns:2,shelfListCoverWidth:40,shelfListCoverCenter:false,
+  layout:'compact',shelfColumns:3,shelfListColumns:2,shelfListCoverWidth:40,shelfListCoverCenter:false,shelfShowDivider:false,
   shelfGridSizing:'adaptive',shelfGridCoverWidth:40,shelfGridImmersive:true,shelfCoverShadow:true,shelfName:'overlay',shelfTitleSmallFont:true,shelfTitleCenter:false,shelfTitleMaxLines:5,
   shelfLandscapeLayout:{...landscape,listColumns:5},
   shelfFolderLayouts:{portrait:{...portrait,listColumns:1},landscape:{...landscape,listColumns:4}},
@@ -30,7 +30,7 @@ it('keeps local columns, cover sizes, title size, alignment and line limits when
   const partial=await readBackupArchive(await createBackupArchive({...defaultContent,settings:false}));
   expect(partial.settings).toEqual({});
   const other={layout:'list',shelfColumns:5,shelfListColumns:3,shelfLandscapeLayout:null,shelfFolderLayouts:null,
-    shelfListCoverWidth:120,shelfListCoverCenter:true,shelfGridSizing:'fill',shelfGridCoverWidth:150,shelfGridImmersive:false,shelfCoverShadow:false,shelfName:'show',shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:1};
+    shelfListCoverWidth:120,shelfListCoverCenter:true,shelfShowDivider:true,shelfGridSizing:'fill',shelfGridCoverWidth:150,shelfGridImmersive:false,shelfCoverShadow:false,shelfName:'show',shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:1};
   await storage.put('settings','reader',other);
   await storage.remove('books',book.id);
   await storage.restoreData(partial);
@@ -48,7 +48,7 @@ it('opens a previous app ZIP with single-column lists and keeps the saved grid s
   }};
   await storage.restoreData(await readBackupArchive(zipSync({'legado-tauri.json':strToU8(JSON.stringify(snapshot))})));
   const prefs=await storage.settings();
-  expect(prefs).toMatchObject({...snapshot.settings,shelfListColumns:1,shelfListCoverWidth:null,shelfListCoverCenter:true,shelfGridSizing:'fixed',shelfGridCoverWidth:120,shelfGridImmersive:false,shelfCoverShadow:false,shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:2});
+  expect(prefs).toMatchObject({...snapshot.settings,shelfListColumns:1,shelfListCoverWidth:null,shelfListCoverCenter:true,shelfShowDivider:true,shelfGridSizing:'fixed',shelfGridCoverWidth:120,shelfGridImmersive:false,shelfCoverShadow:false,shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:2});
   for(const orientation of ['portrait','landscape'] as const){
     const expected=orientation==='portrait'?portrait:landscape;
     expect(shelfLayoutFor(prefs,orientation)).toEqual({...expected,listColumns:1});
@@ -57,7 +57,7 @@ it('opens a previous app ZIP with single-column lists and keeps the saved grid s
 });
 
 it('restores list and grid widths when grid covers fill the cell and cover images are excluded',async()=>{
-  const grid={...local,shelfListCoverWidth:96,shelfListCoverCenter:true,layout:'grid',shelfGridSizing:'fill',shelfGridCoverWidth:150,shelfCoverShadow:false,shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:3};
+  const grid={...local,shelfListCoverWidth:96,shelfListCoverCenter:true,shelfShowDivider:true,layout:'grid',shelfGridSizing:'fill',shelfGridCoverWidth:150,shelfCoverShadow:false,shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:3};
   await storage.put('settings','reader',grid);
   const snapshot=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false}));
   await storage.put('settings','reader',local);
@@ -87,6 +87,17 @@ it('rejects a damaged list cover alignment before replacing books, bookmarks or 
     await expect(storage.restoreData(await readBackupArchive(zip))).rejects.toThrow('列表封面垂直居中');
     expect(await storage.get('books',book.id)).toEqual(book);
     expect(await storage.settings()).toMatchObject(local);
+  }
+});
+
+it('rejects invalid list dividers before replacing books, bookmarks or layout',async()=>{
+  const before=await storage.backupData();
+  for(const shelfShowDivider of [null,0,'false',{},[]]){
+    const damaged={...before,books:[],settings:{...before.settings,shelfShowDivider}};
+    const zip=zipSync({'legado-tauri.json':strToU8(JSON.stringify(damaged))});
+    await expect(storage.restoreData(await readBackupArchive(zip))).rejects.toThrow('书架列表分隔线');
+    expect(await storage.settings()).toMatchObject(local);
+    expect(await storage.get('books',book.id)).toEqual(book);
   }
 });
 

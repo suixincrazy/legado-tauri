@@ -1,7 +1,7 @@
 {
   "name": "legado-tauri",
   "private": true,
-  "version": "3.27.102",
+  "version": "3.27.103",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/patch-quickjs.cjs",

@@ -851,6 +851,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(listWidth!==null&&(!Number.isInteger(listWidth)||listWidth<SHELF_LIST_WIDTH.min||listWidth>SHELF_LIST_WIDTH.max))
     throw new Error('备份书架列表封面宽度损坏');
   if(typeof prefs.shelfListCoverCenter!=='boolean')throw new Error('备份书架列表封面垂直居中设置损坏');
+  if(typeof prefs.shelfShowDivider!=='boolean')throw new Error('备份书架列表分隔线设置损坏');
   if(typeof prefs.shelfCoverShadow!=='boolean')throw new Error('备份书架封面阴影设置损坏');
   if(typeof prefs.shelfTitleSmallFont!=='boolean')throw new Error('备份书架网格小号标题设置损坏');
   if(typeof prefs.shelfTitleCenter!=='boolean')throw new Error('备份书架网格标题居中设置损坏');

@@ -4169,7 +4169,7 @@ md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 悬浮底栏与液态玻璃底栏效果,26123005 浏览器与双模拟器已验悬浮底栏显隐和恢复；浏览器另验选中项拖动与取消；设备交互和液态玻璃未验；见 docs/VALIDATION.md#悬浮底栏
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 列表模式背景颜色设置，发现页支持更多样式,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 阅读记录展览界面与成就卡片总览，书籍详情界面的阅读历史,未逐项验证
-md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 文件夹列表横排封面布局，文件夹样式可与书架样式分开独立设置,未逐项验证
+md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 文件夹列表横排封面布局，文件夹样式可与书架样式分开独立设置,未逐项验证；27010103 书架为网格时可独立选用横排文件夹，分隔线只出现在文件夹整行下方。Windows WebKit 18 和 Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的列表分隔线
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 书架界面的书籍管理功能，界面增加书籍信息及文件夹数目显示,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 更多自定义设置 (#994),未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 下载线程调整选项及缓存管理界面，支持管理下载书籍和章节,未逐项验证
@@ -4213,7 +4213,7 @@ md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 悬浮底栏与液态玻璃底栏效果,26123005 浏览器与双模拟器已验悬浮底栏显隐和恢复；浏览器另验选中项拖动与取消；设备交互和液态玻璃未验；见 docs/VALIDATION.md#悬浮底栏
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 列表模式背景颜色设置，发现页支持更多样式,未逐项验证
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 阅读记录展览界面与成就卡片总览，书籍详情界面的阅读历史,未逐项验证
-md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 文件夹列表横排封面布局，文件夹样式可与书架样式分开独立设置,未逐项验证
+md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 文件夹列表横排封面布局，文件夹样式可与书架样式分开独立设置,未逐项验证；27010103 书架为网格时可独立选用横排文件夹，分隔线只出现在文件夹整行下方。Windows WebKit 18 和 Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架与文件夹的列表分隔线
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 书架界面的书籍管理功能，界面增加书籍信息及文件夹数目显示,未逐项验证
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 更多自定义设置 (#994),未逐项验证
 md3,3.26.11,Release 3.26.11,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.11,* 下载线程调整选项及缓存管理界面，支持管理下载书籍和章节,未逐项验证

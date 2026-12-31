@@ -91,6 +91,15 @@ async function main(){
   }
   await titles.close();
   console.log('Shelf title lines: list, compact, grid, ZIP restore, ignore layout and restart passed');
+  const dividers=await browser.newPage({viewport:{width:390,height:700}});
+  dividers.on('pageerror',e=>errors.push(e.message));
+  await dividers.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await dividers.setViewportSize({width,height});
+    assert.deepEqual(await dividers.evaluate(step=>window.checkShelfListDivider(step),step),{passed:true});
+  }
+  await dividers.close();
+  console.log('Shelf list dividers: intro, compact, grid, horizontal groups, ZIP without images, ignore layout and restart passed');
   const listCenter=await browser.newPage({viewport:{width:390,height:700}});
   listCenter.on('pageerror',e=>errors.push(e.message));
   await listCenter.goto(page.url());

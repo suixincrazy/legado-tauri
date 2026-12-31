@@ -11,6 +11,28 @@ module.exports=async function checkShelfOrientation(browser,origin,layouts,css){
   const listCount=panel.getByLabel('书架列表列数'),folderCount=panel.getByLabel('文件夹列表列数');
   const open=async()=>{await button('更多选项').click();await button('书架布局').click();await panel.waitFor();};
   const close=async()=>{await panel.locator('footer button').click();await panel.waitFor({state:'detached'});};
+  const divider=panel.getByLabel('显示分隔线',{exact:true}),dividerRow=divider.locator('..');
+  const checkDividers=async(books,groups)=>{
+    const rows=await page.evaluate(()=>Array.from(document.querySelectorAll('.bookshelf>.book,.shelf-folders>*'),row=>{
+      const line=getComputedStyle(row,'::after'),box=row.getBoundingClientRect();
+      const controls=Array.from(row.querySelectorAll('.book-open,.shelf-reorder,.shelf-intro,.shelf-folder-info,.shelf-folder-books'),el=>{
+        const r=el.getBoundingClientRect();
+        return [r.x-box.x,r.y-box.y,r.width,r.height];
+      });
+      return {book:row.matches('.book'),visible:!['none','normal'].includes(line.content),
+        inset:line.left==='16px'&&line.right==='16px'&&Math.abs(parseFloat(line.width)-box.width+32)<1,
+        bottom:line.bottom==='0px'&&controls.every(([,y,,height])=>y+height<=box.height-1),
+        hairline:line.height==='1px'&&line.opacity==='0.5'&&line.pointerEvents==='none'&&line.backgroundColor!=='rgba(0, 0, 0, 0)',
+        frame:[box.x,box.width,box.height,...controls]};
+    }));
+    assert.ok(rows.some(row=>row.book));
+    if(groups!==undefined)assert.ok(rows.some(row=>!row.book));
+    for(const row of rows){
+      assert.equal(row.visible,row.book?books:groups);
+      if(row.visible)assert.ok(row.inset&&row.bottom&&row.hairline,JSON.stringify(row));
+    }
+    return rows.map(r=>r.frame);
+  };
   const resize=async(width,height)=>{
     await page.setViewportSize({width,height});
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
@@ -268,7 +290,13 @@ module.exports=async function checkShelfOrientation(browser,origin,layouts,css){
     const listWidth=panel.getByRole('slider',{name:'列表封面宽度',exact:true});
     const image=cover.locator('.cover');
     assert.equal(await follow.count(),0);
+    assert.equal(await divider.count(),0);await checkDividers(false,false);
     await folderChoice.selectOption('0');assert.ok(await follow.isChecked());
+    assert.ok(await divider.isChecked());await checkDividers(false,true);
+    await divider.uncheck();await checkDividers(false,false);
+    await folderChoice.selectOption('3');assert.equal(await divider.count(),0);
+    await folderChoice.selectOption('0');assert.ok(!await divider.isChecked());
+    await divider.check();
     assert.equal(await widthOf(folderCover),60);
     await choose('列表');assert.equal(await widthOf(image),66);
     await choose('紧凑列表');await folderChoice.selectOption('1');
@@ -290,7 +318,7 @@ module.exports=async function checkShelfOrientation(browser,origin,layouts,css){
       await resize(width,height);await open();
       assert.ok(!await follow.isChecked());assert.equal(await listWidth.inputValue(),'120');
       assert.equal(await listCount.inputValue(),'5');assert.equal(await folderCount.inputValue(),'5');
-      for(const target of [follow.locator('..'),listWidth]){
+      for(const target of [follow.locator('..'),listWidth,dividerRow]){
         await target.evaluate(el=>el.scrollIntoView({block:'center'}));
         const rect=await target.boundingBox();
         assert.ok(rect.width>=44&&rect.height>=44&&rect.y>=top-1&&rect.y+rect.height<=height-bottom+1&&
@@ -298,6 +326,11 @@ module.exports=async function checkShelfOrientation(browser,origin,layouts,css){
             const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
           }),JSON.stringify({width,rect}));
       }
+      const frames=await checkDividers(true,true);
+      await dividerRow.tap();assert.ok(!await divider.isChecked());
+      assert.deepEqual(await checkDividers(false,false),frames);
+      await divider.press('Space');assert.ok(await divider.isChecked());
+      assert.deepEqual(await checkDividers(true,true),frames);
       await close();
       const stats=await page.evaluate(()=>{
         const shelf=document.querySelector('.bookshelf'),folders=document.querySelector('.shelf-folders');
@@ -333,10 +366,17 @@ module.exports=async function checkShelfOrientation(browser,origin,layouts,css){
     await folders.locator('[data-shelf-group=g0]').tap();await button('返回书架文件夹').waitFor();
     assert.equal(await widthOf(image),120);
     assert.ok(await shelf.locator('.book-open>.shelf-intro').first().isVisible());
+    await checkDividers(true);
     await button('返回书架文件夹').tap();await open();
     await panel.getByLabel('文件夹布局',{exact:true}).selectOption('horizontal');
     const strip=folders.locator('.shelf-folder-cover>.cover').first();
     const stripWidth=await widthOf(strip);
+    await choose('三列');assert.equal(await follow.count(),0);
+    const horizontal=await checkDividers(false,true);
+    assert.ok(await folders.locator('.shelf-folder-book').evaluateAll(nodes=>nodes.length>0&&
+      nodes.every(n=>['none','normal'].includes(getComputedStyle(n,'::after').content))));
+    await divider.uncheck();assert.deepEqual(await checkDividers(false,false),horizontal);
+    await choose('列表');
     await follow.locator('..').evaluate(el=>el.scrollIntoView({block:'center'}));
     await follow.locator('..').tap();
     assert.ok(await follow.isChecked());assert.equal(await widthOf(image),66);
@@ -345,6 +385,10 @@ module.exports=async function checkShelfOrientation(browser,origin,layouts,css){
     assert.equal(await widthOf(folderCover),60);
     await close();await page.reload();await shelf.waitFor();
     assert.equal(await widthOf(image),66);assert.equal(await widthOf(folderCover),60);
+    await checkDividers(false,false);
+    await open();assert.ok(!await divider.isChecked());await divider.press('Space');await close();
+    await checkDividers(true,true);
+    console.log('Shelf list dividers:',layouts.length,'layouts, insets, manual controls, below intro, compact, group, folder, grid, horizontal, touch, keyboard and reload passed');
     console.log(JSON.stringify({listCoverWidths:true,listSizes,range:[40,120],manual:true,groupBooks:true,wideIntro:true,reset:true,horizontal:true}));
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({shelfOrientation:true,folderOrientation:true,listColumns:true,layouts:layouts.length,touch:true,keyboard:true,folders:true,order:true,progress:true,reload:true}));

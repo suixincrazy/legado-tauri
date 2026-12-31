@@ -17,7 +17,7 @@
 .shelf-folder-back>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toolbar .shelf-folder-title{min-width:0;flex:1}
 .shelf-folders.horizontal{display:flex;flex-direction:column;gap:12px;padding:12px}
-.shelf-folder-row{min-width:0;width:100%;border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--surface)}
+.shelf-folder-row{min-width:0;width:100%;border-radius:6px;padding:9px;background:var(--surface)}
 .shelf-folder-heading{display:flex;align-items:center;gap:12px;min-height:44px;width:100%;text-align:left;padding:4px 8px}
 .shelf-folder-heading>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shelf-folder-heading>small{flex-shrink:0;color:var(--muted)}

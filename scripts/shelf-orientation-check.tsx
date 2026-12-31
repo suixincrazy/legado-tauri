@@ -218,6 +218,70 @@ export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore
   return {passed:true};
 }
 
+export async function checkShelfListDivider(step:'start'|'landscape'|'restore'|'finish'){
+  const toggle=()=>document.querySelector<HTMLInputElement>('[aria-label="显示分隔线"]');
+  const item='[data-book-id=divider-book]',folder='[data-shelf-group=divider]';
+  const line=(selector:string,on:boolean)=>{
+    const row=element(selector);
+    if(!row)return false;
+    const style=getComputedStyle(row,'::after');
+    if(['none','normal'].includes(style.content))return !on;
+    const intro=row.querySelector('.shelf-intro');
+    return on&&style.bottom==='0px'&&style.left==='16px'&&style.right==='16px'&&style.pointerEvents==='none'&&
+      (!intro||intro.getBoundingClientRect().bottom<row.getBoundingClientRect().bottom);
+  };
+  const portrait=(on:boolean)=>element('.bookshelf.list .book-open>.shelf-intro')&&element('.shelf-folders.compact')&&
+    line(item,on)&&line(folder,on);
+  const landscape=(on:boolean)=>element('.bookshelf.compact')&&grid('.shelf-folders',3)&&line(item,on)&&line(folder,false);
+  const folderStyle=(value:string)=>{
+    const control=document.querySelector<HTMLSelectElement>('[aria-label="文件夹布局"]')!;
+    control.value=value;
+    control.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  if(step==='start'){
+    const group={id:'divider',name:'示例分组',order:0,show:true,enableRefresh:true};
+    const book={...newBook('示例书','txt',[{title:'示例章节',content:'示例正文'}]),id:'divider-book',
+      intro:'书卡下方的简介'.repeat(18),groups:[group.id],offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+    await storage.put('books',book.id,book);
+    await storage.put('settings','bookGroups',[group]);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',
+      layout:'list',shelfShowIntro:true,shelfIntroBelow:true,shelfLandscapeLayout:{layout:'compact',columns:3},
+      shelfFolderLayouts:{portrait:{layout:'compact',columns:2},landscape:{layout:'grid',columns:3}}});
+    mount();await wait(()=>portrait(true),'default dividers after the intro and folder');
+    await openLayout();
+    const label=toggle()!.parentElement!;
+    if(!toggle()?.checked||label.offsetWidth<44||label.offsetHeight<44)throw Error('Divider switch or touch target');
+    label.click();await wait(()=>portrait(false),'hide book and folder dividers');
+  }else if(step==='landscape'){
+    await wait(()=>landscape(false),'landscape preserves hidden dividers');
+    toggle()!.click();await wait(()=>landscape(true),'compact books with grid folders');
+    option('四列').click();await wait(()=>grid('.bookshelf',4)&&!toggle()&&line(item,false)&&line(folder,false),'all grids');
+    folderStyle('horizontal');
+    await wait(()=>toggle()?.checked&&line('.shelf-folder-row',true)&&line('.shelf-folder-book',false),'one divider per horizontal group');
+    toggle()!.click();await wait(()=>line('.shelf-folder-row',false),'hide horizontal divider');
+    folderStyle('standard');await wait(()=>grid('.shelf-folders',3)&&!toggle(),'back to grid folders');
+    option('紧凑列表').click();await wait(()=>landscape(false)&&toggle()?.checked===false,'return to compact books');
+  }else if(step==='restore'){
+    await wait(()=>portrait(false),'split width with hidden dividers');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!element('.bookshelf-config'),'close');
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false}));
+    await storage.put('settings','reader',{layout:'list',shelfShowDivider:true});
+    await storage.restoreData(backup,['layout']);
+    if(!(await storage.settings()).shelfShowDivider)throw Error('Ignored layout changed dividers');
+    await storage.restoreData(backup);
+    mount();await wait(()=>portrait(false),'ZIP restored hidden dividers and bottom intro');
+  }else{
+    await wait(()=>landscape(false),'rotated after restore');
+    root.unmount();mount();await wait(()=>landscape(false),'hidden dividers after restart');
+    const saved=await storage.get<Book>('books','divider-book');
+    if((await storage.settings()).shelfShowDivider!==false||saved?.offset!==.25||
+      saved.groups?.[0]!=='divider'||saved.bookmarks[0]?.offset!==.5)throw Error('Lost dividers or reading data');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfListCoverCenter(step:'start'|'landscape'|'restore'|'finish'){
   const toggle=()=>document.querySelector<HTMLInputElement>('[aria-label="封面垂直居中"]');
   const group='[data-shelf-group=align]',item='[data-book-id=align-book]';
