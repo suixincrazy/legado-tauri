@@ -66,6 +66,16 @@ export async function checkShelfDrag(step:'start'|'landscape'|'restore'|'finish'
   };
   const orderIs=(expected:string[])=>ids().join(',')===expected.join(',');
   const settled=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+  // WKWebView can pause animation frames during rotation. Count stalled frames, not time between them.
+  const waitForScroll=async(main:HTMLElement,reached:(top:number)=>boolean,description:string)=>{
+    let top=main.scrollTop,stalled=0;
+    for(let frames=0;!reached(top);frames++){
+      if(stalled>=8||frames>=180)throw Error(`Shelf drag: ${description} at ${innerWidth}×${innerHeight}, scrollTop=${top}, frames=${frames}, stalled=${stalled}`);
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+      stalled=main.scrollTop===top?stalled+1:0;
+      top=main.scrollTop;
+    }
+  };
   const drag=(id:string)=>{
     const grip=element('[data-book-id="'+id+'"] .shelf-reorder')!;
     const box=grip.getBoundingClientRect();
@@ -90,7 +100,7 @@ export async function checkShelfDrag(step:'start'|'landscape'|'restore'|'finish'
     if(!orderIs(startOrder))throw Error('Initial manual order');
     const main=element('main')!,area=main.getBoundingClientRect(),send=drag('sample-1');
     send('pointermove',140,area.bottom-12);
-    await wait(()=>main.scrollTop>480,'drag down past first screen');
+    await waitForScroll(main,top=>top>480,'drag down past first screen');
     send('pointermove',140,area.top+area.height/2);
     const paused=main.scrollTop;
     await settled();
@@ -113,14 +123,14 @@ export async function checkShelfDrag(step:'start'|'landscape'|'restore'|'finish'
     send('pointermove',150,area.bottom-10);
     // A late rotation notification without a new size must not cancel this landscape drag.
     window.dispatchEvent(new Event('resize'));
-    await wait(()=>main.scrollTop>130,'grid down');
+    await waitForScroll(main,top=>top>130,'grid down');
     send('pointermove',150,area.top+10);
-    await wait(()=>main.scrollTop===0,'grid up');
+    await waitForScroll(main,top=>top===0,'grid up');
     if(element('[data-drop-target]'))throw Error('Pinned book accepted an unpinned drop');
     send('pointerup',150,area.top+10);
     const cancel=drag('sample-2');
     cancel('pointermove',150,area.bottom-10);
-    await wait(()=>main.scrollTop>90,'scroll before cancellation');
+    await waitForScroll(main,top=>top>90,'scroll before cancellation');
     cancel('pointercancel',150,area.bottom-10);
     const at=main.scrollTop;
     await settled();
