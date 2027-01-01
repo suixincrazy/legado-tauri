@@ -218,6 +218,66 @@ export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore
   return {passed:true};
 }
 
+export async function checkShelfGroupBookCount(step:'start'|'landscape'|'restore'|'finish'){
+  const group='[data-shelf-group=count]',empty='[data-shelf-group=empty]';
+  const toggle=()=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="显示分组书籍数量"]')!;
+  const hidden=()=>element(group)?.getAttribute('aria-label')==='打开分组 示例组'&&
+    element(empty)?.getAttribute('aria-label')==='打开分组 空组'&&!element('.shelf-folder-count')&&
+    element('.shelf-folder-empty')?.textContent==='空分组';
+  const noOverlay=()=>grid('.shelf-folders[data-immersive]',3)&&hidden()&&!element(group+' .shelf-folder-info');
+  const preview=(value:string)=>{
+    const select=document.querySelector<HTMLSelectElement>('[aria-label="文件夹布局"]')!;
+    select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  if(step==='start'){
+    const groups=['示例组','空组'].map((name,i)=>({id:i?'empty':'count',name,order:i,show:true,enableRefresh:true}));
+    for(const id of ['first','second']){
+      const book={...newBook('示例书'+id,'txt',[{title:'第一章',content:'正文'},{title:'第二章',content:'续篇'}]),
+        id,groups:['count'],offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+      await storage.put('books',id,book);
+    }
+    await storage.put('settings','bookGroups',groups);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',showShelfStatus:true,
+      layout:'list',shelfName:'hide',shelfGridImmersive:true,shelfFolderCoverCount:1,
+      shelfFolderLayouts:{portrait:{layout:'list',columns:2},landscape:{layout:'grid',columns:3}}});
+    mount();await wait(()=>element(group+' .shelf-folder-count')?.textContent==='2 本书'&&
+      element(empty+' .shelf-folder-count')?.textContent==='0 本书','default folder counts');
+    await openLayout();
+    const label=toggle().parentElement!;
+    if(!toggle().checked||label.offsetHeight<44||label.offsetWidth<44)throw Error('Folder count switch');
+    label.click();await wait(()=>hidden()&&element('.shelf-tools span')?.textContent?.includes('共 2 本')&&
+      element('.bookshelf .shelf-unread')?.textContent==='1','hide only folder counts');
+    chooseFolder('1');await wait(()=>element('.shelf-folders.compact')&&hidden(),'compact folder counts');
+  }else if(step==='landscape'){
+    await wait(noOverlay,'immersive grid without an empty caption');
+    preview('horizontal');
+    await wait(()=>element('.shelf-folders.horizontal')&&hidden(),'hidden horizontal count');
+    toggle().click();await wait(()=>element(group)?.getAttribute('aria-label')==='打开分组 示例组，2 本书'&&
+      document.querySelectorAll('.shelf-folder-book').length===1&&element(group+' small')?.textContent==='2 本书',
+      'count all books despite the preview limit');
+    toggle().click();await wait(hidden,'hide horizontal count');
+    preview('standard');await wait(noOverlay,'restore independent grid');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!heading(),'close');
+  }else if(step==='restore'){
+    await wait(()=>element('.shelf-folders.compact')&&hidden(),'split width');
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false,backgrounds:false}));
+    await storage.put('settings','reader',{shelfShowGroupBookCount:true});
+    await storage.restoreData(backup,['layout']);
+    if(!(await storage.settings()).shelfShowGroupBookCount)throw Error('Ignored layout replaced the local count switch');
+    await storage.restoreData(backup);
+    mount();await wait(()=>element('.shelf-folders.compact')&&hidden(),'restore folder count switch');
+  }else{
+    await wait(noOverlay,'landscape after restore');
+    root.unmount();mount();await wait(noOverlay,'restart');
+    const book=await storage.get<Book>('books','first');
+    if((await storage.settings()).shelfShowGroupBookCount||book?.groups?.[0]!=='count'||book.offset!==.25||
+      book.bookmarks[0]?.offset!==.5)throw Error('Lost folder preference, progress or bookmarks');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfListCardColors(step:'start'|'landscape'|'restore'|'finish'){
   const item='[data-book-id=card-book]',folder='[data-shelf-group=card]';
   const day='rgb(24, 24, 24)',night='rgb(247, 238, 220)';

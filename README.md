@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前构建版本为 `legado_app_3.27010104`。Tauri 包版本 `3.27.104`，Android versionCode 和 iOS build number 均为 `27010104`。
+当前构建版本为 `legado_app_3.27010105`。Tauri 包版本 `3.27.105`，Android versionCode 和 iOS build number 均为 `27010105`。
+
+- [27010105 · 书架文件夹的分组书籍数量](docs/VALIDATION.md#书架文件夹的分组书籍数量)：在“书架布局”中把“分组样式”设为“文件夹”，即可关闭默认开启的“显示分组书籍数量”。筛选时只统计匹配的书，横排预览张数不影响本数。
 
 - [27010104 · 书架与文件夹的日间和夜间卡片背景颜色](docs/VALIDATION.md#书架与文件夹的日间和夜间卡片背景颜色)：在“书架布局”中可分别设置日间和夜间的卡片底色，预览后点“确定”保存。想恢复默认，点“跟随主题”再确定。
 

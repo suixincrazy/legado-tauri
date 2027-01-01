@@ -60,6 +60,38 @@ it.each([1,2,3])('keeps %i available previews and identifies an empty folder',as
   expect(folder('Empty').querySelector('.group-cover-composite')).toBeNull();
   expect(folder('Empty').textContent).toContain('0 本书');expect(folder('Empty').textContent).toContain('空分组');
 });
+it.each(['standard','horizontal'] as const)('hides %s counts in both the caption and the accessible name without changing previews',async layout=>{
+  const hidden={...prefs,shelfFolderLayout:layout,shelfShowGroupBookCount:false,shelfFolderCoverCount:2};
+  const open=vi.fn(),read=vi.fn();
+  await render({prefs:hidden,open,read});
+  expect(folder('Library').getAttribute('aria-label')).toBe('打开分组 Library');
+  expect(folder('Empty').getAttribute('aria-label')).toBe('打开分组 Empty');
+  expect(host.textContent).not.toContain('本书');
+  expect(host.textContent).toContain('空分组');
+  expect(host.querySelectorAll('.cover')).toHaveLength(layout==='horizontal'?2:4);
+  await act(async()=>folder('Library').click());
+  expect(open).toHaveBeenCalledWith('Library');
+  if(layout==='horizontal'){
+    await act(async()=>host.querySelector<HTMLButtonElement>('[data-folder-book="Alpha"]')!.click());
+    expect(read).toHaveBeenCalledWith(books[1],'Library');
+  }
+  await render({prefs:hidden,filter:'absent'});
+  expect(host.textContent).toContain('无匹配书籍');
+  expect(host.textContent).not.toContain('本书');
+  await render({prefs:{...hidden,shelfShowGroupBookCount:true},filter:'Alpha'});
+  expect(folder('Library').getAttribute('aria-label')).toBe('打开分组 Library，1 本书');
+  expect(folder('Library').textContent).toContain('1 本书');
+});
+
+it('hides counts for smart folders without hiding the matching folders or adding empty ones',async()=>{
+  const settings={...prefs,shelfSmartGroups:true,shelfHideEmptyGroups:true,shelfShowGroupBookCount:false};
+  await render({prefs:settings,books:[{...books[0],lastRead:0,chapter:0,offset:0}]});
+  expect(folder('未读').getAttribute('aria-label')).toBe('打开分组 未读');
+  expect(folder('Library').getAttribute('aria-label')).toBe('打开分组 Library');
+  expect(host.querySelectorAll('[data-shelf-group]')).toHaveLength(2);
+  expect(host.textContent).not.toContain('本书');
+});
+
 it('gives a valid custom cover priority while leaving its count current',async()=>{
   await render({groups:[{...groups[0],cover}]});
   expect(folder('Library').querySelector('.group-cover-composite')).toBeNull();

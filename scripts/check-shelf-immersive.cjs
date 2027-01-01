@@ -7,6 +7,15 @@ module.exports=async function checkShelfImmersive(browser,origin,layouts,css){
   const button=name=>page.getByRole('button',{name,exact:true});
   const radio=name=>panel.getByRole('radio',{name,exact:true});
   const toggle=panel.getByLabel('沉浸网格',{exact:true}),row=toggle.locator('..');
+  const count=panel.getByLabel('显示分组书籍数量'),countRow=count.locator('..');
+  const first=folders.locator('[data-shelf-group=g0]'),empty=folders.locator('[data-shelf-group=g6]');
+  const label='打开分组 分组0'+'长名称示例'.repeat(4);
+  const checkCount=async value=>{
+    const text=value===null?'':value+' 本书';
+    assert.equal(await first.getAttribute('aria-label'),label+(text?'，'+text:''));
+    if(text)assert.equal(await first.locator('.shelf-folder-count').innerText(),text);
+    else assert.equal(await folders.locator('.shelf-folder-count').count(),0);
+  };
   const fixed=panel.getByLabel('固定列数'),slider=panel.getByLabel('网格封面宽度');
   const open=async()=>{await button('更多选项').click();await button('书架布局').click();await panel.waitFor();};
   const close=async()=>{await panel.locator('footer button').click();await panel.waitFor({state:'detached'});};
@@ -67,6 +76,15 @@ module.exports=async function checkShelfImmersive(browser,origin,layouts,css){
       assert.deepEqual(await layoutState(),before);
       assert.ok(before.every(r=>r.size[0]<=r.size[1]+1));
       await shadow.press('Space');await checkShadow(false);
+      await countRow.evaluate(n=>n.scrollIntoView({block:'center'}));
+      const box=await countRow.boundingBox();
+      assert.ok(box.width>=44&&box.height>=44&&box.x>=side-1&&box.x+box.width<=width-side+1&&
+        box.y>=top-1&&box.y+box.height<=height-bottom+1,JSON.stringify({width,box}));
+      assert.ok(await count.isChecked());await checkCount(4);
+      await countRow.tap();await checkCount(null);
+      assert.equal(await first.locator('.group-cover-composite>.cover').count(),4);
+      assert.equal(await empty.locator('.shelf-folder-empty').innerText(),'空分组');
+      await count.press('Space');await checkCount(4);
       await style.evaluate(n=>n.remove());
     }
     await resize(390,844);
@@ -131,6 +149,12 @@ module.exports=async function checkShelfImmersive(browser,origin,layouts,css){
     assert.equal(await books.locator('h2').first().isVisible(),false);
     assert.equal(await folders.locator('.shelf-folder-name').first().isVisible(),false);
     assert.ok(await folders.locator('.shelf-folder-count').first().isVisible());
+    const frame=await first.boundingBox();
+    await count.uncheck();await checkCount(null);
+    assert.equal(await first.locator('.shelf-folder-info').count(),0);
+    assert.deepEqual(await first.boundingBox(),frame);
+    assert.equal(await empty.locator('.shelf-folder-empty').innerText(),'空分组');
+    await count.check();
     await fixed.press('Space');assert.equal(await slider.inputValue(),'80');
     assert.equal(await columns(books),4);assert.equal(await columns(folders),4);
     assert.ok(Math.abs(await widthOf(cover)-await filled(books,4))<1);
@@ -158,7 +182,30 @@ module.exports=async function checkShelfImmersive(browser,origin,layouts,css){
     await open();await toggle.press('Space');assert.ok(!await toggle.isChecked());
     assert.equal(await slider.inputValue(),'40');assert.equal(await panel.getByLabel('书架边距').inputValue(),'36');
     await close();await page.reload();await books.waitFor();assert.equal(await widthOf(cover),40);
+    await open();await panel.getByLabel('书架统计').check();
+    await panel.getByLabel('横排封面数量').selectOption('1');await close();
+    const query=page.getByLabel('筛选书架'),stats=page.locator('.shelf-tools span');
+    const previews=folders.locator('[data-folder-id=g0]');
+    await checkCount(4);assert.equal(await previews.count(),1);
+    await query.fill('书12');await checkCount(1);
+    assert.equal(await previews.getAttribute('data-folder-book'),'demo12');
+    await query.fill('无此书');await checkCount(0);
+    assert.equal(await folders.locator('.shelf-folder-empty').first().innerText(),'无匹配书籍');
+    await open();await count.uncheck();
+    const style=panel.getByLabel('分组样式');
+    await style.selectOption('tabs');assert.equal(await count.count(),0);
+    await style.selectOption('folder');assert.ok(!await count.isChecked());
+    await panel.getByLabel('隐藏空分组').check();await close();
+    assert.equal(await empty.count(),0);await checkCount(null);
+    assert.equal(await folders.locator('.shelf-folder-empty').first().innerText(),'无匹配书籍');
+    await query.fill('');await page.reload();await first.waitFor();
+    await checkCount(null);assert.equal(await previews.count(),1);
+    assert.match(await stats.textContent(),/共 24 本/);
+    await first.tap();await button('返回书架文件夹').waitFor();
+    assert.equal(await books.locator('.book').count(),4);
+    await button('返回书架文件夹').tap();await checkCount(null);
     assert.deepEqual(errors,[]);
+    console.log('Folder book counts:',layouts.length,'layouts, insets, touch, keyboard, labels, filter, empty groups, horizontal preview, navigation and reload passed');
     console.log('Shelf cover shadows:',layouts.length,'layouts, list, compact, grid, folders, immersive seams, horizontal previews, touch, keyboard and reload passed');
     console.log('Immersive grid:',layouts.length,'layouts, 1px seams, overlay, hidden titles, safe areas, folders, manual sorting targets, adaptive columns, keyboard and reload passed');
   }finally{await page.close();}

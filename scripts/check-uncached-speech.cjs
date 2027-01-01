@@ -91,6 +91,15 @@ async function main(){
   }
   await titles.close();
   console.log('Shelf title lines: list, compact, grid, ZIP restore, ignore layout and restart passed');
+  const groupCounts=await browser.newPage({viewport:{width:390,height:700}});
+  groupCounts.on('pageerror',e=>errors.push(e.message));
+  await groupCounts.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await groupCounts.setViewportSize({width,height});
+    assert.deepEqual(await groupCounts.evaluate(step=>window.checkShelfGroupBookCount(step),step),{passed:true});
+  }
+  await groupCounts.close();
+  console.log('Folder book counts: labels, compact, hidden overlay, preview limit, ZIP restore, ignore layout and restart passed');
   const cardColors=await browser.newPage({viewport:{width:390,height:700}});
   cardColors.on('pageerror',e=>errors.push(e.message));
   await cardColors.goto(page.url());
