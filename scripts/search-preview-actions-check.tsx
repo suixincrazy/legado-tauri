@@ -17,7 +17,8 @@ export async function checkSearchPreviewActions(){
  const ready=async(check:()=>boolean)=>{const end=Date.now()+6000;while(!check()){if(Date.now()>end)throw Error('Preview actions timeout: '+host.textContent);await new Promise(resolve=>setTimeout(resolve,10));}};
  const frame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
  const content=()=>host.querySelector<HTMLElement>('.search-preview-content')!;
- const button=(name:string)=>{const found=[...host.querySelectorAll<HTMLButtonElement>('.search-preview-actions button')].find(node=>node.textContent===name);ensure(found,'missing '+name);return found!;};
+ const findButton=(name:string)=>[...host.querySelectorAll<HTMLButtonElement>('.search-preview-actions button')].find(node=>node.textContent===name);
+ const button=(name:string)=>{const found=findButton(name);ensure(found,'missing '+name);return found!;};
  const visible=()=>{
   const nodes=[...host.querySelectorAll<HTMLButtonElement>('.search-preview-actions button')];ensure(nodes.length===3,'three actions');
   for(const node of nodes){const r=node.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);ensure(r.width>=44&&r.height>=44&&r.x>=0&&r.y>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&!!hit&&(node===hit||node.contains(hit)),JSON.stringify({name:node.textContent,x:r.x,y:r.y,w:r.width,h:r.height,viewport:[innerWidth,innerHeight]}));}
@@ -39,7 +40,9 @@ export async function checkSearchPreviewActions(){
   content().scrollTop=content().scrollHeight;await frame();ensure(JSON.stringify(visible())===initial,'actions fixed while reading');ensure(content().scrollTop>0&&content().textContent!.includes('Public final line.'),'full introduction remains available');content().scrollTop=0;
   click('加入书架');await ready(()=>requests===1);await frame();visible();ensure(button('书籍详情').disabled&&button('加入书架').disabled,'loading disables competing actions');click('取消加入');await ready(()=>aborted===1);ensure(await snapshot()===before,'cancel writes nothing');ensure(closed===1&&!added,'cancel dismissed');
   mode='error';await mount();click('加入书架');await ready(()=>!!host.querySelector('[role="alert"]'));await frame();visible();ensure(await snapshot()===before,'failure writes nothing');
-  flushSync(()=>{const select=host.querySelector('select')!;select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));});mode='normal';click('加入书架');await ready(()=>!!added);await frame();visible();ensure(added!.url===items[1].url,'exact candidate saved');ensure(button('已在书架').disabled&&requests===3,'duplicate disabled');click('书籍详情');ensure(chosen===items[1].url&&closed===2,'details keeps candidate');
+  flushSync(()=>{const select=host.querySelector('select')!;select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));});mode='normal';click('加入书架');
+  await ready(()=>!!added&&!!findButton('已在书架'));await frame();visible();
+  ensure(added!.url===items[1].url,'exact candidate saved');ensure(button('已在书架').disabled&&requests===3,'duplicate disabled');click('书籍详情');ensure(chosen===items[1].url&&closed===2,'details keeps candidate');
   return {scenario:'search-preview-actions',passed:true};
  }finally{flushSync(()=>root.unmount());host.remove();style.remove();window.fetch=oldFetch;if(added)await remove('books',added.id);await remove('sources',source.bookSourceUrl);await remove('sourceState',source.bookSourceUrl);await restoreData(original);}
 }

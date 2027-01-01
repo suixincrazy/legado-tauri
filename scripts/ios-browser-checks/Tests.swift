@@ -143,7 +143,9 @@ final class SourceBrowserTests: XCTestCase, WKNavigationDelegate, WKScriptMessag
     XCTAssertTrue(browser.view.accessibilityElementsHidden)
     XCTAssertTrue(browser.view.window === window)
     XCTAssertFalse(host.view.hitTest(CGPoint(x:100,y:100),with:nil)?.isDescendant(of:browser.view) ?? false)
-    wait(for:[done],timeout:10)
+    // Allow the controller's 30-second render deadline to report its own error.
+    wait(for:[done],timeout:35)
+    XCTAssertNil(output["error"])
     XCTAssertTrue(((output["value"] as? [String:Any])?["body"] as? String)?.contains("Public chapter") == true)
     XCTAssertNil(browser.parent)
     XCTAssertNil(browser.view.superview)
