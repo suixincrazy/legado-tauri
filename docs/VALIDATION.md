@@ -10,11 +10,15 @@
 - 横竖屏的普通列表共用这个开关。切到紧凑列表或网格时不显示开关，切回普通列表时保留选择。两种文件夹预览照常显示，进组后按书籍布局显示。
 - 新版 ZIP 随布局保存开关和各项选择。忽略布局或备份不含设置时保留本机选择。早期新版 ZIP 缺少开关时默认开启。非法值在替换书籍、分组和设置前拒绝。
 
-定向测试 8 个文件、89 项通过，含[书卡、分组和读屏描述](../src/shelf-more-info.test.tsx)及[新版 ZIP 恢复](../src/shelf-more-info-settings.test.ts)。全量前端测试 244 个文件，2394 项通过、2 项跳过。应用和模拟器夹具的类型检查、生产构建通过。
+定向测试 8 个文件、89 项通过，含[书卡、分组和读屏描述](../src/shelf-more-info.test.tsx)及[新版 ZIP 恢复](../src/shelf-more-info-settings.test.ts)。全量前端测试 244 个文件，2394 项通过、2 项跳过。应用和模拟器夹具的类型检查、生产构建通过。[CI #361](https://github.com/suixincrazy/legado-tauri/actions/runs/53211857113) 的四项作业均通过，包含 4 项 Rust 测试和 3 项 JVM 测试。
 
-Windows WebKit 18 和 Chromium 143 各通过[七组视口检查](../scripts/check-shelf-more-info.cjs)，覆盖手机和平板横竖屏、分屏、模拟安全区、至少 44 × 44 CSS 像素的触控区域、键盘、切换布局及重载。两种浏览器均通过[旋转和恢复检查](../scripts/shelf-orientation-check.tsx)，覆盖精简详情、宽度 96 的封面、忽略布局、完整还原和重启，并核对分组、阅读位置、正文、书签和笔记。独立朗读检查中，Windows WebKit 18 未能播放示例 WAV，Chromium 143 播放通过。
+Windows 和 Linux WebKit 18、Chromium 143 各通过[七组视口检查](../scripts/check-shelf-more-info.cjs)，覆盖手机和平板横竖屏、分屏、模拟安全区、至少 44 × 44 CSS 像素的触控区域、键盘、切换布局及重载。三种浏览器环境均通过[旋转和恢复检查](../scripts/shelf-orientation-check.tsx)，覆盖精简详情、宽度 96 的封面、忽略布局、完整还原和重启，并核对分组、阅读位置、正文、书签和笔记。独立朗读检查中，Windows WebKit 18 未能播放示例 WAV，Linux WebKit 18 和 Chromium 143 播放通过。
 
-Linux WebKit、三份 Android APK、未签名 IPA 和 Xcode 工程待核验。iPhone 与 iPad 模拟器已加入 [`testShelfMoreInfoAndRestore`](../scripts/ios-browser-checks/HttpSpeechTests.swift#L434-L436)，运行结果待核验。Android 和 iOS 真机交互待验。
+- iOS 18.5 的 iPhone 和 iPad 模拟器各通过 106 项，零失败。两端的 [`testShelfMoreInfoAndRestore`](../scripts/ios-browser-checks/HttpSpeechTests.swift#L434-L436) 在 390 × 700 的 WKWebView 中确认开关默认开启。关闭后，《山行》仍显示作者、“初章”、未读角标和进度，封面宽度保持 96。
+- 切换到 844 × 390 的横屏两列，开启精简详情时显示“2章未读”，关闭后恢复“初章”。切到紧凑列表仍显示最新章和时间，切到网格隐藏详情，回到普通列表后总开关仍关闭。
+- 在 507 × 768 的分屏宽度下恢复新版 ZIP。忽略布局时恢复书籍，保留本机开启状态和宽度 40；完整还原时恢复关闭状态和宽度 96。横屏重开书架后，阅读位置、正文、笔记、书签和分组均保留，再次开启可看到最新章、时间、标签和简介。
+
+三份 Android APK 已核验版本、签名和原生库架构，覆盖 `armeabi-v7a`、`arm64-v8a` 和 `x86_64`，签名与 27010203 一致。未签名 arm64 IPA 支持 iPhone 和 iPad，最低 iOS 15.0，安装前需签名。Xcode 工程的设备类型、18 份图标、启动页及欢迎图片已核验。五份构建文件共 122,506,971 字节，均与 CI 产物和 `SHA256SUMS.txt` 一致。Android 和 iOS 真机交互待验。
 
 ## 书架列表精简详情
 
