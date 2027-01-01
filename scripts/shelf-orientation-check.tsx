@@ -218,6 +218,76 @@ export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore
   return {passed:true};
 }
 
+export async function checkShelfListCardColors(step:'start'|'landscape'|'restore'|'finish'){
+  const item='[data-book-id=card-book]',folder='[data-shelf-group=card]';
+  const day='rgb(24, 24, 24)',night='rgb(247, 238, 220)';
+  const color=(selector:string)=>{const el=element(selector);return el&&getComputedStyle(el).backgroundColor;};
+  const entry=(dark:boolean)=>element('.bookshelf-config [aria-label="'+(dark?'夜间':'日间')+'卡片背景颜色"]');
+  const sheet='.shelf-card-picker';
+  const pick=async(dark:boolean,value:string,confirm:boolean)=>{
+    const trigger=entry(dark)!;
+    trigger.click();await wait(()=>element(sheet+' input[type=text]'),'card color editor');
+    const input=element(sheet+' input[type=text]')!;
+    if(input.offsetHeight<44||trigger.offsetHeight<44)throw Error('Card color target');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,value);
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    await wait(()=>color('.card-color-preview')===(dark?night:day),'day or night preview');
+    if(confirm)element(sheet+' footer button:last-child')!.click();
+    else window.dispatchEvent(new Event('legado-back',{cancelable:true}));
+    await wait(()=>!element(sheet)&&element('.bookshelf-config'),'return to layout');
+  };
+  const switchToNight=async()=>{
+    element('.bottom-nav [aria-label="我的"]')!.click();
+    await wait(()=>element('select[aria-label="主题模式"]'),'theme mode');
+    const select=element('select[aria-label="主题模式"]') as HTMLSelectElement;
+    select.value='night';select.dispatchEvent(new Event('change',{bubbles:true}));
+    await wait(()=>document.documentElement.dataset.theme==='dark','switch to night');
+    element('.bottom-nav [aria-label="书架"]')!.click();
+  };
+  if(step==='start'){
+    const group={id:'card',name:'示例分组',order:0,show:true,enableRefresh:true};
+    const book={...newBook('示例书','txt',[{title:'示例章节',content:'示例正文'}]),id:'card-book',
+      intro:'简介',groups:[group.id],offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+    await storage.put('books',book.id,book);
+    await storage.put('settings','bookGroups',[group]);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',themeMode:'day',
+      layout:'list',shelfShowIntro:true,shelfIntroBelow:true,shelfLandscapeLayout:{layout:'compact',columns:3},
+      shelfFolderLayouts:{portrait:{layout:'compact',columns:2},landscape:{layout:'grid',columns:3}}});
+    mount();await wait(()=>element(item)&&element(folder),'books and groups');
+    await openLayout();await pick(false,'181818',false);
+    if((await storage.settings()).shelfCardColor!==null||color(item)===day)throw Error('Back committed the card color');
+    await pick(false,'181818',true);
+    await wait(()=>color(item)===day&&color(folder)===day,'day cards');
+    await pick(true,'#fff7eedc',true);
+    if(color(item)!==day)throw Error('Night color changed a day card');
+  }else if(step==='landscape'){
+    await wait(()=>element('.bookshelf.compact')&&color(item)===day&&grid('.shelf-folders',3)&&color(folder)!==day,'compact and grid');
+    option('四列').click();await wait(()=>grid('.bookshelf',4)&&!entry(false)&&!entry(true)&&color(item)!==day,'grid cards');
+    option('紧凑列表').click();await wait(()=>color(item)===day&&entry(true),'return to list');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!heading(),'close');
+    await switchToNight();
+    await wait(()=>color(item)===night&&color(folder)!==night,'night compact cards only');
+  }else if(step==='restore'){
+    await wait(()=>element('.bookshelf.list .shelf-intro')&&color(item)===night&&color(folder)===night,'split night cards');
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false,backgrounds:false}));
+    await storage.put('settings','reader',{layout:'list',shelfCardColor:'#000000',shelfCardColorDark:null});
+    await storage.restoreData(backup,['layout']);
+    const local=await storage.settings();
+    if(local.shelfCardColor!=='#000000'||local.shelfCardColorDark!==null)throw Error('Ignored layout replaced card colors');
+    await storage.restoreData(backup);
+    mount();await wait(()=>color(item)===night&&color(folder)===night,'restore night cards');
+  }else{
+    await wait(()=>element('.bookshelf.compact')&&color(item)===night,'landscape after restore');
+    root.unmount();mount();await wait(()=>color(item)===night&&grid('.shelf-folders',3),'restart');
+    const saved=await storage.get<Book>('books','card-book'),prefs=await storage.settings();
+    if(prefs.shelfCardColor!=='#181818'||prefs.shelfCardColorDark!=='#FFF7EEDC'||saved?.offset!==.25||
+      saved.groups?.[0]!=='card'||saved.bookmarks[0]?.offset!==.5)throw Error('Lost card colors or reading data');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfListDivider(step:'start'|'landscape'|'restore'|'finish'){
   const toggle=()=>document.querySelector<HTMLInputElement>('[aria-label="显示分隔线"]');
   const item='[data-book-id=divider-book]',folder='[data-shelf-group=divider]';

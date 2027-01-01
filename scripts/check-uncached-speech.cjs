@@ -91,6 +91,15 @@ async function main(){
   }
   await titles.close();
   console.log('Shelf title lines: list, compact, grid, ZIP restore, ignore layout and restart passed');
+  const cardColors=await browser.newPage({viewport:{width:390,height:700}});
+  cardColors.on('pageerror',e=>errors.push(e.message));
+  await cardColors.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await cardColors.setViewportSize({width,height});
+    assert.deepEqual(await cardColors.evaluate(step=>window.checkShelfListCardColors(step),step),{passed:true});
+  }
+  await cardColors.close();
+  console.log('Shelf list card colors: back, day, night, compact, grid, ZIP without images, ignore layout and restart passed');
   const dividers=await browser.newPage({viewport:{width:390,height:700}});
   dividers.on('pageerror',e=>errors.push(e.message));
   await dividers.goto(page.url());

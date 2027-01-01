@@ -8,7 +8,9 @@
 
 当前发布版本：[legado_app_3.26120409](https://github.com/suixincrazy/legado-tauri/releases/tag/legado_app_3.26120409)。支持构建 Android `armeabi-v7a`、`arm64-v8a`，以及 iOS arm64（iPhone 与 iPad）；另提供用于测试的 Android `x86_64` 包。
 
-当前构建版本为 `legado_app_3.27010103`。Tauri 包版本 `3.27.103`，Android versionCode 和 iOS build number 均为 `27010103`。
+当前构建版本为 `legado_app_3.27010104`。Tauri 包版本 `3.27.104`，Android versionCode 和 iOS build number 均为 `27010104`。
+
+- [27010104 · 书架与文件夹的日间和夜间卡片背景颜色](docs/VALIDATION.md#书架与文件夹的日间和夜间卡片背景颜色)：在“书架布局”中可分别设置日间和夜间的卡片底色，预览后点“确定”保存。想恢复默认，点“跟随主题”再确定。
 
 - [27010103 · 书架与文件夹的列表分隔线](docs/VALIDATION.md#书架与文件夹的列表分隔线)：列表默认在每本书和每个文件夹下方显示细线。要隐藏它，在“书架 → 更多选项 → 书架布局”中关闭“显示分隔线”。横排预览只在整行下方画线。
 

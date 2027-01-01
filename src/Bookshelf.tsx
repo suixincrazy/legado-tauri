@@ -4,7 +4,9 @@ import {useShelfReorder} from './useShelfReorder';
 import { Cover, Modal } from './ui';
 import {shelfTagOptions,shelfTags,type ShelfTagSettings} from './shelf-tags';
 import {ShelfTagColors} from './ShelfTagColors';
-import {themeColors} from './theme-model';
+import {ShelfCardColor} from './ShelfCardColor';
+import {cardColorLabels,shelfCardStyle,type CardColorKey} from './shelf-card-colors';
+import {cssColor,themeColors} from './theme-model';
 import { LegadoIcon } from './LegadoIcon';
 import { progress, SHELF_LIST_WIDTH, SHELF_GRID_WIDTH, type Book, type Settings, type ShelfLayoutConfig } from './model';
 import {shelfIntroLines,shelfIntroText} from './shelf-intro';
@@ -95,11 +97,12 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
   </article>;
 }
 export function Bookshelf({books,prefs,sort=prefs.shelfSort,open,detail,reorder}:{books:Book[];prefs:Settings;sort?:Settings['shelfSort'];open:(book:Book)=>void;detail:(book:Book)=>void;reorder:(from:string,to:string)=>void}) {
+  const colors=shelfCardStyle(prefs,prefs.layout!=='grid');
   const {active,start}=useShelfReorder(books,sort==='manual',reorder);
   return <div onPointerDown={start} onDragStartCapture={e=>{if(active.current)e.preventDefault();}}
     className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`}
-    data-list-divider={prefs.layout!=='grid'&&prefs.shelfShowDivider!==false||undefined}
-    data-immersive={immersiveGrid(prefs)||undefined} data-cover-shadow={prefs.shelfCoverShadow||undefined} data-small-title={prefs.shelfTitleSmallFont||undefined} data-grid-sizing={prefs.shelfGridSizing} style={{'--shelf-title-align':prefs.shelfTitleCenter===false?'start':'center','--shelf-title-lines':prefs.shelfTitleMaxLines,'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-align':prefs.shelfListCoverCenter===false?'flex-start':'center','--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
+    data-card-color={colors?true:undefined} data-list-divider={prefs.layout!=='grid'&&prefs.shelfShowDivider!==false||undefined}
+    data-immersive={immersiveGrid(prefs)||undefined} data-cover-shadow={prefs.shelfCoverShadow||undefined} data-small-title={prefs.shelfTitleSmallFont||undefined} data-grid-sizing={prefs.shelfGridSizing} style={{...colors,'--shelf-title-align':prefs.shelfTitleCenter===false?'start':'center','--shelf-title-lines':prefs.shelfTitleMaxLines,'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-align':prefs.shelfListCoverCenter===false?'flex-start':'center','--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
 }
 function ListColumns({label,layout,save}:{label:string;layout:ShelfLayoutConfig;save:(layout:ShelfLayoutConfig)=>void}) {
   if(layout.layout==='grid')return null;
@@ -110,7 +113,8 @@ function ListColumns({label,layout,save}:{label:string;layout:ShelfLayoutConfig;
 export function BookshelfSettings({prefs,orientation='portrait',save,close}:{prefs:Settings;orientation?:ShelfOrientation;save:(settings:Settings)=>void;close:()=>void}) {
   const [tagDraft,setTagDraft]=useState<ShelfTagSettings|null>(null);
   const [colorOpen,setColorOpen]=useState(false);
-  const trigger=useRef<HTMLButtonElement|null>(null),editing=!!tagDraft||colorOpen;
+  const [cardField,setCardField]=useState<CardColorKey|null>(null);
+  const trigger=useRef<HTMLButtonElement|null>(null),editing=!!tagDraft||colorOpen||!!cardField;
   const summary=shelfTagOptions.filter(([key])=>prefs[key]!==false).map(([,label])=>label).join(' · ');
   const separate=!!prefs.shelfLandscapeLayout,landscape=separate&&orientation==='landscape';
   const shelfLayout=shelfLayoutFor(prefs,orientation);
@@ -138,12 +142,12 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
     if(!editing&&trigger.current){trigger.current.focus({preventScroll:true});trigger.current=null;}
     const back=(event:Event)=>{
       event.preventDefault();event.stopImmediatePropagation();
-      if(colorOpen)setColorOpen(false);else if(editing)setTagDraft(null);else close();
+      if(cardField)setCardField(null);else if(colorOpen)setColorOpen(false);else if(editing)setTagDraft(null);else close();
     };
     const key=(event:KeyboardEvent)=>{if(event.key==='Escape')back(event);};
     window.addEventListener('legado-back',back,true);window.addEventListener('keydown',key,true);
     return()=>{window.removeEventListener('legado-back',back,true);window.removeEventListener('keydown',key,true);};
-  },[close,editing,colorOpen]);
+  },[close,editing,colorOpen,cardField]);
   return <><div className="dialog-overlay" inert={editing}><div className="material-dialog bookshelf-config" role="dialog" aria-modal="true" aria-label="书架布局"><h3>书架布局</h3>
     <label className="option-row">分组样式<select aria-label="分组样式" value={prefs.shelfGroupStyle} onChange={e=>save({...prefs,shelfGroupStyle:e.target.value as Settings['shelfGroupStyle']})}><option value="tabs">顶部标签</option><option value="folder">文件夹</option></select></label>
     <label className="option-row shelf-hide-empty">隐藏空分组<input aria-label="隐藏空分组" type="checkbox" checked={prefs.shelfHideEmptyGroups===true} onChange={e=>save({...prefs,shelfHideEmptyGroups:e.target.checked})}/></label>
@@ -181,6 +185,14 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
     <ListColumns label="书架列表列数" layout={shelfLayout} save={saveLayout}/>
     {(hasList||horizontalFolders)&&<label className="option-row">显示分隔线<input type="checkbox" aria-label="显示分隔线"
       checked={prefs.shelfShowDivider!==false} onChange={e=>save({...prefs,shelfShowDivider:e.target.checked})}/></label>}
+    {(hasList||horizontalFolders)&&(['shelfCardColor','shelfCardColorDark'] as const).map(field=>{
+      const value=prefs[field];
+      return <button key={field} type="button" className="shelf-card-option" aria-label={cardColorLabels[field]}
+        aria-haspopup="dialog" aria-describedby={field+'-summary'} onClick={e=>{trigger.current=e.currentTarget;setCardField(field);}}>
+        {cardColorLabels[field]}
+        <small id={field+'-summary'}>{value?<><span style={{backgroundColor:cssColor(value)}}/>{value}</>:'跟随主题'}</small>
+      </button>;
+    })}
     {hasList&&<fieldset className="shelf-list-sizing">
       <legend>列表封面宽度</legend>
       <label className="option-row">跟随布局<input type="checkbox" aria-label="列表封面宽度跟随布局"
@@ -234,6 +246,9 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
     {(!immersive||shelfLayout.layout!=='grid')&&<label className="option-row">边距 {prefs.shelfMargin}<input aria-label="书架边距" type="range" min={0} max={60} value={prefs.shelfMargin} onChange={e=>save({...prefs,shelfMargin:+e.target.value})}/></label>}
     <label className="option-row">阅读状态分组<input type="checkbox" checked={prefs.shelfSmartGroups} onChange={e=>save({...prefs,shelfSmartGroups:e.target.checked})}/></label><footer><button onClick={close}>确定</button></footer>
   </div></div>
+  {cardField&&<ShelfCardColor prefs={prefs} field={cardField} close={()=>setCardField(null)} save={color=>{
+    save({...prefs,[cardField]:color});setCardField(null);
+  }}/>}
   {colorOpen&&<ShelfTagColors primary={themeColors(prefs).primaryColor} colors={prefs.shelfTagColors??[]} close={()=>setColorOpen(false)} save={shelfTagColors=>{
     save({...prefs,shelfTagColors});setColorOpen(false);
   }}/>}

@@ -32,7 +32,10 @@ export function mergeThemeImport(themes:ThemeConfig[],incoming:ThemeConfig[],ove
   }
   return {themes:result,count};
 }
-export function contrastText(color:string):string {
+export function relativeLuminance(color:string):number {
   const hex=cssColor(color).slice(1,7),rgb=[0,2,4].map(index=>parseInt(hex.slice(index,index+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
-  return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.35?'#212121':'#ffffff';
+  return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+}
+export function contrastText(color:string):string {
+  return relativeLuminance(color)>.35?'#212121':'#ffffff';
 }

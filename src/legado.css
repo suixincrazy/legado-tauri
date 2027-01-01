@@ -234,6 +234,34 @@
     transform:scaleY(.5);transform-origin:bottom
   }
 }
+.bookshelf[data-card-color],.shelf-folders[data-card-color]:not(.horizontal){row-gap:4px}
+.bookshelf[data-card-color]>.book:not([data-drop-target]),.shelf-folders[data-card-color]>button{
+  background:var(--card-bg);border-radius:8px
+}
+.shelf-folders[data-card-color]>.shelf-folder-row{background:var(--card-bg);border-radius:12px}
+.bookshelf[data-card-color]>.book:not([data-drop-target]) h2,
+.shelf-folders[data-card-color] :is(.shelf-folder-name,.shelf-folder-heading,.shelf-folder-book>span){color:var(--card-text)}
+.bookshelf[data-card-color]>.book:not([data-drop-target]) :is(.book-meta p,.shelf-intro,.shelf-reorder),
+.shelf-folders[data-card-color] :is(.shelf-folder-count,.shelf-folder-empty,.shelf-folder-heading>small){color:var(--card-secondary)}
+.bookshelf[data-card-color]>.book:not([data-drop-target])::after,
+.shelf-folders[data-card-color]>:is(button,.shelf-folder-row)::after{background:var(--card-secondary);opacity:.25}
+.shelf-card-option,.shelf-card-option small{display:flex;align-items:center;gap:6px}
+.shelf-card-option{justify-content:space-between;width:100%;min-height:48px;padding:6px;text-align:left;font-size:14px}
+.shelf-card-option small{color:var(--muted);font-size:12px;white-space:nowrap}
+.shelf-card-option small span,.card-color-swatches span{border:1px solid #80808080;border-radius:50%;width:20px;height:20px}
+.card-color-preview{display:grid;gap:4px;padding:12px;margin-top:4px;border-radius:8px;border:1px solid #80808040}
+.card-color-preview strong{font-size:16px;font-weight:500}
+.card-color-preview span{font-size:13px;line-height:1.4}
+.card-color-swatches{display:flex;justify-content:space-between;flex-wrap:wrap;margin:8px 0}
+.card-color-swatches button,.card-color-swatches span{width:44px;height:44px;display:grid;place-items:center}
+.card-color-swatches span{width:32px;height:32px}
+.card-color-swatches [aria-pressed=true] span{outline:2px solid var(--text);outline-offset:2px}
+.card-color-entry{display:grid;align-items:center;grid-template-columns:48px minmax(0,1fr);gap:12px}
+.card-color-entry input{height:48px;min-width:0;width:100%;padding:6px;font:16px monospace}
+.card-color-entry input[type=color]{cursor:pointer}
+.shelf-card-picker #card-color-help{font-size:13px;min-height:3em}
+.shelf-card-picker #card-color-help[role=alert]{color:var(--accent)}
+.shelf-card-picker footer button:first-child{margin-right:auto}
 .bookshelf.list.manual{--shelf-list-min:max(216px,calc(var(--shelf-list-width,66px) + 150px))}
 .bookshelf.list{
   --shelf-inset:clamp(0px,(100% - var(--shelf-rail-space,0px) - var(--shelf-list-min)) / 2,var(--shelf-margin));
@@ -323,19 +351,19 @@
 .bookshelf-config .option-row,.bookshelf-config fieldset label{min-height:44px}
 .list .book-open.has-shelf-tags{touch-action:auto;align-items:flex-start}.shelf-tags{display:flex;gap:4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:4px 0;white-space:nowrap}.shelf-tags::-webkit-scrollbar{display:none}.shelf-tags>span{flex:none;border-radius:4px;padding:2px 6px;font-size:12px;line-height:16px;color:var(--text);background:var(--soft);background:color-mix(in srgb,var(--primary) 15%,var(--surface))}
 .bookshelf-config{scroll-padding-bottom:60px}.bookshelf-config .shelf-tag-option,.bookshelf-config .shelf-color-option{min-height:44px}.shelf-tag-content{width:100%;min-height:52px;font-size:14px;text-align:left;padding:6px}.shelf-tag-content small,#user-tags-hint{display:block;color:var(--muted);margin-top:4px;font-size:12px;line-height:1.4}
-.shelf-tag-colors .sheet-scrim{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
-.shelf-tag-colors .bottom-sheet{max-width:480px;max-height:100%;border-radius:16px 16px 0 0}
-.shelf-tag-colors .modal-body{padding:0 12px;scroll-padding:8px 0 calc(64px + env(safe-area-inset-bottom))}
-.shelf-tag-colors p{margin:6px 4px 12px;line-height:1.5;font-size:14px;color:var(--muted)}
-.shelf-tag-colors .dialog-actions{color:var(--accent)}
+:is(.shelf-tag-colors,.shelf-card-picker) .sheet-scrim{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+:is(.shelf-tag-colors,.shelf-card-picker) .bottom-sheet{max-width:480px;max-height:100%;border-radius:16px 16px 0 0}
+:is(.shelf-tag-colors,.shelf-card-picker) .modal-body{padding:0 12px;scroll-padding:8px 0 calc(64px + env(safe-area-inset-bottom))}
+:is(.shelf-tag-colors,.shelf-card-picker) p{margin:6px 4px 12px;line-height:1.5;font-size:14px;color:var(--muted)}
+:is(.shelf-tag-colors,.shelf-card-picker) .dialog-actions{color:var(--accent)}
 .tag-color-row{display:grid;grid-template-columns:minmax(62px,1fr) 44px minmax(90px,1.6fr) 48px;gap:6px;align-items:center;min-height:60px;border-top:1px solid var(--line)}
 .tag-color-row span{justify-self:start;padding:4px 8px;border-radius:4px;font-size:14px;overflow-wrap:anywhere}
 .tag-color-row input{width:100%;height:44px;padding:4px;font:16px monospace}
 .tag-color-row input[type=color]{cursor:pointer}
 .tag-color-row input[aria-invalid=true]{border-color:var(--accent)}
-.shelf-tag-colors footer{display:flex;justify-content:flex-end;gap:8px;position:sticky;bottom:0;background:var(--surface);padding:4px 0 max(4px,env(safe-area-inset-bottom))}
-.shelf-tag-colors footer button{min-height:48px;min-width:64px;color:var(--accent);font-size:14px}
-.shelf-tag-colors footer button:disabled{opacity:.45}
+:is(.shelf-tag-colors,.shelf-card-picker) footer{display:flex;justify-content:flex-end;gap:8px;position:sticky;bottom:0;background:var(--surface);padding:4px 0 max(4px,env(safe-area-inset-bottom))}
+:is(.shelf-tag-colors,.shelf-card-picker) footer button{min-height:48px;min-width:64px;color:var(--accent);font-size:14px}
+:is(.shelf-tag-colors,.shelf-card-picker) footer button:disabled{opacity:.45}
 .shelf-tag-picker .center-scrim{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}.shelf-tag-picker .center-dialog{max-height:100%;max-width:400px}.shelf-tag-picker .center-dialog>header{padding:0 20px;background:var(--surface)}.shelf-tag-picker .modal-body{padding:0 20px 12px}.shelf-tag-picker .option-row{min-height:48px;margin:0!important}.shelf-tag-picker footer{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}.shelf-tag-picker footer button{min-height:48px;min-width:64px;color:var(--accent);font-size:14px}
 .book-detail-page .material-dialog[aria-label="编辑书籍信息"],.material-dialog.bookshelf-config{max-height:100%}.book-detail-page #user-tags-hint{margin-bottom:12px}.book-detail-page textarea[aria-label="用户标签"]{min-height:64px;font-size:16px}
 

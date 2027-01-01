@@ -14,6 +14,7 @@ import {rssEditorChanges,rssEditorAddress,validateRssEditorRules,type RssSourceD
 import {validRssArticleStyle} from './rss-presentation';
 import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type FeedArticle,type RssFavorite} from './rss-favorites';
 import {sortBooks,shelfSortDirection,validShelfFolderLayouts,validShelfLandscapeLayout,validShelfListColumns} from './bookshelf-model';
+import {isCardColor} from './shelf-card-colors';
 import {isTagColor} from './shelf-tag-colors';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
 import {updatedBook} from './book-update';
@@ -852,6 +853,8 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
     throw new Error('备份书架列表封面宽度损坏');
   if(typeof prefs.shelfListCoverCenter!=='boolean')throw new Error('备份书架列表封面垂直居中设置损坏');
   if(typeof prefs.shelfShowDivider!=='boolean')throw new Error('备份书架列表分隔线设置损坏');
+  if([prefs.shelfCardColor,prefs.shelfCardColorDark].some(color=>color!==null&&!isCardColor(color)))
+    throw new Error('备份书架卡片背景颜色损坏');
   if(typeof prefs.shelfCoverShadow!=='boolean')throw new Error('备份书架封面阴影设置损坏');
   if(typeof prefs.shelfTitleSmallFont!=='boolean')throw new Error('备份书架网格小号标题设置损坏');
   if(typeof prefs.shelfTitleCenter!=='boolean')throw new Error('备份书架网格标题居中设置损坏');
