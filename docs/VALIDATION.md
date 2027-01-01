@@ -9,11 +9,16 @@
 - 输入非空词后按回车或用放大镜进入搜索页，会去掉首尾空格并预填关键词。不会自动请求书源或写入搜索历史。关闭搜索页后，筛选词和分组保留。空白输入和中文输入法选词时的回车不打开搜索页。
 - 开关随新版 ZIP 的书架布局恢复。忽略布局或备份不含设置时保留本机选择；早期新版 ZIP 缺少此项时默认开启，错误类型会在还原书库前被拒绝。重启后不恢复临时筛选词。
 
-定向测试 16 个文件、142 项通过，含[按压与取消](../src/shelf-search-button.test.tsx)、[组内更新和输入法](../src/shelf-search-action.test.tsx)及[新版 ZIP](../src/shelf-search-first.test.ts)。全量前端测试 238 个文件，2371 项通过、2 项跳过。类型检查、模拟器夹具类型检查和生产构建通过。“关于阅读”显示本次构建号。
+定向测试 16 个文件、142 项通过，含[按压与取消](../src/shelf-search-button.test.tsx)、[组内更新和输入法](../src/shelf-search-action.test.tsx)及[新版 ZIP](../src/shelf-search-first.test.ts)。全量前端测试 238 个文件，2371 项通过、2 项跳过。类型检查、模拟器夹具类型检查和生产构建通过。“关于阅读”显示本次构建号。[CI #358](https://github.com/suixincrazy/legado-tauri/actions/runs/53175888529) 四项作业均通过，含 Rust 4 项、JVM 3 项。
 
-Windows WebKit 18、Chromium 143 各通过[七组视口检查](../scripts/check-shelf-search-action.cjs)，覆盖手机和平板横竖屏、分屏宽度、模拟安全区、长分组名、至少 44 × 44 CSS 像素的触控区域、按住后松手不重复触发、键盘、焦点、统计栏和重载。两端都通过[分组与恢复用例](../scripts/shelf-orientation-check.tsx)，覆盖长按收起、交换操作、完整和忽略布局恢复、重开书架后保留阅读进度、正文、书签和笔记。已核对 [Android 返回事件](../mobile/android/MainActivity.kt#L74-L84)，浏览器中模拟发出该事件后先收起筛选，保留原分组。独立朗读检查中，Windows WebKit 18 未能播放示例 WAV，Chromium 143 播放通过。
+Windows 和 Linux WebKit 18、Chromium 143 各通过[七组视口检查](../scripts/check-shelf-search-action.cjs)，覆盖手机和平板横竖屏、分屏宽度、模拟安全区、长分组名、至少 44 × 44 CSS 像素的触控区域、按住后松手不重复触发、键盘、焦点、统计栏和重载。三种浏览器环境均通过[分组与恢复用例](../scripts/shelf-orientation-check.tsx)，覆盖长按收起、交换操作、完整和忽略布局恢复、重开书架后保留阅读进度、正文、书签和笔记。已核对 [Android 返回事件](../mobile/android/MainActivity.kt#L74-L84)，浏览器中模拟发出该事件后先收起筛选，保留原分组。独立朗读检查中，Windows WebKit 18 未能播放示例 WAV，Linux WebKit 18 和 Chromium 143 播放通过。
 
-Linux WebKit、Android 和 iOS 构建、iPhone 和 iPad 模拟器、真机交互待验。
+- iOS 18.5 模拟器：iPhone 和 iPad 各通过 103 项，零失败。两端的 [`testShelfSearchActionAndRestore`](../scripts/ios-browser-checks/HttpSpeechTests.swift#L389-L391) 在 390 × 700 的 WKWebView 中确认，关闭书架统计后点击仍能打开搜索页，长按只展开一个筛选框，松手不会再次触发点击。输入“青山”只显示组内匹配的书，清空后恢复整组。
+- 切到 844 × 390 后保留筛选，再次长按可收起。关闭优先搜索后，点击展开筛选，长按把“青山”带到搜索页。搜索历史仍为空，关闭搜索页后保留分组和筛选结果。
+- 在 507 × 768 分屏宽度下恢复新版 ZIP。忽略布局时恢复书籍并保留本机开关；完整恢复后，点击仍优先筛选，临时筛选词为空。横屏重开书架后，`Shift+Enter` 可把关键词带入搜索，分组、阅读进度、正文、书签和笔记均保留。
+- Android：已核对 armeabi-v7a、arm64-v8a 和 x86_64 三份 APK 的包名、版本 3.27.110（27010201）、签名和原生库架构。签名与 27010109 一致。
+- iOS：未签名 arm64 IPA 的版本为 3.27.110（27010201），支持 iPhone 和 iPad，最低系统版本为 iOS 15.0，安装前需签名。已核对 Xcode 工程中的设备类型、18 份图标、启动页和欢迎图片。
+- 5 份构建文件共 122,487,865 字节，逐份与 CI 产物及 `SHA256SUMS.txt` 一致。Android 和 iOS 真机交互待验。
 
 ## 书架显示上次更新时间
 
