@@ -445,6 +445,7 @@ export async function saveSpeechPosition(request:Book,chapter:number,anchor:{pos
     if(!valid())throw new DOMException('朗读已取消','AbortError');
     if(!current||speechBookIdentity(current)!==speechBookIdentity(request)||!current.chapters[chapter])throw new Error('书籍或目录已变化，请重新开始朗读');
     const next={...current,chapter,offset:0,lastRead:Date.now(),legacyPosition:{chapter,...anchor},syncPosition:{chapter,position:anchor.position}};
+    delete next.hasNewChapters;
     await tx.store.put(next,next.id);await tx.done;return next;
   }catch(error){try{tx.abort();}catch{/* The transaction may already have aborted. */}await tx.done.catch(()=>{});throw error;}
 }
@@ -813,6 +814,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
     if(b.bookmarks.some((mark:unknown)=>!validBookmark(mark)))throw new Error('备份书签损坏');
     if(b.chapters.some((chapter:Chapter)=>chapter.wordCount!=null&&typeof chapter.wordCount!=='string'))throw new Error('备份章节字数损坏');
     if(b.readingRecordEnabled!==undefined&&typeof b.readingRecordEnabled!=='boolean')throw new Error('备份单书阅读记录开关损坏');
+    if(b.hasNewChapters!==undefined&&typeof b.hasNewChapters!=='boolean')throw new Error('备份书籍新章节标志损坏');
     if(b.userTags!==undefined&&typeof b.userTags!=='string')throw new Error('备份用户标签损坏');
     if(b.sourceCoverUrl!==undefined&&typeof b.sourceCoverUrl!=='string')throw new Error('备份书源封面损坏');
     if(b.persistedCoverUrl!==undefined&&typeof b.persistedCoverUrl!=='string')throw new Error('备份持久化封面损坏');
@@ -865,6 +867,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
     prefs.shelfGridCoverWidth<SHELF_GRID_WIDTH.min||prefs.shelfGridCoverWidth>SHELF_GRID_WIDTH.max)throw new Error('备份书架网格尺寸损坏');
   if(!validShelfLandscapeLayout(prefs.shelfLandscapeLayout))throw new Error('备份横屏书架布局损坏');
   if(typeof prefs.shelfShowGroupBookCount!=='boolean')throw new Error('备份书架分组书籍数量设置损坏');
+  if(typeof prefs.shelfShowUnreadNew!=='boolean')throw new Error('备份书架新章节更新标志设置损坏');
   if(typeof prefs.shelfShowWaitUpCount!=='boolean')throw new Error('备份书架等待更新数量设置损坏');
   if(!Number.isInteger(prefs.shelfUpdateLimit)||prefs.shelfUpdateLimit<0||prefs.shelfUpdateLimit>100)
     throw new Error('备份书架更新数量限制无效');

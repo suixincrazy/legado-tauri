@@ -112,6 +112,32 @@ it('limits the sorted group before skipping local, missing, disabled and unread 
   expect(request.mock.calls.map(c=>c[0].name)).toEqual(['matchB','matchB','matchA']);
 });
 
+it('distinguishes new chapters from older unread chapters and keeps the marker after a failed recheck',async()=>{
+  const updated={...sample('matchA'),chapters:[...sample('matchA').chapters,{title:'丙'}]};
+  const request=vi.spyOn(sources,'loadOnlineBook').mockResolvedValueOnce(updated).mockResolvedValueOnce(sample('matchB'));
+  const unread=(id:string)=>host.querySelector('[data-book-id="'+id+'"] .shelf-unread');
+  const toggle=async(name:string)=>{
+    await click('更多选项');await click('书架布局');
+    await act(async()=>host.querySelector<HTMLInputElement>('[aria-label="'+name+'"]')!.click());await click('确定');
+  };
+  const label='显示新章节更新标志';
+  await toggle(label);await update();await settle();
+  expect(unread('matchA')?.textContent).toBe('1');
+  expect(unread('matchA')?.querySelector('svg')).toBeNull();
+  await toggle(label);
+  expect(unread('matchA')?.getAttribute('aria-label')).toBe('有新章节，未读 1 章');
+  expect(button('阅读 matchA').getAttribute('aria-describedby')).toBe(unread('matchA')?.id);
+  expect(unread('matchC')?.textContent).toBe('1');
+  expect(unread('matchC')?.querySelector('svg')).toBeNull();
+  expect(unread('matchB')).toBeNull();
+  await toggle('显示未读角标');
+  expect(host.querySelector('.shelf-unread')).toBeNull();
+  request.mockRejectedValue(Error('目录加载失败'));
+  await update();await settle();await toggle('显示未读角标');
+  expect(unread('matchA')?.querySelector('svg')).toBeTruthy();
+  expect((await storage.get<Book>('books','matchA'))?.hasNewChapters).toBe(true);
+});
+
 it('hides a pending update by default and clears the count after a rejected save',async()=>{
   const request=vi.spyOn(sources,'loadOnlineBook').mockResolvedValue(sample('matchA'));
   const db=vi.spyOn(storage,'saveShelfCatalog').mockRejectedValue(Error('保存失败'));

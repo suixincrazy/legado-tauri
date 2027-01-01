@@ -8,6 +8,18 @@ it('keeps edited content and maps reading marks when the catalog reorders',()=>{
   const result=updatedBook(book,fresh);expect(result.chapter).toBe(1);expect(result.bookmarks[0].chapter).toBe(1);expect(result.chapters[1]).toMatchObject({title:'甲更新',content:'编辑内容',originalContent:'原文',keepSameTitle:true});expect(result.useReplaceRule).toBe(false);expect(result.offset).toBe(.4);
   const other=updatedBook(book,{...fresh,sourceUrl:'https://other.example'});expect(other.chapters[1].content).toBeUndefined();expect(other.chapters[1].originalContent).toBeUndefined();expect(other.reSegment).toBe(true);
 });
+it('marks only a growing online catalog and keeps an unseen update across later checks',()=>{
+  const book={...newBook('书','online',[{title:'甲',url:'/a'},{title:'乙',url:'/b'}]),url:'https://public.example/book',sourceUrl:'https://public.example',finished:true};
+  const grown={...book,chapters:[...book.chapters,{title:'丙',url:'/c'}]};
+  const result=updatedBook(book,grown);
+  expect(result).toMatchObject({hasNewChapters:true,finished:false});
+  expect(updatedBook(result,{...grown,chapters:[...grown.chapters].reverse()}).hasNewChapters).toBe(true);
+  expect(updatedBook(result,book).hasNewChapters).toBe(true);
+  expect(updatedBook(book,{...book,chapters:[...book.chapters].reverse()}).hasNewChapters).toBeFalsy();
+  expect(updatedBook({...book,chapters:[]},grown).hasNewChapters).toBeFalsy();
+  expect(updatedBook(book,{...grown,url:book.url+'2'}).hasNewChapters).toBeFalsy();
+  expect(updatedBook(result,{...grown,sourceUrl:'https://other.example'}).hasNewChapters).toBeFalsy();
+});
 it('keeps saved and edited cover choices distinct after a source update',()=>{
   const book={...newBook('Public','online',[], 'Author'),sourceUrl:'https://old.example',cover:'https://cover.test/current.png',persistedCoverUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMoyV34HwAFXQKCQwXHOAAAAABJRU5ErkJggg==',legacy:{coverUrl:'https://cover.test/source.png',customCoverUrl:'https://cover.test/custom.png'}};
   const fresh={...newBook('Public','online',[], 'Author'),sourceUrl:'https://new.example',cover:'https://cover.test/next.png',legacy:{coverUrl:'https://cover.test/next.png'}};

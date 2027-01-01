@@ -18,6 +18,12 @@ module.exports=async function checkShelfWaitCount(browser,origin,layouts,css){
   const filter=page.getByLabel('筛选书架'),count=page.locator('.toolbar .shelf-update-count');
   const folder=page.locator('[data-shelf-group=wait]'),root=page.locator('.shelf-folder-title');
   const label='用于检查小屏布局的长分组名称'.repeat(3);
+  const unread=id=>page.locator('.bookshelf [data-book-id="'+id+'"] .shelf-unread');
+  const newChapter=async id=>{
+    assert.equal(await unread(id).getAttribute('aria-label'),'有新章节，未读 1 章');
+    assert.equal(await unread(id).textContent(),'1');
+    assert.equal(await unread(id).locator('svg').count(),1);
+  };
   const pull=()=>page.locator('main.main-content').evaluate(main=>{
     main.scrollTop=0;
     for(const [type,dy] of [['touchstart',0],['touchmove',80],['touchend',154]]){
@@ -67,7 +73,7 @@ module.exports=async function checkShelfWaitCount(browser,origin,layouts,css){
     await page.reload();await folder.waitFor();
     await filter.fill('样书A');await menu('更新目录');await page.locator('.busy').waitFor();
     assert.equal(await count.count(),0);
-    await finish('A',true);await settled(1);await filter.fill('');
+    await finish('A',true);await settled(1);await newChapter('A');await filter.fill('');
     await menu('书架布局');assert.equal(await toggle.isChecked(),false);await checkLimit(0);
     for(const [width,height,top,side,bottom] of layouts){
       await page.setViewportSize({width,height});
@@ -111,6 +117,7 @@ module.exports=async function checkShelfWaitCount(browser,origin,layouts,css){
     assert.equal(await page.locator('.shelf-folder-back span').textContent(),label);
     await finish('A',false);await expectCount(1);
     await finish('B',true);await settled(1);
+    await newChapter('A');await newChapter('B');
     await button('返回书架文件夹').tap();await folder.waitFor();
     await filter.fill('样书B');await pull();await expectCount(1);
     assert.equal(await root.textContent(),'书架(1)');
@@ -139,6 +146,13 @@ module.exports=async function checkShelfWaitCount(browser,origin,layouts,css){
     await menu('书架布局');await limit.press('Home');await checkLimit(0);await close();
     await pull();await expectCount(2);await finish('B',true);await expectCount(1);await finish('A',true);await settled(2);
     assert.deepEqual(requests,['B','B','A','B','A'].map(id=>'/public-shelf/'+id));
+    await newChapter('A');await newChapter('B');
+    await button('阅读 样书A').tap();
+    await page.locator('.reader .chapter-body p').filter({hasText:'正文'}).waitFor();
+    await page.evaluate(()=>window.dispatchEvent(new Event('legado-back',{cancelable:true})));
+    await page.locator('.reader').waitFor({state:'detached'});
+    await page.reload();await newChapter('B');
+    assert.equal(await unread('A').textContent(),'1');assert.equal(await unread('A').locator('svg').count(),0);
     assert.deepEqual(errors,[]);
     console.log('Shelf update limit:',layouts.length,'layouts, touch, keyboard, sort, filter, menu, pull, no backfill, reload and reset passed');
     console.log('Shelf pending updates:',layouts.length,'layouts, touch, keyboard, long group, menu, pull, filter, disabled, failures and reload passed');

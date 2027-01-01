@@ -54,7 +54,7 @@ it('merges a returning catalog with current reading data and never resurrects re
   const latest={...request,chapter:1,offset:.65,lastRead:123,note:'Latest note',bookmarks:[{chapter:1,offset:.65,title:'Keep',created:32}],chapters:[request.chapters[0],{...request.chapters[1],content:'Latest edit'}]};
   await storage.put('books',request.id,latest);expect(await storage.saveShelfCatalog(request,fresh)).toBe(true);
   const result=(await storage.all<Book>('books'))[0];
-  expect(result).toMatchObject({id:request.id,chapter:1,offset:.65,lastRead:123,note:'Latest note',groups:['group'],order:7,bookmarks:latest.bookmarks});
+  expect(result).toMatchObject({id:request.id,hasNewChapters:true,chapter:1,offset:.65,lastRead:123,note:'Latest note',groups:['group'],order:7,bookmarks:latest.bookmarks});
   expect(result.chapters.map(c=>c.content)).toEqual(['Body','Latest edit',undefined]);
   const changed={...latest,sourceUrl:'https://other.example'};await storage.put('books',request.id,changed);
   expect(await storage.saveShelfCatalog(request,fresh)).toBe(false);expect(await storage.all('books')).toEqual([changed]);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useMemo, useId, useState, useSyncExternalStore, type CSSProperties, type DOMAttributes, type PointerEvent } from 'react';
-import { GripVertical } from 'lucide-react';
+import { GripVertical, History } from 'lucide-react';
 import {useShelfReorder} from './useShelfReorder';
 import { Cover, Modal } from './ui';
 import {shelfTagOptions,shelfTags,type ShelfTagSettings} from './shelf-tags';
@@ -73,15 +73,26 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
   const intro=useMemo(()=>showIntro?shelfIntroText(book.intro):'',[showIntro,book.intro]);
   const tagId=useId(),tags=prefs.layout==='list'&&prefs.shelfShowTags===true?shelfTags(book,prefs):[];
   const colors=prefs.shelfCustomTagColors===true?prefs.shelfTagColors:undefined;
-  const descriptions=[tags.length?tagId:'',intro?introId:''].filter(Boolean).join(' ');
+  const badgeId=useId(),unread=prefs.shelfUnread?unreadChapters(book):0;
+  const updated=unread>0&&prefs.shelfShowUnreadNew&&book.hasNewChapters===true;
+  const badge=unread>0&&<span className="shelf-unread" data-new={updated||undefined} id={updated?badgeId:undefined}
+    role={updated?'img':undefined} aria-label={updated?`有新章节，未读 ${unread} 章`:undefined}>
+    {updated&&<History size={12} aria-hidden="true"/>}{unread}
+  </span>;
+  const descriptions=[tags.length?tagId:'',intro?introId:'',updated?badgeId:''].filter(Boolean).join(' ');
   const below=!!intro&&prefs.shelfIntroBelow===true;
   const synopsis=intro&&<p id={introId} className={`shelf-intro${lines===0?' shelf-intro-all':''}`} style={{WebkitLineClamp:lines||undefined}}>{intro}</p>;
   const showLatest=prefs.shelfShowLatestChapter!==false;
-  const unread=unreadChapters(book),type=prefs.shelfShowBookType===true?shelfBookType(book):'';
+  const type=prefs.shelfShowBookType===true?shelfBookType(book):'';
+  const typeLabel=type&&<span className="shelf-book-type" aria-hidden="true">{type}</span>;
+  const topLabels=prefs.layout==='grid'&&(prefs.shelfName==='overlay'||immersiveGrid(prefs));
   return <article className={`book${intro?' has-shelf-intro':''}${below?' shelf-intro-below':''}`} data-book-id={book.id} data-pinned={book.pinned||undefined} draggable={sort==='manual'} onDragStart={event=>{if(sort!=='manual'||event.defaultPrevented){event.preventDefault();return;}event.dataTransfer.setData('text/legado-book',book.id);stop();}} onDragOver={event=>{if(sort==='manual')event.preventDefault();}} onDrop={event=>{if(sort!=='manual')return;event.preventDefault();const from=event.dataTransfer.getData('text/legado-book');if(from)reorder(from,book.id);}}>
     <button className={tags.length?'book-open has-shelf-tags':'book-open'} aria-describedby={descriptions||undefined} aria-label={`阅读 ${book.name}${type?`，类型：${type}`:''}`} {...handlers}>
-      <div className="shelf-cover"><Cover book={book}/>{type&&<span className="shelf-book-type" aria-hidden="true">{type}</span>}{prefs.layout==='grid'&&prefs.shelfUnread&&unread>0&&<span className="shelf-unread">{unread}</span>}</div>
-      <div className="book-meta"><h2><span className="shelf-book-name">{book.name}</span>{prefs.layout!=='grid'&&prefs.shelfUnread&&unread>0&&<small className="shelf-unread">{unread}</small>}</h2>{prefs.layout!=='grid'&&<><p className="shelf-author"><LegadoIcon name="ic_author" size={18}/><span>{book.author}</span>{prefs.layout==='compact'&&<><span>·</span><span>{book.chapters[book.chapter]?.title}</span></>}{prefs.shelfUpdateTime&&book.latestChapterTime&&<time>{new Date(book.latestChapterTime).toLocaleDateString()}</time>}</p>{prefs.layout!=='compact'&&<p><LegadoIcon name="ic_history" size={18}/><span>{book.chapters[book.chapter]?.title}</span></p>}{(showLatest||prefs.shelfProgress>0)&&<p>{showLatest&&<><LegadoIcon name="ic_book_last" size={18}/><span className="shelf-latest">{book.chapters[book.chapters.length-1]?.title}</span></>}{prefs.shelfProgress>0&&<small>{progress(book)}%</small>}</p>}
+      <div className="shelf-cover"><Cover book={book}/>
+        {topLabels&&type&&badge?<div className="shelf-cover-labels">{badge}{typeLabel}</div>
+          :<>{typeLabel}{prefs.layout==='grid'&&badge}</>}
+      </div>
+      <div className="book-meta"><h2><span className="shelf-book-name">{book.name}</span>{prefs.layout!=='grid'&&badge}</h2>{prefs.layout!=='grid'&&<><p className="shelf-author"><LegadoIcon name="ic_author" size={18}/><span>{book.author}</span>{prefs.layout==='compact'&&<><span>·</span><span>{book.chapters[book.chapter]?.title}</span></>}{prefs.shelfUpdateTime&&book.latestChapterTime&&<time>{new Date(book.latestChapterTime).toLocaleDateString()}</time>}</p>{prefs.layout!=='compact'&&<p><LegadoIcon name="ic_history" size={18}/><span>{book.chapters[book.chapter]?.title}</span></p>}{(showLatest||prefs.shelfProgress>0)&&<p>{showLatest&&<><LegadoIcon name="ic_book_last" size={18}/><span className="shelf-latest">{book.chapters[book.chapters.length-1]?.title}</span></>}{prefs.shelfProgress>0&&<small>{progress(book)}%</small>}</p>}
         {tags.length>0&&<div className="shelf-tags" id={tagId}>{tags.map((tag,index)=>{
           const pair=colors?.length?colors[index%colors.length]:undefined;
           return <span key={tag} style={pair?{color:pair.text,backgroundColor:pair.background}:undefined}>{tag}</span>;
@@ -182,7 +193,7 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
     }}>管理标签颜色<small id="shelf-color-summary">{prefs.shelfTagColors?.length?prefs.shelfTagColors.length+' 组颜色':'使用默认配色'}</small></button>}</>}
     <label className="option-row shelf-intro-option">显示书籍简介<input aria-label="显示书籍简介" type="checkbox" checked={prefs.shelfShowIntro===true} onChange={e=>save({...prefs,shelfShowIntro:e.target.checked})}/></label>
     {prefs.shelfShowIntro===true&&<><p className="shelf-intro-hint">仅普通列表显示书籍已有简介。</p><label className="option-row shelf-intro-option">简介显示在书卡下方<input aria-label="简介显示在书卡下方" type="checkbox" checked={prefs.shelfIntroBelow===true} onChange={e=>save({...prefs,shelfIntroBelow:e.target.checked})}/></label><label className="option-row shelf-intro-option">简介行数<select aria-label="简介行数" value={shelfIntroLines(prefs)} onChange={e=>save({...prefs,shelfIntroLines:Number(e.target.value)})}>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1} 行</option>)}<option value={0}>全部</option></select></label></>}
-    {([['shelfUnread','显示未读角标'],['shelfShowWaitUpCount','显示等待更新数量'],['shelfUpdateTime','显示更新时间'],['shelfFastScroller','显示快速滚动条'],['shelfShowRecentReading','最近阅读'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" aria-label={label} checked={prefs[key]===true} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
+    {([['shelfUnread','显示未读角标'],['shelfShowUnreadNew','显示新章节更新标志'],['shelfShowWaitUpCount','显示等待更新数量'],['shelfUpdateTime','显示更新时间'],['shelfFastScroller','显示快速滚动条'],['shelfShowRecentReading','最近阅读'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" aria-label={label} checked={prefs[key]===true} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
     <label className="shelf-range"><span>书架更新数量限制</span><span>{updateLimitText}</span>
       <input type="range" min={0} max={100} aria-label="书架更新数量限制" aria-valuetext={updateLimitText} aria-describedby="shelf-update-limit-hint"
         value={prefs.shelfUpdateLimit} onChange={e=>save({...prefs,shelfUpdateLimit:Number(e.target.value)})}/>

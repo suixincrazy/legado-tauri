@@ -253,6 +253,66 @@ async function runShelfUpdate(check:(requests:string[],pending:((html:string)=>v
   }finally{window.fetch=original;}
 }
 
+export async function checkShelfUpdateBadge(step:'start'|'landscape'|'restore'|'finish'){
+  const card='.bookshelf [data-book-id="A"] ',badge=()=>element(card+'.shelf-unread');
+  const marked=()=>badge()?.getAttribute('aria-label')==='有新章节，未读 1 章'&&badge()?.querySelector('svg');
+  const plain=()=>badge()?.textContent==='1'&&!marked();
+  const toggle=(name='显示新章节更新标志')=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="'+name+'"]')!;
+  const close=async()=>{element('.bookshelf-config footer button')!.click();await wait(()=>!heading(),'close layout');};
+  const enter=async()=>{
+    mount();await wait(()=>element(updateGroup),'update group');element(updateGroup)!.click();
+    await wait(()=>element('.shelf-folder-back')&&element(card+'.book-open'),'open folder');
+  };
+  if(step==='start'){
+    await seedShelfUpdate({shelfUpdateLimit:1});
+    await enter();await openLayout();
+    const row=toggle().parentElement!;
+    if(!toggle().checked||row.offsetWidth<44||row.offsetHeight<44)throw Error('New chapter default or touch target');
+    row.click();await wait(()=>!toggle().checked,'disable new chapter icon');await close();
+  }else if(step==='landscape'){
+    await runShelfUpdate(async(requests,pending)=>{
+      await wait(()=>pending.length===1,'first update');
+      pending.shift()!('<a href="'+sourceUrl+'/old">旧章</a><a href="'+sourceUrl+'/new">新章</a>');
+      await wait(()=>!element('.busy')&&plain(),'unread count without icon');
+      if(requests.join()!==sourceUrl+'/A'||!(await storage.get<Book>('books','A'))?.hasNewChapters)
+        throw Error('Hidden update was not recorded');
+    });
+    await openLayout();toggle().click();await wait(marked,'new chapter icon');
+    const master=toggle('显示未读角标');
+    master.click();await wait(()=>!badge()&&toggle().checked,'hidden unread count');
+    master.click();await wait(marked,'restored unread count');
+    option('紧凑列表').click();await wait(()=>element(card+'.book-meta h2 .shelf-unread svg'),'compact update');
+    await close();
+  }else if(step==='restore'){
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive());
+    await storage.remove('books','A');await storage.put('settings','reader',{shelfShowUnreadNew:false});
+    await storage.restoreData(backup,['layout']);
+    if((await storage.settings()).shelfShowUnreadNew||!(await storage.get<Book>('books','A'))?.hasNewChapters)
+      throw Error('Ignoring layout also ignored the book update');
+    await storage.restoreData(backup);
+    await enter();await wait(()=>element('.bookshelf.compact')&&marked(),'restored compact update');
+    await openLayout();option('三列').click();
+    await wait(()=>element(card+'.shelf-cover .shelf-unread svg'),'grid update');await close();
+  }else{
+    root.unmount();await enter();
+    await wait(()=>grid('.bookshelf',3)&&marked(),'new chapter icon on restart');
+    const before=await storage.get<Book>('books','A');
+    if(before?.chapters[1]?.title!=='新章'||before.offset!==.25||before.bookmarks[0]?.offset!==.5||before.note!=='笔记')
+      throw Error('Update or annotations after restore');
+    element(card+'.book-open')!.click();
+    await wait(()=>element('.reader .chapter-body p')?.textContent?.includes('正文'),'read cached chapter');
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+    window.dispatchEvent(new Event('legado-back',{cancelable:true}));
+    await wait(()=>!element('.reader')&&plain(),'clear only update icon');
+    const saved=await storage.get<Book>('books','A');
+    if(!saved?.lastRead||saved.hasNewChapters||saved.chapter!==0||saved.bookmarks[0]?.offset!==.5||saved.note!=='笔记')
+      throw Error('Saved reading position or annotations');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfUpdateLimit(step:'start'|'landscape'|'restore'|'finish'){
   const slider=()=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="书架更新数量限制"]')!;
   const setting=(n:number)=>slider()?.value===String(n)&&slider().getAttribute('aria-valuetext')===(n?n+' 本':'无限制');

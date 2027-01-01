@@ -22,6 +22,18 @@ it.each(['revision','session','book','chapter','removed','aborted'])('rejects st
   const before=await storage.backupData();await expect(storage.commitSpeechChapter(book,1,'Stale',target,{}, {token:{value:'Stale'}},controller.signal)).rejects.toThrow();
   expect({...await storage.backupData(),created:before.created}).toEqual(before);
 });
+it('keeps an update through caching and cancellation, clearing it only on committed speech progress',async()=>{
+  const {book,target,signal}=await prepared();
+  await storage.saveBook({...book,hasNewChapters:true});
+  const cached=await storage.commitSpeechChapter(book,1,'Downloaded',target,{}, {},signal);
+  expect(cached.hasNewChapters).toBe(true);
+  const anchor={position:19,indent:2,titleVisible:true};
+  await expect(storage.saveSpeechPosition(book,1,anchor,()=>false)).rejects.toThrow('取消');
+  expect(await storage.get('books',book.id)).toEqual(cached);
+  const saved=await storage.saveSpeechPosition(book,1,anchor);
+  expect(saved.hasNewChapters).toBeFalsy();
+  expect(await storage.get('books',book.id)).toEqual(saved);
+});
 it('saves the paragraph anchor and restores its own cached chapter and progress',async()=>{
   const {book,target,signal}=await prepared();await storage.commitSpeechChapter(book,1,'Downloaded',target,{}, {},signal);
   const saved=await storage.saveSpeechPosition(book,1,{position:19,indent:2,titleVisible:true});expect(saved.chapters[1].content).toBe('Downloaded');

@@ -2,6 +2,9 @@ import {bookSourceCover,originalBookCover,type Book} from './model';
 
 export function updatedBook(book:Book,fresh:Book):Book {
   const sameSource=book.sourceUrl===fresh.sourceUrl;
+  const sameCatalog=book.kind==='online'&&sameSource&&book.url===fresh.url;
+  const grew=fresh.chapters.length>book.chapters.length;
+  const hasNewChapters=sameCatalog&&(book.hasNewChapters===true||grew&&book.chapters.length>0);
   const chapters=fresh.chapters.map(chapter=>{
     const old=sameSource?book.chapters.find(item=>item.url===chapter.url):undefined;
     return {...chapter,wordCount:old?.wordCount??chapter.wordCount,content:old?.content,originalContent:old?.originalContent,reversedOriginal:old?.reversedOriginal,keepSameTitle:old?.keepSameTitle};
@@ -22,5 +25,5 @@ export function updatedBook(book:Book,fresh:Book):Book {
   }
   return {...book,...fresh,...covers,id:book.id,added:book.added,lastRead:book.lastRead,note:book.note,userTags:book.userTags,
     category:fresh.category??(sameSource?book.category:undefined),wordCount:fresh.wordCount??(sameSource?book.wordCount:undefined),
-    groups:book.groups,canUpdate:book.canUpdate,pinned:book.pinned,persistedCoverUrl:book.persistedCoverUrl,order:book.order,useReplaceRule:book.useReplaceRule,reSegment:book.reSegment,tocExpanded:book.tocExpanded,readingRecordEnabled:book.readingRecordEnabled,finished:chapters.length>book.chapters.length?false:book.finished,chapter,offset:book.offset,chapters,legacyPosition:book.legacyPosition&&{...book.legacyPosition,chapter},syncPosition:book.syncPosition&&{...book.syncPosition,chapter:locate(book.syncPosition.chapter)},latestChapterTime:chapters.length>book.chapters.length?Date.now():book.latestChapterTime,bookmarks:book.bookmarks.map(mark=>({...mark,chapter:locate(mark.chapter)})),highlights:book.highlights?.map(mark=>({...mark,bookUrl:fresh.url||book.id,chapterIndex:locate(mark.chapterIndex),chapterUrl:chapters[locate(mark.chapterIndex)]?.url||''}))};
+    groups:book.groups,canUpdate:book.canUpdate,pinned:book.pinned,persistedCoverUrl:book.persistedCoverUrl,order:book.order,useReplaceRule:book.useReplaceRule,reSegment:book.reSegment,tocExpanded:book.tocExpanded,readingRecordEnabled:book.readingRecordEnabled,hasNewChapters,finished:grew?false:book.finished,chapter,offset:book.offset,chapters,legacyPosition:book.legacyPosition&&{...book.legacyPosition,chapter},syncPosition:book.syncPosition&&{...book.syncPosition,chapter:locate(book.syncPosition.chapter)},latestChapterTime:grew?Date.now():book.latestChapterTime,bookmarks:book.bookmarks.map(mark=>({...mark,chapter:locate(mark.chapter)})),highlights:book.highlights?.map(mark=>({...mark,bookUrl:fresh.url||book.id,chapterIndex:locate(mark.chapterIndex),chapterUrl:chapters[locate(mark.chapterIndex)]?.url||''}))};
 }

@@ -559,14 +559,24 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
   const pendingPosition=useRef<{chapter:number;position:number}|null>(null);
   const [retry, setRetry] = useState(0); const chapter = book.chapters[book.chapter];
   const swiped = useRef(false);
-  const positionRef=useRef({title:renderedTitle,paragraphs,prefs});positionRef.current={title:renderedTitle,paragraphs,prefs};
+  const positionRef=useRef({title:renderedTitle,paragraphs,prefs,content});positionRef.current={title:renderedTitle,paragraphs,prefs,content};
+  const readingProgress=useCallback((current:Book)=>{
+    const next={...current,lastRead:Date.now()};
+    // Text can already be visible while a resize is still restoring the precise position.
+    if(positionRef.current.content)delete next.hasNewChapters;
+    return next;
+  },[]);
   const persist = useCallback(async () => {
     if(bookmarkPending.current)return bookRef.current;
     const speech=await speechCommand('status');if(speech.bookId===bookRef.current.id&&speech.queueId&&['playing','loading'].includes(speech.state))return bookRef.current;
     const current=bookRef.current,view=positionRef.current;
-    const syncPosition=viewport.current&&!restorePending.current?{chapter:current.chapter,position:toLegacyPosition(visibleTextPosition(viewport.current),view.title,view.paragraphs,view.prefs.textIndent,view.prefs.titleAlign!=='hidden')}:current.syncPosition;
-    const next={...current,offset:offset.current,lastRead:Date.now(),syncPosition};await save(next);bookRef.current=next;return next;
-  }, [save]);
+    const next=readingProgress(current);
+    next.offset=offset.current;
+    if(viewport.current&&!restorePending.current){
+      next.syncPosition={chapter:current.chapter,position:toLegacyPosition(visibleTextPosition(viewport.current),view.title,view.paragraphs,view.prefs.textIndent,view.prefs.titleAlign!=='hidden')};
+    }
+    await save(next);bookRef.current=next;return next;
+  }, [save,readingProgress]);
   const [cloudProgress,setCloudProgress]=useState<CloudProgress|null>(null);
   useEffect(()=>{
     const check=()=>{if(!document.hidden)void newerBookProgress(bookRef.current,true).then(setCloudProgress).catch(error=>notify(`检查云端进度失败：${error}`));};
@@ -642,8 +652,8 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
     const speech=await speechCommand('status');if(speech.bookId===current.id&&speech.queueId)await speechCommand('stop');
     findRequest.current=hit??null;setSearchHit(null);
     offset.current = position;
-    await save({ ...current, chapter: index, offset: position, legacyPosition:undefined, lastRead: Date.now() }); if (index === current.chapter) setRetry(value => value + 1); setDrawer(null);
-  }, [save, notify]);
+    await save(readingProgress({...current,chapter:index,offset:position,legacyPosition:undefined})); if (index === current.chapter) setRetry(value => value + 1); setDrawer(null);
+  }, [save, notify, readingProgress]);
   const openReaderSearch=(query?:string,position?:number)=>{
     setSearchOrigin(captureSearchOrigin(book.chapter,position??(viewport.current?visibleTextPosition(viewport.current):0),renderedText,titleLength));
     if(query!==undefined)setContentQuery(query);setDrawer('search');
@@ -750,7 +760,7 @@ function Reader({ book, source, sources, prefs, savePrefs, saveCountWords, saveU
   const jumpBookmark=async(_book:Book,mark:Bookmark)=>{
     findRequest.current=null;setSearchHit(null);
     const next=atBookmark(bookRef.current,mark,prefs);pendingPosition.current=null;offset.current=next.offset;
-    await save({...next,lastRead:Date.now()});if(next.chapter===book.chapter)setRetry(value=>value+1);setDrawer(null);
+    await save(readingProgress(next));if(next.chapter===book.chapter)setRetry(value=>value+1);setDrawer(null);
   };
   const saveChapter=async(next:typeof chapter)=>{const current=bookRef.current;if(current.kind==='online'&&next.content!==undefined&&next.content!==current.chapters[book.chapter]?.content)next=withChapterContent(next,next.content,prefsRef.current.tocCountWords);await save({...current,chapters:current.chapters.map((item,index)=>index===book.chapter?next:item)});setRetry(value=>value+1);};
   const readerAction=async(label:string,action:()=>Promise<void>)=>{setReadMenu(false);setReaderBusy(label);try{await action();}catch(error){notify(String(error));}finally{setReaderBusy('');}};

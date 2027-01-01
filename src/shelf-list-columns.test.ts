@@ -11,7 +11,7 @@ const book={...newBook('示例书','txt',[{title:'第一章',content:'正文'}])
   bookmarks:[{chapter:0,offset:.25,title:'第一章',created:123}]};
 const portrait={layout:'list',columns:4},landscape={layout:'compact',columns:6};
 const local={
-  layout:'compact',shelfColumns:3,shelfListColumns:2,shelfListCoverWidth:40,shelfListCoverCenter:false,shelfShowDivider:false,shelfShowGroupBookCount:false,shelfShowWaitUpCount:true,shelfUpdateLimit:100,
+  layout:'compact',shelfColumns:3,shelfListColumns:2,shelfListCoverWidth:40,shelfListCoverCenter:false,shelfShowDivider:false,shelfShowGroupBookCount:false,shelfShowUnreadNew:false,shelfShowWaitUpCount:true,shelfUpdateLimit:100,
   shelfCardColor:'#302416',shelfCardColorDark:'#804F20EA',
   shelfGridSizing:'adaptive',shelfGridCoverWidth:40,shelfGridImmersive:true,shelfCoverShadow:true,shelfName:'overlay',shelfTitleSmallFont:true,shelfTitleCenter:false,shelfTitleMaxLines:5,
   shelfLandscapeLayout:{...landscape,listColumns:5},
@@ -31,7 +31,7 @@ it('keeps local columns, cover sizes, title size, alignment and line limits when
   const partial=await readBackupArchive(await createBackupArchive({...defaultContent,settings:false}));
   expect(partial.settings).toEqual({});
   const other={layout:'list',shelfColumns:5,shelfListColumns:3,shelfLandscapeLayout:null,shelfFolderLayouts:null,
-    shelfListCoverWidth:120,shelfListCoverCenter:true,shelfShowDivider:true,shelfShowGroupBookCount:true,shelfShowWaitUpCount:false,shelfUpdateLimit:1,shelfCardColor:null,shelfCardColorDark:'#C4C4C4',shelfGridSizing:'fill',shelfGridCoverWidth:150,shelfGridImmersive:false,shelfCoverShadow:false,shelfName:'show',shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:1};
+    shelfListCoverWidth:120,shelfListCoverCenter:true,shelfShowDivider:true,shelfShowGroupBookCount:true,shelfShowUnreadNew:true,shelfShowWaitUpCount:false,shelfUpdateLimit:1,shelfCardColor:null,shelfCardColorDark:'#C4C4C4',shelfGridSizing:'fill',shelfGridCoverWidth:150,shelfGridImmersive:false,shelfCoverShadow:false,shelfName:'show',shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:1};
   await storage.put('settings','reader',other);
   await storage.remove('books',book.id);
   await storage.restoreData(partial);
@@ -49,7 +49,7 @@ it('opens a previous app ZIP with single-column lists and keeps the saved grid s
   }};
   await storage.restoreData(await readBackupArchive(zipSync({'legado-tauri.json':strToU8(JSON.stringify(snapshot))})));
   const prefs=await storage.settings();
-  expect(prefs).toMatchObject({...snapshot.settings,shelfListColumns:1,shelfListCoverWidth:null,shelfListCoverCenter:true,shelfShowDivider:true,shelfShowGroupBookCount:true,shelfShowWaitUpCount:false,shelfUpdateLimit:0,shelfCardColor:null,shelfCardColorDark:null,shelfGridSizing:'fixed',shelfGridCoverWidth:120,shelfGridImmersive:false,shelfCoverShadow:false,shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:2});
+  expect(prefs).toMatchObject({...snapshot.settings,shelfListColumns:1,shelfListCoverWidth:null,shelfListCoverCenter:true,shelfShowDivider:true,shelfShowGroupBookCount:true,shelfShowUnreadNew:true,shelfShowWaitUpCount:false,shelfUpdateLimit:0,shelfCardColor:null,shelfCardColorDark:null,shelfGridSizing:'fixed',shelfGridCoverWidth:120,shelfGridImmersive:false,shelfCoverShadow:false,shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:2});
   for(const orientation of ['portrait','landscape'] as const){
     const expected=orientation==='portrait'?portrait:landscape;
     expect(shelfLayoutFor(prefs,orientation)).toEqual({...expected,listColumns:1});
@@ -88,6 +88,36 @@ it('rejects a damaged list cover alignment before replacing books, bookmarks or 
     await expect(storage.restoreData(await readBackupArchive(zip))).rejects.toThrow('列表封面垂直居中');
     expect(await storage.get('books',book.id)).toEqual(book);
     expect(await storage.settings()).toMatchObject(local);
+  }
+});
+
+it('restores per-book updates independently from the layout switch',async()=>{
+  const updated={...book,kind:'online',hasNewChapters:true,chapters:[...book.chapters,{title:'第二章'}]};
+  await storage.put('books',book.id,updated);
+  const full=await readBackupArchive(await createBackupArchive());
+  const settingsOnly=await readBackupArchive(await createBackupArchive({...defaultContent,bookshelf:false,annotations:false}));
+  await storage.put('books',book.id,book);
+  await storage.restoreData(settingsOnly);
+  expect(await storage.get('books',book.id)).toEqual(book);
+  await storage.put('settings','reader',{shelfShowUnreadNew:true});
+  await storage.restoreData(full,['layout']);
+  expect(await storage.get('books',book.id)).toEqual(updated);
+  expect((await storage.settings()).shelfShowUnreadNew).toBe(true);
+  await storage.restoreData(full);
+  expect(await storage.get('books',book.id)).toEqual(updated);
+  expect((await storage.settings()).shelfShowUnreadNew).toBe(false);
+});
+
+it('rejects invalid update marks and switches before overwriting books or settings',async()=>{
+  const before=await storage.backupData();
+  for(const value of [null,'true',1,{},[]]){
+    for(const damaged of [{...before,books:[{...book,hasNewChapters:value}]},
+      {...before,books:[],settings:{...before.settings,shelfShowUnreadNew:value}}]){
+      const zip=zipSync({'legado-tauri.json':strToU8(JSON.stringify(damaged))});
+      await expect(storage.restoreData(await readBackupArchive(zip))).rejects.toThrow('新章节');
+      expect(await storage.get('books',book.id)).toEqual(book);
+      expect(await storage.settings()).toMatchObject(local);
+    }
   }
 });
 
