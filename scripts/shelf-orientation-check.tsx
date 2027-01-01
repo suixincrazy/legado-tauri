@@ -253,6 +253,77 @@ async function runShelfUpdate(check:(requests:string[],pending:((html:string)=>v
   }finally{window.fetch=original;}
 }
 
+export async function checkShelfCompactDetails(step:'start'|'landscape'|'restore'|'finish'){
+  const toggle=()=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="精简详情"]');
+  const card=()=>element('.bookshelf [data-book-id="sample"]');
+  const width=()=>card()?.querySelector<HTMLElement>('.shelf-cover>.cover')?.offsetWidth;
+  const full=()=>card()?.textContent?.includes('初章')&&card()?.querySelector('.shelf-latest')?.textContent==='终章'&&
+    card()?.querySelector('.shelf-tags')?.textContent?.includes('游记')&&card()?.querySelector('.shelf-intro')?.textContent==='书籍简介';
+  const brief=()=>{
+    const author=card()?.querySelector('.shelf-author')?.textContent?.replace(/\s/g,'');
+    return author?.includes('作者甲')&&author.includes('2章未读')&&!card()?.textContent?.includes('初章')&&
+      !card()?.querySelector('.shelf-intro,.shelf-tags,.shelf-latest');
+  };
+  const portrait=()=>element('.shelf-folders.compact')&&hasColumns('.bookshelf.list',1);
+  const landscape=()=>grid('.shelf-folders',3)&&hasColumns('.bookshelf.list',2);
+  if(step==='start'){
+    const book={...newBook('青山纪行','txt',[{title:'初章',content:'正文'},{title:'次章',content:'山行'},
+      {title:'终章',content:'归来'}],'作者甲'),id:'sample',intro:'书籍简介',userTags:'游记',groups:['trip'],offset:.25,
+      note:'笔记',bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+    await storage.put('books',book.id,book);
+    await storage.put('settings','bookGroups',[{id:'trip',name:'出行',order:0,show:true,enableRefresh:true}]);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'folder',layout:'list',
+      shelfShowIntro:true,shelfShowTags:true,shelfLandscapeLayout:{layout:'list',columns:3,listColumns:2},
+      shelfFolderLayouts:{portrait:{layout:'compact',columns:2},landscape:{layout:'grid',columns:3}}});
+    mount();await wait(()=>portrait()&&full()&&width()===66,'full list details with default cover');
+    await openLayout();
+    const label=toggle()!.parentElement!;
+    if(toggle()!.checked||label.offsetWidth<44||label.offsetHeight<44)throw Error('Compact details switch default or size');
+    label.click();await wait(()=>toggle()?.checked&&brief()&&width()===66,'compact details keep default cover');
+    element('[aria-label="列表封面宽度跟随布局"]')!.click();
+    await wait(()=>width()===84,'custom size on compact details');
+    const slider=element('input[aria-label="列表封面宽度"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(slider,'96');
+    slider.dispatchEvent(new Event('input',{bubbles:true}));
+    await wait(()=>width()===96&&brief(),'resize cover without changing details');
+  }else if(step==='landscape'){
+    await wait(()=>heading()==='横屏布局'&&landscape()&&brief()&&width()===96,'landscape compact details');
+    toggle()!.click();await wait(()=>full()&&width()===96,'restore list details without resizing');
+    toggle()!.click();await wait(brief,'hide full details');
+    option('紧凑列表').click();
+    await wait(()=>element('.bookshelf.compact')&&!toggle()&&width()===96&&
+      card()?.querySelector('.shelf-author')?.textContent?.includes('初章')&&
+      card()?.querySelector('.shelf-latest')?.textContent==='终章','preserve compact list chapters');
+    option('三列').click();await wait(()=>grid('.bookshelf',3)&&!toggle(),'hide detail switch for grids');
+    option('列表').click();await wait(()=>landscape()&&toggle()?.checked&&brief()&&width()===96,'return to list');
+  }else if(step==='restore'){
+    await wait(()=>heading()==='竖屏布局'&&portrait()&&brief()&&width()===96,'split view details');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!heading(),'close compact details');
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive());
+    await storage.remove('books','sample');
+    await storage.put('settings','reader',{layout:'list',shelfCompactDetails:false,shelfListCoverWidth:40});
+    await storage.restoreData(backup,['layout']);
+    const local=await storage.settings();
+    if(local.shelfCompactDetails||local.shelfListCoverWidth!==40||!(await storage.get('books','sample')))
+      throw Error('Ignoring layout lost the local details, cover width or restored book');
+    await storage.restoreData(backup);
+    mount();await wait(()=>portrait()&&brief()&&width()===96,'restore compact details and cover width');
+  }else{
+    await wait(()=>landscape()&&brief()&&width()===96,'landscape after restoring compact details');
+    root.unmount();mount();
+    await wait(()=>landscape()&&brief()&&width()===96,'compact details after restart');
+    const saved=await storage.get<Book>('books','sample'),prefs=await storage.settings();
+    if(!prefs.shelfCompactDetails||prefs.layout!=='list'||prefs.shelfListCoverWidth!==96||
+      saved?.groups?.[0]!=='trip'||saved.offset!==.25||saved.note!=='笔记'||saved.bookmarks[0]?.offset!==.5||
+      saved.chapters[0]?.content!=='正文')throw Error('Lost compact details or reading data');
+    await openLayout();toggle()!.click();
+    await wait(()=>full()&&width()===96,'show original details after restart');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfGroupMenu(step:'start'|'landscape'|'restore'|'finish'){
   const longName='山水游记与地方志的阅读收藏分组';
   const trigger=()=>element('.shelf-group-menu-button[aria-label="更多分组"]');
