@@ -55,13 +55,13 @@ function ShelfRecentReading({book,open,detail}:ShelfActions&{book:Book}) {
   </button>;
 }
 
-export function ShelfHeader({books,prefs,filter,setFilter,open,detail}:ShelfActions&{books:Book[];prefs:Settings;filter:string;setFilter:(value:string)=>void}) {
+export function ShelfHeader({books,prefs,filter,setFilter,filtering,open,detail}:ShelfActions&{books:Book[];prefs:Settings;filter:string;setFilter:(value:string)=>void;filtering?:boolean}) {
   const {recent,readingCount}=useMemo(()=>shelfSummary(books),[books]);
   const showRecent=prefs.shelfShowRecentReading&&recent;
   if(!prefs.showShelfStatus&&!showRecent)return null;
   return <div className="shelf-header">
     {prefs.showShelfStatus&&<div className="shelf-tools"><span>共 {books.length} 本 · 在读 {readingCount} 本</span>
-      {books.length>0&&<input aria-label="筛选书架" placeholder="书名、作者或标签" value={filter} onChange={e=>setFilter(e.target.value)}/>}
+      {!filtering&&books.length>0&&<input aria-label="筛选书架" placeholder="书名、作者或标签" value={filter} onChange={e=>setFilter(e.target.value)}/>}
     </div>}
     {showRecent&&<ShelfRecentReading key={recent.id} book={recent} open={open} detail={detail}/>}
   </div>;
@@ -237,6 +237,9 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
     <label className="option-row shelf-intro-option">显示书籍简介<input aria-label="显示书籍简介" type="checkbox" checked={prefs.shelfShowIntro===true} onChange={e=>save({...prefs,shelfShowIntro:e.target.checked})}/></label>
     {prefs.shelfShowIntro===true&&<><p className="shelf-intro-hint">仅普通列表显示书籍已有简介。</p><label className="option-row shelf-intro-option">简介显示在书卡下方<input aria-label="简介显示在书卡下方" type="checkbox" checked={prefs.shelfIntroBelow===true} onChange={e=>save({...prefs,shelfIntroBelow:e.target.checked})}/></label><label className="option-row shelf-intro-option">简介行数<select aria-label="简介行数" value={shelfIntroLines(prefs)} onChange={e=>save({...prefs,shelfIntroLines:Number(e.target.value)})}>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1} 行</option>)}<option value={0}>全部</option></select></label></>}
     {([['shelfUnread','显示未读角标'],['shelfShowUnreadNew','显示新章节更新标志'],['shelfShowWaitUpCount','显示等待更新数量'],['shelfUpdateTime','显示上次更新时间'],['shelfFastScroller','显示快速滚动条'],['shelfShowRecentReading','最近阅读'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" aria-label={label} checked={prefs[key]===true} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
+    <label className="option-row">搜索按钮优先打开搜索页面<input type="checkbox" aria-label="搜索按钮优先打开搜索页面" aria-describedby="shelf-search-first-hint"
+      checked={prefs.shelfSearchFirst!==false} onChange={e=>save({...prefs,shelfSearchFirst:e.target.checked})}/></label>
+    <p className="shelf-list-hint" id="shelf-search-first-hint">开启：点击搜索，长按筛选；关闭：点击筛选，长按搜索。</p>
     <label className="shelf-range"><span>书架更新数量限制</span><span>{updateLimitText}</span>
       <input type="range" min={0} max={100} aria-label="书架更新数量限制" aria-valuetext={updateLimitText} aria-describedby="shelf-update-limit-hint"
         value={prefs.shelfUpdateLimit} onChange={e=>save({...prefs,shelfUpdateLimit:Number(e.target.value)})}/>

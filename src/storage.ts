@@ -850,6 +850,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(!Array.isArray(prefs.shelfTagColors)||prefs.shelfTagColors.some(pair=>!isTagColor(pair?.text)||!isTagColor(pair?.background)))throw new Error('备份书架标签颜色损坏');
   if(typeof prefs.shelfTitleOpensDetails!=='boolean')throw new Error('备份书架管理设置损坏');
   if(typeof prefs.shelfShowRecentReading!=='boolean'||typeof prefs.showShelfStatus!=='boolean')throw new Error('备份书架顶部设置损坏');
+  if(typeof prefs.shelfSearchFirst!=='boolean')throw new Error('备份书架搜索按钮设置损坏');
   if(typeof prefs.shelfFastScroller!=='boolean')throw new Error('备份书架快速滚动设置损坏');
   if(!validShelfListColumns(prefs.shelfListColumns))throw new Error('备份书架列表列数损坏');
   const listWidth=prefs.shelfListCoverWidth;

@@ -1404,8 +1404,8 @@ md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix(read): 整图也带上 src 尾随 JSON 里的 click,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 漫画稳定性,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 漫画乱跳,未逐项验证
-md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix(bookshelf): 再次长按搜索按钮时收起筛选,未逐项验证
-md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat(bookshelf): 支持标签来源设置和搜索按钮长按,未逐项验证
+md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix(bookshelf): 再次长按搜索按钮时收起筛选,27010201 默认再次长按收起筛选并清空关键词。Windows WebKit 18、Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架搜索按钮优先打开搜索页面
+md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat(bookshelf): 支持标签来源设置和搜索按钮长按,27010201 仅核对搜索按钮长按部分，点击与长按可互换。Windows WebKit 18、Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架搜索按钮优先打开搜索页面
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix(reader): 恢复滑动翻页对斜划的响应,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* feat: 支持听书与阅读不同书籍,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix(web): preserve current service state and JSON error responses,未逐项验证
@@ -1954,7 +1954,7 @@ md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 修复详情页关闭删除提醒后仍弹窗,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 调整标签规则为只添加分组,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 修复删除分组后匹配规则残留,未逐项验证
-md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 修正书架搜索按钮设置文案,未逐项验证
+md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 修正书架搜索按钮设置文案,27010201 书架布局显示搜索按钮优先打开搜索页面的开关和两种操作说明。Windows WebKit 18、Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架搜索按钮优先打开搜索页面
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 修正阅读菜单不透明度文案,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 修复文件夹书架冷启动闪现普通布局,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 移除重复点击首页弹出右上菜单,未逐项验证
@@ -2240,8 +2240,8 @@ md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix(read): 整图也带上 src 尾随 JSON 里的 click,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 漫画稳定性,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 漫画乱跳,未逐项验证
-md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix(bookshelf): 再次长按搜索按钮时收起筛选,未逐项验证
-md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat(bookshelf): 支持标签来源设置和搜索按钮长按,未逐项验证
+md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix(bookshelf): 再次长按搜索按钮时收起筛选,27010201 默认再次长按收起筛选并清空关键词。Windows WebKit 18、Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架搜索按钮优先打开搜索页面
+md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat(bookshelf): 支持标签来源设置和搜索按钮长按,27010201 仅核对搜索按钮长按部分，点击与长按可互换。Windows WebKit 18、Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架搜索按钮优先打开搜索页面
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix(reader): 恢复滑动翻页对斜划的响应,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* feat: 支持听书与阅读不同书籍,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix(web): preserve current service state and JSON error responses,未逐项验证
@@ -2790,7 +2790,7 @@ md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 修复详情页关闭删除提醒后仍弹窗,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 调整标签规则为只添加分组,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 修复删除分组后匹配规则残留,未逐项验证
-md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 修正书架搜索按钮设置文案,未逐项验证
+md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 修正书架搜索按钮设置文案,27010201 书架布局显示搜索按钮优先打开搜索页面的开关和两种操作说明。Windows WebKit 18、Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架搜索按钮优先打开搜索页面
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 修正阅读菜单不透明度文案,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 修复文件夹书架冷启动闪现普通布局,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 移除重复点击首页弹出右上菜单,未逐项验证
@@ -3068,8 +3068,8 @@ md3,3.26.16-beta.50,Pre-release 3.26.16-beta.50,True,https://github.com/HapeLee/
 md3,3.26.16-beta.50,Pre-release 3.26.16-beta.50,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.50,* fix(read): 整图也带上 src 尾随 JSON 里的 click,未逐项验证
 md3,3.26.16-beta.50,Pre-release 3.26.16-beta.50,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.50,* feat: 漫画稳定性,未逐项验证
 md3,3.26.16-beta.50,Pre-release 3.26.16-beta.50,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.50,* feat: 漫画乱跳,未逐项验证
-md3,3.26.16-beta.50,Pre-release 3.26.16-beta.50,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.50,* fix(bookshelf): 再次长按搜索按钮时收起筛选,未逐项验证
-md3,3.26.16-beta.50,Pre-release 3.26.16-beta.50,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.50,* feat(bookshelf): 支持标签来源设置和搜索按钮长按,未逐项验证
+md3,3.26.16-beta.50,Pre-release 3.26.16-beta.50,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.50,* fix(bookshelf): 再次长按搜索按钮时收起筛选,27010201 默认再次长按收起筛选并清空关键词。Windows WebKit 18、Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架搜索按钮优先打开搜索页面
+md3,3.26.16-beta.50,Pre-release 3.26.16-beta.50,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.50,* feat(bookshelf): 支持标签来源设置和搜索按钮长按,27010201 仅核对搜索按钮长按部分，点击与长按可互换。Windows WebKit 18、Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架搜索按钮优先打开搜索页面
 md3,3.26.16-beta.50,Pre-release 3.26.16-beta.50,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.50,* fix(reader): 恢复滑动翻页对斜划的响应,未逐项验证
 md3,3.26.16-beta.50,Pre-release 3.26.16-beta.50,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.50,## What's Changed,未逐项验证
 md3,3.26.16-beta.50,Pre-release 3.26.16-beta.50,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.50,* fix(read-aloud): 朗读切章与起点、角色随机补音、TTS Server 导入层级等 11 项 by @2408893730 in https://github.com/HapeLee/legado-with-MD3/pull/2427,未逐项验证
@@ -3870,7 +3870,7 @@ md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/le
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* 修复详情页关闭删除提醒后仍弹窗,未逐项验证
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* 调整标签规则为只添加分组,未逐项验证
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* 修复删除分组后匹配规则残留,未逐项验证
-md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* 修正书架搜索按钮设置文案,未逐项验证
+md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* 修正书架搜索按钮设置文案,27010201 书架布局显示搜索按钮优先打开搜索页面的开关和两种操作说明。Windows WebKit 18、Chromium 143 已验。移动构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架搜索按钮优先打开搜索页面
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* 修正阅读菜单不透明度文案,未逐项验证
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* 修复文件夹书架冷启动闪现普通布局,未逐项验证
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* 移除重复点击首页弹出右上菜单,未逐项验证

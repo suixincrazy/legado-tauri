@@ -253,6 +253,92 @@ async function runShelfUpdate(check:(requests:string[],pending:((html:string)=>v
   }finally{window.fetch=original;}
 }
 
+export async function checkShelfSearchAction(step:'start'|'landscape'|'restore'|'finish'){
+  const action=()=>element('.shelf-search-button')!;
+  const filter=()=>document.querySelector<HTMLInputElement>('input[aria-label="筛选书架"]');
+  const search=()=>document.querySelector<HTMLInputElement>('#search-toolbar input[aria-label="书名或作者"]');
+  const cards=()=>Array.from(document.querySelectorAll<HTMLElement>('.bookshelf [data-book-id]'),n=>n.dataset.bookId).sort().join();
+  const group=()=>element('.shelf-folder-back')&&cards()==='A,B';
+  const enter=async()=>{
+    mount();await wait(()=>element('[data-shelf-group=sample]'),'search group');
+    element('[data-shelf-group=sample]')!.click();await wait(group,'open search group');
+  };
+  const hold=async(check:()=>unknown,description:string)=>{
+    const button=action();
+    const pointer=(type:string)=>button.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,
+      pointerId:7,pointerType:'touch',button:0,buttons:type==='pointerdown'?1:0,isPrimary:true}));
+    pointer('pointerdown');await wait(check,description);pointer('pointerup');
+    button.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));
+    await new Promise(resolve=>setTimeout(resolve,0));
+  };
+  const narrow=async()=>{
+    const input=filter()!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,'  青山  ');
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    await wait(()=>cards()==='A'&&element('.shelf-folder-back'),'filter only current group');
+  };
+  const closeSearch=async(query:string)=>{
+    await wait(()=>search()?.value===query,'prefill search');
+    if(element('.search-progress')||(await storage.preference<string[]>('searchHistory',[])).length)
+      throw Error('Shelf search submitted the prefilled query');
+    element('[role=dialog][aria-label="搜索"] [aria-label="关闭"]')!.click();
+    await wait(()=>!search()&&element('.shelf-folder-back'),'return from search to group');
+  };
+  if(step==='start'){
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,showShelfStatus:false,shelfGroupStyle:'folder'});
+    await storage.put('settings','bookGroups',[{id:'sample',name:'示例分组',order:0,show:true,enableRefresh:true}]);
+    for(const [id,title] of [['A','青山'],['B','流水'],['C','组外青山']]){
+      const book={...newBook(title,'txt',[{title:'示例章',content:'正文'}]),id,groups:id==='C'?[]:['sample'],
+        note:'笔记',offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+      await storage.put('books',id,book);
+    }
+    await enter();
+    if(action().getAttribute('aria-label')!=='搜索书籍'||action().offsetWidth<44||action().offsetHeight<44||filter())
+      throw Error('Shelf search default or touch target');
+    action().click();await closeSearch('');
+    await hold(filter,'hold for shelf filter');
+    if(element('.book-search-page')||document.querySelectorAll('input[aria-label="筛选书架"]').length!==1)
+      throw Error('Shelf search fired twice');
+    await narrow();
+    element('[aria-label="清空书架筛选"]')!.click();await wait(()=>filter()?.value===''&&group(),'clear filter');
+    await narrow();
+  }else if(step==='landscape'){
+    await wait(()=>filter()&&cards()==='A','retain shelf filter in landscape');
+    await hold(()=>!filter()&&group(),'hold again to close filter');
+    if(element('.book-search-page'))throw Error('Closing filter opened search');
+    await openLayout();
+    const toggle=document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="搜索按钮优先打开搜索页面"]')!;
+    const row=toggle.parentElement!;
+    if(!toggle.checked||row.offsetWidth<44||row.offsetHeight<44)throw Error('Shelf search layout switch');
+    row.click();await wait(()=>!toggle.checked,'switch to filter first');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!heading(),'close layout');
+    action().click();await wait(()=>filter()?.value===''&&group(),'click to filter');
+    await narrow();await hold(search,'hold to search');await closeSearch('青山');
+    if(!filter()||cards()!=='A')throw Error('Search release also closed the filter');
+  }else if(step==='restore'){
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive());
+    await storage.remove('books','A');await storage.put('settings','reader',{shelfSearchFirst:true});
+    await storage.restoreData(backup,['layout']);
+    if(!(await storage.settings()).shelfSearchFirst||!(await storage.get<Book>('books','A')))
+      throw Error('Ignore layout failed to preserve search priority or restore book');
+    await storage.restoreData(backup);await enter();
+    if(action().getAttribute('aria-label')!=='筛选书架'||filter())throw Error('Restored search priority or transient filter');
+    action().click();await wait(()=>filter()?.value==='','restored filter action');
+    await narrow();action().click();await wait(()=>!filter()&&group(),'click to close filter');
+  }else{
+    root.unmount();await enter();
+    action().click();await wait(()=>filter()?.value==='','filter first after restart');await narrow();
+    action().dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',shiftKey:true,bubbles:true,cancelable:true}));
+    await closeSearch('青山');
+    const saved=await storage.get<Book>('books','A');
+    if(saved?.groups?.[0]!=='sample'||saved.offset!==.25||saved.note!=='笔记'||saved.bookmarks[0]?.offset!==.5||
+      saved.chapters[0]?.content!=='正文')throw Error('Shelf search lost book data');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfUpdateTime(step:'start'|'landscape'|'restore'|'finish'){
   const time=(id:string)=>element('.bookshelf [data-book-id="'+id+'"] time');
   const toggle=()=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="显示上次更新时间"]')!;

@@ -61,6 +61,7 @@ import { SourceSettings } from './SourceSettings';
 import { SourceManager } from './SourceManager';
 import { ExplorePage } from './ExplorePage';
 import { Bookshelf, BookshelfSettings, ShelfHeader, useShelfOrientation } from './Bookshelf';
+import {ShelfFilterBar,ShelfSearchButton} from './ShelfSearchButton';
 import {FastScroller} from './FastScroller';
 import { booksForShelfUpdate,effectiveShelfSort,isUserBookGroup,shelfGroupBooks,shelfGroupIds,shelfLayoutFor } from './bookshelf-model';
 import {bindShelfRefresh} from './shelf-refresh';
@@ -106,14 +107,27 @@ export default function App() {
   const [shelfRemaining,setShelfRemaining]=useState(0);
   const [panel,navigatePanel]=useMainPanel(prefs,ready);
   const openPanel=(next:NonNullable<Panel>)=>navigatePanel(next,'forward');
-  const filter=prefs.showShelfStatus&&books.length?shelfQuery:'';
+  const [shelfFiltering,setShelfFiltering]=useState(false);
+  const shelfSearchButton=useRef<HTMLButtonElement>(null);
+  const filter=(shelfFiltering||prefs.showShelfStatus&&books.length>0)?shelfQuery:'';
+  const closeShelfFilter=()=>{
+    setFilter('');setShelfFiltering(false);
+    shelfSearchButton.current?.focus({preventScroll:true});
+  };
+  const toggleShelfFilter=()=>{
+    if(shelfFiltering)closeShelfFilter();
+    else {setFilter(filter);setShelfFiltering(true);}
+  };
   const {tab,tabs,setTab}=useMainNavigation(prefs,ready);
   const coverConnection=useCoverConnection(ready&&prefs.coverConfig?.onlyWifi===true);
   const [exploreUrl, setExploreUrl] = useState<string | undefined>();
   const folderReadReturn=useRef<{groupId:string;bookId:string;scroll:number;horizontalScroll:number}|null>(null);
   const recordReturn=useRef<ReadingRecordView|undefined>(undefined);
-  const [recordSearchTitle,setRecordSearchTitle]=useState('');
+  const [searchPrefill,setSearchPrefill]=useState('');
   const [searchTarget, setSearchTarget] = useState<Source | null>(null);
+  const searchFromShelf=()=>{
+    setSearchTarget(null);setExploreUrl(undefined);setSearchPrefill(filter.trim());openPanel('search');
+  };
   const [sourceSettings, setSourceSettings] = useState<Source | null>(null);
   const [sourceSearch, setSourceSearch] = useState<Source | null>(null);
   const [exploreQuery,setExploreQuery]=useState(''),[exploreGroup,setExploreGroup]=useState(''),[exploreGroupsOpen,setExploreGroupsOpen]=useState(false);
@@ -160,13 +174,14 @@ export default function App() {
       if (button) button.click();
       else if (menu) setMenu(false);
       else if (tab !== '书架') setTab('书架');
+      else if (shelfFiltering) closeShelfFilter();
       else if (prefs.shelfGroupStyle==='folder'&&group!=='全部'&&shelfGroupIds(bookGroups,prefs,books).includes(group)) returnToFolders();
       else return;
       event.preventDefault();
     };
     window.addEventListener('legado-back', back);
     return () => window.removeEventListener('legado-back', back);
-  }, [menu, tab,group,bookGroups,prefs,books]);
+  }, [menu,tab,group,bookGroups,prefs,books,shelfFiltering]);
   useEffect(()=>{
     if(!ready)return;
     const tick=()=>void automaticBackupTick(notify,()=>notify('WebDAV 中发现较新的备份，可在“备份与恢复”中选择恢复')).catch(error=>notify(String(error)));
@@ -242,7 +257,7 @@ export default function App() {
     const shelf=await storage.all<Book>('books'),book=readingRecordBook(row,shelf);
     setBooks(shelf);recordReturn.current=view;
     if(book){await openBook(book);return;}
-    setSearchTarget(null);setExploreUrl(undefined);setRecordSearchTitle(row.name);openPanel('search');
+    setSearchTarget(null);setExploreUrl(undefined);setSearchPrefill(row.name);openPanel('search');
   };
   const addResult = (result: SearchResult) => task('正在读取目录', async () => {
     const existing = books.find(b => b.url === result.url && b.sourceUrl === result.sourceUrl);
@@ -359,10 +374,15 @@ export default function App() {
     if(origin&&main){main.scrollTop=origin.scroll;Array.from(main.querySelectorAll<HTMLButtonElement>('[data-shelf-group]')).find(button=>button.dataset.shelfGroup===origin.id)?.focus({preventScroll:true});}
   },[folderRoot,tab]);
   useEffect(()=>{
-    if(prefs.shelfGroupStyle!=='folder'||folderRoot||tab!=='书架'||panel||menu||reader||detail||previewBook)return;
-    const key=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();returnToFolders();}};
+    if(tab!=='书架'||panel||menu||reader||detail||previewBook)return;
+    if(!shelfFiltering&&(prefs.shelfGroupStyle!=='folder'||folderRoot))return;
+    const key=(event:KeyboardEvent)=>{
+      if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.keyCode===229)return;
+      event.preventDefault();
+      if(shelfFiltering)closeShelfFilter();else returnToFolders();
+    };
     window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
-  },[prefs.shelfGroupStyle,folderRoot,tab,panel,menu,reader,detail,previewBook]);
+  },[prefs.shelfGroupStyle,folderRoot,tab,panel,menu,reader,detail,previewBook,shelfFiltering]);
   const refreshFromTouch=useEffectEvent(updateBooks);
   const swipeDirection=useRef<-1|0|1>(0);
   const swipeBlocked=!ready||!!(panel||menu||busy||selectedBook||readingBook||pendingCloud||activeArticle||historyScope||
@@ -401,7 +421,7 @@ export default function App() {
   const reorderBooks=(from:string,to:string)=>task('保存排序',async()=>{if(groupSort!=='manual'||from===to)return;const list=[...visible],index=list.findIndex(book=>book.id===from),target=list.findIndex(book=>book.id===to);if(index<0||target<0||!!list[index].pinned!==!!list[target].pinned)return;const [moved]=list.splice(index,1);list.splice(target,0,moved);const changed=await storage.saveShelfOrder(list.map(b=>b.id),prefs.shelfSortDirection);setBooks(old=>old.map(b=>changed.has(b.id)?{...b,order:changed.get(b.id)}:b));});
 
   const closeReader=async()=>{
-    await refresh();setReader(null);if(recordReturn.current){navigatePanel('stats');setRecordSearchTitle('');setEditSource(null);}
+    await refresh();setReader(null);if(recordReturn.current){navigatePanel('stats');setSearchPrefill('');setEditSource(null);}
     const origin=folderReadReturn.current;folderReadReturn.current=null;
     if(origin)requestAnimationFrame(()=>{
       const main=shelfMain.current;if(!main)return;main.scrollTop=origin.scroll;
@@ -419,7 +439,7 @@ export default function App() {
       setGroup(current=>current===removed?'全部':current);
     }
   };
-  const closePanel = useCallback(() => {navigatePanel(recordReturn.current?'stats':null,'back');setRecordSearchTitle('');setEditSource(null);}, [navigatePanel]);
+  const closePanel = useCallback(() => {navigatePanel(recordReturn.current?'stats':null,'back');setSearchPrefill('');setEditSource(null);}, [navigatePanel]);
   const showBottomNavigation=prefs.showBottomNavigation!==false;
   const floating=showBottomNavigation&&prefs.floatingBottomBar===true;
   const updateCount=tab==='书架'&&prefs.shelfShowWaitUpCount&&shelfRemaining>0&&
@@ -433,11 +453,15 @@ export default function App() {
         }}><LegadoIcon name="ic_menu"/></button>}
       {tab === '书架' && prefs.shelfGroupStyle==='tabs' ? <div className="shelf-tabs" role="tablist" aria-label="书架分组">{shelfGroups.map(name => <button key={name} role="tab" aria-selected={currentGroup === name} className={currentGroup === name ? 'selected' : ''} onClick={() => setGroup(name)}>{groupName(name)}</button>)}</div> : tab==='发现'?<label className="source-toolbar-search explore-toolbar-search"><input aria-label="搜索发现" placeholder="搜索" value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)}/></label>:<h1 className={tab==='书架'&&prefs.shelfGroupStyle==='folder'?'shelf-folder-title':undefined}>{tab==='书架'&&currentGroup!=='全部'?<button className="shelf-folder-back" aria-label="返回书架文件夹" onClick={returnToFolders}><ArrowLeft size={22}/><span>{groupName(currentGroup)}</span></button>:tab}{updateCount}</h1>}
       {prefs.shelfGroupStyle==='tabs'&&updateCount}
-      <div className="toolbar-actions">{tab==='订阅'&&<IconButton label="文章收藏" onClick={()=>{setMenu(false);openPanel('rssFavorites');}}><Star/></IconButton>}{tab === '书架' && <IconButton label="搜索书籍" onClick={() => { setSearchTarget(null); setExploreUrl(undefined); openPanel('search'); }}><LegadoIcon name="ic_search" /></IconButton>}<IconButton label={tab==='发现'?'发现分组':'更多选项'} onClick={() => tab==='发现'?setExploreGroupsOpen(!exploreGroupsOpen):setMenu(!menu)}><LegadoIcon name={tab==='发现'?'ic_groups':'ic_more_vert'} /></IconButton>{tab==='发现'&&<IconButton label="书源管理" onClick={()=>{setEditSource(null);openPanel('sources');}}><LegadoIcon name="ic_settings"/></IconButton>}</div>{tab==='发现'&&exploreGroupsOpen&&<><button className="source-panel-dismiss" aria-label="关闭发现分组" onClick={()=>setExploreGroupsOpen(false)}/><div className="source-popup">{['',...new Set(sources.flatMap(sourceGroups))].map(name=><button key={name} onClick={()=>{setExploreGroup(name);setExploreGroupsOpen(false);}}>{name||'全部'}</button>)}</div></>}
+      <div className="toolbar-actions">{tab==='订阅'&&<IconButton label="文章收藏" onClick={()=>{setMenu(false);openPanel('rssFavorites');}}><Star/></IconButton>}
+        {tab==='书架'&&<ShelfSearchButton ref={shelfSearchButton} searchFirst={prefs.shelfSearchFirst!==false}
+          filtering={shelfFiltering} onSearch={searchFromShelf} onToggleFilter={toggleShelfFilter}/>}
+        <IconButton label={tab==='发现'?'发现分组':'更多选项'} onClick={() => tab==='发现'?setExploreGroupsOpen(!exploreGroupsOpen):setMenu(!menu)}><LegadoIcon name={tab==='发现'?'ic_groups':'ic_more_vert'} /></IconButton>{tab==='发现'&&<IconButton label="书源管理" onClick={()=>{setEditSource(null);openPanel('sources');}}><LegadoIcon name="ic_settings"/></IconButton>}</div>{tab==='发现'&&exploreGroupsOpen&&<><button className="source-panel-dismiss" aria-label="关闭发现分组" onClick={()=>setExploreGroupsOpen(false)}/><div className="source-popup">{['',...new Set(sources.flatMap(sourceGroups))].map(name=><button key={name} onClick={()=>{setExploreGroup(name);setExploreGroupsOpen(false);}}>{name||'全部'}</button>)}</div></>}
       {menu && <><button className="menu-dismiss" aria-label="关闭菜单" onClick={() => setMenu(false)} /><div className="overflow-menu">{tab === '书架' ? <><button disabled={!!shelfRemaining||!!busy} onClick={() => { setMenu(false); updateBooks(); }}>更新目录</button><button onClick={localImport}>添加本地</button><button onClick={() => { openPanel('localFolder'); setMenu(false); }}>本地目录导入</button><button onClick={() => { openPanel('localZip'); setMenu(false); }}>本地 ZIP 导入</button><button onClick={() => { openPanel('filenameRule'); setMenu(false); }}>文件名解析规则</button><button onClick={() => { openPanel('remoteBooks'); setMenu(false); }}>远程书籍</button><button onClick={() => { openPanel('library'); setMenu(false); }}>书架管理</button><button onClick={() => { openPanel('groups'); setMenu(false); }}>分组管理</button><button onClick={() => { navigatePanel('layout'); setMenu(false); }}>书架布局</button><button onClick={() => { openPanel('backup'); setMenu(false); }}>导出书架 / 导入书架</button></> : tab === '订阅' ? <><button onClick={() => { setRssAdd(true); setMenu(false); }}>添加订阅</button><button onClick={openRssManager}>订阅源管理</button><button onClick={()=>showHistory()}>阅读历史</button></> : <><button onClick={() => { openPanel('sources'); setMenu(false); }}>书源管理</button><button onClick={() => { openPanel('theme'); setMenu(false); }}>主题设置</button></>}</div></>}
     </header>
+    {tab==='书架'&&shelfFiltering&&<ShelfFilterBar value={filter} onChange={setFilter} onSearch={searchFromShelf} onClose={closeShelfFilter}/>}
     {tab==='书架'&&(prefs.shelfShowRecentReading||prefs.showShelfStatus)&&
-      <ShelfHeader books={books} prefs={prefs} filter={filter} setFilter={setFilter} open={openBook} detail={book=>setDetail(book.id)}/>}
+      <ShelfHeader books={books} prefs={prefs} filter={filter} setFilter={setFilter} filtering={shelfFiltering} open={openBook} detail={book=>setDetail(book.id)}/>}
     <div key={mainFrame} className={fastScroll?'fast-scroll-frame':'main-slot'}>
     <main ref={shelfMain} id="main-content" className="main-content" aria-label={showBottomNavigation?undefined:tab}>
       {tab === '书架' && <>
@@ -511,7 +535,7 @@ export default function App() {
     {panel === 'remoteBooks' && <RemoteBooks books={books} close={closePanel} refresh={refresh} notify={notify}/>}
     {panel === 'bookmarks' && <Modal title="书签" close={closePanel}><BookmarkList books={books} detached={detachedBookmarks} saveGlobal={async(record,change)=>{await storage.editLibraryBookmark(record,change);await refresh();}} save={saveBook} jump={openBook} notify={notify}/></Modal>}
     {panel === 'sources' && <Modal title="书源管理" close={closePanel} wide toolbarId="source-toolbar"><SourceManager initialEditor={editSource} sources={sources} books={books} refresh={refresh} notify={notify} login={setSourceSettings} search={setSourceSearch} /></Modal>}
-    {panel === 'search' && <Modal title="搜索" close={closePanel} wide toolbarId="search-toolbar"><BookSearch sources={sources} books={books} records={records} onAdded={()=>void refresh()} target={searchTarget} exploreUrl={exploreUrl} prefill={recordSearchTitle} manage={()=>openPanel('sources')} choose={addResult} open={book=>{if(!recordReturn.current)navigatePanel(null);void openBook(book);}} notify={notify}/></Modal>}
+    {panel === 'search' && <Modal title="搜索" close={closePanel} wide toolbarId="search-toolbar"><BookSearch sources={sources} books={books} records={records} onAdded={()=>void refresh()} target={searchTarget} exploreUrl={exploreUrl} prefill={searchTarget?'':searchPrefill} manage={()=>openPanel('sources')} choose={addResult} open={book=>{if(!recordReturn.current)navigatePanel(null);void openBook(book);}} notify={notify}/></Modal>}
     {sourceSearch && <Modal title="搜索" close={() => setSourceSearch(null)} wide toolbarId="source-search-toolbar"><BookSearch sources={sources} books={books} records={records} onAdded={()=>void refresh()} target={sourceSearch} toolbarId="source-search-toolbar" manage={() => setSourceSearch(null)} choose={addResult} open={openBook} notify={notify} /></Modal>}
     {panel === 'settings' && <Modal title="阅读设置" close={closePanel}><ReaderSettings prefs={prefs} save={savePrefs} /></Modal>}
     {panel === 'main' && <Modal title="主界面设置" bodyClassName="main-navigation-body" close={closePanel}><MainNavigationSettings prefs={prefs} save={savePrefs}/></Modal>}
