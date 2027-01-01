@@ -43,6 +43,7 @@ async function check(){
   await require('./check-shelf-update-badge.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-update-time.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-search-action.cjs')(browser,origin,layouts,css);
+  await require('./check-shelf-group-menu.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-title-lines.cjs')(browser,origin,layouts,css);
   await require('./check-main-navigation-order.cjs')(browser,origin,layouts,css);
   await require('./check-main-navigation-transition.cjs')(browser,origin,layouts,css);

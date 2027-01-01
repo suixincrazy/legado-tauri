@@ -206,6 +206,8 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
   return <><div className="dialog-overlay" inert={editing}><div className="material-dialog bookshelf-config" role="dialog" aria-modal="true" aria-label="书架布局"><h3>书架布局</h3>
     <label className="option-row">分组样式<select aria-label="分组样式" value={prefs.shelfGroupStyle} onChange={e=>save({...prefs,shelfGroupStyle:e.target.value as Settings['shelfGroupStyle']})}><option value="tabs">顶部标签</option><option value="folder">文件夹</option></select></label>
     <label className="option-row shelf-hide-empty">隐藏空分组<input aria-label="隐藏空分组" type="checkbox" checked={prefs.shelfHideEmptyGroups===true} onChange={e=>save({...prefs,shelfHideEmptyGroups:e.target.checked})}/></label>
+    {prefs.shelfGroupStyle==='tabs'&&<label className="option-row">显示更多分组按钮<input type="checkbox" aria-label="显示更多分组按钮"
+      checked={prefs.shelfShowGroupMenu===true} onChange={e=>save({...prefs,shelfShowGroupMenu:e.target.checked})}/></label>}
     {prefs.shelfGroupStyle==='folder'&&<>
       <label className="option-row">显示分组书籍数量<input type="checkbox" aria-label="显示分组书籍数量"
         checked={prefs.shelfShowGroupBookCount!==false} onChange={e=>save({...prefs,shelfShowGroupBookCount:e.target.checked})}/></label>

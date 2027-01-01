@@ -253,6 +253,90 @@ async function runShelfUpdate(check:(requests:string[],pending:((html:string)=>v
   }finally{window.fetch=original;}
 }
 
+export async function checkShelfGroupMenu(step:'start'|'landscape'|'restore'|'finish'){
+  const longName='山水游记与地方志的阅读收藏分组';
+  const trigger=()=>element('.shelf-group-menu-button[aria-label="更多分组"]');
+  const menu=()=>element('.shelf-group-menu[role=menu][aria-label="书架分组"]');
+  const items=()=>Array.from(menu()!.querySelectorAll<HTMLElement>('[role=menuitemradio]'));
+  const selected=()=>element('.shelf-tabs [aria-selected=true]')?.textContent;
+  const ids=()=>Array.from(document.querySelectorAll<HTMLElement>('.bookshelf [data-book-id]'),n=>n.dataset.bookId).sort().join();
+  const filter=()=>document.querySelector<HTMLInputElement>('input[aria-label="筛选书架"]');
+  const toggle=()=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="显示更多分组按钮"]');
+  const closeLayout=async()=>{
+    element('.bookshelf-config footer button')!.click();await wait(()=>!heading(),'close group settings');
+  };
+  const open=async(current:string)=>{
+    const button=trigger()!;
+    if(button.offsetWidth<44||button.offsetHeight<44)throw Error('Small group menu button');
+    button.click();await wait(()=>menu()&&button.getAttribute('aria-expanded')==='true','open group menu');
+    const checked=items().filter(item=>item.getAttribute('aria-checked')==='true');
+    if(checked.length!==1||!checked[0].textContent?.includes(current))throw Error('Incorrect group menu selection');
+    if(items().some(item=>item.offsetHeight<44||item.offsetWidth<44))throw Error('Small group menu item');
+  };
+  const pick=async(name:string,books:string)=>{
+    const item=items().find(node=>node.textContent?.includes(name));
+    if(!item)throw Error('Missing group menu item: '+name);
+    item.click();
+    await wait(()=>!menu()&&trigger()?.getAttribute('aria-expanded')==='false'&&selected()===name&&ids()===books,
+      'switch group to '+name);
+  };
+  if(step==='start'){
+    const groups=[longName,'隐藏组','空组','诗词'].map((name,order)=>({id:'group-'+order,name,order,show:order!==1,enableRefresh:true}));
+    await storage.put('settings','bookGroups',groups);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'tabs',shelfHideEmptyGroups:true});
+    for(const [id,title,group] of [['A','青山游记','group-0'],['B','流水','group-0'],['C','青山诗选','group-3'],['D','青山札记','group-1']]){
+      const book={...newBook(title,'txt',[{title:'示例章',content:'正文'}]),id,groups:[group],offset:.25,
+        note:'笔记',bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+      await storage.put('books',id,book);
+    }
+    mount();await wait(()=>selected()==='全部'&&ids()==='A,B,C,D'&&element('.shelf-tabs')?.textContent?.includes(longName),'load groups');
+    if(trigger())throw Error('Group menu enabled by default');
+    await openLayout();
+    const label=toggle()!.parentElement!;
+    if(toggle()!.checked||label.offsetHeight<44||label.offsetWidth<44)throw Error('Group menu layout switch');
+    label.click();await wait(()=>toggle()?.checked&&trigger(),'enable group menu');await closeLayout();
+    await open('全部');
+    if(items().length!==3||items().some(item=>/隐藏组|空组/.test(item.textContent!)))throw Error('Unexpected groups in menu');
+    await pick(longName,'A,B');
+  }else if(step==='landscape'){
+    await wait(()=>selected()===longName&&ids()==='A,B','landscape keeps group');
+    element('.shelf-search-button')!.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',shiftKey:true,bubbles:true,cancelable:true}));
+    await wait(filter,'open shelf filter');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(filter(),'青山');
+    filter()!.dispatchEvent(new Event('input',{bubbles:true}));await wait(()=>ids()==='A','filter long group');
+    await open(longName);await pick('诗词','C');
+    if(filter()?.value!=='青山')throw Error('Group menu lost filter');
+    await open('诗词');
+    window.dispatchEvent(new Event('legado-back',{cancelable:true}));
+    await wait(()=>!menu()&&document.activeElement===trigger()&&filter()?.value==='青山'&&ids()==='C','dismiss only the group menu');
+    element('[aria-label="收起书架筛选"]')!.click();await wait(()=>!filter()&&selected()==='诗词','keep selected tab');
+  }else if(step==='restore'){
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive());
+    await storage.remove('books','A');await storage.put('settings','reader',{shelfShowGroupMenu:false});
+    await storage.restoreData(backup,['layout']);
+    if((await storage.settings()).shelfShowGroupMenu||!(await storage.get<Book>('books','A')))
+      throw Error('Ignore layout changed local group menu or failed to restore book');
+    await storage.restoreData(backup);
+    mount();await wait(()=>trigger()&&element('.shelf-tabs')?.textContent?.includes(longName)&&ids()==='A,B,C,D','restore group menu');
+    await open('全部');await pick(longName,'A,B');
+  }else{
+    await openLayout();
+    const style=document.querySelector<HTMLSelectElement>('.bookshelf-config [aria-label="分组样式"]')!;
+    style.value='folder';style.dispatchEvent(new Event('change',{bubbles:true}));
+    await wait(()=>!toggle()&&!trigger()&&!element('.shelf-tabs'),'hide group menu in folder layout');
+    style.value='tabs';style.dispatchEvent(new Event('change',{bubbles:true}));
+    await wait(()=>toggle()?.checked&&trigger(),'restore group menu in tab layout');await closeLayout();
+    root.unmount();mount();await wait(()=>trigger()&&element('.shelf-tabs')?.textContent?.includes(longName),'restart with menu');
+    await open('全部');await pick('诗词','C');
+    const saved=await storage.get<Book>('books','A');
+    if(!(await storage.settings()).shelfShowGroupMenu||saved?.groups?.[0]!=='group-0'||saved.offset!==.25||
+      saved.note!=='笔记'||saved.bookmarks[0]?.offset!==.5||saved.chapters[0]?.content!=='正文')throw Error('Group menu lost book data');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfSearchAction(step:'start'|'landscape'|'restore'|'finish'){
   const action=()=>element('.shelf-search-button')!;
   const filter=()=>document.querySelector<HTMLInputElement>('input[aria-label="筛选书架"]');

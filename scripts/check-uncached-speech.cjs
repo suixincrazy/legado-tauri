@@ -91,6 +91,15 @@ async function main(){
   }
   await titles.close();
   console.log('Shelf title lines: list, compact, grid, ZIP restore, ignore layout and restart passed');
+  const groupMenu=await browser.newPage({viewport:{width:390,height:700}});
+  groupMenu.on('pageerror',e=>errors.push(e.message));
+  await groupMenu.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await groupMenu.setViewportSize({width,height});
+    assert.deepEqual(await groupMenu.evaluate(step=>window.checkShelfGroupMenu(step),step),{passed:true});
+  }
+  await groupMenu.close();
+  console.log('Shelf group menu: select, filter, back, ZIP, ignore layout, folder and restart passed');
   const searchActions=await browser.newPage({viewport:{width:390,height:700}});
   searchActions.on('pageerror',e=>errors.push(e.message));
   await searchActions.goto(page.url());

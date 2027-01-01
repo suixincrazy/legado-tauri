@@ -66,6 +66,11 @@ export function shelfGroupIds(groups:BookGroup[],prefs:Settings,books:Book[]=[])
   const visible=prefs.shelfHideEmptyGroups===true?ids.filter(id=>id==='全部'||books.some(book=>bookInGroup(book,id,groups))):ids;
   return visible.length?visible:['全部'];
 }
+export function shelfFilterGroups(groups:BookGroup[],tabs:string[],books:Book[],hideEmpty:boolean):string[] {
+  const hidden=groups.filter(g=>!g.show&&g.id!=='legado-group--1'&&g.id!=='legado-group--100'
+    &&(!hideEmpty||books.some(book=>bookInGroup(book,g.id,groups))));
+  return [...(tabs.includes('全部')?[]:['全部']),...hidden.sort((a,b)=>a.order-b.order).map(g=>g.id)];
+}
 export function shelfGroupBooks(books:Book[],id:string,groups:BookGroup[],prefs:Settings,filter=''):Book[] {
   const group=groups.find(group=>group.id===(id==='全部'?'legado-group--1':id)),query=filter.trim().toLowerCase();
   return sortBooks(books.filter(book=>bookInGroup(book,id,groups)&&(

@@ -869,6 +869,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(!SHELF_GRID_SIZING.includes(prefs.shelfGridSizing)||!Number.isInteger(prefs.shelfGridCoverWidth)||
     prefs.shelfGridCoverWidth<SHELF_GRID_WIDTH.min||prefs.shelfGridCoverWidth>SHELF_GRID_WIDTH.max)throw new Error('备份书架网格尺寸损坏');
   if(!validShelfLandscapeLayout(prefs.shelfLandscapeLayout))throw new Error('备份横屏书架布局损坏');
+  if(typeof prefs.shelfShowGroupMenu!=='boolean')throw new Error('备份书架更多分组按钮设置损坏');
   if(typeof prefs.shelfShowGroupBookCount!=='boolean')throw new Error('备份书架分组书籍数量设置损坏');
   if(typeof prefs.shelfShowUnreadNew!=='boolean')throw new Error('备份书架新章节更新标志设置损坏');
   if(typeof prefs.shelfUpdateTime!=='boolean')throw new Error('备份书架上次更新时间设置损坏');

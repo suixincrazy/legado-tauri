@@ -42,14 +42,15 @@ export function ShelfSearchButton({ref,searchFirst,filtering,onSearch,onToggleFi
   </button>;
 }
 
-export function ShelfFilterBar({value,onChange,onSearch,onClose}:{
-  value:string;onChange:(value:string)=>void;onSearch:()=>void;onClose:()=>void;
+export function ShelfFilterBar({value,onChange,onSearch,onClose,group}:{
+  value:string;onChange:(value:string)=>void;onSearch:()=>void;onClose:()=>void;group?:string;
 }){
   const field=useRef<HTMLInputElement>(null);
   return <div id="shelf-filter-bar" className="shelf-filter-bar" role="search" aria-label="书架内筛选">
     <div className="shelf-filter-field">
       <LegadoIcon name="ic_search" size={20}/>
-      <input autoFocus ref={field} aria-label="筛选书架" placeholder="书名、作者或标签" enterKeyHint="search"
+      {group&&<span id="shelf-filter-group" title={group}>{group}</span>}
+      <input autoFocus ref={field} aria-label="筛选书架" aria-describedby={group?'shelf-filter-group':undefined} placeholder="书名、作者或标签" enterKeyHint="search"
         value={value} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{
           if(e.key!=='Enter'||e.nativeEvent.isComposing||e.nativeEvent.keyCode===229)return;
           e.preventDefault();

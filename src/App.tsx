@@ -62,8 +62,9 @@ import { SourceManager } from './SourceManager';
 import { ExplorePage } from './ExplorePage';
 import { Bookshelf, BookshelfSettings, ShelfHeader, useShelfOrientation } from './Bookshelf';
 import {ShelfFilterBar,ShelfSearchButton} from './ShelfSearchButton';
+import {ShelfGroupMenu} from './ShelfGroupMenu';
 import {FastScroller} from './FastScroller';
-import { booksForShelfUpdate,effectiveShelfSort,isUserBookGroup,shelfGroupBooks,shelfGroupIds,shelfLayoutFor } from './bookshelf-model';
+import { booksForShelfUpdate,effectiveShelfSort,isUserBookGroup,shelfFilterGroups,shelfGroupBooks,shelfGroupIds,shelfLayoutFor } from './bookshelf-model';
 import {bindShelfRefresh} from './shelf-refresh';
 import {bindMainPageSwipe} from './main-page-swipe';
 import {useMainPanel,type Panel} from './use-main-panel';
@@ -108,10 +109,12 @@ export default function App() {
   const [panel,navigatePanel]=useMainPanel(prefs,ready);
   const openPanel=(next:NonNullable<Panel>)=>navigatePanel(next,'forward');
   const [shelfFiltering,setShelfFiltering]=useState(false);
+  const [filterGroup,setFilterGroup]=useState<string|null>(null);
+  const groupMenuDismiss=useRef<HTMLButtonElement>(null);
   const shelfSearchButton=useRef<HTMLButtonElement>(null);
   const filter=(shelfFiltering||prefs.showShelfStatus&&books.length>0)?shelfQuery:'';
   const closeShelfFilter=()=>{
-    setFilter('');setShelfFiltering(false);
+    setFilter('');setFilterGroup(null);setShelfFiltering(false);
     shelfSearchButton.current?.focus({preventScroll:true});
   };
   const toggleShelfFilter=()=>{
@@ -170,7 +173,7 @@ export default function App() {
   useEffect(() => {
     const back = (event: Event) => {
       const buttons = document.querySelectorAll<HTMLButtonElement>('.scrim [aria-label="关闭"]');
-      const button = buttons[buttons.length - 1] || document.querySelector<HTMLButtonElement>('.reader-toolbar > button:first-of-type');
+      const button = buttons[buttons.length - 1] || document.querySelector<HTMLButtonElement>('.reader-toolbar > button:first-of-type') || groupMenuDismiss.current;
       if (button) button.click();
       else if (menu) setMenu(false);
       else if (tab !== '书架') setTab('书架');
@@ -352,9 +355,15 @@ export default function App() {
   const readingBook = books.find(b => b.id === reader);
   const allGroup=bookGroups.find(g=>g.id==='legado-group--1');
   const shelfGroups=shelfGroupIds(bookGroups,prefs,books);
+  const showGroupMenu=prefs.shelfGroupStyle==='tabs'&&prefs.shelfShowGroupMenu;
+  const extraGroups=showGroupMenu&&shelfFiltering?shelfFilterGroups(bookGroups,shelfGroups,books,prefs.shelfHideEmptyGroups===true):[];
+  // A search-only group does not replace the visible tab we return to.
+  const temporaryGroup=filterGroup!==null&&extraGroups.includes(filterGroup)?filterGroup:null;
+  useEffect(()=>{if(!temporaryGroup&&filterGroup!==null)setFilterGroup(null);},[temporaryGroup,filterGroup]);
   useEffect(()=>{if(group!=='全部'&&!shelfGroups.includes(group))setGroup(prefs.shelfGroupStyle==='folder'||shelfGroups.includes('全部')?'全部':shelfGroups[0]);},[group,shelfGroups,prefs.shelfGroupStyle]);
   const folderRoot=prefs.shelfGroupStyle==='folder'&&(group==='全部'||!shelfGroups.includes(group));
-  const currentGroup=folderRoot?'全部':shelfGroups.includes(group)?group:shelfGroups[0];
+  const currentTabGroup=folderRoot?'全部':shelfGroups.includes(group)?group:shelfGroups[0];
+  const currentGroup=temporaryGroup??currentTabGroup;
   const groupName=(id:string)=>(id==='全部'?allGroup:bookGroups.find(g=>g.id===id))?.name||id;
   const activeShelfGroup=currentGroup==='全部'?allGroup:bookGroups.find(g=>g.id===currentGroup);
   const groupSort=effectiveShelfSort(activeShelfGroup,prefs.shelfSort);
@@ -363,6 +372,12 @@ export default function App() {
   const shelfPrefs={...prefs,layout,shelfColumns:columns,shelfListColumns:listColumns};
   const visible=shelfGroupBooks(books,currentGroup,bookGroups,prefs,filter);
   const shelfMain=useRef<HTMLElement>(null);
+  function chooseShelfGroup(id:string){
+    if(currentGroup!==id&&shelfMain.current)shelfMain.current.scrollTop=0;
+    if(extraGroups.includes(id)){setFilterGroup(id);return;}
+    setFilterGroup(null);
+    setGroup(id);
+  }
   const fastScroll=tab==='书架'&&prefs.shelfFastScroller===true?'书架':
     tab==='发现'&&prefs.showDiscoveryFastScroller===true?'发现':null;
   const folderOrigin=useRef<{id:string;scroll:number}|null>(null),folderFocus=useRef(false);
@@ -375,9 +390,10 @@ export default function App() {
   },[folderRoot,tab]);
   useEffect(()=>{
     if(tab!=='书架'||panel||menu||reader||detail||previewBook)return;
-    if(!shelfFiltering&&(prefs.shelfGroupStyle!=='folder'||folderRoot))return;
     const key=(event:KeyboardEvent)=>{
       if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.keyCode===229)return;
+      if(groupMenuDismiss.current){event.preventDefault();groupMenuDismiss.current.click();return;}
+      if(!shelfFiltering&&(prefs.shelfGroupStyle!=='folder'||folderRoot))return;
       event.preventDefault();
       if(shelfFiltering)closeShelfFilter();else returnToFolders();
     };
@@ -389,9 +405,9 @@ export default function App() {
     sourceSettings||sourceSearch||tab==='订阅'&&rssSearchSource||tab==='发现'&&exploreGroupsOpen);
   const swipePage=useEffectEvent((direction:-1|1)=>{
     // The shelf consumes a swipe only when the adjacent group is visible.
-    const sibling=tab==='书架'&&!folderRoot?shelfGroups[shelfGroups.indexOf(currentGroup)+direction]:undefined;
+    const sibling=tab==='书架'&&!folderRoot?shelfGroups[shelfGroups.indexOf(currentTabGroup)+direction]:undefined;
     const next=tabs[tabs.indexOf(tab)+direction];
-    if(sibling!==undefined&&!(prefs.shelfGroupStyle==='folder'&&sibling==='全部'))setGroup(sibling);
+    if(sibling!==undefined&&!(prefs.shelfGroupStyle==='folder'&&sibling==='全部'))chooseShelfGroup(sibling);
     else if(next!==undefined)setTab(next);
     else return;
     swipeDirection.current=direction;
@@ -416,7 +432,7 @@ export default function App() {
     if(prefs.themeMode==='eink'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
     const slide=main.animate?.([{transform:'translateX('+(direction*32)+'px)'},{transform:'translateX(0)'}],{duration:160,easing:'ease-out'});
     return ()=>slide?.cancel();
-  },[tab,currentGroup,prefs.shelfGroupStyle,prefs.themeMode]);
+  },[tab,currentGroup,showGroupMenu,prefs.shelfGroupStyle,prefs.themeMode]);
   const assignableGroups=bookGroups.filter(isUserBookGroup);
   const reorderBooks=(from:string,to:string)=>task('保存排序',async()=>{if(groupSort!=='manual'||from===to)return;const list=[...visible],index=list.findIndex(book=>book.id===from),target=list.findIndex(book=>book.id===to);if(index<0||target<0||!!list[index].pinned!==!!list[target].pinned)return;const [moved]=list.splice(index,1);list.splice(target,0,moved);const changed=await storage.saveShelfOrder(list.map(b=>b.id),prefs.shelfSortDirection);setBooks(old=>old.map(b=>changed.has(b.id)?{...b,order:changed.get(b.id)}:b));});
 
@@ -451,15 +467,22 @@ export default function App() {
         title="切换主页面" aria-haspopup="dialog" onClick={event=>{
           event.currentTarget.focus({preventScroll:true});setMenu(false);setExploreGroupsOpen(false);navigatePanel('mainPages');
         }}><LegadoIcon name="ic_menu"/></button>}
-      {tab === '书架' && prefs.shelfGroupStyle==='tabs' ? <div className="shelf-tabs" role="tablist" aria-label="书架分组">{shelfGroups.map(name => <button key={name} role="tab" aria-selected={currentGroup === name} className={currentGroup === name ? 'selected' : ''} onClick={() => setGroup(name)}>{groupName(name)}</button>)}</div> : tab==='发现'?<label className="source-toolbar-search explore-toolbar-search"><input aria-label="搜索发现" placeholder="搜索" value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)}/></label>:<h1 className={tab==='书架'&&prefs.shelfGroupStyle==='folder'?'shelf-folder-title':undefined}>{tab==='书架'&&currentGroup!=='全部'?<button className="shelf-folder-back" aria-label="返回书架文件夹" onClick={returnToFolders}><ArrowLeft size={22}/><span>{groupName(currentGroup)}</span></button>:tab}{updateCount}</h1>}
+      {tab === '书架' && prefs.shelfGroupStyle==='tabs' ?
+        <div className="shelf-tabs" role="tablist" aria-label="书架分组">{shelfGroups.map(name =>
+          <button key={name} role="tab" aria-selected={currentTabGroup===name} className={currentTabGroup===name?'selected':''}
+            onClick={()=>chooseShelfGroup(name)}>{groupName(name)}</button>)}</div>
+        : tab==='发现'?<label className="source-toolbar-search explore-toolbar-search"><input aria-label="搜索发现" placeholder="搜索" value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)}/></label>:<h1 className={tab==='书架'&&prefs.shelfGroupStyle==='folder'?'shelf-folder-title':undefined}>{tab==='书架'&&currentGroup!=='全部'?<button className="shelf-folder-back" aria-label="返回书架文件夹" onClick={returnToFolders}><ArrowLeft size={22}/><span>{groupName(currentGroup)}</span></button>:tab}{updateCount}</h1>}
       {prefs.shelfGroupStyle==='tabs'&&updateCount}
       <div className="toolbar-actions">{tab==='订阅'&&<IconButton label="文章收藏" onClick={()=>{setMenu(false);openPanel('rssFavorites');}}><Star/></IconButton>}
+        {tab==='书架'&&showGroupMenu&&<ShelfGroupMenu groups={shelfGroups} extraGroups={extraGroups}
+          current={currentGroup} groupName={groupName} choose={chooseShelfGroup} dismissRef={groupMenuDismiss}/>}
         {tab==='书架'&&<ShelfSearchButton ref={shelfSearchButton} searchFirst={prefs.shelfSearchFirst!==false}
           filtering={shelfFiltering} onSearch={searchFromShelf} onToggleFilter={toggleShelfFilter}/>}
         <IconButton label={tab==='发现'?'发现分组':'更多选项'} onClick={() => tab==='发现'?setExploreGroupsOpen(!exploreGroupsOpen):setMenu(!menu)}><LegadoIcon name={tab==='发现'?'ic_groups':'ic_more_vert'} /></IconButton>{tab==='发现'&&<IconButton label="书源管理" onClick={()=>{setEditSource(null);openPanel('sources');}}><LegadoIcon name="ic_settings"/></IconButton>}</div>{tab==='发现'&&exploreGroupsOpen&&<><button className="source-panel-dismiss" aria-label="关闭发现分组" onClick={()=>setExploreGroupsOpen(false)}/><div className="source-popup">{['',...new Set(sources.flatMap(sourceGroups))].map(name=><button key={name} onClick={()=>{setExploreGroup(name);setExploreGroupsOpen(false);}}>{name||'全部'}</button>)}</div></>}
       {menu && <><button className="menu-dismiss" aria-label="关闭菜单" onClick={() => setMenu(false)} /><div className="overflow-menu">{tab === '书架' ? <><button disabled={!!shelfRemaining||!!busy} onClick={() => { setMenu(false); updateBooks(); }}>更新目录</button><button onClick={localImport}>添加本地</button><button onClick={() => { openPanel('localFolder'); setMenu(false); }}>本地目录导入</button><button onClick={() => { openPanel('localZip'); setMenu(false); }}>本地 ZIP 导入</button><button onClick={() => { openPanel('filenameRule'); setMenu(false); }}>文件名解析规则</button><button onClick={() => { openPanel('remoteBooks'); setMenu(false); }}>远程书籍</button><button onClick={() => { openPanel('library'); setMenu(false); }}>书架管理</button><button onClick={() => { openPanel('groups'); setMenu(false); }}>分组管理</button><button onClick={() => { navigatePanel('layout'); setMenu(false); }}>书架布局</button><button onClick={() => { openPanel('backup'); setMenu(false); }}>导出书架 / 导入书架</button></> : tab === '订阅' ? <><button onClick={() => { setRssAdd(true); setMenu(false); }}>添加订阅</button><button onClick={openRssManager}>订阅源管理</button><button onClick={()=>showHistory()}>阅读历史</button></> : <><button onClick={() => { openPanel('sources'); setMenu(false); }}>书源管理</button><button onClick={() => { openPanel('theme'); setMenu(false); }}>主题设置</button></>}</div></>}
     </header>
-    {tab==='书架'&&shelfFiltering&&<ShelfFilterBar value={filter} onChange={setFilter} onSearch={searchFromShelf} onClose={closeShelfFilter}/>}
+    {tab==='书架'&&shelfFiltering&&<ShelfFilterBar value={filter} onChange={setFilter} onSearch={searchFromShelf} onClose={closeShelfFilter}
+      group={temporaryGroup===null?undefined:groupName(temporaryGroup)}/>}
     {tab==='书架'&&(prefs.shelfShowRecentReading||prefs.showShelfStatus)&&
       <ShelfHeader books={books} prefs={prefs} filter={filter} setFilter={setFilter} filtering={shelfFiltering} open={openBook} detail={book=>setDetail(book.id)}/>}
     <div key={mainFrame} className={fastScroll?'fast-scroll-frame':'main-slot'}>
