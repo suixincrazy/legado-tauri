@@ -1,4 +1,4 @@
-import { useEffect, useRef, useMemo, useId, useState, useSyncExternalStore, type CSSProperties, type DOMAttributes, type PointerEvent } from 'react';
+import { createContext, useContext, useEffect, useRef, useMemo, useId, useState, useSyncExternalStore, type CSSProperties, type DOMAttributes, type PointerEvent, type ReactNode } from 'react';
 import { GripVertical, History } from 'lucide-react';
 import {useShelfReorder} from './useShelfReorder';
 import { Cover, Modal } from './ui';
@@ -10,7 +10,7 @@ import {cssColor,themeColors} from './theme-model';
 import { LegadoIcon } from './LegadoIcon';
 import { progress, SHELF_LIST_WIDTH, SHELF_GRID_WIDTH, type Book, type Settings, type ShelfLayoutConfig } from './model';
 import {shelfIntroLines,shelfIntroText} from './shelf-intro';
-import { shelfSortOptions,unreadChapters,folderCoverCount,immersiveGrid,shelfBookType,shelfSummary,shelfRecentProgress,shelfLayoutFor,validShelfFolderLayouts,type ShelfOrientation } from './bookshelf-model';
+import { shelfSortOptions,unreadChapters,folderCoverCount,immersiveGrid,shelfBookType,shelfSummary,shelfRecentProgress,shelfLayoutFor,shelfTimeAgo,validChapterTime,validShelfFolderLayouts,type ShelfOrientation } from './bookshelf-model';
 
 const landscapeQuery=typeof window==='undefined'?undefined:window.matchMedia?.('(orientation: landscape)');
 function subscribeOrientation(onChange:()=>void) {
@@ -67,6 +67,42 @@ export function ShelfHeader({books,prefs,filter,setFilter,open,detail}:ShelfActi
   </div>;
 }
 
+const ShelfClock=createContext(0);
+function hasUpdateTime(book:Book):book is Book&{latestChapterTime:number}{
+  return book.kind==='online'&&validChapterTime(book.latestChapterTime);
+}
+function ShelfTimes({running,children}:{running:boolean;children:ReactNode}) {
+  // Only the time labels subscribe, so a tick need not render the covers or rebuild the list.
+  const [,setTick]=useState(0);
+  useEffect(()=>{
+    if(!running)return;
+    let timer:number|undefined;
+    const stop=()=>{window.clearInterval(timer);timer=undefined;};
+    const tick=()=>setTick(n=>n+1);
+    const resume=()=>{
+      stop();
+      if(document.hidden)return;
+      tick();
+      timer=window.setInterval(tick,30_000);
+    };
+    resume();
+    document.addEventListener('visibilitychange',resume);
+    window.addEventListener('pagehide',stop);
+    window.addEventListener('pageshow',resume);
+    return()=>{
+      stop();
+      document.removeEventListener('visibilitychange',resume);
+      window.removeEventListener('pagehide',stop);
+      window.removeEventListener('pageshow',resume);
+    };
+  },[running]);
+  return <ShelfClock.Provider value={Date.now()}>{children}</ShelfClock.Provider>;
+}
+function ShelfUpdateTime({id,time}:{id:string;time:number}) {
+  const label=shelfTimeAgo(time,useContext(ShelfClock));
+  return <time id={id} dateTime={new Date(time).toISOString()} aria-label={'上次更新：'+label}>{label}</time>;
+}
+
 function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settings;sort:Settings['shelfSort'];open:()=>void;detail:()=>void;reorder:(from:string,to:string)=>void}) {
   const {handlers,stop}=useShelfPress(open,detail);
   const introId=useId(),showIntro=prefs.layout==='list'&&prefs.shelfShowIntro===true,lines=shelfIntroLines(prefs);
@@ -79,7 +115,9 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
     role={updated?'img':undefined} aria-label={updated?`有新章节，未读 ${unread} 章`:undefined}>
     {updated&&<History size={12} aria-hidden="true"/>}{unread}
   </span>;
-  const descriptions=[tags.length?tagId:'',intro?introId:'',updated?badgeId:''].filter(Boolean).join(' ');
+  const timeId=useId(),time=prefs.layout!=='grid'&&prefs.shelfUpdateTime===true&&hasUpdateTime(book)
+    ?<ShelfUpdateTime id={timeId} time={book.latestChapterTime}/>:null;
+  const descriptions=[tags.length?tagId:'',intro?introId:'',updated?badgeId:'',time?timeId:''].filter(Boolean).join(' ');
   const below=!!intro&&prefs.shelfIntroBelow===true;
   const synopsis=intro&&<p id={introId} className={`shelf-intro${lines===0?' shelf-intro-all':''}`} style={{WebkitLineClamp:lines||undefined}}>{intro}</p>;
   const showLatest=prefs.shelfShowLatestChapter!==false;
@@ -92,7 +130,11 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
         {topLabels&&type&&badge?<div className="shelf-cover-labels">{badge}{typeLabel}</div>
           :<>{typeLabel}{prefs.layout==='grid'&&badge}</>}
       </div>
-      <div className="book-meta"><h2><span className="shelf-book-name">{book.name}</span>{prefs.layout!=='grid'&&badge}</h2>{prefs.layout!=='grid'&&<><p className="shelf-author"><LegadoIcon name="ic_author" size={18}/><span>{book.author}</span>{prefs.layout==='compact'&&<><span>·</span><span>{book.chapters[book.chapter]?.title}</span></>}{prefs.shelfUpdateTime&&book.latestChapterTime&&<time>{new Date(book.latestChapterTime).toLocaleDateString()}</time>}</p>{prefs.layout!=='compact'&&<p><LegadoIcon name="ic_history" size={18}/><span>{book.chapters[book.chapter]?.title}</span></p>}{(showLatest||prefs.shelfProgress>0)&&<p>{showLatest&&<><LegadoIcon name="ic_book_last" size={18}/><span className="shelf-latest">{book.chapters[book.chapters.length-1]?.title}</span></>}{prefs.shelfProgress>0&&<small>{progress(book)}%</small>}</p>}
+      <div className="book-meta"><h2><span className="shelf-book-name">{book.name}</span>{prefs.layout!=='grid'&&badge}</h2>{prefs.layout!=='grid'&&<>
+        <p className="shelf-author"><span className="shelf-byline"><LegadoIcon name="ic_author" size={18}/><span>{book.author}</span>
+          {prefs.layout==='compact'&&<><span>·</span><span>{book.chapters[book.chapter]?.title}</span></>}
+        </span>{time}</p>
+        {prefs.layout!=='compact'&&<p><LegadoIcon name="ic_history" size={18}/><span>{book.chapters[book.chapter]?.title}</span></p>}{(showLatest||prefs.shelfProgress>0)&&<p>{showLatest&&<><LegadoIcon name="ic_book_last" size={18}/><span className="shelf-latest">{book.chapters[book.chapters.length-1]?.title}</span></>}{prefs.shelfProgress>0&&<small>{progress(book)}%</small>}</p>}
         {tags.length>0&&<div className="shelf-tags" id={tagId}>{tags.map((tag,index)=>{
           const pair=colors?.length?colors[index%colors.length]:undefined;
           return <span key={tag} style={pair?{color:pair.text,backgroundColor:pair.background}:undefined}>{tag}</span>;
@@ -107,13 +149,14 @@ function ShelfBook({book,prefs,sort,open,detail,reorder}:{book:Book;prefs:Settin
     }}><GripVertical size={19}/></button>}
   </article>;
 }
-export function Bookshelf({books,prefs,sort=prefs.shelfSort,open,detail,reorder}:{books:Book[];prefs:Settings;sort?:Settings['shelfSort'];open:(book:Book)=>void;detail:(book:Book)=>void;reorder:(from:string,to:string)=>void}) {
+export function Bookshelf({books,prefs,sort=prefs.shelfSort,foreground=true,open,detail,reorder}:{books:Book[];prefs:Settings;sort?:Settings['shelfSort'];foreground?:boolean;open:(book:Book)=>void;detail:(book:Book)=>void;reorder:(from:string,to:string)=>void}) {
   const colors=shelfCardStyle(prefs,prefs.layout!=='grid');
   const {active,start}=useShelfReorder(books,sort==='manual',reorder);
-  return <div onPointerDown={start} onDragStartCapture={e=>{if(active.current)e.preventDefault();}}
+  const running=foreground&&prefs.layout!=='grid'&&prefs.shelfUpdateTime===true&&books.some(hasUpdateTime);
+  return <ShelfTimes running={running}><div onPointerDown={start} onDragStartCapture={e=>{if(active.current)e.preventDefault();}}
     className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`}
     data-card-color={colors?true:undefined} data-list-divider={prefs.layout!=='grid'&&prefs.shelfShowDivider!==false||undefined}
-    data-immersive={immersiveGrid(prefs)||undefined} data-cover-shadow={prefs.shelfCoverShadow||undefined} data-small-title={prefs.shelfTitleSmallFont||undefined} data-grid-sizing={prefs.shelfGridSizing} style={{...colors,'--shelf-title-align':prefs.shelfTitleCenter===false?'start':'center','--shelf-title-lines':prefs.shelfTitleMaxLines,'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-align':prefs.shelfListCoverCenter===false?'flex-start':'center','--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div>;
+    data-immersive={immersiveGrid(prefs)||undefined} data-cover-shadow={prefs.shelfCoverShadow||undefined} data-small-title={prefs.shelfTitleSmallFont||undefined} data-grid-sizing={prefs.shelfGridSizing} style={{...colors,'--shelf-title-align':prefs.shelfTitleCenter===false?'start':'center','--shelf-title-lines':prefs.shelfTitleMaxLines,'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-align':prefs.shelfListCoverCenter===false?'flex-start':'center','--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div></ShelfTimes>;
 }
 function ListColumns({label,layout,save}:{label:string;layout:ShelfLayoutConfig;save:(layout:ShelfLayoutConfig)=>void}) {
   if(layout.layout==='grid')return null;
@@ -193,7 +236,7 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
     }}>管理标签颜色<small id="shelf-color-summary">{prefs.shelfTagColors?.length?prefs.shelfTagColors.length+' 组颜色':'使用默认配色'}</small></button>}</>}
     <label className="option-row shelf-intro-option">显示书籍简介<input aria-label="显示书籍简介" type="checkbox" checked={prefs.shelfShowIntro===true} onChange={e=>save({...prefs,shelfShowIntro:e.target.checked})}/></label>
     {prefs.shelfShowIntro===true&&<><p className="shelf-intro-hint">仅普通列表显示书籍已有简介。</p><label className="option-row shelf-intro-option">简介显示在书卡下方<input aria-label="简介显示在书卡下方" type="checkbox" checked={prefs.shelfIntroBelow===true} onChange={e=>save({...prefs,shelfIntroBelow:e.target.checked})}/></label><label className="option-row shelf-intro-option">简介行数<select aria-label="简介行数" value={shelfIntroLines(prefs)} onChange={e=>save({...prefs,shelfIntroLines:Number(e.target.value)})}>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1} 行</option>)}<option value={0}>全部</option></select></label></>}
-    {([['shelfUnread','显示未读角标'],['shelfShowUnreadNew','显示新章节更新标志'],['shelfShowWaitUpCount','显示等待更新数量'],['shelfUpdateTime','显示更新时间'],['shelfFastScroller','显示快速滚动条'],['shelfShowRecentReading','最近阅读'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" aria-label={label} checked={prefs[key]===true} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
+    {([['shelfUnread','显示未读角标'],['shelfShowUnreadNew','显示新章节更新标志'],['shelfShowWaitUpCount','显示等待更新数量'],['shelfUpdateTime','显示上次更新时间'],['shelfFastScroller','显示快速滚动条'],['shelfShowRecentReading','最近阅读'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" aria-label={label} checked={prefs[key]===true} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
     <label className="shelf-range"><span>书架更新数量限制</span><span>{updateLimitText}</span>
       <input type="range" min={0} max={100} aria-label="书架更新数量限制" aria-valuetext={updateLimitText} aria-describedby="shelf-update-limit-hint"
         value={prefs.shelfUpdateLimit} onChange={e=>save({...prefs,shelfUpdateLimit:Number(e.target.value)})}/>

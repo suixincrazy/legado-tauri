@@ -1,4 +1,4 @@
-import { expect,it } from 'vitest';
+import { expect,it,vi } from 'vitest';
 import { updatedBook } from './book-update';
 import {displayBookCover, newBook} from './model';
 
@@ -19,6 +19,20 @@ it('marks only a growing online catalog and keeps an unseen update across later 
   expect(updatedBook({...book,chapters:[]},grown).hasNewChapters).toBeFalsy();
   expect(updatedBook(book,{...grown,url:book.url+'2'}).hasNewChapters).toBeFalsy();
   expect(updatedBook(result,{...grown,sourceUrl:'https://other.example'}).hasNewChapters).toBeFalsy();
+});
+it('records a growing catalog once, ignoring the fetch time of unchanged and shorter results',()=>{
+  const old={...newBook('示例书','online',[{title:'甲'}]),latestChapterTime:123,added:100,lastRead:300};
+  const fresh={...old,latestChapterTime:800,chapters:[...old.chapters,{title:'乙'}]};
+  const clock=vi.spyOn(Date,'now').mockReturnValue(900);
+  try{
+    const updated=updatedBook(old,fresh);
+    expect(updated).toMatchObject({latestChapterTime:900,added:100,lastRead:300});
+    clock.mockReturnValue(1200);
+    expect(updatedBook(updated,{...fresh,latestChapterTime:1100}).latestChapterTime).toBe(900);
+    expect(updatedBook(updated,{...fresh,chapters:[...fresh.chapters].reverse()}).latestChapterTime).toBe(900);
+    expect(updatedBook(updated,old).latestChapterTime).toBe(900);
+    expect(updatedBook({...old,latestChapterTime:undefined},old).latestChapterTime).toBeUndefined();
+  }finally{clock.mockRestore();}
 });
 it('keeps saved and edited cover choices distinct after a source update',()=>{
   const book={...newBook('Public','online',[], 'Author'),sourceUrl:'https://old.example',cover:'https://cover.test/current.png',persistedCoverUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMoyV34HwAFXQKCQwXHOAAAAABJRU5ErkJggg==',legacy:{coverUrl:'https://cover.test/source.png',customCoverUrl:'https://cover.test/custom.png'}};

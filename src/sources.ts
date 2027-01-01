@@ -87,6 +87,11 @@ export async function searchSource(source: Source, key: string, explore = false,
     return results;
   });
 }
+function onlineBook(name:string,author:string,chapters:Chapter[]) {
+  const book=newBook(name,'online',chapters,author);
+  if(chapters.length)book.latestChapterTime=book.added;
+  return book;
+}
 export async function loadOnlineBook(result: SearchResult, source: Source, execution?: SourceExecution, withToc = true): Promise<Book> {
   if (source.mainJs?.trim()) {
     const entity = { ...result, bookUrl: result.url, coverUrl: result.cover, origin: source.bookSourceUrl, tocUrl: result.url, variables: { ...result.variables } };
@@ -95,7 +100,7 @@ export async function loadOnlineBook(result: SearchResult, source: Source, execu
     const merged = { ...entity, ...info, variables: { ...entity.variables, ...sourceVariables(info?.variable || info?.variables) } };
     merged.tocUrl=absolute(merged.tocUrl||result.url,result.url);
     const list = withToc ? await jsChapters(merged, source, merged.tocUrl || result.url, execution) : [];
-    const book = newBook(merged.name || result.name, 'online', list, merged.author || result.author);
+    const book = onlineBook(merged.name || result.name, merged.author || result.author, list);
     return { ...book, url: result.url, tocUrl: merged.tocUrl || result.url, sourceUrl: source.bookSourceUrl, intro: merged.intro, cover: merged.coverUrl, category:merged.kind??result.category,wordCount:merged.wordCount,variables: merged.variables };
   }
   const entity = { ...result, variables: { ...result.variables } };
@@ -118,7 +123,7 @@ export async function loadOnlineBook(result: SearchResult, source: Source, execu
     const tocPage = toc ? await vm.fetch(toc, info.url) : info;
     if (!toc && trace) trace.onEvent?.({ phase: 'toc', time: Date.now(), type: 'response', origin: 'page', ...info });
     const chapters = await ruleChapters(vm, source, tocPage);
-    return { ...newBook(name, 'online', chapters, author), sourceUrl: source.bookSourceUrl, url: result.url, tocUrl:tocPage.url,cover: cover ? absolute(cover, info.url) : undefined, intro, category, wordCount, variables:entity.variables };
+    return { ...onlineBook(name, author, chapters), sourceUrl: source.bookSourceUrl, url: result.url, tocUrl:tocPage.url,cover: cover ? absolute(cover, info.url) : undefined, intro, category, wordCount, variables:entity.variables };
   });
 }
 async function jsChapters(entity: Partial<Book>, source: Source, base: string, execution?: SourceExecution): Promise<Chapter[]> {

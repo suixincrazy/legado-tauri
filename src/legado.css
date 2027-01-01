@@ -279,6 +279,10 @@
   min-width:0;white-space:normal;overflow-wrap:anywhere;overflow:hidden
 }
 .list .shelf-book-name{flex:1}
+.list .shelf-author{flex-wrap:wrap}
+.list .shelf-byline{display:flex;align-items:center;gap:2px;flex:1 1 76px}
+.list .shelf-byline>span:not(.legado-icon){min-width:0;overflow:hidden;text-overflow:ellipsis}
+.list .shelf-author time{font-variant-numeric:tabular-nums}
 .bookshelf.grid[data-small-title] .book-meta h2,.shelf-folders.grid[data-small-title] .shelf-folder-name{
   font-size:11px;line-height:16px
 }

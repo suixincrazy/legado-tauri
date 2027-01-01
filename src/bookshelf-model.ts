@@ -40,6 +40,15 @@ export function immersiveGrid(prefs:Settings,layout:Settings['layout']|'horizont
 export function shelfBookType(book:Pick<Book,'kind'>):string {
   return book.kind==='txt'?'TXT':book.kind==='epub'?'EPUB':book.kind==='online'?'在线':'';
 }
+export function validChapterTime(value:unknown):value is number {
+  return typeof value==='number'&&Number.isInteger(value)&&value>0&&value<=8_640_000_000_000_000;
+}
+const ageUnits=[[31_536_000,'年'],[2_628_000,'月'],[604_800,'周'],[86_400,'天'],[3600,'小时'],[60,'分钟']] as const;
+export function shelfTimeAgo(time:number,now:number):string {
+  const seconds=Math.floor(Math.abs(now-time)/1000);
+  const [unit,label]=ageUnits.find(([size])=>seconds>=size)??[1,'秒'];
+  return Math.floor(seconds/unit)+label+(time<now?'前':'后');
+}
 export function folderCoverCount(prefs:Pick<Settings,'shelfFolderCoverCount'>):number {
   const count=prefs.shelfFolderCoverCount;
   return typeof count==='number'&&Number.isInteger(count)&&count>=1&&count<=10?count:4;

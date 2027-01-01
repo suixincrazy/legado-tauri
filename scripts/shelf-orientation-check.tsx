@@ -253,6 +253,68 @@ async function runShelfUpdate(check:(requests:string[],pending:((html:string)=>v
   }finally{window.fetch=original;}
 }
 
+export async function checkShelfUpdateTime(step:'start'|'landscape'|'restore'|'finish'){
+  const time=(id:string)=>element('.bookshelf [data-book-id="'+id+'"] time');
+  const toggle=()=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="显示上次更新时间"]')!;
+  const close=async()=>{element('.bookshelf-config footer button')!.click();await wait(()=>!heading(),'close layout');};
+  const enter=async()=>{
+    mount();await wait(()=>element(updateGroup),'time group');element(updateGroup)!.click();
+    await wait(()=>element('.shelf-folder-back')&&element('.bookshelf [data-book-id=A]'),'open time group');
+  };
+  const update=()=>runShelfUpdate(async(requests,pending)=>{
+    await wait(()=>pending.length===1,'time catalog request');
+    pending.shift()!('<a href="'+sourceUrl+'/old">旧章</a><a href="'+sourceUrl+'/new">新章</a>');
+    await wait(()=>!element('.busy')&&element('.toast')?.textContent==='已更新 1 本'&&time('A')&&
+      element('.bookshelf [data-book-id=A] .shelf-unread svg'),'time after catalog update');
+    if(requests.join()!==sourceUrl+'/A')throw Error('Unexpected catalog requests');
+  });
+  if(step==='start'){
+    await seedShelfUpdate({shelfUpdateLimit:1,shelfShowLatestChapter:false});
+    for(const id of ['B','C']){
+      const book=await storage.get<Book>('books',id);
+      await storage.put('books',id,{...book,kind:id==='B'?'online':'txt',latestChapterTime:Date.now()-180_000});
+    }
+    await enter();await openLayout();
+    const row=toggle().parentElement!;
+    if(toggle().checked||row.offsetWidth<44||row.offsetHeight<44||element('.bookshelf time'))
+      throw Error('Update time default or touch target');
+    row.click();await wait(()=>time('B')?.textContent==='3分钟前','relative time in folder');
+    if(time('B')?.getAttribute('aria-label')!=='上次更新：3分钟前'||time('A')||time('C')||time('D')||
+      element('.shelf-latest'))throw Error('Unexpected online or local label');
+    await close();
+  }else if(step==='landscape'){
+    await update();
+    const stamp=time('A')!.getAttribute('datetime');
+    if(!stamp||!/^\d+秒[前后]$/.test(time('A')!.textContent!))throw Error('Fresh chapter time');
+    await update();
+    if(time('A')!.getAttribute('datetime')!==stamp)throw Error('Unchanged catalog replaced update time');
+    await openLayout();option('紧凑列表').click();
+    await wait(()=>element('.bookshelf.compact')&&time('B')?.textContent==='3分钟前','compact time');
+    await close();
+  }else if(step==='restore'){
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive());
+    const stamp=backup.books.find((book:Book)=>book.id==='A').latestChapterTime;
+    await storage.remove('books','A');await storage.put('settings','reader',{shelfUpdateTime:false});
+    await storage.restoreData(backup,['layout']);
+    if(!stamp||(await storage.settings()).shelfUpdateTime||(await storage.get<Book>('books','A'))?.latestChapterTime!==stamp)
+      throw Error('Ignore layout failed to preserve timestamp or switch');
+    await storage.restoreData(backup);await enter();
+    await wait(()=>element('.bookshelf.compact')&&time('A')?.getAttribute('datetime')===new Date(stamp).toISOString(),'restored time');
+    await openLayout();option('三列').click();
+    await wait(()=>grid('.bookshelf',3)&&!element('.bookshelf time')&&toggle().checked,'grid hides times');
+    option('列表').click();await wait(()=>time('A'),'return to list');await close();
+  }else{
+    root.unmount();await enter();
+    await wait(()=>time('A')&&time('B')&&!time('C')&&!time('D'),'time on restart');
+    const saved=await storage.get<Book>('books','A');
+    if(!saved?.latestChapterTime||!saved.hasNewChapters||saved.offset!==.25||saved.note!=='笔记'||
+      saved.bookmarks[0]?.offset!==.5||saved.chapters[0]?.content!=='正文')throw Error('Restored book or annotations');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfUpdateBadge(step:'start'|'landscape'|'restore'|'finish'){
   const card='.bookshelf [data-book-id="A"] ',badge=()=>element(card+'.shelf-unread');
   const marked=()=>badge()?.getAttribute('aria-label')==='有新章节，未读 1 章'&&badge()?.querySelector('svg');

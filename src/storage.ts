@@ -13,7 +13,7 @@ import {validateFeedDocument} from './rss-transfer';
 import {rssEditorChanges,rssEditorAddress,validateRssEditorRules,type RssSourceDraft} from './rss-source-editor';
 import {validRssArticleStyle} from './rss-presentation';
 import {defaultFavoriteGroup,articleKey,articleSnapshot,validateFavorites,type FeedArticle,type RssFavorite} from './rss-favorites';
-import {sortBooks,shelfSortDirection,validShelfFolderLayouts,validShelfLandscapeLayout,validShelfListColumns} from './bookshelf-model';
+import {sortBooks,shelfSortDirection,validChapterTime,validShelfFolderLayouts,validShelfLandscapeLayout,validShelfListColumns} from './bookshelf-model';
 import {isCardColor} from './shelf-card-colors';
 import {isTagColor} from './shelf-tag-colors';
 import {originalRecordIdentity,readingRecordGroup,readingRecordSnapshot} from './reading-records';
@@ -815,6 +815,8 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
     if(b.chapters.some((chapter:Chapter)=>chapter.wordCount!=null&&typeof chapter.wordCount!=='string'))throw new Error('备份章节字数损坏');
     if(b.readingRecordEnabled!==undefined&&typeof b.readingRecordEnabled!=='boolean')throw new Error('备份单书阅读记录开关损坏');
     if(b.hasNewChapters!==undefined&&typeof b.hasNewChapters!=='boolean')throw new Error('备份书籍新章节标志损坏');
+    if(b.latestChapterTime!==undefined&&b.latestChapterTime!==0&&!validChapterTime(b.latestChapterTime))
+      throw new Error('备份书籍上次更新时间损坏');
     if(b.userTags!==undefined&&typeof b.userTags!=='string')throw new Error('备份用户标签损坏');
     if(b.sourceCoverUrl!==undefined&&typeof b.sourceCoverUrl!=='string')throw new Error('备份书源封面损坏');
     if(b.persistedCoverUrl!==undefined&&typeof b.persistedCoverUrl!=='string')throw new Error('备份持久化封面损坏');
@@ -868,6 +870,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(!validShelfLandscapeLayout(prefs.shelfLandscapeLayout))throw new Error('备份横屏书架布局损坏');
   if(typeof prefs.shelfShowGroupBookCount!=='boolean')throw new Error('备份书架分组书籍数量设置损坏');
   if(typeof prefs.shelfShowUnreadNew!=='boolean')throw new Error('备份书架新章节更新标志设置损坏');
+  if(typeof prefs.shelfUpdateTime!=='boolean')throw new Error('备份书架上次更新时间设置损坏');
   if(typeof prefs.shelfShowWaitUpCount!=='boolean')throw new Error('备份书架等待更新数量设置损坏');
   if(!Number.isInteger(prefs.shelfUpdateLimit)||prefs.shelfUpdateLimit<0||prefs.shelfUpdateLimit>100)
     throw new Error('备份书架更新数量限制无效');

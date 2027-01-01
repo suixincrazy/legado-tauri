@@ -226,7 +226,8 @@ export default function App() {
       if(book.kind==='online'){
         const source=sources.find(item=>item.bookSourceUrl===book.sourceUrl);if(!source||!book.url)throw new Error('请先恢复对应书源');
         const fresh=await loadOnlineBook({name:book.name,author:book.author,url:book.url,sourceUrl:source.bookSourceUrl,sourceName:source.bookSourceName},source);
-        book={...book,chapters:fresh.chapters,tocUrl:fresh.tocUrl,chapter:Math.min(book.legacyPosition?.chapter||0,Math.max(0,fresh.chapters.length-1))};
+        book={...book,chapters:fresh.chapters,tocUrl:fresh.tocUrl,latestChapterTime:book.latestChapterTime||fresh.latestChapterTime,
+          chapter:Math.min(book.legacyPosition?.chapter||0,Math.max(0,fresh.chapters.length-1))};
       }else{
         let file;try{file=await downloadLocalBook(book);}catch(error){notify(`WebDAV 本地书恢复失败：${error}`);}
         if(!file)file=(await pickFiles(['txt','epub']))[0];if(!file)return;
@@ -441,7 +442,8 @@ export default function App() {
     <main ref={shelfMain} id="main-content" className="main-content" aria-label={showBottomNavigation?undefined:tab}>
       {tab === '书架' && <>
         {folderRoot&&<ShelfFolders books={books} groups={bookGroups} prefs={prefs} orientation={orientation} filter={filter} open={openFolder} read={(book,id)=>void openBook(book,undefined,id)}/>}
-        {visible.length ? <Bookshelf key={currentGroup} books={visible} prefs={shelfPrefs} sort={groupSort} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">{filter?'没有匹配的书籍':currentGroup!=='全部'?'此分组暂无书籍':'书架还空着，先去搜索书籍或从发现里添加吧!'}</div>}
+        {visible.length ? <Bookshelf key={currentGroup} books={visible} prefs={shelfPrefs} sort={groupSort}
+          foreground={!panel&&!readingBook&&!selectedBook} open={openBook} detail={book=>setDetail(book.id)} reorder={reorderBooks}/> : <div className="legado-empty">{filter?'没有匹配的书籍':currentGroup!=='全部'?'此分组暂无书籍':'书架还空着，先去搜索书籍或从发现里添加吧!'}</div>}
       </>}
       {tab === '发现' && <ExplorePage sources={sources} query={exploreQuery} group={exploreGroup} browse={(source,url)=>{setSearchTarget(source);setExploreUrl(url);openPanel('search');}} login={setSourceSettings} search={source=>{setSearchTarget(source);setExploreUrl(undefined);openPanel('search');}} edit={source=>{setEditSource(source);openPanel('sources');}} save={async source=>{await storage.saveSources([source]);await refresh();}} notify={notify}/>}
       {tab === '订阅' && <div className="rss-page">{rssAdd && <form className="input-row" onSubmit={e => { e.preventDefault(); void loadFeed(feedUrl, true); }}><input required type="url" aria-label="订阅地址" placeholder="输入 RSS / Atom 地址" value={feedUrl} onChange={e => setFeedUrl(e.target.value)} /><button className="primary" disabled={!!busy||feedLoading}>添加</button><button type="button" onClick={() => {stopFeed();setRssAdd(false);}}>取消</button></form>}

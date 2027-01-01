@@ -34,6 +34,8 @@ describe('Legado script compatibility', () => {
     const results = await searchSource(source, '书'); expect(results[0].name).toBe('测试书');
     expect((await searchSource(source, '', true, '热门'))[0].name).toBe('热门');
     const book = await loadOnlineBook(results[0], source);
+    expect(book.latestChapterTime).toBe(book.added);
+    expect((await loadOnlineBook(results[0],source,undefined,false)).latestChapterTime).toBeUndefined();
     expect(book.intro).toBe('42'); expect(book.chapters[1].url).toBe('https://pure-js.test/toc/1');
     expect(await loadChapter(book.chapters[0],source,book)).toBe('');
     expect(await loadChapter(book.chapters[1],source,book)).toBe('第一章 ok https://pure-js.test/toc/2');
@@ -152,6 +154,8 @@ describe('Legado script compatibility', () => {
     const source: Source = { bookSourceUrl: 'https://flow.test', bookSourceName: 'Flow', jsLib: 'function text(s){ return s + "脚本"; }', searchUrl: '@js:"/search"', ruleSearch: { bookList: '<js>org.jsoup.Jsoup.parse(result).select("li")</js>', name: 'a@text', bookUrl: 'a@href' }, ruleBookInfo: { init: '<js>JSON.stringify({name:java.getString("h1@text"), toc:java.getString(".toc@href")})</js>', name: '$.name', tocUrl: '$.toc' }, ruleToc: { chapterList: '@js:org.jsoup.Jsoup.parse(result).select("a")', chapterName: 'text', chapterUrl: 'href' }, ruleContent: { content: 'p@text@js:text(result)' } };
     const result = (await searchSource(source, '测试'))[0]; expect(result.name).toBe('测试书');
     const book = await loadOnlineBook(result, source); expect(book.chapters).toHaveLength(1);
+    expect(book.latestChapterTime).toBe(book.added);
+    expect((await loadOnlineBook(result,source,undefined,false)).latestChapterTime).toBeUndefined();
     expect(await loadChapter(book.chapters[0], source, book)).toBe('正文脚本');
   });
   it('keeps each search book and chapter variables through directory and content requests', async () => {
