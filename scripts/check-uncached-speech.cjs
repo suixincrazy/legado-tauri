@@ -109,6 +109,15 @@ async function main(){
   }
   await compactDetails.close();
   console.log('Shelf compact details: cover width, ZIP restore, ignore layout and restart passed');
+  const moreInfo=await browser.newPage({viewport:{width:390,height:700}});
+  moreInfo.on('pageerror',e=>errors.push(e.message));
+  await moreInfo.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await moreInfo.setViewportSize({width,height});
+    assert.deepEqual(await moreInfo.evaluate(step=>window.checkShelfMoreInfo(step),step),{passed:true});
+  }
+  await moreInfo.close();
+  console.log('Shelf more info: ZIP restore, ignore layout and restart passed');
   const searchActions=await browser.newPage({viewport:{width:390,height:700}});
   searchActions.on('pageerror',e=>errors.push(e.message));
   await searchActions.goto(page.url());

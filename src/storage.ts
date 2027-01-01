@@ -854,6 +854,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   if(typeof prefs.shelfFastScroller!=='boolean')throw new Error('备份书架快速滚动设置损坏');
   if(!validShelfListColumns(prefs.shelfListColumns))throw new Error('备份书架列表列数损坏');
   if(typeof prefs.shelfCompactDetails!=='boolean')throw new Error('备份书架列表精简详情设置损坏');
+  if(typeof prefs.shelfShowMoreInfo!=='boolean')throw new Error('备份书架列表显示更多信息设置损坏');
   const listWidth=prefs.shelfListCoverWidth;
   if(listWidth!==null&&(!Number.isInteger(listWidth)||listWidth<SHELF_LIST_WIDTH.min||listWidth>SHELF_LIST_WIDTH.max))
     throw new Error('备份书架列表封面宽度损坏');

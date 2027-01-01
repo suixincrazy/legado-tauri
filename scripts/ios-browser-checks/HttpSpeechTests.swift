@@ -431,6 +431,9 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
   func testShelfCompactDetailsAndRestore() throws {
     try exerciseShelfLayout("checkShelfCompactDetails", landscapeWidth: 844)
   }
+  func testShelfMoreInfoAndRestore() throws {
+    try exerciseShelfLayout("checkShelfMoreInfo", landscapeWidth: 844)
+  }
   private func exerciseShelfLayout(_ check: String, landscapeWidth: Int) throws {
     try openSpeechFixture()
     let view = try XCTUnwrap(webView)

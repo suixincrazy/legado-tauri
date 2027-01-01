@@ -103,12 +103,13 @@ function ShelfUpdateTime({id,time}:{id:string;time:number}) {
   return <time id={id} dateTime={new Date(time).toISOString()} aria-label={'上次更新：'+label}>{label}</time>;
 }
 
-function ShelfBook({book,prefs,compactDetails,sort,open,detail,reorder}:{book:Book;prefs:Settings;compactDetails:boolean;sort:Settings['shelfSort'];open:()=>void;detail:()=>void;reorder:(from:string,to:string)=>void}) {
+function ShelfBook({book,prefs,compactDetails,moreInfo,sort,open,detail,reorder}:{book:Book;prefs:Settings;compactDetails:boolean;moreInfo:boolean;sort:Settings['shelfSort'];open:()=>void;detail:()=>void;reorder:(from:string,to:string)=>void}) {
   const {handlers,stop}=useShelfPress(open,detail);
   const expandedList=prefs.layout==='list'&&!compactDetails;
-  const introId=useId(),showIntro=expandedList&&prefs.shelfShowIntro===true,lines=shelfIntroLines(prefs);
+  const listDetails=expandedList&&moreInfo;
+  const introId=useId(),showIntro=listDetails&&prefs.shelfShowIntro===true,lines=shelfIntroLines(prefs);
   const intro=useMemo(()=>showIntro?shelfIntroText(book.intro):'',[showIntro,book.intro]);
-  const tagId=useId(),tags=expandedList&&prefs.shelfShowTags===true?shelfTags(book,prefs):[];
+  const tagId=useId(),tags=listDetails&&prefs.shelfShowTags===true?shelfTags(book,prefs):[];
   const colors=prefs.shelfCustomTagColors===true?prefs.shelfTagColors:undefined;
   const bylineId=useId(),badgeId=useId(),unread=unreadChapters(book);
   const showBadge=prefs.shelfUnread&&unread>0;
@@ -117,12 +118,13 @@ function ShelfBook({book,prefs,compactDetails,sort,open,detail,reorder}:{book:Bo
     role={updated?'img':undefined} aria-label={updated?(compactDetails?'有新章节':`有新章节，未读 ${unread} 章`):undefined}>
     {updated&&<History size={12} aria-hidden="true"/>}{unread}
   </span>;
-  const timeId=useId(),time=!compactDetails&&prefs.layout!=='grid'&&prefs.shelfUpdateTime===true&&hasUpdateTime(book)
+  const timeId=useId(),time=moreInfo&&prefs.shelfUpdateTime===true&&hasUpdateTime(book)
     ?<ShelfUpdateTime id={timeId} time={book.latestChapterTime}/>:null;
   const descriptions=[compactDetails?bylineId:'',tags.length?tagId:'',intro?introId:'',updated?badgeId:'',time?timeId:''].filter(Boolean).join(' ');
   const below=!!intro&&prefs.shelfIntroBelow===true;
   const synopsis=intro&&<p id={introId} className={`shelf-intro${lines===0?' shelf-intro-all':''}`} style={{WebkitLineClamp:lines||undefined}}>{intro}</p>;
   const showLatest=prefs.shelfShowLatestChapter!==false;
+  const percent=prefs.shelfProgress>0&&!compactDetails&&prefs.layout!=='grid'?<small>{progress(book)}%</small>:null;
   const type=prefs.shelfShowBookType===true?shelfBookType(book):'';
   const typeLabel=type&&<span className="shelf-book-type" aria-hidden="true">{type}</span>;
   const topLabels=prefs.layout==='grid'&&(prefs.shelfName==='overlay'||immersiveGrid(prefs));
@@ -138,8 +140,8 @@ function ShelfBook({book,prefs,compactDetails,sort,open,detail,reorder}:{book:Bo
           {compactDetails&&<><span aria-hidden="true">•</span><span className="shelf-unread-summary">{unread}章未读</span></>}
           {prefs.layout==='compact'&&<><span>·</span><span>{book.chapters[book.chapter]?.title}</span></>}
         </span>{time}</p>
-        {expandedList&&<p><LegadoIcon name="ic_history" size={18}/><span>{book.chapters[book.chapter]?.title}</span></p>}
-        {!compactDetails&&(showLatest||prefs.shelfProgress>0)&&<p>{showLatest&&<><LegadoIcon name="ic_book_last" size={18}/><span className="shelf-latest">{book.chapters[book.chapters.length-1]?.title}</span></>}{prefs.shelfProgress>0&&<small>{progress(book)}%</small>}</p>}
+        {expandedList&&<p><LegadoIcon name="ic_history" size={18}/><span>{book.chapters[book.chapter]?.title}</span>{!moreInfo&&percent}</p>}
+        {moreInfo&&(showLatest||percent)&&<p>{showLatest&&<><LegadoIcon name="ic_book_last" size={18}/><span className="shelf-latest">{book.chapters[book.chapters.length-1]?.title}</span></>}{percent}</p>}
         {tags.length>0&&<div className="shelf-tags" id={tagId}>{tags.map((tag,index)=>{
           const pair=colors?.length?colors[index%colors.length]:undefined;
           return <span key={tag} style={pair?{color:pair.text,backgroundColor:pair.background}:undefined}>{tag}</span>;
@@ -158,11 +160,12 @@ export function Bookshelf({books,prefs,sort=prefs.shelfSort,foreground=true,open
   const colors=shelfCardStyle(prefs,prefs.layout!=='grid');
   const {active,start}=useShelfReorder(books,sort==='manual',reorder);
   const compactDetails=prefs.layout==='list'&&prefs.shelfCompactDetails===true;
-  const running=foreground&&!compactDetails&&prefs.layout!=='grid'&&prefs.shelfUpdateTime===true&&books.some(hasUpdateTime);
+  const moreInfo=prefs.layout==='compact'||(prefs.layout==='list'&&!compactDetails&&prefs.shelfShowMoreInfo!==false);
+  const running=foreground&&moreInfo&&prefs.shelfUpdateTime===true&&books.some(hasUpdateTime);
   return <ShelfTimes running={running}><div onPointerDown={start} onDragStartCapture={e=>{if(active.current)e.preventDefault();}}
     className={`bookshelf ${prefs.layout==='compact'?'list compact':prefs.layout} shelf-name-${prefs.shelfName}${sort==='manual'?' manual':''}`}
     data-compact-details={compactDetails||undefined} data-card-color={colors?true:undefined} data-list-divider={prefs.layout!=='grid'&&prefs.shelfShowDivider!==false||undefined}
-    data-immersive={immersiveGrid(prefs)||undefined} data-cover-shadow={prefs.shelfCoverShadow||undefined} data-small-title={prefs.shelfTitleSmallFont||undefined} data-grid-sizing={prefs.shelfGridSizing} style={{...colors,'--shelf-title-align':prefs.shelfTitleCenter===false?'start':'center','--shelf-title-lines':prefs.shelfTitleMaxLines,'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-align':prefs.shelfListCoverCenter===false?'flex-start':'center','--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} compactDetails={compactDetails} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div></ShelfTimes>;
+    data-immersive={immersiveGrid(prefs)||undefined} data-cover-shadow={prefs.shelfCoverShadow||undefined} data-small-title={prefs.shelfTitleSmallFont||undefined} data-grid-sizing={prefs.shelfGridSizing} style={{...colors,'--shelf-title-align':prefs.shelfTitleCenter===false?'start':'center','--shelf-title-lines':prefs.shelfTitleMaxLines,'--shelf-grid-width':`${prefs.shelfGridCoverWidth}px`,'--shelf-margin':`${prefs.shelfMargin}px`,'--shelf-columns':prefs.shelfColumns,'--shelf-list-align':prefs.shelfListCoverCenter===false?'flex-start':'center','--shelf-list-width':prefs.shelfListCoverWidth==null?undefined:`${prefs.shelfListCoverWidth}px`,'--shelf-list-columns':prefs.shelfListColumns} as CSSProperties}>{books.map(book=><ShelfBook key={book.id} book={book} prefs={prefs} compactDetails={compactDetails} moreInfo={moreInfo} sort={sort} open={()=>open(book)} detail={()=>detail(book)} reorder={reorder}/>)}</div></ShelfTimes>;
 }
 function ListColumns({label,layout,save}:{label:string;layout:ShelfLayoutConfig;save:(layout:ShelfLayoutConfig)=>void}) {
   if(layout.layout==='grid')return null;
@@ -178,6 +181,7 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
   const summary=shelfTagOptions.filter(([key])=>prefs[key]!==false).map(([,label])=>label).join(' · ');
   const separate=!!prefs.shelfLandscapeLayout,landscape=separate&&orientation==='landscape';
   const shelfLayout=shelfLayoutFor(prefs,orientation);
+  const showInfoOptions=shelfLayout.layout!=='list'||prefs.shelfShowMoreInfo!==false;
   const adaptive=prefs.shelfGridSizing==='adaptive',fill=prefs.shelfGridSizing==='fill';
   const layoutChoices=adaptive?['列表','紧凑列表','网格']:['列表','紧凑列表','两列','三列','四列','五列','六列'];
   const layoutIndex=({layout,columns}:ShelfLayoutConfig)=>layout==='list'?0:layout==='compact'?1:adaptive?2:columns;
@@ -232,18 +236,25 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
     </>}
     <label className="option-row">阅读进度<select aria-label="阅读进度" value={prefs.shelfProgress} onChange={e=>save({...prefs,shelfProgress:+e.target.value as 0|2|4})}><option value={0}>隐藏</option><option value={2}>标准（2dp）</option><option value={4}>增强（4dp）</option></select></label>
     <label className="option-row shelf-type-option">显示书籍类型<input aria-label="显示书籍类型" type="checkbox" checked={prefs.shelfShowBookType===true} onChange={e=>save({...prefs,shelfShowBookType:e.target.checked})}/></label>
-    <label className="option-row shelf-latest-option">显示最新章节<input aria-label="显示最新章节" type="checkbox" checked={prefs.shelfShowLatestChapter!==false} onChange={e=>save({...prefs,shelfShowLatestChapter:e.target.checked})}/></label>
-    <label className="option-row shelf-tag-option">显示标签<input aria-label="显示标签" type="checkbox" checked={prefs.shelfShowTags===true} onChange={e=>save({...prefs,shelfShowTags:e.target.checked})}/></label>
-    {prefs.shelfShowTags===true&&<><button type="button" className="shelf-tag-content" aria-haspopup="dialog" aria-label="标签显示内容" aria-describedby="shelf-tag-summary" onClick={e=>{
-      trigger.current=e.currentTarget;
-      setTagDraft({shelfShowCustomTags:prefs.shelfShowCustomTags!==false,shelfShowSourceTags:prefs.shelfShowSourceTags!==false,shelfShowWordCount:prefs.shelfShowWordCount!==false});
-    }}>标签显示内容<small id="shelf-tag-summary">{summary||'未选择显示内容'}</small></button>
-    <label className="option-row shelf-color-option">自定义标签颜色<input aria-label="自定义标签颜色" type="checkbox" checked={prefs.shelfCustomTagColors===true} onChange={e=>save({...prefs,shelfCustomTagColors:e.target.checked})}/></label>
-    {prefs.shelfCustomTagColors===true&&<button type="button" className="shelf-tag-content" aria-haspopup="dialog" aria-label="管理标签颜色" aria-describedby="shelf-color-summary" onClick={e=>{
-      trigger.current=e.currentTarget;setColorOpen(true);
-    }}>管理标签颜色<small id="shelf-color-summary">{prefs.shelfTagColors?.length?prefs.shelfTagColors.length+' 组颜色':'使用默认配色'}</small></button>}</>}
-    <label className="option-row shelf-intro-option">显示书籍简介<input aria-label="显示书籍简介" type="checkbox" checked={prefs.shelfShowIntro===true} onChange={e=>save({...prefs,shelfShowIntro:e.target.checked})}/></label>
-    {prefs.shelfShowIntro===true&&<><p className="shelf-intro-hint">仅普通列表显示书籍已有简介。</p><label className="option-row shelf-intro-option">简介显示在书卡下方<input aria-label="简介显示在书卡下方" type="checkbox" checked={prefs.shelfIntroBelow===true} onChange={e=>save({...prefs,shelfIntroBelow:e.target.checked})}/></label><label className="option-row shelf-intro-option">简介行数<select aria-label="简介行数" value={shelfIntroLines(prefs)} onChange={e=>save({...prefs,shelfIntroLines:Number(e.target.value)})}>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1} 行</option>)}<option value={0}>全部</option></select></label></>}
+    {shelfLayout.layout==='list'&&<>
+      <label className="option-row">显示更多信息<input type="checkbox" aria-label="显示更多信息" aria-describedby="shelf-more-info-hint"
+        checked={prefs.shelfShowMoreInfo!==false} onChange={e=>save({...prefs,shelfShowMoreInfo:e.target.checked})}/></label>
+      <p className="shelf-list-hint" id="shelf-more-info-hint">{prefs.shelfCompactDetails?'关闭“精简详情”后生效。':'关闭后保留作者和当前章，隐藏最新章、更新时间、标签和简介。'}</p>
+    </>}
+    {showInfoOptions&&<>
+      <label className="option-row shelf-latest-option">显示最新章节<input aria-label="显示最新章节" type="checkbox" checked={prefs.shelfShowLatestChapter!==false} onChange={e=>save({...prefs,shelfShowLatestChapter:e.target.checked})}/></label>
+      <label className="option-row shelf-tag-option">显示标签<input aria-label="显示标签" type="checkbox" checked={prefs.shelfShowTags===true} onChange={e=>save({...prefs,shelfShowTags:e.target.checked})}/></label>
+      {prefs.shelfShowTags===true&&<><button type="button" className="shelf-tag-content" aria-haspopup="dialog" aria-label="标签显示内容" aria-describedby="shelf-tag-summary" onClick={e=>{
+        trigger.current=e.currentTarget;
+        setTagDraft({shelfShowCustomTags:prefs.shelfShowCustomTags!==false,shelfShowSourceTags:prefs.shelfShowSourceTags!==false,shelfShowWordCount:prefs.shelfShowWordCount!==false});
+      }}>标签显示内容<small id="shelf-tag-summary">{summary||'未选择显示内容'}</small></button>
+      <label className="option-row shelf-color-option">自定义标签颜色<input aria-label="自定义标签颜色" type="checkbox" checked={prefs.shelfCustomTagColors===true} onChange={e=>save({...prefs,shelfCustomTagColors:e.target.checked})}/></label>
+      {prefs.shelfCustomTagColors===true&&<button type="button" className="shelf-tag-content" aria-haspopup="dialog" aria-label="管理标签颜色" aria-describedby="shelf-color-summary" onClick={e=>{
+        trigger.current=e.currentTarget;setColorOpen(true);
+      }}>管理标签颜色<small id="shelf-color-summary">{prefs.shelfTagColors?.length?prefs.shelfTagColors.length+' 组颜色':'使用默认配色'}</small></button>}</>}
+      <label className="option-row shelf-intro-option">显示书籍简介<input aria-label="显示书籍简介" type="checkbox" checked={prefs.shelfShowIntro===true} onChange={e=>save({...prefs,shelfShowIntro:e.target.checked})}/></label>
+      {prefs.shelfShowIntro===true&&<><p className="shelf-intro-hint">仅普通列表显示书籍已有简介。</p><label className="option-row shelf-intro-option">简介显示在书卡下方<input aria-label="简介显示在书卡下方" type="checkbox" checked={prefs.shelfIntroBelow===true} onChange={e=>save({...prefs,shelfIntroBelow:e.target.checked})}/></label><label className="option-row shelf-intro-option">简介行数<select aria-label="简介行数" value={shelfIntroLines(prefs)} onChange={e=>save({...prefs,shelfIntroLines:Number(e.target.value)})}>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1} 行</option>)}<option value={0}>全部</option></select></label></>}
+    </>}
     {([['shelfUnread','显示未读角标'],['shelfShowUnreadNew','显示新章节更新标志'],['shelfShowWaitUpCount','显示等待更新数量'],['shelfUpdateTime','显示上次更新时间'],['shelfFastScroller','显示快速滚动条'],['shelfShowRecentReading','最近阅读'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" aria-label={label} checked={prefs[key]===true} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
     <label className="option-row">搜索按钮优先打开搜索页面<input type="checkbox" aria-label="搜索按钮优先打开搜索页面" aria-describedby="shelf-search-first-hint"
       checked={prefs.shelfSearchFirst!==false} onChange={e=>save({...prefs,shelfSearchFirst:e.target.checked})}/></label>
@@ -282,7 +293,7 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
       </label>}
       <p className="shelf-list-hint">{prefs.shelfListCoverWidth==null?'普通和紧凑列表各用默认宽度。':'书架和组合封面文件夹共用。'}空间不足时自动减少列数。</p>
     </fieldset>}
-    {hasList&&prefs.shelfShowIntro===true&&<>
+    {hasList&&showInfoOptions&&prefs.shelfShowIntro===true&&<>
       <label className="option-row">封面垂直居中<input type="checkbox" aria-label="封面垂直居中" aria-describedby="shelf-list-align-hint"
         checked={prefs.shelfListCoverCenter!==false} onChange={e=>save({...prefs,shelfListCoverCenter:e.target.checked})}/></label>
       <p className="shelf-list-hint" id="shelf-list-align-hint">关闭时，列表中的书籍和文件夹封面顶部对齐。</p>
