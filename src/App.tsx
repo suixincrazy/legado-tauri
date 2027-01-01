@@ -252,7 +252,9 @@ export default function App() {
   const updateBooks = () => {
     if(shelfRemaining||busy)return;
     return task('正在更新目录', async () => {
-      const queue=booksForShelfUpdate(visible,activeShelfGroup).flatMap(book=>{
+      // Limit the displayed list first so skipped books do not pull later titles into this update.
+      const candidates=prefs.shelfUpdateLimit>0?visible.slice(0,prefs.shelfUpdateLimit):visible;
+      const queue=booksForShelfUpdate(candidates,activeShelfGroup).flatMap(book=>{
         const source=sources.find(s=>s.bookSourceUrl===book.sourceUrl);
         return source&&book.url?[{book,source,url:book.url}]:[];
       });

@@ -1,6 +1,6 @@
 import {createRoot,type Root} from 'react-dom/client';
 import App from '../src/App';
-import {newBook,type Book} from '../src/model';
+import {newBook,type Book,type Settings} from '../src/model';
 import * as storage from '../src/storage';
 import {createBackupArchive,defaultContent,readBackupArchive} from '../src/backup-archive';
 
@@ -218,23 +218,101 @@ export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore
   return {passed:true};
 }
 
+const sourceUrl=location.origin+'/public-shelf',updateGroup='[data-shelf-group=wait]';
+async function seedShelfUpdate(prefs:Partial<Settings>){
+  await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfSort:'name',shelfGroupStyle:'folder',
+    shelfShowGroupBookCount:true,showShelfStatus:true,layout:'list',...prefs});
+  await storage.put('settings','bookGroups',[{id:'wait',name:'示例分组',order:0,show:true,enableRefresh:true}]);
+  await storage.put('sources',sourceUrl,{bookSourceUrl:sourceUrl,bookSourceName:'公开目录',enabled:true,
+    ruleToc:{chapterList:'a',chapterName:'text',chapterUrl:'href'}});
+  for(const id of ['A','B','C','D']){
+    const book={...newBook('示例书'+id,'online',[{title:'旧章',url:sourceUrl+'/old',content:'正文'}]),id,
+      url:sourceUrl+'/'+id,sourceUrl:id==='D'?sourceUrl+'-missing':sourceUrl,canUpdate:id!=='C',groups:['wait'],
+      note:'笔记',offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+    await storage.put('books',id,book);
+  }
+}
+
+async function runShelfUpdate(check:(requests:string[],pending:((html:string)=>void)[])=>Promise<void>){
+  const original=window.fetch,requests:string[]=[],pending:((html:string)=>void)[]=[];
+  window.fetch=(input,init)=>{
+    const url=input instanceof Request?input.url:String(input);
+    if(!url.startsWith(sourceUrl+'/'))return original(input,init);
+    requests.push(url);
+    return new Promise<Response>(resolve=>pending.push(html=>{
+      const response=new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}});
+      Object.defineProperty(response,'url',{value:url});
+      resolve(response);
+    }));
+  };
+  try{
+    element('[aria-label="更多选项"]')!.click();
+    await wait(()=>element('.overflow-menu'),'update menu');
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.overflow-menu button')).find(b=>b.textContent==='更新目录')!.click();
+    await check(requests,pending);
+  }finally{window.fetch=original;}
+}
+
+export async function checkShelfUpdateLimit(step:'start'|'landscape'|'restore'|'finish'){
+  const slider=()=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="书架更新数量限制"]')!;
+  const setting=(n:number)=>slider()?.value===String(n)&&slider().getAttribute('aria-valuetext')===(n?n+' 本':'无限制');
+  const choose=async(n:number)=>{
+    const input=slider();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,String(n));
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    await wait(()=>setting(n),'change update limit to '+n);
+  };
+  const close=async()=>{element('.bookshelf-config footer button')!.click();await wait(()=>!heading(),'close layout');};
+  const enter=async()=>{
+    await wait(()=>element(updateGroup),'update group');element(updateGroup)!.click();
+    await wait(()=>element('.shelf-folder-back')&&element('.book')?.dataset.bookId==='D','descending group');
+  };
+  if(step==='start'){
+    await seedShelfUpdate({shelfSortDirection:'desc',shelfShowWaitUpCount:true});
+    mount();await enter();await openLayout();
+    if(!setting(0)||slider().offsetWidth<44||slider().offsetHeight<44)throw Error('Update limit default or touch target');
+    await choose(100);await choose(3);
+  }else if(step==='landscape'){
+    await wait(()=>setting(3),'landscape update limit');await close();
+    await runShelfUpdate(async(requests,pending)=>{
+      await wait(()=>pending.length===1&&element('.shelf-update-count')?.textContent==='(1)','only B in first three');
+      pending.shift()!('<a href="'+sourceUrl+'/old">旧章</a><a href="'+sourceUrl+'/new">新章</a>');
+      await wait(()=>!element('.busy,.shelf-update-count')&&element('.toast')?.textContent==='已更新 1 本','one catalog updated');
+      if(requests.join()!==sourceUrl+'/B')throw Error('Skipped entries were backfilled');
+    });
+  }else if(step==='restore'){
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false,backgrounds:false}));
+    await storage.put('settings','reader',{shelfUpdateLimit:1});
+    await storage.restoreData(backup,['layout']);
+    if((await storage.settings()).shelfUpdateLimit!==1)throw Error('Ignored layout changed the update limit');
+    await storage.restoreData(backup);
+    mount();await enter();await openLayout();
+    if(!setting(3))throw Error('Restored update limit');
+  }else{
+    root.unmount();mount();await enter();await openLayout();
+    const updated=await storage.get<Book>('books','B'),outside=await storage.get<Book>('books','A');
+    if(!setting(3)||updated?.chapters[1]?.title!=='新章'||outside?.chapters.length!==1||updated.groups?.[0]!=='wait'||
+      updated.note!=='笔记'||updated.offset!==.25||updated.bookmarks[0]?.offset!==.5)throw Error('Catalogs or reading data after restart');
+    await choose(2);await close();
+    await runShelfUpdate(async requests=>{
+      await wait(()=>element('.toast')?.textContent==='已更新 0 本','no runnable books in first two');
+      if(requests.length||element('.shelf-update-count'))throw Error('Unexpected catalog request');
+    });
+    await openLayout();await choose(0);await close();
+    root.unmount();mount();await enter();await openLayout();
+    if(!setting(0))throw Error('Unlimited setting after restart');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfWaitUpCount(step:'start'|'landscape'|'restore'|'finish'){
-  const sourceUrl=location.origin+'/public-shelf',group='[data-shelf-group=wait]';
   const toggle=()=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="显示等待更新数量"]')!;
   const count=()=>element('.toolbar .shelf-update-count');
-  const folder=()=>element(group+' .shelf-folder-count')?.textContent==='4 本书'&&!count();
+  const folder=()=>element(updateGroup+' .shelf-folder-count')?.textContent==='4 本书'&&!count();
   if(step==='start'){
-    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfSort:'name',shelfGroupStyle:'folder',
-      shelfShowGroupBookCount:true,showShelfStatus:true,layout:'list'});
-    await storage.put('settings','bookGroups',[{id:'wait',name:'示例分组',order:0,show:true,enableRefresh:true}]);
-    await storage.put('sources',sourceUrl,{bookSourceUrl:sourceUrl,bookSourceName:'公开目录',enabled:true,
-      ruleToc:{chapterList:'a',chapterName:'text',chapterUrl:'href'}});
-    for(const id of ['A','B','C','D']){
-      const book={...newBook('示例书'+id,'online',[{title:'旧章',url:sourceUrl+'/old',content:'正文'}]),id,
-        url:sourceUrl+'/'+id,sourceUrl:id==='D'?sourceUrl+'-missing':sourceUrl,canUpdate:id!=='C',groups:['wait'],
-        note:'笔记',offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
-      await storage.put('books',id,book);
-    }
+    await seedShelfUpdate({});
     mount();await wait(folder,'folder book count');
     await openLayout();
     const label=toggle().parentElement!;
@@ -242,22 +320,8 @@ export async function checkShelfWaitUpCount(step:'start'|'landscape'|'restore'|'
     label.click();await wait(()=>toggle().checked,'enable update count');
     element('.bookshelf-config footer button')!.click();await wait(()=>!heading(),'close layout');
   }else if(step==='landscape'){
-    element(group)!.click();await wait(()=>element('.shelf-folder-back'),'open folder');
-    const original=window.fetch,requests:string[]=[],pending:((html:string)=>void)[]=[];
-    window.fetch=(input,init)=>{
-      const url=input instanceof Request?input.url:String(input);
-      if(!url.startsWith(sourceUrl+'/'))return original(input,init);
-      requests.push(url);
-      return new Promise<Response>(resolve=>pending.push(html=>{
-        const response=new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}});
-        Object.defineProperty(response,'url',{value:url});
-        resolve(response);
-      }));
-    };
-    try{
-      element('[aria-label="更多选项"]')!.click();
-      await wait(()=>element('.overflow-menu'),'update menu');
-      Array.from(document.querySelectorAll<HTMLButtonElement>('.overflow-menu button')).find(b=>b.textContent==='更新目录')!.click();
+    element(updateGroup)!.click();await wait(()=>element('.shelf-folder-back'),'open folder');
+    await runShelfUpdate(async(requests,pending)=>{
       await wait(()=>count()?.textContent==='(2)'&&pending.length===1,'both running and queued books');
       if(count()?.getAttribute('aria-label')!=='目录更新还剩 2 本'||element('.shelf-folder-back')?.textContent!=='示例分组')
         throw Error('Update count label or group name');
@@ -269,7 +333,7 @@ export async function checkShelfWaitUpCount(step:'start'|'landscape'|'restore'|'
       await wait(()=>!count()&&!element('.busy')&&element('.toast')?.textContent?.includes('已更新 1 本；示例书B'),'failed book settled');
       if(requests.join()!==[sourceUrl+'/A',sourceUrl+'/B'].join()||element('.bookshelf .shelf-unread')?.textContent!=='1')
         throw Error('Update eligibility or unread count');
-    }finally{window.fetch=original;}
+    });
     element('.shelf-folder-back')!.click();await wait(folder,'folder book count after update');
   }else if(step==='restore'){
     root.unmount();

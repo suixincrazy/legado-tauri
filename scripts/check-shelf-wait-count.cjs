@@ -5,6 +5,13 @@ module.exports=async function checkShelfWaitCount(browser,origin,layouts,css){
   const errors=[],requests=[],pending=[];
   page.on('pageerror',e=>errors.push(e.message));
   const panel=page.locator('.bookshelf-config'),toggle=panel.getByLabel('显示等待更新数量');
+  const limit=panel.getByRole('slider',{name:'书架更新数量限制'});
+  const checkLimit=async n=>{
+    const label=n?n+' 本':'无限制';
+    assert.equal(await limit.inputValue(),String(n));
+    assert.equal(await limit.getAttribute('aria-valuetext'),label);
+    assert.equal(await limit.locator('..').locator('span').last().textContent(),label);
+  };
   const button=name=>page.getByRole('button',{name,exact:true});
   const menu=async name=>{await button('更多选项').tap();await button(name).tap();};
   const close=async()=>{await panel.locator('footer button').tap();await panel.waitFor({state:'detached'});};
@@ -61,7 +68,7 @@ module.exports=async function checkShelfWaitCount(browser,origin,layouts,css){
     await filter.fill('样书A');await menu('更新目录');await page.locator('.busy').waitFor();
     assert.equal(await count.count(),0);
     await finish('A',true);await settled(1);await filter.fill('');
-    await menu('书架布局');assert.equal(await toggle.isChecked(),false);
+    await menu('书架布局');assert.equal(await toggle.isChecked(),false);await checkLimit(0);
     for(const [width,height,top,side,bottom] of layouts){
       await page.setViewportSize({width,height});
       const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
@@ -72,6 +79,15 @@ module.exports=async function checkShelfWaitCount(browser,origin,layouts,css){
         r.y>=top-1&&r.y+r.height<=height-bottom+1,JSON.stringify({width,height,r}));
       await row.tap();assert.ok(await toggle.isChecked());
       await toggle.press('Space');assert.equal(await toggle.isChecked(),false);
+      await limit.evaluate(el=>el.scrollIntoView({block:'center'}));
+      const box=await limit.boundingBox();
+      assert.ok(box.width>=44&&box.height>=44&&box.x>=side-1&&box.x+box.width<=width-side+1&&
+        box.y>=top-1&&box.y+box.height<=height-bottom+1,JSON.stringify({width,height,box}));
+      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await limit.tap();assert.ok(Number(await limit.inputValue())>0);
+      await limit.press('End');await checkLimit(100);
+      await limit.press('ArrowLeft');await checkLimit(99);
+      await limit.press('Home');await checkLimit(0);
       await style.evaluate(el=>el.remove());
     }
     await toggle.check();await close();await page.reload();await folder.waitFor();
@@ -107,7 +123,24 @@ module.exports=async function checkShelfWaitCount(browser,origin,layouts,css){
     await page.locator('.toast').filter({hasText:/^已更新 0 本$/}).waitFor();
     assert.equal(await count.count(),0);
     assert.deepEqual(requests,['A','A','B','B','A'].map(id=>'/public-shelf/'+id));
+    requests.length=0;
+    await menu('书架布局');
+    await panel.getByLabel('排序方向').selectOption('desc');
+    for(let i=0;i<3;i++)await limit.press('ArrowRight');
+    await checkLimit(3);await close();await page.reload();await filter.waitFor();
+    await menu('书架布局');await checkLimit(3);await close();
+    const ids=()=>page.locator('.bookshelf .book').evaluateAll(books=>books.map(book=>book.dataset.bookId));
+    assert.deepEqual(await ids(),['D','C','B','A']);
+    await menu('更新目录');await expectCount(1);await finish('B',true);await settled(1);
+    await pull();await expectCount(1);await finish('B',false);await settled(0);
+    await filter.fill('样书A');await pull();await expectCount(1);await finish('A',true);await settled(1);
+    await filter.fill('');await menu('书架布局');await limit.press('ArrowLeft');await checkLimit(2);await close();
+    await menu('更新目录');await settled(0);
+    await menu('书架布局');await limit.press('Home');await checkLimit(0);await close();
+    await pull();await expectCount(2);await finish('B',true);await expectCount(1);await finish('A',true);await settled(2);
+    assert.deepEqual(requests,['B','B','A','B','A'].map(id=>'/public-shelf/'+id));
     assert.deepEqual(errors,[]);
+    console.log('Shelf update limit:',layouts.length,'layouts, touch, keyboard, sort, filter, menu, pull, no backfill, reload and reset passed');
     console.log('Shelf pending updates:',layouts.length,'layouts, touch, keyboard, long group, menu, pull, filter, disabled, failures and reload passed');
   }finally{await page.close();}
 };

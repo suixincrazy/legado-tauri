@@ -11,7 +11,7 @@ const book={...newBook('示例书','txt',[{title:'第一章',content:'正文'}])
   bookmarks:[{chapter:0,offset:.25,title:'第一章',created:123}]};
 const portrait={layout:'list',columns:4},landscape={layout:'compact',columns:6};
 const local={
-  layout:'compact',shelfColumns:3,shelfListColumns:2,shelfListCoverWidth:40,shelfListCoverCenter:false,shelfShowDivider:false,shelfShowGroupBookCount:false,shelfShowWaitUpCount:true,
+  layout:'compact',shelfColumns:3,shelfListColumns:2,shelfListCoverWidth:40,shelfListCoverCenter:false,shelfShowDivider:false,shelfShowGroupBookCount:false,shelfShowWaitUpCount:true,shelfUpdateLimit:100,
   shelfCardColor:'#302416',shelfCardColorDark:'#804F20EA',
   shelfGridSizing:'adaptive',shelfGridCoverWidth:40,shelfGridImmersive:true,shelfCoverShadow:true,shelfName:'overlay',shelfTitleSmallFont:true,shelfTitleCenter:false,shelfTitleMaxLines:5,
   shelfLandscapeLayout:{...landscape,listColumns:5},
@@ -31,7 +31,7 @@ it('keeps local columns, cover sizes, title size, alignment and line limits when
   const partial=await readBackupArchive(await createBackupArchive({...defaultContent,settings:false}));
   expect(partial.settings).toEqual({});
   const other={layout:'list',shelfColumns:5,shelfListColumns:3,shelfLandscapeLayout:null,shelfFolderLayouts:null,
-    shelfListCoverWidth:120,shelfListCoverCenter:true,shelfShowDivider:true,shelfShowGroupBookCount:true,shelfShowWaitUpCount:false,shelfCardColor:null,shelfCardColorDark:'#C4C4C4',shelfGridSizing:'fill',shelfGridCoverWidth:150,shelfGridImmersive:false,shelfCoverShadow:false,shelfName:'show',shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:1};
+    shelfListCoverWidth:120,shelfListCoverCenter:true,shelfShowDivider:true,shelfShowGroupBookCount:true,shelfShowWaitUpCount:false,shelfUpdateLimit:1,shelfCardColor:null,shelfCardColorDark:'#C4C4C4',shelfGridSizing:'fill',shelfGridCoverWidth:150,shelfGridImmersive:false,shelfCoverShadow:false,shelfName:'show',shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:1};
   await storage.put('settings','reader',other);
   await storage.remove('books',book.id);
   await storage.restoreData(partial);
@@ -49,7 +49,7 @@ it('opens a previous app ZIP with single-column lists and keeps the saved grid s
   }};
   await storage.restoreData(await readBackupArchive(zipSync({'legado-tauri.json':strToU8(JSON.stringify(snapshot))})));
   const prefs=await storage.settings();
-  expect(prefs).toMatchObject({...snapshot.settings,shelfListColumns:1,shelfListCoverWidth:null,shelfListCoverCenter:true,shelfShowDivider:true,shelfShowGroupBookCount:true,shelfShowWaitUpCount:false,shelfCardColor:null,shelfCardColorDark:null,shelfGridSizing:'fixed',shelfGridCoverWidth:120,shelfGridImmersive:false,shelfCoverShadow:false,shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:2});
+  expect(prefs).toMatchObject({...snapshot.settings,shelfListColumns:1,shelfListCoverWidth:null,shelfListCoverCenter:true,shelfShowDivider:true,shelfShowGroupBookCount:true,shelfShowWaitUpCount:false,shelfUpdateLimit:0,shelfCardColor:null,shelfCardColorDark:null,shelfGridSizing:'fixed',shelfGridCoverWidth:120,shelfGridImmersive:false,shelfCoverShadow:false,shelfTitleSmallFont:false,shelfTitleCenter:true,shelfTitleMaxLines:2});
   for(const orientation of ['portrait','landscape'] as const){
     const expected=orientation==='portrait'?portrait:landscape;
     expect(shelfLayoutFor(prefs,orientation)).toEqual({...expected,listColumns:1});
@@ -86,6 +86,17 @@ it('rejects a damaged list cover alignment before replacing books, bookmarks or 
     const damaged={...before,books:[],settings:{...before.settings,shelfListCoverCenter}};
     const zip=zipSync({'legado-tauri.json':strToU8(JSON.stringify(damaged))});
     await expect(storage.restoreData(await readBackupArchive(zip))).rejects.toThrow('列表封面垂直居中');
+    expect(await storage.get('books',book.id)).toEqual(book);
+    expect(await storage.settings()).toMatchObject(local);
+  }
+});
+
+it('rejects invalid shelf update limits before replacing books and settings',async()=>{
+  const before=await storage.backupData();
+  for(const shelfUpdateLimit of [-1,101,2.5,'3',false,null,{},[1]]){
+    const damaged={...before,books:[],settings:{...before.settings,shelfUpdateLimit}};
+    const zip=zipSync({'legado-tauri.json':strToU8(JSON.stringify(damaged))});
+    await expect(storage.restoreData(await readBackupArchive(zip))).rejects.toThrow('书架更新数量限制');
     expect(await storage.get('books',book.id)).toEqual(book);
     expect(await storage.settings()).toMatchObject(local);
   }

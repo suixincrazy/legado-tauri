@@ -130,6 +130,7 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
   const hasList=shelfLayout.layout!=='grid'||(folderLayout&&folderLayout.layout!=='grid');
   const hasGrid=shelfLayout.layout==='grid'||folderLayout?.layout==='grid';
   const immersive=hasGrid&&immersiveGrid(prefs,'grid');
+  const updateLimitText=prefs.shelfUpdateLimit>0?prefs.shelfUpdateLimit+' 本':'无限制';
   const folderLayoutLabel=orientation==='landscape'?'横屏文件夹布局':'竖屏文件夹布局';
   const saveLayout=(next:ShelfLayoutConfig)=>save(landscape?{...prefs,shelfLandscapeLayout:next}:{
     ...prefs,layout:next.layout,shelfColumns:next.columns,shelfListColumns:next.listColumns??1,
@@ -182,6 +183,11 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
     <label className="option-row shelf-intro-option">显示书籍简介<input aria-label="显示书籍简介" type="checkbox" checked={prefs.shelfShowIntro===true} onChange={e=>save({...prefs,shelfShowIntro:e.target.checked})}/></label>
     {prefs.shelfShowIntro===true&&<><p className="shelf-intro-hint">仅普通列表显示书籍已有简介。</p><label className="option-row shelf-intro-option">简介显示在书卡下方<input aria-label="简介显示在书卡下方" type="checkbox" checked={prefs.shelfIntroBelow===true} onChange={e=>save({...prefs,shelfIntroBelow:e.target.checked})}/></label><label className="option-row shelf-intro-option">简介行数<select aria-label="简介行数" value={shelfIntroLines(prefs)} onChange={e=>save({...prefs,shelfIntroLines:Number(e.target.value)})}>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1} 行</option>)}<option value={0}>全部</option></select></label></>}
     {([['shelfUnread','显示未读角标'],['shelfShowWaitUpCount','显示等待更新数量'],['shelfUpdateTime','显示更新时间'],['shelfFastScroller','显示快速滚动条'],['shelfShowRecentReading','最近阅读'],['showShelfStatus','书架统计']] as const).map(([key,label])=><label className="option-row" key={key}>{label}<input type="checkbox" aria-label={label} checked={prefs[key]===true} onChange={e=>save({...prefs,[key]:e.target.checked})}/></label>)}
+    <label className="shelf-range"><span>书架更新数量限制</span><span>{updateLimitText}</span>
+      <input type="range" min={0} max={100} aria-label="书架更新数量限制" aria-valuetext={updateLimitText} aria-describedby="shelf-update-limit-hint"
+        value={prefs.shelfUpdateLimit} onChange={e=>save({...prefs,shelfUpdateLimit:Number(e.target.value)})}/>
+    </label>
+    <p className="shelf-list-hint" id="shelf-update-limit-hint">更新目录和下拉刷新按当前列表顺序检查。跳过的书也计入上限，设为 0 则不限制。</p>
     <label className="option-row">横屏使用独立布局<input aria-label="横屏使用独立布局" type="checkbox" checked={separate} onChange={e=>save({...prefs,shelfLandscapeLayout:e.target.checked?shelfLayoutFor(prefs,'portrait'):null})}/></label>
     <div className="shelf-config-columns"><fieldset><legend>{separate?(landscape?'横屏布局':'竖屏布局'):'横竖屏共用布局'}</legend>{layoutChoices.map((label,index)=><label key={label}><input type="radio" name="shelf-layout" checked={layoutIndex(shelfLayout)===index} onChange={()=>selectLayout(index)}/>{label}</label>)}</fieldset><fieldset><legend>排序</legend>{shelfSortOptions.map(([value,label])=><label key={label}><input type="radio" name="shelf-sort" checked={prefs.shelfSort===value} onChange={()=>save({...prefs,shelfSort:value})}/>{label}</label>)}</fieldset></div>
     <ListColumns label="书架列表列数" layout={shelfLayout} save={saveLayout}/>
@@ -233,7 +239,7 @@ export function BookshelfSettings({prefs,orientation='portrait',save,close}:{pre
       <label className="option-row">网格标题居中<input type="checkbox" aria-label="网格标题居中"
         checked={prefs.shelfTitleCenter} onChange={e=>save({...prefs,shelfTitleCenter:e.target.checked})}/></label>
     </>}
-    <label className="shelf-title-lines"><span>标题最大行数</span><span>{prefs.shelfTitleMaxLines} 行</span>
+    <label className="shelf-range"><span>标题最大行数</span><span>{prefs.shelfTitleMaxLines} 行</span>
       <input type="range" min={1} max={5} aria-label="标题最大行数" aria-valuetext={prefs.shelfTitleMaxLines+' 行'} aria-describedby="shelf-title-lines-hint"
         value={prefs.shelfTitleMaxLines} onChange={e=>save({...prefs,shelfTitleMaxLines:Number(e.target.value)})}/>
     </label>

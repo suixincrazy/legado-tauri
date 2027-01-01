@@ -76,6 +76,42 @@ it('counts only runnable books in the selected group and filter, including the a
   expect(host.querySelector('.shelf-tabs .selected')?.textContent).toBe('示例组');
 });
 
+it('limits the sorted group before skipping local, missing, disabled and unread books without backfilling',async()=>{
+  const one=pending<Book>();
+  const request=vi.spyOn(sources,'loadOnlineBook').mockResolvedValue(sample('matchA'));
+  await enable();
+  const limit=async(n:number)=>{
+    await click('更多选项');await click('书架布局');
+    const slider=host.querySelector<HTMLInputElement>('[aria-label="书架更新数量限制"]')!;
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(slider,String(n));
+      slider.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    expect(slider.getAttribute('aria-valuetext')).toBe(n?n+' 本':'无限制');
+    await click('确定');
+  };
+  await click('更多选项');await click('书架布局');
+  await act(async()=>{
+    const direction=host.querySelector<HTMLSelectElement>('[aria-label="排序方向"]')!;
+    direction.value='desc';direction.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await click('确定');
+  await limit(5);await update();await settle();
+  expect(request).not.toHaveBeenCalled();
+  expect(count()).toBeNull();
+  expect(host.querySelector('.toast')?.textContent).toBe('已更新 0 本');
+  await limit(6);
+  request.mockReturnValueOnce(one.promise);
+  await update();
+  expect(count()?.textContent).toBe('(1)');
+  expect(request.mock.calls.map(c=>c[0].name)).toEqual(['matchB']);
+  await act(async()=>one.reject(Error('目录加载失败')));await settle();
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(count()).toBeNull();
+  await limit(0);await update();await settle();
+  expect(request.mock.calls.map(c=>c[0].name)).toEqual(['matchB','matchB','matchA']);
+});
+
 it('hides a pending update by default and clears the count after a rejected save',async()=>{
   const request=vi.spyOn(sources,'loadOnlineBook').mockResolvedValue(sample('matchA'));
   const db=vi.spyOn(storage,'saveShelfCatalog').mockRejectedValue(Error('保存失败'));
