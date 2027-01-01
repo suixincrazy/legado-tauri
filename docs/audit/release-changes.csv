@@ -4364,7 +4364,7 @@ md3,3.26.4,Release 3.26.4,False,https://github.com/HapeLee/legado-with-MD3/relea
 md3,3.26.4,Release 3.26.4,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.4,* [新增] 添加书籍的类型的标识 #414,未逐项验证
 md3,3.26.4,Release 3.26.4,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.4,* [新增] 漫画自动翻页可长按直接开关,未逐项验证
 md3,3.26.4,Release 3.26.4,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.4,* [新增] 可以选择默认换源行为,未逐项验证
-md3,3.26.4,Release 3.26.4,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.4,* [新增] 书架新章节标记与相关设置 #384,27010108 新章节更新标志默认开启。书架按同书目录增量标记，阅读或朗读保存进度后只清除图标。Windows WebKit 18、Chromium 143 已验。移动端构建、模拟器和真机交互待验。见 docs/VALIDATION.md#书架显示新章节更新标志
+md3,3.26.4,Release 3.26.4,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.4,* [新增] 书架新章节标记与相关设置 #384,27010108 新章节更新标志默认开启。书架按同书目录增量标记，阅读或朗读保存进度后只清除图标。Windows 和 Linux WebKit 18、Chromium 143 已验。iPhone 和 iPad 模拟器各通过 101 项，含书架更新标志和新版 ZIP 恢复。Android 和 iOS 构建通过，真机交互待验。见 docs/VALIDATION.md#书架显示新章节更新标志
 md3,3.26.4,Release 3.26.4,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.4,* [优化] 主题在电子书模式下，某些模块字体颜色不易查看 #438,未逐项验证
 md3,3.26.4,Release 3.26.4,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.4,* [优化] 阅读设置界面遮挡问题 #439 #368,未逐项验证
 md3,3.26.4,Release 3.26.4,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.4,* [优化] 发现页网格列数跟随书架列数,未逐项验证
