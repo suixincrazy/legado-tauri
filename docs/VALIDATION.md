@@ -9,11 +9,16 @@
 - 横竖屏使用普通列表时共用这项选择。切换到紧凑列表或网格时开关隐藏，切回普通列表时保留选择。经典紧凑列表仍在作者后显示当前章节。文件夹的独立布局、分组本数和横排预览不受影响，进组后按书籍列表设置显示。
 - 新版 ZIP 随布局保存开关。完整还原时恢复开关和封面宽度；忽略布局或备份不含设置时保留本机选择。早期新版 ZIP 缺少此项时默认关闭；开关值非法时，在替换书籍、分组和设置前停止。
 
-定向测试 14 个文件、176 项通过，含[书架列表、分组和读屏描述](../src/shelf-compact-details.test.tsx)及[新版 ZIP 恢复](../src/shelf-compact-details-settings.test.ts)。全量前端测试 242 个文件，2385 项通过、2 项跳过。应用和模拟器夹具的类型检查、生产构建通过。
+定向测试 14 个文件、176 项通过，含[书架列表、分组和读屏描述](../src/shelf-compact-details.test.tsx)及[新版 ZIP 恢复](../src/shelf-compact-details-settings.test.ts)。全量前端测试 242 个文件，2385 项通过、2 项跳过。应用和模拟器夹具的类型检查、生产构建通过。[CI #360](https://github.com/suixincrazy/legado-tauri/actions/runs/53200710063) 四项作业均通过，含 Rust 4 项、JVM 3 项。
 
-Windows WebKit 18 和 Chromium 143 各通过[七组视口检查](../scripts/check-shelf-compact-details.cjs)，覆盖手机和平板横竖屏、分屏、模拟安全区、至少 44 × 44 CSS 像素的触控区域、长作者名、键盘、切换布局及重载。两种浏览器均通过[旋转和恢复检查](../scripts/shelf-orientation-check.tsx)，覆盖默认与自定义封面宽度、忽略布局、完整还原和重开书架，并核对分组、阅读位置、正文、书签和笔记。独立朗读检查中，Windows WebKit 18 未能播放示例 WAV，Chromium 143 播放通过。
+Windows 和 Linux WebKit 18、Chromium 143 各通过[七组视口检查](../scripts/check-shelf-compact-details.cjs)，覆盖手机和平板横竖屏、分屏、模拟安全区、至少 44 × 44 CSS 像素的触控区域、长作者名、键盘、切换布局及重载。三种浏览器环境均通过[旋转和恢复检查](../scripts/shelf-orientation-check.tsx)，覆盖默认与自定义封面宽度、忽略布局、完整还原和重开书架，并核对分组、阅读位置、正文、书签和笔记。独立朗读检查中，Windows WebKit 18 未能播放示例 WAV，Linux WebKit 18 和 Chromium 143 播放通过。
 
-Linux WebKit、三份 Android APK、未签名 IPA 和 Xcode 工程待核验。iPhone 与 iPad 模拟器已加入 [`testShelfCompactDetailsAndRestore`](../scripts/ios-browser-checks/HttpSpeechTests.swift#L431-L433)，运行结果待核验。Android 和 iOS 真机交互待验。
+- iOS 18.5 模拟器：iPhone 和 iPad 各通过 105 项，零失败。两端的 [`testShelfCompactDetailsAndRestore`](../scripts/ios-browser-checks/HttpSpeechTests.swift#L431-L433) 在 390 × 700 的 WKWebView 中确认开关默认关闭。开启后，《青山纪行》显示“作者甲 • 2章未读”，封面宽度保持 66，改为 96 后仍显示精简详情。
+- 切到 844 × 390 后，书架显示两列书籍，文件夹按独立设置显示三列网格。关闭精简详情后，当前章、最新章、标签和简介恢复，封面宽度仍为 96。重新开启后，在紧凑列表与网格间切换，再回普通列表，开关仍生效。
+- 在 507 × 768 的分屏宽度下还原新版 ZIP，忽略布局时恢复书籍并保留本机关闭状态和宽度 40；完整还原后开关开启，宽度为 96。横屏重开书架后，分组、阅读位置、正文、书签和笔记均保留。
+- Android：已核对 armeabi-v7a、arm64-v8a 和 x86_64 三份 APK 的包名、版本 3.27.112（27010203）、签名和原生库架构。签名与 27010202 一致。
+- iOS：未签名 arm64 IPA 的版本为 3.27.112（27010203），支持 iPhone 和 iPad，最低系统版本为 iOS 15.0，安装前需签名。已核对 Xcode 工程中的设备类型、18 份图标、启动页和欢迎图片。
+- 5 份构建文件共 122,507,833 字节，逐份与 CI 产物及 `SHA256SUMS.txt` 一致。Android 和 iOS 真机交互待验。
 
 ## 书架显示更多分组按钮
 

@@ -4160,7 +4160,7 @@ md3,3.26.13,Release 3.26.13,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.13,Release 3.26.13,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.13,* @ISuuuu made their first contribution in https://github.com/HapeLee/legado-with-MD3/pull/1699,未逐项验证
 md3,3.26.13,Release 3.26.13,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.13,**Full Changelog**: https://github.com/HapeLee/legado-with-MD3/compare/3.26.12...3.26.13,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,### 这是一个简单优化后的版本,未逐项验证
-md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 分离紧凑模式，现在可分别调整封面大小和精简详情,27010203 书架普通列表可单独切换精简详情，默认和自定义宽度均不受影响，关闭后恢复原详情设置。Windows WebKit 18 和 Chromium 143 已验。Linux WebKit、移动构建和双模拟器待核验，真机交互待验。见 docs/VALIDATION.md#书架列表精简详情
+md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 分离紧凑模式，现在可分别调整封面大小和精简详情,27010203 书架普通列表可单独切换精简详情，默认和自定义宽度均不受影响，关闭后恢复原详情设置。Windows 和 Linux WebKit 18、Chromium 143 已验。iPhone 和 iPad 模拟器各通过 105 项，已验调整宽度、切换详情及恢复后重开书架。Android 和 iOS 构建通过，真机交互待验。见 docs/VALIDATION.md#书架列表精简详情
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,* 一些优化,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,**提示** 分组请长按已在书架按钮,未逐项验证
 md3,3.26.12,Release 3.26.12,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.12,### [新增],未逐项验证
