@@ -13,9 +13,9 @@
 .shelf-folders.grid>button{padding:4px;justify-content:flex-start}
 .shelf-folders.grid.shelf-name-hide .shelf-folder-name{display:none}
 .shelf-folders.grid.shelf-name-overlay .shelf-folder-name{background:var(--bottom);border-radius:2px;padding:2px}
-.toolbar .shelf-folder-back{display:flex;align-items:center;gap:8px;min-height:44px;max-width:100%;text-align:left}
+.toolbar .shelf-folder-back{display:flex;align-items:center;gap:8px;min-width:44px;min-height:44px;max-width:100%;text-align:left}
 .shelf-folder-back>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.toolbar .shelf-folder-title{min-width:0;flex:1}
+.toolbar .shelf-folder-title{display:flex;align-items:center;min-width:0;flex:1}
 .shelf-folders.horizontal{display:flex;flex-direction:column;gap:12px;padding:12px}
 .shelf-folder-row{min-width:0;width:100%;border-radius:6px;padding:9px;background:var(--surface)}
 .shelf-folder-heading{display:flex;align-items:center;gap:12px;min-height:44px;width:100%;text-align:left;padding:4px 8px}

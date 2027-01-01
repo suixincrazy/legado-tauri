@@ -160,6 +160,8 @@
 .toolbar .shelf-tabs button:first-child{margin-left:auto}
 .toolbar .shelf-tabs button:last-child{margin-right:auto}
 .toolbar .shelf-tabs::-webkit-scrollbar{display:none}
+.shelf-update-count{flex:none;margin-inline-start:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.shelf-tabs+.shelf-update-count{font-size:14px}
 .activity-page>.modal-body.main-navigation-body{margin:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);padding:16px}
 .main-navigation-body .setting-row>select{min-height:44px;min-width:72px}
 .setting-row>select.navigation-animation,.bookshelf-config .shelf-folder-orientation-choice,.bookshelf-config .shelf-list-columns{min-height:44px;min-width:88px;font-size:16px}

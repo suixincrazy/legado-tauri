@@ -1913,7 +1913,7 @@ dependencies = [
 
 [[package]]
 name = "legado-tauri"
-version = "3.27.105"
+version = "3.27.106"
 dependencies = [
  "encoding_rs",
  "if-addrs",

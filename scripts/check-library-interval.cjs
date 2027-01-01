@@ -39,6 +39,7 @@ async function check(){
   await require('./check-shelf-orientation.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-card-colors.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-immersive.cjs')(browser,origin,layouts,css);
+  await require('./check-shelf-wait-count.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-title-lines.cjs')(browser,origin,layouts,css);
   await require('./check-main-navigation-order.cjs')(browser,origin,layouts,css);
   await require('./check-main-navigation-transition.cjs')(browser,origin,layouts,css);

@@ -91,6 +91,15 @@ async function main(){
   }
   await titles.close();
   console.log('Shelf title lines: list, compact, grid, ZIP restore, ignore layout and restart passed');
+  const remaining=await browser.newPage({viewport:{width:390,height:700}});
+  remaining.on('pageerror',e=>errors.push(e.message));
+  await remaining.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await remaining.setViewportSize({width,height});
+    assert.deepEqual(await remaining.evaluate(step=>window.checkShelfWaitUpCount(step),step),{passed:true});
+  }
+  await remaining.close();
+  console.log('Shelf pending updates: running and queued, failure, ZIP restore, ignore layout and restart passed');
   const groupCounts=await browser.newPage({viewport:{width:390,height:700}});
   groupCounts.on('pageerror',e=>errors.push(e.message));
   await groupCounts.goto(page.url());

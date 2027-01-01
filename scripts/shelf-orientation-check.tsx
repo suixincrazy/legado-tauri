@@ -218,6 +218,77 @@ export async function checkShelfListCoverWidth(step:'start'|'landscape'|'restore
   return {passed:true};
 }
 
+export async function checkShelfWaitUpCount(step:'start'|'landscape'|'restore'|'finish'){
+  const sourceUrl=location.origin+'/public-shelf',group='[data-shelf-group=wait]';
+  const toggle=()=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="显示等待更新数量"]')!;
+  const count=()=>element('.toolbar .shelf-update-count');
+  const folder=()=>element(group+' .shelf-folder-count')?.textContent==='4 本书'&&!count();
+  if(step==='start'){
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfSort:'name',shelfGroupStyle:'folder',
+      shelfShowGroupBookCount:true,showShelfStatus:true,layout:'list'});
+    await storage.put('settings','bookGroups',[{id:'wait',name:'示例分组',order:0,show:true,enableRefresh:true}]);
+    await storage.put('sources',sourceUrl,{bookSourceUrl:sourceUrl,bookSourceName:'公开目录',enabled:true,
+      ruleToc:{chapterList:'a',chapterName:'text',chapterUrl:'href'}});
+    for(const id of ['A','B','C','D']){
+      const book={...newBook('示例书'+id,'online',[{title:'旧章',url:sourceUrl+'/old',content:'正文'}]),id,
+        url:sourceUrl+'/'+id,sourceUrl:id==='D'?sourceUrl+'-missing':sourceUrl,canUpdate:id!=='C',groups:['wait'],
+        note:'笔记',offset:.25,bookmarks:[{chapter:0,offset:.5,title:'书签',created:1}]};
+      await storage.put('books',id,book);
+    }
+    mount();await wait(folder,'folder book count');
+    await openLayout();
+    const label=toggle().parentElement!;
+    if(toggle().checked||label.offsetWidth<44||label.offsetHeight<44)throw Error('Update count default or target');
+    label.click();await wait(()=>toggle().checked,'enable update count');
+    element('.bookshelf-config footer button')!.click();await wait(()=>!heading(),'close layout');
+  }else if(step==='landscape'){
+    element(group)!.click();await wait(()=>element('.shelf-folder-back'),'open folder');
+    const original=window.fetch,requests:string[]=[],pending:((html:string)=>void)[]=[];
+    window.fetch=(input,init)=>{
+      const url=input instanceof Request?input.url:String(input);
+      if(!url.startsWith(sourceUrl+'/'))return original(input,init);
+      requests.push(url);
+      return new Promise<Response>(resolve=>pending.push(html=>{
+        const response=new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}});
+        Object.defineProperty(response,'url',{value:url});
+        resolve(response);
+      }));
+    };
+    try{
+      element('[aria-label="更多选项"]')!.click();
+      await wait(()=>element('.overflow-menu'),'update menu');
+      Array.from(document.querySelectorAll<HTMLButtonElement>('.overflow-menu button')).find(b=>b.textContent==='更新目录')!.click();
+      await wait(()=>count()?.textContent==='(2)'&&pending.length===1,'both running and queued books');
+      if(count()?.getAttribute('aria-label')!=='目录更新还剩 2 本'||element('.shelf-folder-back')?.textContent!=='示例分组')
+        throw Error('Update count label or group name');
+      const snapshot=await readBackupArchive(await createBackupArchive());
+      if(!snapshot.settings.shelfShowWaitUpCount||'shelfRemaining' in snapshot.settings)throw Error('Transient count in ZIP');
+      pending.shift()!('<a href="'+sourceUrl+'/old">旧章</a><a href="'+sourceUrl+'/new">新章</a>');
+      await wait(()=>count()?.textContent==='(1)'&&pending.length===1,'one remaining book');
+      pending.shift()!('<p>空目录</p>');
+      await wait(()=>!count()&&!element('.busy')&&element('.toast')?.textContent?.includes('已更新 1 本；示例书B'),'failed book settled');
+      if(requests.join()!==[sourceUrl+'/A',sourceUrl+'/B'].join()||element('.bookshelf .shelf-unread')?.textContent!=='1')
+        throw Error('Update eligibility or unread count');
+    }finally{window.fetch=original;}
+    element('.shelf-folder-back')!.click();await wait(folder,'folder book count after update');
+  }else if(step==='restore'){
+    root.unmount();
+    const backup=await readBackupArchive(await createBackupArchive({...defaultContent,covers:false,backgrounds:false}));
+    await storage.put('settings','reader',{shelfShowWaitUpCount:false});
+    await storage.restoreData(backup,['layout']);
+    if((await storage.settings()).shelfShowWaitUpCount)throw Error('Ignored layout replaced update count');
+    await storage.restoreData(backup);
+    mount();await wait(folder,'restored folder without a pending update');
+  }else{
+    root.unmount();mount();await wait(folder,'no update after restart');await openLayout();
+    const book=await storage.get<Book>('books','A'),failed=await storage.get<Book>('books','B');
+    if(!toggle().checked||book?.chapters[1]?.title!=='新章'||failed?.chapters.length!==1||book.groups?.[0]!=='wait'||
+      book.note!=='笔记'||book.offset!==.25||book.bookmarks[0]?.offset!==.5)throw Error('Lost update setting, catalog or reading data');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
 export async function checkShelfGroupBookCount(step:'start'|'landscape'|'restore'|'finish'){
   const group='[data-shelf-group=count]',empty='[data-shelf-group=empty]';
   const toggle=()=>document.querySelector<HTMLInputElement>('.bookshelf-config [aria-label="显示分组书籍数量"]')!;
