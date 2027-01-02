@@ -45,11 +45,16 @@ async function checkTarget(target:HTMLElement){
   const safe=probe.getBoundingClientRect();
   probe.remove();
   target.scrollIntoView({block:'center',inline:'center'});
+  let details='';
   await wait(()=>{
     const box=target.getBoundingClientRect();
+    const hit=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
+    details=JSON.stringify({box:box.toJSON(),safe:safe.toJSON(),hit:hit?.tagName});
     return box.width>=44&&box.height>=44&&box.left>=safe.left-1&&box.top>=safe.top-1&&box.right<=safe.right+1&&box.bottom<=safe.bottom+1&&
-      target.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
-  },'safe touch target: '+target.getAttribute('aria-label'));
+      target.contains(hit);
+  },'safe touch target: '+target.getAttribute('aria-label')).catch(error=>{
+    throw Error(error.message+' '+details);
+  });
 }
 async function openPanel(){
   const action=Array.from(document.querySelectorAll<HTMLButtonElement>('.reader-actions button')).find(item=>item.textContent==='界面')!;
