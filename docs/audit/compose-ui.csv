@@ -489,7 +489,7 @@ md3,app/src/main/java/io/legado/app/ui/book/read/sheet/TypographyTabs.kt,1101,Ty
 md3,app/src/main/java/io/legado/app/ui/book/read/sheet/TypographyTabs.kt,1123,TypographyFooterFontSelectSheet,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/read/sheet/TypographyTabs.kt,1145,TypographyCustomTipDialog,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/read/sheet/TypographyTabs.kt,1170,TypographyFontSelectSheet,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/read/sheet/UnderlineConfigSheet.kt,33,UnderlineConfigSheet,未逐页验收
+md3,app/src/main/java/io/legado/app/ui/book/read/sheet/UnderlineConfigSheet.kt,33,UnderlineConfigSheet,27010207 独立下划线面板可调整样式、颜色、粗细及距离。采用经典版线型；未实现 MD3 延长线和虚线比例。Windows WebKit 18 和 Chromium 143 已验，模拟器与真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
 md3,app/src/main/java/io/legado/app/ui/book/read/TextActionSelectionMenu.kt,85,TextActionSelectionMenu,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/read/TextActionSelectionMenu.kt,307,MultiLineMenuView,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/read/TextActionSelectionMenu.kt,351,QuickMenuView,未逐页验收

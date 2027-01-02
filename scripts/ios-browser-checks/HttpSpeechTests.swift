@@ -440,6 +440,9 @@ final class HttpSpeechTests: XCTestCase, WKNavigationDelegate, WKScriptMessageHa
   func testTxtVolumeRuleAndRestore() throws {
     try exerciseShelfLayout("checkTxtVolumeRule", landscapeWidth: 844)
   }
+  func testReaderUnderlineAndRestore() throws {
+    try exerciseShelfLayout("checkReaderUnderline", landscapeWidth: 844)
+  }
   private func exerciseShelfLayout(_ check: String, landscapeWidth: Int) throws {
     try openSpeechFixture()
     let view = try XCTUnwrap(webView)

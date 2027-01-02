@@ -95,7 +95,7 @@ legado,app/src/main/res/layout/dialog_page_key.xml,LinearLayout,11,未逐页验�
 legado,app/src/main/res/layout/dialog_photo_view.xml,androidx.constraintlayout.widget.ConstraintLayout,2,未逐页验收
 legado,app/src/main/res/layout/dialog_progressbar_view.xml,androidx.constraintlayout.widget.ConstraintLayout,4,未逐页验收
 legado,app/src/main/res/layout/dialog_read_aloud.xml,LinearLayout,44,未逐页验收
-legado,app/src/main/res/layout/dialog_read_bg_text.xml,LinearLayout,33,未逐页验收
+legado,app/src/main/res/layout/dialog_read_bg_text.xml,LinearLayout,33,27010207 经典版背景文字面板中的下划线已迁入“界面 → 下划线”。可选六种线型、正文和标题开关、颜色、粗细和距离。其余面板内容未逐项对齐。Windows WebKit 18 和 Chromium 143 已验，模拟器与真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
 legado,app/src/main/res/layout/dialog_read_book_style.xml,LinearLayout,32,未逐页验收
 legado,app/src/main/res/layout/dialog_read_padding.xml,androidx.core.widget.NestedScrollView,15,未逐页验收
 legado,app/src/main/res/layout/dialog_reader_info_template.xml,androidx.core.widget.NestedScrollView,5,未逐页验收

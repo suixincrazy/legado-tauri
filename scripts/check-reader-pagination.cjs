@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const {webkit, chromium} = require(process.env.READER_PLAYWRIGHT || 'playwright');
 const root = path.resolve(__dirname, '..');
 const ts = require('typescript');
-const css = ['styles.css', 'legado.css'].map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n');
+const css = ['styles.css', 'legado.css', 'reader-underline.css'].map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n');
 const pagination = ts.transpile(fs.readFileSync(path.join(root, 'src/pagination.ts'), 'utf8').replaceAll('export ', ''), {target: ts.ScriptTarget.ES2022});
 const text = 'A public text fixture measures chapter pagination across rendering engines. '.repeat(6);
 const body = Array.from({length:180}, (_, i) => `<p data-index="${i}">Paragraph ${i+1}. ${text}</p>`).join('');
@@ -17,18 +17,38 @@ async function probe(name, engine, options) {
   try {
     const page = await browser.newPage();
     await page.setContent(html);
-    for (const [width, height, twoPage, fontSize, padding] of [
+    for (const [width, height, twoPage, fontSize, padding, mode, stroke, distance] of [
       [834,1194,false,24,24], [1194,834,false,24,24], [1194,834,true,24,24],
       [834,1194,true,32,50], [640,360,true,18,16], [390,844,false,24,24],
-      [320,568,false,36,40], [1194,834,true,36,80], [834,1194,false,24,24]
+      [320,568,false,36,40], [1194,834,true,36,80], [834,1194,false,24,24],
+      [390,844,false,24,24,'solid',1,4], [844,390,true,18,16,'dashed',.5,0],
+      [507,768,false,28,32,'dotted',2,5.5], [834,1194,true,32,50,'double',2,4],
+      [640,360,true,18,16,'wavy',10,30], [1194,834,true,36,80,'double-dashed',10,30],
+      [320,568,false,36,40,'double-dashed',1.5,5.5], [834,1194,false,24,24,'wavy',1,4]
     ]) {
       await page.setViewportSize({width,height});
-      const result = await page.evaluate(({twoPage,fontSize,padding}) => {
+      const result = await page.evaluate(({twoPage,fontSize,padding,mode,stroke,distance}) => {
         const reader=document.querySelector('.reader'), v=document.querySelector('.reader-viewport'), a=document.querySelector('.chapter-body');
         reader.classList.toggle('two-page',twoPage);
         reader.style.setProperty('--read-font-size',fontSize+'px');
         reader.style.setProperty('--read-pad-left',padding+'px');
         reader.style.setProperty('--read-pad-right',(padding+7)+'px');
+        if(mode){
+          a.style.setProperty('--underline-width',stroke+'px');
+          a.style.setProperty('--underline-distance',distance+'px');
+          a.style.setProperty('--underline-color','currentColor');
+          for(const block of a.querySelectorAll('h1,p')){
+            const line=document.createElement('span');
+            line.className='reader-underline';
+            line.dataset.underline=mode;
+            const mark=document.createElement('span');
+            mark.dataset.highlight='true';
+            mark.style.textDecoration='underline wavy red';
+            mark.textContent=block.textContent.slice(0,5);
+            line.append(mark,block.textContent.slice(5));
+            block.replaceChildren(line);
+          }
+        }
         if(typeof layoutPages === 'function') layoutPages(v,a,true);
         v.scrollLeft=0;
         const before=pagination(v,a);
@@ -41,8 +61,21 @@ async function probe(name, engine, options) {
         v.scrollLeft=Math.round(.5*(before.total-1))*before.stride;
         const resumed=pagination(v,a);
         v.scrollLeft=0;
-        return {before,next,last,resumed,verticalOverflow,endVisible,columnWidth:getComputedStyle(a).columnWidth};
-      },{twoPage,fontSize,padding});
+        let fragments=0,clipped=0;
+        if(mode){
+          const contentBottom=bounds.bottom-parseFloat(getComputedStyle(a).paddingBottom);
+          const first=a.querySelector('p > .reader-underline');
+          if(first.getClientRects()[0].left<bounds.left+fontSize*2-1)throw Error('Underline crosses indent');
+          for(const line of a.querySelectorAll('.reader-underline')){
+            for(const rect of line.getClientRects()){
+              if(!rect.width)continue;
+              fragments++;
+              if(rect.bottom>contentBottom+1)clipped++;
+            }
+          }
+        }
+        return {before,next,last,resumed,verticalOverflow,endVisible,fragments,clipped,columnWidth:getComputedStyle(a).columnWidth};
+      },{twoPage,fontSize,padding,mode,stroke,distance});
       const label=`${name} ${width}x${height} twoPage=${twoPage} font=${fontSize}`;
       assert.ok(result.before.total>1,`${label}: chapter must have multiple pages`);
       assert.equal(result.next.current,2,`${label}: next page`);
@@ -50,7 +83,11 @@ async function probe(name, engine, options) {
       assert.equal(result.last.current,result.before.total,`${label}: last page`);
       assert.ok(result.endVisible,`${label}: chapter end must be visible`);
       assert.equal(result.resumed.current,Math.round(.5*(result.before.total-1))+1,`${label}: saved progress`);
-      results.push({width,height,twoPage,fontSize,padding,...result});
+      if(mode){
+        assert.ok(result.fragments>180,mode+': multiline text');
+        assert.equal(result.clipped,0,label+' '+mode+': underline clipped');
+      }
+      results.push({width,height,twoPage,fontSize,padding,mode,stroke,distance,...result});
     }
     const scroll=await page.evaluate(()=>{
       const reader=document.querySelector('.reader'),v=document.querySelector('.reader-viewport'),a=document.querySelector('.chapter-body');
@@ -61,7 +98,15 @@ async function probe(name, engine, options) {
     });
     assert.ok(scroll.top>0&&scroll.overflow>0,`${name}: scroll reading remains available`);
     assert.equal(scroll.height,'');assert.equal(scroll.columnWidth,'');
-    return {name,version:browser.version(),cases:results,scroll};
+    const restored=await page.evaluate(()=>{
+      const reader=document.querySelector('.reader'),v=document.querySelector('.reader-viewport'),a=document.querySelector('.chapter-body');
+      for(const line of a.querySelectorAll('.reader-underline'))line.replaceWith(line.textContent);
+      reader.classList.remove('scroll');reader.classList.add('pages');
+      layoutPages(v,a,true);
+      return pagination(v,a).total;
+    });
+    assert.equal(restored,results[0].before.total,name+': turning underlines off restores page count');
+    return {name,version:browser.version(),cases:results,scroll,restored};
   } finally {await browser.close();}
 }
 (async()=>{

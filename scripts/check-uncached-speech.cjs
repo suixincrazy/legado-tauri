@@ -118,6 +118,15 @@ async function main(){
   }
   await txtVolume.close();
   console.log('TXT volume rule: import, reparse, split view, ZIP, bookmarks, navigation and restart passed');
+  const underline=await browser.newPage({viewport:{width:390,height:700}});
+  underline.on('pageerror',e=>errors.push(e.message));
+  await underline.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await underline.setViewportSize({width,height});
+    assert.deepEqual(await underline.evaluate(step=>window.checkReaderUnderline(step),step),{passed:true});
+  }
+  await underline.close();
+  console.log('Reader underline: rotation, split view, ZIP, progress, highlights and restart passed');
   const compactDetails=await browser.newPage({viewport:{width:390,height:700}});
   compactDetails.on('pageerror',e=>errors.push(e.message));
   await compactDetails.goto(page.url());

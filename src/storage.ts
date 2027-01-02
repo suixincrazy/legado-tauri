@@ -36,7 +36,7 @@ import {createSubscription,filterSubscriptions,mergeSubscriptionEdit,mergeSubscr
 import {rssFeed,type RuleSubscriptionImport} from './rule-subscription-import';
 import {mergeSourceImport} from './source-import';
 import {clearExploreCache} from './source-explore-cache';
-import {createId} from './model';
+import {createId,UNDERLINE_MODES,UNDERLINE_WIDTH,UNDERLINE_DISTANCE} from './model';
 import {sourceSnapshot,type SourceCheckResult,type SourceCheckTarget} from './source-check-model';
 import type {SourceChange} from './library-source-change';
 import {checkSourceCancelled} from './source-trace';
@@ -791,7 +791,22 @@ export async function commitRssSession(key:string,baselineFeed:Feed|undefined,fe
   }catch(error){abort();await tx.done.catch(()=>{});if(signal?.aborted)throw new DOMException('登录已取消','AbortError');throw error;}
   finally{signal?.removeEventListener('abort',abort);}
 }
-export async function settings(): Promise<Settings> { return { ...DEFAULT_SETTINGS, ...await (await db).get('settings', 'reader') }; }
+function readerSettings(value:unknown,source:'local'|'backup'):Settings {
+  const prefs:Settings={...DEFAULT_SETTINGS,...(value&&typeof value==='object'?value:{})};
+  function check<K extends keyof Settings>(key:K,valid:boolean){
+    if(valid)return;
+    if(source==='backup')throw new Error('备份文字下划线设置损坏');
+    prefs[key]=DEFAULT_SETTINGS[key];
+  }
+  check('underlineMode',UNDERLINE_MODES.includes(prefs.underlineMode));
+  check('underlineWidth',Number.isFinite(prefs.underlineWidth)&&prefs.underlineWidth>=UNDERLINE_WIDTH.min&&prefs.underlineWidth<=UNDERLINE_WIDTH.max);
+  check('underlineDistance',Number.isFinite(prefs.underlineDistance)&&prefs.underlineDistance>=UNDERLINE_DISTANCE.min&&prefs.underlineDistance<=UNDERLINE_DISTANCE.max);
+  check('underlineBodyEnabled',typeof prefs.underlineBodyEnabled==='boolean');
+  check('underlineTitleEnabled',typeof prefs.underlineTitleEnabled==='boolean');
+  check('underlineColor',typeof prefs.underlineColor==='string'&&(prefs.underlineColor===''||/^#[0-9a-f]{6}$/i.test(prefs.underlineColor)));
+  return prefs;
+}
+export async function settings(): Promise<Settings> { return readerSettings(await (await db).get('settings', 'reader'),'local'); }
 export async function backupData() {
   const transaction = (await db).transaction(['books', 'sources', 'records', 'feeds', 'settings', 'sourceState','rssFavorites','rssHistory']);
   const entries = async (name:string) => Object.fromEntries(await Promise.all((await transaction.objectStore(name).getAllKeys()).map(async key => [key, await transaction.objectStore(name).get(key)])));
@@ -800,7 +815,7 @@ export async function backupData() {
   const {reader,...managerPreferences}=preferences;
   delete managerPreferences.remoteBookLog;delete managerPreferences.remoteBookHelpSeen;
   migrateSourceSubscriptions(managerPreferences);
-  return { format: 'legado-tauri', version: 1, created: new Date().toISOString(), books, sources, records, feeds, rssFavorites, rssHistory, settings: {...DEFAULT_SETTINGS,...reader}, sourceState, managerPreferences };
+  return { format: 'legado-tauri', version: 1, created: new Date().toISOString(), books, sources, records, feeds, rssFavorites, rssHistory, settings: readerSettings(reader,'local'), sourceState, managerPreferences };
 }
 export async function backup(): Promise<string> { return JSON.stringify(await backupData()); }
 export function validateBackup(value: unknown): { books: Book[]; sources: Source[]; records: ReadingRecord[]; feeds: Feed[]; settings: Settings; sourceState: Record<string, unknown> } {
@@ -840,7 +855,7 @@ export function validateBackup(value: unknown): { books: Book[]; sources: Source
   }
   if(data.rssFavorites!==undefined)validateFavorites(data.rssFavorites);
   if(data.rssHistory!==undefined)validateRssHistory(data.rssHistory);
-  const prefs = { ...DEFAULT_SETTINGS, ...(typeof data.settings === 'object' && data.settings ? data.settings : {}) } as Settings;
+  const prefs=readerSettings(data.settings,'backup');
   if([prefs.showDiscovery,prefs.showDiscoveryFastScroller,prefs.showRss,prefs.startRecentReading].some(value=>value!==undefined&&typeof value!=='boolean')||
     prefs.startPage!==undefined&&!MAIN_PAGES.includes(prefs.startPage)||
     typeof prefs.showBottomNavigation!=='boolean'||typeof prefs.floatingBottomBar!=='boolean'||!NAVIGATION_ANIMATIONS.includes(prefs.navigationAnimation)||

@@ -1,0 +1,94 @@
+/* A trailing margin can create an empty final column in WebKit. */
+.reader.pages .chapter-end { margin-bottom: 0 }
+
+/* Clone each line fragment, leaving the paragraph indent and unfilled tail outside the stroke. */
+.reader-underline {
+  /* WebKit can drop a background thinner than one device pixel. */
+  --stroke: max(var(--minimum-stroke, 1px), var(--underline-width));
+  --height: var(--stroke);
+  --offset: calc(var(--underline-distance) + var(--height) / 2 - .2em);
+  --pad: max(0px, var(--offset));
+  --underline-line: linear-gradient(var(--underline-color),var(--underline-color));
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-bottom: var(--pad);
+  /* Inline padding is painted but does not reserve space in a line box. */
+  line-height: calc(1.28em + 2 * var(--pad) + 2px);
+  background-image: var(--underline-line);
+  background-repeat: repeat-x;
+  background-size: 100% var(--stroke);
+  background-position: left bottom max(0px, calc(0px - var(--offset)));
+}
+@media (min-resolution: 2dppx), (-webkit-min-device-pixel-ratio: 2) {
+  .reader-underline { --minimum-stroke: .5px }
+}
+.reader-underline:is([data-underline=dashed],[data-underline=double-dashed]) {
+  --underline-line: repeating-linear-gradient(to right,var(--underline-color) 0 6px,transparent 6px 10px);
+}
+.reader-underline:is([data-underline=double],[data-underline=double-dashed]) {
+  --height: calc(2 * var(--stroke) + 1px);
+  --shift: max(0px, calc(0px - var(--offset)));
+  background-image: var(--underline-line), var(--underline-line);
+  background-position: left bottom var(--shift), left bottom calc(var(--shift) + var(--stroke) + 1px);
+}
+.reader-underline[data-underline=dotted] {
+  --stroke: max(1px, var(--underline-width));
+  background-size: max(2px, calc(1.25 * var(--stroke))) var(--stroke);
+  background-image: radial-gradient(circle, var(--underline-color) calc(var(--stroke) / 2 - .2px), transparent calc(var(--stroke) / 2 + .2px));
+}
+.reader-underline[data-underline=wavy] {
+  --radius: max(1px, var(--stroke));
+  --height: calc(2 * var(--radius) + var(--stroke));
+  --arc: transparent calc(2 * var(--radius) - var(--stroke) / 2 - .2px),
+    var(--underline-color) calc(2 * var(--radius) - var(--stroke) / 2 + .2px)
+    calc(2 * var(--radius) + var(--stroke) / 2 - .2px), transparent calc(2 * var(--radius) + var(--stroke) / 2 + .2px);
+  /* Split a wave into alternating arcs, offset by half a wavelength. */
+  background-image: radial-gradient(circle at 50% calc(100% + var(--radius)), var(--arc)),
+    radial-gradient(circle at 50% calc(0px - var(--radius)), var(--arc));
+  --half: calc(3.4641 * var(--radius));
+  --shift: max(0px, calc(0px - var(--offset)));
+  background-size: calc(2 * var(--half)) calc(var(--height) / 2);
+  background-position: left bottom calc(var(--shift) + var(--height) / 2), left var(--half) bottom var(--shift);
+}
+
+.bottom-sheet > .modal-body.reader-style-body {
+  padding-left: max(24px, calc(env(safe-area-inset-left) + 8px));
+  padding-right: max(24px, calc(env(safe-area-inset-right) + 8px));
+}
+.original-read-style .underline-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  width: 100%;
+  min-height: 48px;
+  font-size: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.underline-entry span:last-child { color: var(--accent) }
+.underline-sheet > .sheet-scrim { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left) }
+.underline-sheet .bottom-sheet.modal { max-height: 100%; max-width: 520px }
+.underline-sheet .bottom-sheet > .modal-body { padding: 0 16px max(16px,env(safe-area-inset-bottom)) }
+.underline-preview { text-align: center; line-height: 1.8; padding: 10px; border-radius: 8px }
+.underline-preview.paper { background: #eee }
+.underline-preview.night { background: #000 }
+.underline-sheet .setting-row,
+.underline-color-row, .underline-scopes, .underline-color-row label, .underline-scopes label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 4px;
+  gap: 12px;
+}
+.underline-sheet .setting-row > select { font-size: 16px; min-width: 90px; min-height: 44px }
+.underline-scopes label { flex: 1; padding: 0 }
+.underline-scopes { gap: 32px }
+.underline-color-row input[type=color] { width: 44px; height: 44px; padding: 4px; cursor: pointer }
+.underline-color-row label { padding: 0 }
+.underline-color-row .text-button { min-height: 44px; padding: 0 8px; font-size: 14px }
+.underline-color-row button[aria-pressed=true] { background: var(--soft); border-radius: 8px }
+.underline-sheet .detail-seekbar { gap: 4px; padding: 0 4px }
+.underline-sheet .detail-seekbar button { width: 44px; height: 44px }
+.underline-sheet .detail-seekbar input[type=range] { margin: 0; min-width: 44px; height: 44px; width: 0 }
+.underline-sheet .detail-seekbar output { min-width: 30px }
