@@ -66,8 +66,10 @@ async function openToc(){
 }
 
 export async function checkTxtVolumeRule(step:'start'|'landscape'|'restore'|'finish'){
-  const [width,height]={start:[390,700],landscape:[844,390],restore:[507,768],finish:[844,390]}[step];
-  await wait(()=>innerWidth===width&&innerHeight===height,step+' viewport');
+  // WKWebView can subtract safe-area insets from the native frame height.
+  const width={start:390,landscape:844,restore:507,finish:844}[step];
+  const landscape=step==='landscape'||step==='finish';
+  await wait(()=>innerWidth===width&&innerHeight>0&&(innerWidth>innerHeight)===landscape,step+' viewport');
   if(step==='start'){
     await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,readingRecordEnabled:false,pageMode:'scroll'});
     await storage.put('settings','txtTocRules',parseTxtRules(JSON.stringify([rule])));
