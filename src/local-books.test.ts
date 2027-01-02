@@ -1,13 +1,16 @@
 import {afterAll,beforeAll,expect,it,vi} from 'vitest';
 import {strToU8,zipSync} from 'fflate';
 import {importLocalBook,restoreLocalBook} from './local-books';
-import {scanTxtHeadings,type TxtTocRule} from './txt-rules-engine';
+import {defaultTxtRules,scanTxtHeadings,type TxtTocRule} from './txt-rules-engine';
+import {reparseTxtBook,txtChapterText} from './txt-rules';
+import {progress,readingCatalog} from './model';
+import {bookInGroup,shelfRecentProgress,shelfSummary,unreadChapters} from './bookshelf-model';
 
 class HeadingWorker {
   onmessage:(event:{data:{headings:ReturnType<typeof scanTxtHeadings>}})=>void=()=>{};
   onerror:(event:{message:string})=>void=()=>{};
-  postMessage({text,pattern}:{text:string;pattern:string}) {
-    queueMicrotask(()=>{try{this.onmessage({data:{headings:scanTxtHeadings(text,pattern)}});}catch(error){this.onerror({message:String(error)});}});
+  postMessage({text,pattern,volumeRule}:{text:string;pattern:string;volumeRule?:string}) {
+    queueMicrotask(()=>{try{this.onmessage({data:{headings:scanTxtHeadings(text,pattern,volumeRule)}});}catch(error){this.onerror({message:String(error)});}});
   }
   terminate(){}
 }
@@ -44,4 +47,67 @@ it('recognizes EPUB restored through a legacy TXT book entry without overwriting
   const restored=await restoreLocalBook({...before,name:'Saved EPUB title',chapters:[]},{name:'book.epub',bytes:epub},[]);
   expect(restored).toMatchObject({id:before.id,name:'Saved EPUB title',kind:'epub',localFileName:'book.epub'});
   expect(restored.chapters[0].content).toContain('Public content');
+});
+
+const volumes={...rule,rule:'^(?:Volume|Section) \\d+$',volumeRule:'^Volume'};
+it('applies a matching volume rule added after the enabled defaults, without preferring disabled rules',async()=>{
+  const added={...rule,serialNumber:defaultTxtRules.length,rule:'^第[一二三]+[卷章].*$',volumeRule:'^第[一二三]+卷'};
+  const text='第一卷 山行\n第一章 清晨\n薄雾散去。\n第二卷 归途\n第二章 夜色\n灯亮了。';
+  const bytes=strToU8(text);
+  const imported=await importLocalBook(bytes,'山行.txt',[...defaultTxtRules,added]);
+  expect(imported.txtTocRuleId).toBe(added.id);
+  expect(imported.chapters.filter(c=>c.isVolume).map(c=>c.title)).toEqual(['第一卷 山行','第二卷 归途']);
+  expect(imported.chapters[imported.chapter].content).toBe('薄雾散去。');
+  const disabled=await importLocalBook(bytes,'山行.txt',[...defaultTxtRules,{...added,enable:false}]);
+  expect(disabled.txtTocRuleId).not.toBe(added.id);
+});
+const fixture=strToU8('Volume 1\n开篇\nSection 1\n第一卷正文\nVolume 2\nSection 1\n第二卷正文\nVolume 3');
+it('opens the first readable chapter, counts no volume markers and skips empty volumes in both directions',async()=>{
+  const imported=await importLocalBook(fixture,'volumes.txt',[volumes]);
+  expect(imported.chapter).toBe(1);
+  expect(progress(imported)).toBe(0);
+  expect(unreadChapters(imported)).toBe(2);
+  expect(shelfSummary([imported]).readingCount).toBe(0);
+  expect(bookInGroup(imported,'legado-group--21',[])).toBe(true);
+  const catalog=readingCatalog(imported);
+  expect(catalog.total).toBe(3);
+  expect([0,1,2].map(catalog.at)).toEqual([1,2,4]);
+  expect(catalog.last?.content).toBe('第二卷正文');
+  const last={...imported,chapter:4};
+  expect(unreadChapters(last)).toBe(0);
+  expect(shelfRecentProgress(last)).toBe(100);
+  expect(bookInGroup(last,'legado-group--22',[])).toBe(true);
+  expect(readingCatalog(last).at(1)).toBe(2);
+  expect(readingCatalog(last).at(3)).toBe(imported.chapters.length);
+  const missing={...imported,chapters:[],chapter:0};
+  const restored=await restoreLocalBook(missing,{name:'volumes.txt',bytes:fixture},[{...volumes,enable:false}]);
+  expect(restored.chapter).toBe(1);
+  expect(restored.chapters).toEqual(imported.chapters);
+  expect(txtChapterText(imported.chapters).match(/Volume 1/g)).toHaveLength(1);
+});
+it('preserves edits, repeated titles across volumes and individual annotations when adding and removing markers',async()=>{
+  const flat={...volumes,volumeRule:''};
+  const imported=await importLocalBook(fixture,'volumes.txt',[flat]);
+  const highlight={chapterIndex:3,chapterName:'Section 1',chapterPos:2,chapterPosEnd:4,bookUrl:imported.id,
+    chapterUrl:'',bookName:imported.name,bookAuthor:imported.author,bookText:'正文',style:'line',note:'备注',layoutTitleLength:10,time:9};
+  const before={...imported,chapter:3,offset:.625,syncPosition:{chapter:3,position:12},
+    legacyPosition:{chapter:3,position:14,indent:2,titleVisible:true},highlights:[highlight],
+    bookmarks:[0,1,3].map((chapter,i)=>({chapter,offset:.1*i,title:imported.chapters[chapter].title,created:i,chapterPos:5+i}))};
+  before.chapters[3]={...before.chapters[3],originalContent:'第二卷正文',content:'第二卷改过的正文'};
+  const after=await reparseTxtBook(before,volumes);
+  expect(after).toMatchObject({id:before.id,chapter:4,offset:.625,syncPosition:{chapter:4,position:12},
+    legacyPosition:{chapter:4,position:14},highlights:[{...highlight,chapterIndex:4}]});
+  expect(after.bookmarks).toEqual(before.bookmarks.map((mark,i)=>({...mark,chapter:[1,2,4][i]})));
+  expect(after.chapters[4]).toMatchObject({title:'Section 1',content:'第二卷改过的正文',originalContent:'第二卷正文'});
+  const back=await reparseTxtBook(after,flat);
+  expect(back).toMatchObject({chapter:3,offset:.625,bookmarks:before.bookmarks,highlights:[highlight],chapters:before.chapters});
+  await expect(reparseTxtBook(after,{...flat,rule:'^Never matches$'})).rejects.toThrow('已编辑');
+  expect(after.chapters[4].content).toBe('第二卷改过的正文');
+});
+it('keeps title-only input available when the volume rule would leave no readable chapter',async()=>{
+  const bytes=strToU8('Volume 1\nVolume 2');
+  const initial=await importLocalBook(bytes,'headings.txt',[{...volumes,volumeRule:''}]);
+  await expect(importLocalBook(bytes,'headings.txt',[volumes])).rejects.toThrow('只有分卷');
+  await expect(reparseTxtBook(initial,volumes)).rejects.toThrow('只有分卷');
+  expect(initial.chapters.map(c=>c.title)).toEqual(['Volume 1','Volume 2']);
 });

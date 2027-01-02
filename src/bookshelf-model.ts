@@ -1,4 +1,4 @@
-import {DEFAULT_SETTINGS,smartGroup,type Book,type BookGroup,type Settings,type ShelfFolderLayouts,type ShelfLayoutConfig} from './model';
+import {DEFAULT_SETTINGS,readingCatalog,smartGroup,type Book,type BookGroup,type Settings,type ShelfFolderLayouts,type ShelfLayoutConfig} from './model';
 import {shelfTags} from './shelf-tags';
 import {originalReadConfig} from './toc-config';
 
@@ -98,7 +98,7 @@ function periodDays(start:unknown,today:Date):number {
   return months<0&&days>0?days-new Date(stamp(ey,em+1,0)).getUTCDate():days;
 }
 function shelfChapterCount(book:Book,today:Date):number {
-  const total=book.chapters.length||Number(book.legacy?.totalChapterNum)||0;
+  const total=readingCatalog(book).total||Number(book.legacy?.totalChapterNum)||0;
   const config=originalReadConfig(book.legacy?.readConfig);
   if(config.readSimulating!==true)return total;
   const elapsed=periodDays(config.startDate,today)+1;
@@ -110,7 +110,7 @@ function shelfChapter(book:Book):number {
 function hasShelfPosition(book:Book):boolean {
   const chapter=shelfChapter(book);
   const anchor=book.legacyPosition?.chapter===chapter?book.legacyPosition:book.syncPosition;
-  return chapter>0||book.offset>0||(anchor?.chapter===chapter&&anchor.position>0);
+  return readingCatalog(book,chapter).chapter>0||book.offset>0||(anchor?.chapter===chapter&&anchor.position>0);
 }
 export function shelfSummary(books:readonly Book[]){
   let recent:Book|undefined,readingCount=0;
@@ -130,7 +130,7 @@ export function shelfRecentProgress(book:Book,today=new Date()):number {
   if(!hasShelfPosition(book))return 0;
   const count=shelfChapterCount(book,today);
   if(count<=1)return 100;
-  return Math.max(0,Math.min(100,Math.round(shelfChapter(book)/(count-1)*100)))||0;
+  return Math.max(0,Math.min(100,Math.round(readingCatalog(book,shelfChapter(book)).chapter/(count-1)*100)))||0;
 }
 export function booksForShelfUpdate(books:Book[],group:BookGroup|undefined,today=new Date()):Book[] {
   const caughtUpOnly=groupOnlyUpdateRead(group);
@@ -148,7 +148,8 @@ export function bookInGroup(book:Book,selected:string,groups:BookGroup[]):boolea
   if(['未读','在读','已读'].includes(selected))return smartGroup(book)===selected;
   const legacy=(book as Book&{legacy?:Record<string,any>}).legacy;
   const type=Number(legacy?.type??(book.kind==='online'?8:264)),local=!!(type&256);
-  const count=book.chapters.length||Number(legacy?.totalChapterNum)||0,chapter=book.legacyPosition?.chapter??book.chapter;
+  const {total,chapter}=readingCatalog(book,book.legacyPosition?.chapter??book.chapter);
+  const count=total||Number(legacy?.totalChapterNum)||0;
   const grouped=(book.groups||[]).some(id=>groups.some(group=>group.id===id&&isUserBookGroup(group)));
   switch(selected){
     case 'legado-group--1':return true;
@@ -188,4 +189,7 @@ export function sortBooks(books:Book[],sort:Settings['shelfSort'],direction?:Set
     return sign*value;
   });
 }
-export function unreadChapters(book:Book):number {return book.finished?0:Math.max(0,book.chapters.length-book.chapter-1);}
+export function unreadChapters(book:Book):number {
+  const {total,chapter}=readingCatalog(book);
+  return book.finished?0:Math.max(0,total-chapter-1);
+}

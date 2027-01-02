@@ -1,5 +1,5 @@
 import {decodeText,importBook,parseEpub} from './import';
-import {newBook,type Book} from './model';
+import {newBook,readingCatalog,type Book} from './model';
 import {applyTxtRule,importTxtWithRules,type TxtTocRule} from './txt-rules';
 import {retainBookFile} from './local-book-file';
 import {previewFilename,checkFilenameCancelled} from './filename-rule';
@@ -19,7 +19,9 @@ export async function importLocalBook(bytes:Uint8Array,name:string,rules:TxtTocR
 }
 export async function restoreLocalBook(book:Book,file:{name:string;bytes:Uint8Array},rules:TxtTocRule[]):Promise<Book> {
   const imported=await importLocalBook(file.bytes,file.name,rules,book.txtTocRuleId);
-  const originalChapter=book.legacyPosition?.chapter??book.chapter,chapter=Math.min(originalChapter,Math.max(0,imported.chapters.length-1));
+  const originalChapter=book.legacyPosition?.chapter??book.chapter;
+  const catalog=readingCatalog(imported,Math.min(originalChapter,Math.max(0,imported.chapters.length-1)));
+  const chapter=catalog.at(catalog.chapter);
   return {...book,kind:imported.kind,chapters:imported.chapters,rawText:imported.rawText,txtTocRuleId:imported.txtTocRuleId,localFileName:file.name,originalFile:imported.originalFile,cover:book.cover||imported.cover,chapter,offset:chapter===originalChapter?book.offset:0,
     legacyPosition:book.legacyPosition?{...book.legacyPosition,chapter,position:chapter===originalChapter?book.legacyPosition.position:0}:undefined,
     syncPosition:book.syncPosition?.chapter===chapter?book.syncPosition:undefined};

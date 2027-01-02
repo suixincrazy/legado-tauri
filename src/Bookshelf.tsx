@@ -8,7 +8,7 @@ import {ShelfCardColor} from './ShelfCardColor';
 import {cardColorLabels,shelfCardStyle,type CardColorKey} from './shelf-card-colors';
 import {cssColor,themeColors} from './theme-model';
 import { LegadoIcon } from './LegadoIcon';
-import { progress, SHELF_LIST_WIDTH, SHELF_GRID_WIDTH, type Book, type Settings, type ShelfLayoutConfig } from './model';
+import { progress, readingCatalog, SHELF_LIST_WIDTH, SHELF_GRID_WIDTH, type Book, type Settings, type ShelfLayoutConfig } from './model';
 import {shelfIntroLines,shelfIntroText} from './shelf-intro';
 import { shelfSortOptions,unreadChapters,folderCoverCount,immersiveGrid,shelfBookType,shelfSummary,shelfRecentProgress,shelfLayoutFor,shelfTimeAgo,validChapterTime,validShelfFolderLayouts,type ShelfOrientation } from './bookshelf-model';
 
@@ -141,7 +141,7 @@ function ShelfBook({book,prefs,compactDetails,moreInfo,sort,open,detail,reorder}
           {prefs.layout==='compact'&&<><span>·</span><span>{book.chapters[book.chapter]?.title}</span></>}
         </span>{time}</p>
         {expandedList&&<p><LegadoIcon name="ic_history" size={18}/><span>{book.chapters[book.chapter]?.title}</span>{!moreInfo&&percent}</p>}
-        {moreInfo&&(showLatest||percent)&&<p>{showLatest&&<><LegadoIcon name="ic_book_last" size={18}/><span className="shelf-latest">{book.chapters[book.chapters.length-1]?.title}</span></>}{percent}</p>}
+        {moreInfo&&(showLatest||percent)&&<p>{showLatest&&<><LegadoIcon name="ic_book_last" size={18}/><span className="shelf-latest">{readingCatalog(book).last?.title}</span></>}{percent}</p>}
         {tags.length>0&&<div className="shelf-tags" id={tagId}>{tags.map((tag,index)=>{
           const pair=colors?.length?colors[index%colors.length]:undefined;
           return <span key={tag} style={pair?{color:pair.text,backgroundColor:pair.background}:undefined}>{tag}</span>;

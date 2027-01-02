@@ -4,7 +4,8 @@ import {parseRuleSubscriptionImport} from './rule-subscription-import';
 import {subscriptionKey} from './source-subscriptions';
 import {defaultTxtRules,parseTxtRules,mergeTxtRuleImport} from './txt-rules-engine';
 import * as storage from './storage';
-import {createBackupArchive,readBackupArchive} from './backup-archive';
+import {createBackupArchive,defaultContent,readBackupArchive} from './backup-archive';
+import {newBook} from './model';
 
 const entry={id:'9223372036854775807',name:'Public auto',url:'https://public.test/txt',type:3,customOrder:8,extra:{kept:true}};
 const rule={id:94001,name:'Public TXT',rule:'^Chapter \\d+$',replacement:'',example:'Chapter 1',enable:true,serialNumber:0,remote:{kept:true}};
@@ -81,4 +82,35 @@ it('restores all built-in rules including the empty-pattern fallback through the
  const before=await snapshot(),archive=await createBackupArchive();await storage.put('settings','txtTocRules',[]);
  await storage.restoreData(await readBackupArchive(archive));expect(await snapshot()).toEqual(before);
  expect((await storage.preference('txtTocRules',defaultTxtRules)).find(rule=>rule.id===-100)?.rule).toBe('');
+});
+
+const volumeRule={...rule,rule:'^(?:Volume|Chapter) \\d+$',volumeRule:'^Volume'};
+it('round-trips the volume pattern and readable chapter data through the app ZIP, with rules optional',async()=>{
+ const entryBook={...newBook('Public volume','txt',[
+   {title:'Volume 1',content:'',isVolume:true},{title:'Volume 1',content:'卷首文字'},{title:'Chapter 1',content:'正文'},
+ ]),id:'public-volume',txtTocRuleId:volumeRule.id,rawText:'Volume 1\n卷首文字\nChapter 1\n正文',chapter:2,offset:.75,
+   bookmarks:[{chapter:1,offset:.25,created:42,title:'卷首书签',bookText:'卷首文字'}],note:'笔记'};
+ await storage.saveBook(entryBook);
+ await storage.importSubscribedRules(parse(volumeRule),new Set([String(volumeRule.id)]),subscriptionKey(entry),true,entry);
+ const rules=await storage.preference('txtTocRules',[]);
+ expect(rules).toEqual([{...old,...volumeRule,enable:false,serialNumber:91}]);
+ const full=await createBackupArchive(),withoutRules=await createBackupArchive({...defaultContent,rules:false});
+ await storage.remove('books',entryBook.id);
+ await storage.put('settings','txtTocRules',[fresh]);
+ await storage.restoreData(await readBackupArchive(withoutRules));
+ expect(await storage.get('books',entryBook.id)).toEqual(entryBook);
+ expect(await storage.preference('txtTocRules',[])).toEqual([fresh]);
+ await storage.remove('books',entryBook.id);
+ await storage.restoreData(await readBackupArchive(full));
+ expect(await storage.preference('txtTocRules',[])).toEqual(rules);
+ expect(await storage.get('books',entryBook.id)).toEqual(entryBook);
+});
+it('rejects invalid volume data before replacing the current book or its rules',async()=>{
+ const previous=await snapshot();
+ const book=newBook('Public replacement','txt',[{title:'首章',content:'正文'}]);
+ const next={...previous,books:[book],managerPreferences:{...previous.managerPreferences,txtTocRules:[{...volumeRule,volumeRule:'['}]}};
+ await expect(storage.restoreData(next)).rejects.toThrow('分卷正则');
+ expect(await snapshot()).toEqual(previous);
+ await expect(storage.restoreData({...previous,books:[{...book,chapters:[{title:'卷',isVolume:'false'}]}]})).rejects.toThrow('分卷标记');
+ expect(await snapshot()).toEqual(previous);
 });

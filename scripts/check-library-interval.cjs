@@ -45,6 +45,7 @@ async function check(){
   await require('./check-shelf-search-action.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-group-menu.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-selected-group.cjs')(browser,origin,layouts,css);
+  await require('./check-txt-volume-rule.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-compact-details.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-more-info.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-title-lines.cjs')(browser,origin,layouts,css);

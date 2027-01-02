@@ -5,7 +5,7 @@ const rss={sourceName:'Remote RSS',sourceUrl:'https://public.test/feed',enabled:
 const rule={id:93001,name:'Remote rule',pattern:'a',replacement:'remote',isRegex:false,extra:{public:true}};
 const dictionary={name:'Public dictionary',urlRule:'https://public.test/dictionary?word={{key}}&long='+('x'.repeat(200)),showRule:'p@text',enabled:true,sortNumber:0,remote:{public:true}};
 const theme={themeName:'Public theme',isNightTheme:false,primaryColor:'#123456',accentColor:'#654321',backgroundColor:'#ffffff',bottomBackground:'#eeeeee',remote:{public:true}},sameTheme={...theme,themeName:'Same theme'},oldTheme={...theme,primaryColor:'#abcdef',local:{kept:true}};
-const txt={id:94001,name:'Public TXT',rule:'^Chapter \\d+$',replacement:'',example:'Chapter 1',enable:true,serialNumber:0,remote:{kept:true}},oldTxt={...txt,rule:'^Old',enable:false,serialNumber:91,local:{kept:true}};
+const txt={id:94001,name:'Public TXT',rule:'^(?:Volume|Chapter) \\d+$',volumeRule:'^Volume',replacement:'',example:'Chapter 1',enable:true,serialNumber:0,remote:{kept:true}},oldTxt={...txt,rule:'^Old',enable:false,serialNumber:91,local:{kept:true}};
 const tts={id:95001,name:'Public TTS',url:'https://public.test/speak?text={{speakText}}&long='+('x'.repeat(200)),lastUpdateTime:20,speed:5,synthesisThreadCount:2,remote:{kept:true}},oldTts={...tts,url:'https://public.test/old',lastUpdateTime:10,local:{kept:true}},sameTts={...tts,id:95003,name:'Same TTS'};
 const payloads={tts:[tts,{...tts,id:95002,name:'New TTS'},sameTts],ttsUnsafe:{...tts,id:9007199254740992},ttsInvalid:{...tts,speed:81},book:[book,{...book,bookSourceName:'New book',bookSourceUrl:'https://public.test/new-book'}],rss:[rss,{...rss,sourceName:'New RSS',sourceUrl:'https://public.test/new-feed'}],rule:[rule,{...rule,id:93002,name:'New rule'}],dictionary:[dictionary,{...dictionary,name:'New dictionary'}],txt:[txt,{...txt,id:94002,name:'New TXT'}],txtInvalid:{...txt,rule:'['},txtUnsafe:{...txt,id:9007199254740992},txtAlias:{...txt,rule:undefined,chapterRule:txt.rule},theme:[theme,{...theme,themeName:'New theme'},sameTheme],mixed:[theme,rss],ambiguous:{...theme,...dictionary},empty:[]};
 const server=http.createServer((req,res)=>{
@@ -70,6 +70,7 @@ async function check(){
   await page.getByRole('button',{name:'导入选中 2 项',exact:true}).click();await page.getByRole('dialog',{name:'导入主题',exact:true}).waitFor({state:'detached'});
   assert.deepEqual(await setting('themeConfigs'),[{...oldTheme,...theme},sameTheme,{...theme,themeName:'New theme'}]);assert.deepEqual(await setting('reader'),reader);
   await open('txt');await page.getByText('自动识别为TXT目录规则',{exact:true}).waitFor();
+  assert.equal(await page.getByText('分卷正则：^Volume',{exact:true}).count(),2);
   assert.equal(await page.getByLabel('选择 Public TXT',{exact:true}).isChecked(),false);assert.ok(await page.getByLabel('选择 New TXT',{exact:true}).isChecked());
   await page.getByRole('button',{name:'全选',exact:true}).click();await page.getByRole('button',{name:'导入选中 2 项',exact:true}).click();await page.getByRole('dialog',{name:'导入TXT目录规则',exact:true}).waitFor({state:'detached'});
   assert.deepEqual(await setting('txtTocRules'),[{...oldTxt,...txt,enable:false,serialNumber:91},{...txt,id:94002,name:'New TXT'}]);assert.deepEqual(await setting('reader'),reader);

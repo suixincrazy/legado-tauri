@@ -6,7 +6,8 @@ import {RemoteBookUploadDialog} from './RemoteBookUpload';
 import { TxtTocManager } from './TxtTocManager';
 import { Modal, Cover } from './ui';
 import { LegadoIcon } from './LegadoIcon';
-import { displayBookCover, originalBookCover, withEditedCover, progress, type Book, type BookGroup, type Source, type SearchResult, type ReadingRecord, type Settings } from './model';
+import { txtChapterText } from './txt-rules';
+import { displayBookCover, originalBookCover, withEditedCover, progress, readingCatalog, type Book, type BookGroup, type Source, type SearchResult, type ReadingRecord, type Settings } from './model';
 import { loadOnlineBook } from './sources';
 import { updatedBook } from './book-update';
 import { saveFile } from './files';
@@ -22,6 +23,7 @@ export function BookDetails({book,records,prefs,sources,groups,inShelf,close,sav
   const [sharePreview,setSharePreview]=useState(''),sharing=useRef(false),mounted=useRef(true);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const recordingSave=useRef(false),menuButton=useRef<HTMLButtonElement>(null);
+  const catalog=readingCatalog(book);
   const changeRecording=async(enabled:boolean)=>{
     if(recordingSave.current||!inShelf)return;
     recordingSave.current=true;
@@ -49,7 +51,7 @@ export function BookDetails({book,records,prefs,sources,groups,inShelf,close,sav
     const next={...draft,cover:book.cover};
     await save(panel==='edit'&&draft.cover!==originalBookCover(book)?withEditedCover(next,draft.cover??''):next);
   };
-  const download=()=>run('正在导出',async()=>{const text=book.chapters.map(chapter=>`${chapter.title}\n${chapter.content||''}`).join('\n\n');await saveFile(`${book.name.replace(/[\\/:*?"<>|]/g,'_')}.txt`,text);setMenu(false);});
+  const download=()=>run('正在导出',async()=>{const text=book.kind==='txt'?txtChapterText(book.chapters):book.chapters.map(chapter=>`${chapter.title}\n${chapter.content||''}`).join('\n\n');await saveFile(`${book.name.replace(/[\\/:*?"<>|]/g,'_')}.txt`,text);setMenu(false);});
   const share=async()=>{
     if(sharing.current)return;sharing.current=true;
     try{await run('正在准备分享',async()=>{const result=await shareBookDetails(book,groups,source);if(result.status==='preview'&&mounted.current){setSharePreview(result.text);setPanel('share');}});}
@@ -64,7 +66,7 @@ export function BookDetails({book,records,prefs,sources,groups,inShelf,close,sav
       {book.archiveOrigin&&<p><LegadoIcon name="ic_folder_outline" size={18}/><span style={{overflowWrap:'anywhere'}}>ZIP：{book.archiveOrigin.name} / {book.archiveOrigin.path.join('/')}</span></p>}
       <p><LegadoIcon name="ic_book_last" size={18}/><span>{book.chapters[book.chapter]?.title} · {progress(book)}%</span></p>
       <p><LegadoIcon name="ic_groups" size={18}/><span>{groups.filter(group=>book.groups?.includes(group.id)).map(group=>group.name).join('、')||'未分组'}</span><button className="accent-label" onClick={()=>{setDraft({...book});setPanel('groups');}}>修改分组</button></p>
-      <p><LegadoIcon name="ic_toc" size={18}/><span>{book.chapters.length} 章 · {book.chapters[book.chapters.length-1]?.title}</span><button className="accent-label" onClick={()=>setPanel('toc')}>查看目录</button></p>
+      <p><LegadoIcon name="ic_toc" size={18}/><span>{catalog.total} 章 · {catalog.last?.title}</span><button className="accent-label" onClick={()=>setPanel('toc')}>查看目录</button></p>
     </div><div className={`detail-description ${expanded?'expanded':'collapsed'}`}>{book.intro||'暂无简介'}</div>{book.intro&&<button className="detail-expand" onClick={()=>setExpanded(!expanded)}>{expanded?'收起简介':'展开简介'}</button>}
     {book.note&&<div className="detail-description">{book.note}</div>}
     <div className="detail-bottom"><button onClick={()=>inShelf?setPanel('delete'):add()}>{inShelf?'移出书架':'加入书架'}</button><button className="detail-read" onClick={open}>阅读</button></div>
@@ -76,7 +78,7 @@ export function BookDetails({book,records,prefs,sources,groups,inShelf,close,sav
     {panel==='upload'&&<RemoteBookUploadDialog book={book} close={()=>setPanel('')}/>}
     {panel==='records'&&inShelf&&<BookRecordHistory book={book} records={records} prefs={prefs} close={()=>setPanel('')}/>}
     {panel==='share'&&<Modal title="分享书籍" page={false} centered close={()=>setPanel('')}><p>当前浏览器无法打开系统分享。可复制下方书籍信息。</p>{book.kind!=='online'&&<p>分享内容不包含本地书籍文件。</p>}<label className="field">分享内容<textarea aria-label="分享内容" readOnly rows={10} value={sharePreview}/></label><div className="button-row"><button onClick={()=>setPanel('')}>取消</button><button disabled={!!busy} onClick={()=>run('正在复制',async()=>{await writeClipboardText(sharePreview);notify('书籍信息已复制');})}>复制分享内容</button></div></Modal>}
-    {panel==='toc'&&<Modal title={book.name} close={()=>setPanel('')}><div className="input-row"><input aria-label="搜索目录" placeholder="搜索目录" value={tocQuery} onChange={e=>setTocQuery(e.target.value)}/></div><div className="toc-list">{book.chapters.map((chapter,index)=>({chapter,index})).filter(({chapter})=>chapter.title.includes(tocQuery)).map(({chapter,index})=><button key={index} className={index===book.chapter?'current':''} onClick={()=>run('正在打开',async()=>{await save({...book,chapter:index,offset:0});setPanel('');})}><span>{chapter.title}</span>{chapter.content!==undefined&&'✓'}</button>)}</div></Modal>}
+    {panel==='toc'&&<Modal title={book.name} close={()=>setPanel('')}><div className="input-row"><input aria-label="搜索目录" placeholder="搜索目录" value={tocQuery} onChange={e=>setTocQuery(e.target.value)}/></div><div className="toc-list">{book.chapters.map((chapter,index)=>({chapter,index})).filter(({chapter})=>chapter.title.includes(tocQuery)).map(({chapter,index})=>book.kind==='txt'&&chapter.isVolume?<button key={index} className="toc-volume" disabled><span>{chapter.title}</span>分卷</button>:<button key={index} className={index===book.chapter?'current':''} onClick={()=>run('正在打开',async()=>{await save({...book,chapter:index,offset:0});setPanel('');})}><span>{chapter.title}</span>{chapter.content!==undefined&&'✓'}</button>)}</div></Modal>}
     {panel==='change'&&<Modal title="换源" close={()=>setPanel('')} toolbarId="change-source-toolbar"><BookSearch sources={sources} books={[]} canAdd={false} initialQuery={book.name} toolbarId="change-source-toolbar" manage={()=>setPanel('')} choose={replaceSource} open={()=>{}} notify={notify}/></Modal>}
     {panel==='txtRules'&&<Modal title="TXT目录规则" close={()=>setPanel('')} toolbarId="txt-rule-toolbar"><TxtTocManager notify={notify} book={book} saveBook={save} done={()=>setPanel('')}/></Modal>}
     {busy&&<div className="busy" role="status"><span className="spinner"/>{busy}</div>}

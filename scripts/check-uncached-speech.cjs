@@ -109,6 +109,15 @@ async function main(){
   }
   await selectedGroup.close();
   console.log('Shelf selected group: portrait, landscape, temporary filter, split view, ZIP, ignore layout and restart passed');
+  const txtVolume=await browser.newPage({viewport:{width:390,height:700}});
+  txtVolume.on('pageerror',e=>errors.push(e.message));
+  await txtVolume.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await txtVolume.setViewportSize({width,height});
+    assert.deepEqual(await txtVolume.evaluate(step=>window.checkTxtVolumeRule(step),step),{passed:true});
+  }
+  await txtVolume.close();
+  console.log('TXT volume rule: import, reparse, split view, ZIP, bookmarks, navigation and restart passed');
   const compactDetails=await browser.newPage({viewport:{width:390,height:700}});
   compactDetails.on('pageerror',e=>errors.push(e.message));
   await compactDetails.goto(page.url());

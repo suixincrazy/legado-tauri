@@ -1,4 +1,4 @@
-export const VERSION = 'legado_app_3.27010205';
+export const VERSION = 'legado_app_3.27010206';
 export function createId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -129,11 +129,37 @@ export type ReadingRecord = { display?:RecordDisplay;author?:string;cover?:strin
 export type Feed = { id: string; name: string; url: string; enabled?:boolean; groups?:string[]; order?:number; articleStyle?:import('./rss-presentation').RssArticleStyle; legacy?:import('./rule-subscription-import').RssSource };
 export const DEFAULT_SETTINGS: Settings = { rssHistoryEnabled:true, showDiscoveryFastScroller:false, startRecentReading:false, navigationOrder:MAIN_PAGES, showBottomNavigation:true, floatingBottomBar:false, navigationAnimation:'default', navigationLabels:'unlabeled', navigationIcons:{}, navigationIconPacks:{items:[],active:null}, readingRecordEnabled:true, recordSummaryPinned:true, recordDurationShowSeconds:true, recordDurationUseDays:false, readRecordSimpleLayout:true, fontSize: 20, lineHeight: 1.6, paragraphSpace: 0.2, font: 'sans', readerTheme: 'paper', dark: false, layout: 'list', twoPage: true, pageMode: 'pages', readBold:false, textIndent:2, autoPageSeconds:10, pullToToggleBookmark:false, pullBookmarkDistance:0, tocCountWords:true, tocUiUseReplace:false, replaceEnableDefault:true, shelfColumns: 3, shelfListColumns:1, shelfCompactDetails:false, shelfShowMoreInfo:true, shelfListCoverWidth:null, shelfListCoverCenter:true, shelfShowDivider:true, shelfCardColor:null, shelfCardColorDark:null, shelfGridSizing:'fixed', shelfGridCoverWidth:120, shelfGridImmersive:false, shelfCoverShadow:false, shelfTitleSmallFont:false, shelfTitleCenter:true, shelfTitleMaxLines:2, shelfLandscapeLayout:null, showShelfStatus: false, shelfSearchFirst:true, shelfShowRecentReading:false,shelfFastScroller:false, shelfSort:'recent',shelfSortDirection:'auto',shelfProgress:0,shelfUnread:true,shelfShowUnreadNew:true,shelfShowWaitUpCount:false,shelfUpdateLimit:0,shelfUpdateTime:false,shelfName:'show',shelfMargin:0,shelfSmartGroups:false,shelfTitleOpensDetails:true,batchChangeSourceDelay:0,shelfGroupStyle:'tabs',shelfSelectedGroupId:'全部',shelfHideEmptyGroups:false,shelfShowGroupMenu:false,shelfShowGroupBookCount:true,shelfShowBookType:false,shelfShowLatestChapter:true,shelfShowTags:false,shelfShowCustomTags:true,shelfShowSourceTags:true,shelfShowWordCount:true,shelfCustomTagColors:false,shelfTagColors:[],shelfShowIntro:false,shelfIntroLines:3,shelfIntroBelow:false,shelfFolderLayout:'standard',shelfFolderLayouts:null,shelfFolderCoverCount:4, welcomeShowTime: 500, customWelcome: false, welcomeImage: '', welcomeImageDark: '', welcomeShowText: true, welcomeShowTextDark: true, welcomeShowIcon: true, welcomeShowIconDark: true, letterSpacing:.1,readerPaddingTop:6,readerPaddingBottom:6,readerPaddingLeft:16,readerPaddingRight:16,chineseConversion:'none',fontData:'',fontName:'',titleAlign:'left',titleSize:25,showHeader:true,showFooter:true,pageAnimation:'cover',readerBackground:'',readerTextColor:'',keepScreenOn:false,screenOrientation:'auto',brightness:-1 };
 export function newBook(name: string, kind: Book['kind'], chapters: Chapter[], author = '未知作者'): Book {
-  return { id: createId(), name, author, kind, chapters, chapter: 0, offset: 0, added: Date.now(), lastRead: 0, finished: false, note: '', bookmarks: [] };
+  const chapter = kind === 'txt' && chapters[0]?.isVolume ? chapters.findIndex(item => !item.isVolume) : 0;
+  if (chapter < 0) throw new Error('目录中只有分卷，请检查分卷正则');
+  return { id: createId(), name, author, kind, chapters, chapter, offset: 0, added: Date.now(), lastRead: 0, finished: false, note: '', bookmarks: [] };
 }
 export function smartGroup(book: Book): '未读' | '在读' | '已读' {
   return book.finished ? '已读' : book.lastRead ? '在读' : '未读';
 }
+// Bookmarks and persisted positions use the full TOC. Reader controls count only readable chapters.
+const txtIndexes = new WeakMap<Chapter[],{rows:number[];ordinals:number[]}|null>();
+export function readingCatalog(book:Book,position=book.chapter) {
+  const rows=book.chapters;
+  let indexes=book.kind==='txt'?txtIndexes.get(rows):null;
+  if(indexes===undefined){
+    indexes=null;
+    if(rows.some(item=>item.isVolume)){
+      const readable:number[]=[];
+      const ordinals=rows.map((item,i)=>{
+        const ordinal=readable.length;
+        if(!item.isVolume)readable.push(i);
+        return ordinal;
+      });
+      indexes={rows:readable,ordinals};
+    }
+    txtIndexes.set(rows,indexes);
+  }
+  const total=indexes?.rows.length??rows.length;
+  const chapter=indexes?Math.max(0,Math.min(indexes.ordinals[position]??position,total-1)):position;
+  const at=(ordinal:number)=>indexes?.rows[ordinal]??(ordinal<0?-1:ordinal>=total?rows.length:ordinal);
+  return {chapter,total,at,last:rows[at(total-1)]};
+}
 export function progress(book: Book): number {
-  return book.finished ? 100 : Math.round((book.chapter + book.offset) / Math.max(1, book.chapters.length) * 100);
+  const {chapter,total}=readingCatalog(book);
+  return book.finished ? 100 : Math.round((chapter + book.offset) / Math.max(1, total) * 100);
 }
