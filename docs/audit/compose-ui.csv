@@ -642,7 +642,7 @@ md3,app/src/main/java/io/legado/app/ui/book/toc/rule/preview/TxtTocRulePreviewSc
 md3,app/src/main/java/io/legado/app/ui/book/toc/rule/preview/TxtTocRulePreviewScreen.kt,361,RulePreviewListItem,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/toc/rule/preview/TxtTocRulePreviewScreen.kt,438,ChapterListSheetContent,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/toc/rule/TxtRuleScreen.kt,63,TxtRuleRouteScreen,未逐页验收
-md3,app/src/main/java/io/legado/app/ui/book/toc/rule/TxtRuleScreen.kt,87,TxtRuleScreen,未逐页验收；27010206 仅覆盖 TXT 规则编辑和示例测试；分开填写章节与分卷正则，预览区分卷章。Windows WebKit 18 和 Chromium 143 已验。见 docs/VALIDATION.md#txt-目录规则独立分卷正则
+md3,app/src/main/java/io/legado/app/ui/book/toc/rule/TxtRuleScreen.kt,87,TxtRuleScreen,未逐页验收；27010206 仅覆盖 TXT 规则编辑和示例测试；分开填写章节与分卷正则，预览区分卷章。Windows 和 Linux WebKit 18、Chromium 143 已验；iPhone 和 iPad 模拟器均通过分卷用例，真机交互待验。见 docs/VALIDATION.md#txt-目录规则独立分卷正则
 md3,app/src/main/java/io/legado/app/ui/book/toc/TocScreen.kt,146,volumeMenuGroups,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/toc/TocScreen.kt,181,TocRouteScreen,未逐页验收
 md3,app/src/main/java/io/legado/app/ui/book/toc/TocScreen.kt,232,TocScreen,未逐页验收

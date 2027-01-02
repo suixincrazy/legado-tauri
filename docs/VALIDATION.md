@@ -23,6 +23,16 @@
 
 Windows WebKit 18 和 Chromium 143 均通过[七组编辑器视口](../scripts/check-txt-volume-rule.cjs)，覆盖手机和平板横竖屏、分屏、模拟安全区、键盘、至少 44 × 44 CSS 像素的触控区域、预览、清空、无效保存与重载。两端还通过[订阅预览与导入](../scripts/check-subscription-detection.cjs)及[四阶段阅读检查](../scripts/txt-volume-check.tsx#L68)，包括目录折叠、分屏还原、书签返回卷首正文和跨卷前后翻章。
 
+[CI #364](https://github.com/suixincrazy/legado-tauri/actions/runs/53260123848/attempts/2) 的四项作业最终均通过。Linux WebKit 18 通过上述七组视口和四阶段检查。书架、订阅和阅读分页回归通过，Rust 4 项、JVM 3 项通过。
+
+iOS 18.5 的 iPhone 和 iPad 模拟器各通过 108 项，零失败。两端的[分卷用例](../scripts/ios-browser-checks/HttpSpeechTests.swift#L440-L442)在 WKWebView 中使用同一份公开 TXT。起始外框为 390 × 700 点；网页可见高度受安全区影响，因此[按可见宽度和方向判断视口](../scripts/txt-volume-check.tsx#L68-L72)。
+
+- 竖屏导入后编辑分卷正则，转到 844 点宽的横屏仍保留输入。预览后确认重分章，原文保留，当前章节内的阅读位置仍为 37.5%。
+- 在 507 点宽的分屏下折叠和展开目录，再用新版 ZIP 恢复书籍和规则。重新导入同一份 TXT 时直接打开首个可读章节。
+- 横屏重开后，书签跳回卷首正文。向后翻章跳过中间卷名，末尾的空卷不会多出一章。向前翻章能回到上一卷。
+
+三份 Android APK 的包名、版本、签名和原生库架构已核验，覆盖 `armeabi-v7a`、`arm64-v8a` 和 `x86_64`，签名与 27010205 一致。未签名 arm64 IPA 支持 iPhone 和 iPad，最低 iOS 15.0，安装前需签名。Xcode 工程已核验设备类型、18 份图标、启动页和欢迎图片。五份构建文件共 122,531,655 字节，均与 CI 原始产物和 `SHA256SUMS.txt` 一致。Android 和 iOS 真机交互待验。
+
 ## 重启后恢复书架分组
 
 构建 27010205。书架使用“顶部标签”时，会记住最后选中的可见分组。比如选中“游记”，把它改名为“江南游记”并移到第一位，重启后仍会打开这一组。点击标签、从“更多分组”选择、左右滑动切组都有效。
