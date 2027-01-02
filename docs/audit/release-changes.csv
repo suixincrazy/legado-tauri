@@ -1096,7 +1096,7 @@ md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* docs: 修复 Deploy Docs 构建失败,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* (Optimise)Formatter: 富文本渲染; RTF rendering (#2521),未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(reader): 长按翻译按钮重新翻译当前章节 (#2526),未逐项验证
-md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(reader): keep underlines inside the content clip (#2529),27010207 验证了文字阅读器的下划线边界。单页、双页及最大粗细与距离下，换行片段底部未越出正文区，章末无多余空页。Windows WebKit 18 和 Chromium 143 已验，模拟器与真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
+md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(reader): keep underlines inside the content clip (#2529),27010207 验证了文字阅读器的下划线边界。单页、双页及最大粗细与距离下，换行片段底部未越出正文区，章末无多余空页。Windows 和 Linux WebKit 18、Chromium 143 已验；iPhone 和 iPad 模拟器均通过下划线用例，真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(reader): 段评弹层关闭 sheet 手势，修复内嵌网页滑不动,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(manga): 阅读器文字改用 LegadoTheme,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* feat(manga): core/full 双包拆分与翻译面板整理,未逐项验证
@@ -1163,7 +1163,7 @@ md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix: 修复版本升级时默认数据迁移被跳过 by @xuezhi123go in https://github.com/HapeLee/legado-with-MD3/pull/2498,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* feat(video): 新增视频类型书源与播放器 by @shaoyangz1 in https://github.com/HapeLee/legado-with-MD3/pull/2482,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* feat(video): 视频播放器对齐上游（重整 #2482） by @HapeLee in https://github.com/HapeLee/legado-with-MD3/pull/2515,未逐项验证
-md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(reader): keep underlines inside the content clip by @izumisagirii in https://github.com/HapeLee/legado-with-MD3/pull/2529,27010207 验证了文字阅读器的下划线边界。单页、双页及最大粗细与距离下，换行片段底部未越出正文区，章末无多余空页。Windows WebKit 18 和 Chromium 143 已验，模拟器与真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
+md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(reader): keep underlines inside the content clip by @izumisagirii in https://github.com/HapeLee/legado-with-MD3/pull/2529,27010207 验证了文字阅读器的下划线边界。单页、双页及最大粗细与距离下，换行片段底部未越出正文区，章末无多余空页。Windows 和 Linux WebKit 18、Chromium 143 已验；iPhone 和 iPad 模拟器均通过下划线用例，真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix(reader): 长按翻译按钮重新翻译当前章节 by @wu5bocheng in https://github.com/HapeLee/legado-with-MD3/pull/2526,未逐项验证
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* fix: 段评网页回到半屏 WebView 弹窗；悬浮底栏不再重复让出底部 inset by @2408893730 in https://github.com/HapeLee/legado-with-MD3/pull/2545,26123005 浏览器仅验底部安全区不重复占位子项；段评网页弹窗未验；见 docs/VALIDATION.md#悬浮底栏
 md3,3.26.21,Release 3.26.21,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.21,* refactor(reader): 简化 iOS Curl 内核并修复 Google Curl 阴影 by @Peyilo in https://github.com/HapeLee/legado-with-MD3/pull/2533,未逐项验证
@@ -1180,7 +1180,7 @@ md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* docs: 修复 Deploy Docs 构建失败,未逐项验证
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* (Optimise)Formatter: 富文本渲染; RTF rendering (#2521),未逐项验证
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* fix(reader): 长按翻译按钮重新翻译当前章节 (#2526),未逐项验证
-md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* fix(reader): keep underlines inside the content clip (#2529),27010207 验证了文字阅读器的下划线边界。单页、双页及最大粗细与距离下，换行片段底部未越出正文区，章末无多余空页。Windows WebKit 18 和 Chromium 143 已验，模拟器与真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
+md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* fix(reader): keep underlines inside the content clip (#2529),27010207 验证了文字阅读器的下划线边界。单页、双页及最大粗细与距离下，换行片段底部未越出正文区，章末无多余空页。Windows 和 Linux WebKit 18、Chromium 143 已验；iPhone 和 iPad 模拟器均通过下划线用例，真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* fix(reader): 段评弹层关闭 sheet 手势，修复内嵌网页滑不动,未逐项验证
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* fix(manga): 阅读器文字改用 LegadoTheme,未逐项验证
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* feat(manga): core/full 双包拆分与翻译面板整理,未逐项验证
@@ -1277,7 +1277,7 @@ md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* fix: 修复版本升级时默认数据迁移被跳过 by @xuezhi123go in https://github.com/HapeLee/legado-with-MD3/pull/2498,未逐项验证
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* feat(video): 新增视频类型书源与播放器 by @shaoyangz1 in https://github.com/HapeLee/legado-with-MD3/pull/2482,未逐项验证
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* feat(video): 视频播放器对齐上游（重整 #2482） by @HapeLee in https://github.com/HapeLee/legado-with-MD3/pull/2515,未逐项验证
-md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* fix(reader): keep underlines inside the content clip by @izumisagirii in https://github.com/HapeLee/legado-with-MD3/pull/2529,27010207 验证了文字阅读器的下划线边界。单页、双页及最大粗细与距离下，换行片段底部未越出正文区，章末无多余空页。Windows WebKit 18 和 Chromium 143 已验，模拟器与真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
+md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* fix(reader): keep underlines inside the content clip by @izumisagirii in https://github.com/HapeLee/legado-with-MD3/pull/2529,27010207 验证了文字阅读器的下划线边界。单页、双页及最大粗细与距离下，换行片段底部未越出正文区，章末无多余空页。Windows 和 Linux WebKit 18、Chromium 143 已验；iPhone 和 iPad 模拟器均通过下划线用例，真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* fix(reader): 长按翻译按钮重新翻译当前章节 by @wu5bocheng in https://github.com/HapeLee/legado-with-MD3/pull/2526,未逐项验证
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,## New Contributors,未逐项验证
 md3,3.26.20,Release 3.26.20,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.20,* @xuezhi123go made their first contribution in https://github.com/HapeLee/legado-with-MD3/pull/2450,未逐项验证
@@ -1946,7 +1946,7 @@ md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix(epub): 修复超过 2GB 的 EPUB 无法读取,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,"* perf(reader): baseline profile 补采开书热路径,消除首开 JIT 卡顿",未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,"* fix(replace): 正则完成后回收超时看门狗,修复大规则集下替换净化 OOM",未逐项验证
-md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix(reader): 排版弹层重开显示旧值 + 修正状态栏图标/下划线颜色刷新动作,27010207 独立面板重开保留选项和颜色，日夜模式切换后下划线跟随文字变色。状态栏图标未验。Windows WebKit 18 和 Chromium 143 已验，模拟器与真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
+md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix(reader): 排版弹层重开显示旧值 + 修正状态栏图标/下划线颜色刷新动作,27010207 独立面板重开保留选项和颜色，日夜模式切换后下划线跟随文字变色。状态栏图标未验。Windows 和 Linux WebKit 18、Chromium 143 已验；iPhone 和 iPad 模拟器均通过下划线用例，真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* 回退正则超时中断改动,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix: 修复护眼设置弹窗布局挤压,未逐项验证
 md3,3.26.17,Release 3.26.17,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.17,* fix: 修复护眼配置与分支审查问题,未逐项验证
@@ -2782,7 +2782,7 @@ md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/rel
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix(epub): 修复超过 2GB 的 EPUB 无法读取,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,"* perf(reader): baseline profile 补采开书热路径,消除首开 JIT 卡顿",未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,"* fix(replace): 正则完成后回收超时看门狗,修复大规则集下替换净化 OOM",未逐项验证
-md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix(reader): 排版弹层重开显示旧值 + 修正状态栏图标/下划线颜色刷新动作,27010207 独立面板重开保留选项和颜色，日夜模式切换后下划线跟随文字变色。状态栏图标未验。Windows WebKit 18 和 Chromium 143 已验，模拟器与真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
+md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix(reader): 排版弹层重开显示旧值 + 修正状态栏图标/下划线颜色刷新动作,27010207 独立面板重开保留选项和颜色，日夜模式切换后下划线跟随文字变色。状态栏图标未验。Windows 和 Linux WebKit 18、Chromium 143 已验；iPhone 和 iPad 模拟器均通过下划线用例，真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* 回退正则超时中断改动,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix: 修复护眼设置弹窗布局挤压,未逐项验证
 md3,3.26.16,Release 3.26.16,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16,* fix: 修复护眼配置与分支审查问题,未逐项验证
@@ -3862,7 +3862,7 @@ md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/le
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* fix(epub): 修复超过 2GB 的 EPUB 无法读取,未逐项验证
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,"* perf(reader): baseline profile 补采开书热路径,消除首开 JIT 卡顿",未逐项验证
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,"* fix(replace): 正则完成后回收超时看门狗,修复大规则集下替换净化 OOM",未逐项验证
-md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* fix(reader): 排版弹层重开显示旧值 + 修正状态栏图标/下划线颜色刷新动作,27010207 独立面板重开保留选项和颜色，日夜模式切换后下划线跟随文字变色。状态栏图标未验。Windows WebKit 18 和 Chromium 143 已验，模拟器与真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
+md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* fix(reader): 排版弹层重开显示旧值 + 修正状态栏图标/下划线颜色刷新动作,27010207 独立面板重开保留选项和颜色，日夜模式切换后下划线跟随文字变色。状态栏图标未验。Windows 和 Linux WebKit 18、Chromium 143 已验；iPhone 和 iPad 模拟器均通过下划线用例，真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* 回退正则超时中断改动,未逐项验证
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* fix: 修复护眼设置弹窗布局挤压,未逐项验证
 md3,3.26.16-beta.6,Pre-release 3.26.16-beta.6,True,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.16-beta.6,* fix: 修复护眼配置与分支审查问题,未逐项验证
@@ -4405,7 +4405,7 @@ md3,3.26.3,3.26.3,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/
 md3,3.26.3,3.26.3,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.3,- 新增渐变翻页方式,未逐项验证
 md3,3.26.3,3.26.3,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.3,- 正文搜索：高亮显示当前词条（#331）,未逐项验证
 md3,3.26.3,3.26.3,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.3,- 点击目录 Tab 可快速反转目录（#326）,未逐项验证
-md3,3.26.3,3.26.3,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.3,- 下划线颜色、高度、虚线空隙比例设置,27010207 可选择颜色、调节粗细和距离。使用固定虚线间隔，未支持自定义空隙比例。Windows WebKit 18 和 Chromium 143 已验，模拟器与真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
+md3,3.26.3,3.26.3,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.3,- 下划线颜色、高度、虚线空隙比例设置,27010207 可选择颜色、调节粗细和距离。使用固定虚线间隔，未支持自定义空隙比例。Windows 和 Linux WebKit 18、Chromium 143 已验；iPhone 和 iPad 模拟器均通过下划线用例，真机交互待验。见 docs/VALIDATION.md#正文与标题全局下划线
 md3,3.26.3,3.26.3,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.3,- 缓存导出文件名扩展（#229）,未逐项验证
 md3,3.26.3,3.26.3,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.3,- 支持书源、分组等固定字段与自定义后缀,未逐项验证
 md3,3.26.3,3.26.3,False,https://github.com/HapeLee/legado-with-MD3/releases/tag/3.26.3,- 低版本安卓透明状态栏（#304）,未逐项验证

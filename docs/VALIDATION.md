@@ -14,7 +14,14 @@ Windows WebKit 18 和 Chromium 143 均通过以下检查：
 - [阅读分页](../scripts/check-reader-pagination.cjs)：9 组原有布局加 8 组启用下划线的布局，覆盖单页、双页、字号和边距变化、最大粗细和距离、逐行底部边界、翻页、章末、进度恢复、滚动及关闭后的页数。另在 1 倍和 2 倍像素密度下检查六种线型的截图。
 - [四阶段阅读](../scripts/reader-underline-check.tsx)：在公开读本第二章 37.5% 处设置双虚线。横屏分别切换正文和标题，分屏清除样本后用新版 ZIP 还原，横屏重开核对进度、备注和高亮。粗细调到 0 后重新调大，再切回关闭。
 
-[模拟器用例](../scripts/ios-browser-checks/HttpSpeechTests.swift#L443-L445)复用四阶段检查。iPhone、iPad 模拟器与移动构建待 CI 验证，真机交互待验。
+[CI #366](https://github.com/suixincrazy/legado-tauri/actions/runs/53288422608/attempts/2) 四项作业最终通过。Linux WebKit 18 通过上述七组视口、17 组分页和四阶段检查。Rust 4 项、JVM 3 项通过。
+
+iOS 18.5 的 iPhone 和 iPad 模拟器各通过 109 项，零失败。两端的[下划线用例](../scripts/ios-browser-checks/HttpSpeechTests.swift#L443-L445)都在 WKWebView 中验证了以下操作：
+
+- 竖屏打开下划线面板，选双虚线，设为粗细 1.5、距离 5.5 和自定义颜色。横屏切换正文与标题开关，检查入口、样式选择框和调节按钮的安全区、中心命中及至少 44 × 44 点的触控区域。
+- 在 507 点宽的分屏中从新版 ZIP 还原，横屏重开，确认仍在第二章 37.5% 处，高亮原文、范围、样式和备注不变。将粗细调到 0 后恢复，再关闭全局下划线，局部高亮仍在。
+
+构建号 `27010207`，包版本 `3.27.116`。三份 Android APK 的包名、版本和原生库架构（armeabi-v7a、arm64-v8a、x86_64）均已核验，签名与 27010206 一致。未签名 arm64 IPA 支持 iPhone 和 iPad，最低 iOS 15.0，安装前需签名。Xcode 工程的 18 份图标、启动页和欢迎图与源码一致。五份构建文件共 122,513,183 字节，均与 CI 原始产物和 `SHA256SUMS.txt` 一致。Android、iPhone 与 iPad 真机交互待验。
 
 ## TXT 目录规则独立分卷正则
 
