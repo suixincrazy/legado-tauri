@@ -81,6 +81,7 @@ module.exports=async function checkShelfRecent(browser,origin,layouts,css){
     assert.equal(await page.locator('[role=tab][aria-selected=true]').textContent(),'分组');
     await configure();await toggle('书架统计').uncheck();
     await panel.getByLabel('分组样式').selectOption('folder');await confirm();
+    await page.locator('[data-shelf-group="group"]').tap();
     assert.equal(await page.locator('.book').count(),17);assert.equal(await search.count(),0);
     await recent.tap();await checkReader();
     await back();await page.locator('.reader').waitFor({state:'detached'});

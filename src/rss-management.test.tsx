@@ -96,7 +96,9 @@ it('cancels an edit and deletion and only deletes the confirmed source, retainin
 });
 it('ignores an earlier feed response after entering management and disabling that source',async()=>{
   const f=await app();let complete!:(value:any)=>void;vi.mocked(fetchText).mockImplementationOnce(()=>new Promise(resolve=>{complete=resolve;}));
-  await act(async()=>(f.host.querySelector('.rss-page .source-row button') as HTMLButtonElement).click());await f.manager();await f.click('启用订阅 Public A');
+  await act(async()=>(f.host.querySelector('.rss-page .source-row button') as HTMLButtonElement).click());
+  await f.wait(()=>expect(fetchText).toHaveBeenCalledTimes(1));
+  await f.manager();await f.click('启用订阅 Public A');
   await f.wait(()=>expect((f.host.querySelector('[aria-label="启用订阅 Public A"]') as HTMLInputElement).checked).toBe(false));await f.close();
   await act(async()=>complete({url:a.url,body:articleXml,status:200}));expect(f.list()).toEqual([b.name]);expect(f.host.textContent).not.toContain('Public online');
   await f.manager();await f.click('启用订阅 Public A');await f.wait(()=>expect((f.host.querySelector('[aria-label="启用订阅 Public A"]') as HTMLInputElement).checked).toBe(true));await f.close();expect(f.host.textContent).not.toContain('Public online');

@@ -100,6 +100,15 @@ async function main(){
   }
   await groupMenu.close();
   console.log('Shelf group menu: select, filter, back, ZIP, ignore layout, folder and restart passed');
+  const selectedGroup=await browser.newPage({viewport:{width:390,height:700}});
+  selectedGroup.on('pageerror',e=>errors.push(e.message));
+  await selectedGroup.goto(page.url());
+  for(const [step,width,height] of [['start',390,700],['landscape',844,390],['restore',507,768],['finish',844,390]]){
+    await selectedGroup.setViewportSize({width,height});
+    assert.deepEqual(await selectedGroup.evaluate(step=>window.checkShelfSelectedGroup(step),step),{passed:true});
+  }
+  await selectedGroup.close();
+  console.log('Shelf selected group: portrait, landscape, temporary filter, split view, ZIP, ignore layout and restart passed');
   const compactDetails=await browser.newPage({viewport:{width:390,height:700}});
   compactDetails.on('pageerror',e=>errors.push(e.message));
   await compactDetails.goto(page.url());

@@ -29,22 +29,22 @@ module.exports=async function checkMainPageSwipe(browser,origin,layouts,css){
       for(let i=0;i<26;i++){
         const id='swipe-'+i;
         tx.objectStore('books').put({id,name:'样书 '+i,kind:'txt',author:'作者',chapters:[{title:'第一章',content:'公开样本'}],
-          order:i,added:i+1,lastRead:0,chapter:0,offset:.2,bookmarks:[],groups:groups.map(g=>g.id),note:'',finished:false,
+          order:i,added:i+1,lastRead:0,chapter:0,offset:.2,bookmarks:[],groups:groups.slice(i===25?1:0).map(g=>g.id),note:'',finished:false,
           userTags:Array.from({length:18},(_,k)=>'长标签'+k).join(',')},id);
       }
       await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=reject;});db.close();
     });
-    const reloadShelf=async()=>{
+    const reloadShelf=async(expected,bookCount)=>{
       await page.reload();
       // The default shelf tab renders before the saved books and groups have loaded.
       await main.waitFor();
       await page.locator('.welcome-screen').waitFor({state:'detached'});
-      await group('全部');
+      await group(expected);assert.equal(await selected(),expected);
       assert.equal(await page.locator('.shelf-tabs button').count(),9);
-      assert.equal(await main.locator('.book').count(),26);
+      assert.equal(await main.locator('.book').count(),bookCount);
       assert.equal(await current(),'书架');
     };
-    await reloadShelf();
+    await reloadShelf('全部',26);
     for(const [width,height,top,side,bottom] of layouts){
       await page.setViewportSize({width,height});
       const style=await page.addStyleTag({content:css({top,bottom,left:side,right:side})});
@@ -114,7 +114,9 @@ module.exports=async function checkMainPageSwipe(browser,origin,layouts,css){
     }
     await page.emulateMedia({reducedMotion:'reduce'});
     await swipe(-100);await group('测试分组0');assert.equal(await main.evaluate(e=>e.getAnimations().length),0);
-    await reloadShelf();
+    await reloadShelf('测试分组0',25);
+    assert.equal(await main.locator('[data-book-id="swipe-25"]').count(),0);
+    await page.getByRole('tab',{name:'全部',exact:true}).tap();await group('全部');
     const trigger=page.getByRole('button',{name:'切换主页面',exact:true});
     const picker=page.getByRole('dialog',{name:'切换主页面'});
     const toggle=page.getByRole('switch',{name:'显示导航栏',exact:true});

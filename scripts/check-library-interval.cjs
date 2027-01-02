@@ -44,6 +44,7 @@ async function check(){
   await require('./check-shelf-update-time.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-search-action.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-group-menu.cjs')(browser,origin,layouts,css);
+  await require('./check-shelf-selected-group.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-compact-details.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-more-info.cjs')(browser,origin,layouts,css);
   await require('./check-shelf-title-lines.cjs')(browser,origin,layouts,css);
@@ -84,7 +85,11 @@ async function check(){
     await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=reject;});db.close();
   });
   const button=name=>page.getByRole('button',{name,exact:true});
-  const open=async()=>{await page.reload();await button('搜索书籍').waitFor();await button('更多选项').click();await button('书架管理').click();await page.locator('.library-manage-row').nth(23).waitFor();};
+  const open=async()=>{
+    await page.reload();
+    await page.getByRole('tab',{name:'全部书籍',exact:true}).click();
+    await button('更多选项').click();await button('书架管理').click();await page.locator('.library-manage-row').nth(23).waitFor();
+  };
   await open();
   const rows=page.locator('.library-manage-row'),search=page.getByLabel('搜索书架'),interval=button('选中所选区间');
   const checked=()=>rows.evaluateAll(items=>items.flatMap((node,i)=>node.querySelector('input').checked?[i]:[]));

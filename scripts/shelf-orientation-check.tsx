@@ -454,8 +454,8 @@ export async function checkShelfGroupMenu(step:'start'|'landscape'|'restore'|'fi
     if((await storage.settings()).shelfShowGroupMenu||!(await storage.get<Book>('books','A')))
       throw Error('Ignore layout changed local group menu or failed to restore book');
     await storage.restoreData(backup);
-    mount();await wait(()=>trigger()&&element('.shelf-tabs')?.textContent?.includes(longName)&&ids()==='A,B,C,D','restore group menu');
-    await open('全部');await pick(longName,'A,B');
+    mount();await wait(()=>trigger()&&selected()==='诗词'&&ids()==='C','restore group menu and selected tab');
+    await open('诗词');await pick(longName,'A,B');
   }else{
     await openLayout();
     const style=document.querySelector<HTMLSelectElement>('.bookshelf-config [aria-label="分组样式"]')!;
@@ -463,11 +463,84 @@ export async function checkShelfGroupMenu(step:'start'|'landscape'|'restore'|'fi
     await wait(()=>!toggle()&&!trigger()&&!element('.shelf-tabs'),'hide group menu in folder layout');
     style.value='tabs';style.dispatchEvent(new Event('change',{bubbles:true}));
     await wait(()=>toggle()?.checked&&trigger(),'restore group menu in tab layout');await closeLayout();
-    root.unmount();mount();await wait(()=>trigger()&&element('.shelf-tabs')?.textContent?.includes(longName),'restart with menu');
-    await open('全部');await pick('诗词','C');
+    root.unmount();mount();await wait(()=>trigger()&&selected()===longName&&ids()==='A,B','restart with menu and selected tab');
+    await open(longName);await pick('诗词','C');
     const saved=await storage.get<Book>('books','A');
     if(!(await storage.settings()).shelfShowGroupMenu||saved?.groups?.[0]!=='group-0'||saved.offset!==.25||
       saved.note!=='笔记'||saved.bookmarks[0]?.offset!==.5||saved.chapters[0]?.content!=='正文')throw Error('Group menu lost book data');
+    root.unmount();
+  }
+  return {passed:true};
+}
+
+export async function checkShelfSelectedGroup(step:'start'|'landscape'|'restore'|'finish'){
+  const tab=(name:string)=>Array.from(document.querySelectorAll<HTMLElement>('.shelf-tabs [role=tab]'))
+    .find(button=>button.textContent===name);
+  const visible=(name:string,books:string)=>{
+    const selected=document.querySelectorAll<HTMLElement>('.shelf-tabs [aria-selected=true]');
+    if(selected.length!==1||selected[0].textContent!==name)return false;
+    const box=selected[0].getBoundingClientRect(),strip=element('.shelf-tabs')!.getBoundingClientRect();
+    const ids=Array.from(document.querySelectorAll<HTMLElement>('.bookshelf [data-book-id]'),card=>card.dataset.bookId);
+    return box.width>=44&&box.height>=44&&box.left>=strip.left-1&&box.right<=strip.right+1&&ids.sort().join()===books;
+  };
+  const remembered=()=>visible('诗词','B')&&!element('#shelf-filter-bar');
+  const checkSaved=async(group:string)=>{
+    const saved=await storage.get<Book>('books','B'),prefs=await storage.settings();
+    if(prefs.shelfSelectedGroupId!==group)throw Error('Expected saved shelf group '+group+', got '+prefs.shelfSelectedGroupId);
+    if(saved?.groups?.join()!=='poetry'||saved.chapter!==1||saved.offset!==.25||saved.chapters[1]?.content!=='青山正文'||
+      saved.note!=='笔记'||saved.bookmarks.length!==1||saved.bookmarks[0].chapter!==1||saved.bookmarks[0].offset!==.5)
+      throw Error('Selected shelf group lost book data');
+  };
+  if(step==='start'){
+    const groups=['散文','游记','小说','历史','地理','传记','科普','随笔'].map((name,order)=>
+      ({id:'sample-'+order,name,order,show:true,enableRefresh:true}));
+    groups.push({id:'poetry',name:'诗词',order:8,show:true,enableRefresh:true},
+      {id:'hidden',name:'隐藏组',order:9,show:false,enableRefresh:true});
+    await storage.put('settings','bookGroups',groups);
+    await storage.put('settings','reader',{startPage:'books',welcomeShowTime:0,shelfGroupStyle:'tabs',shelfShowGroupMenu:true});
+    for(const [id,title,group] of [['A','山行','sample-0'],['B','青山诗选','poetry'],['C','青山札记','hidden']]){
+      await storage.put('books',id,{...newBook(title,'txt',[{title:'初章',content:'序'},{title:'次章',content:'青山正文'}]),
+        id,groups:[group],chapter:1,offset:.25,note:'笔记',bookmarks:[{chapter:1,offset:.5,title:'书签',created:1}]});
+    }
+    mount();await wait(()=>visible('全部','A,B,C')&&tab('诗词'),'initial shelf with all books');
+    tab('诗词')!.click();await wait(remembered,'select last visible group');
+    await checkSaved('poetry');
+    root.unmount();mount();await wait(remembered,'reopen with saved group in portrait');
+  }else if(step==='landscape'){
+    await wait(()=>innerWidth===844&&remembered(),'landscape selected group');
+    element('.shelf-search-button')!.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',shiftKey:true,bubbles:true,cancelable:true}));
+    await wait(()=>element('#shelf-filter-bar input'),'open shelf filter');
+    const input=document.querySelector<HTMLInputElement>('#shelf-filter-bar input')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,'青山');
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    element('.shelf-group-menu-button')!.click();
+    await wait(()=>element('.shelf-group-menu [role=separator]'),'hidden groups in filter menu');
+    const hidden=Array.from(document.querySelectorAll<HTMLElement>('.shelf-group-menu [role=menuitemradio]'))
+      .find(button=>button.textContent==='隐藏组')!;
+    hidden.click();
+    await wait(()=>input.value==='青山'&&element('#shelf-filter-group')?.textContent==='隐藏组'&&visible('诗词','C'),'temporary group filter');
+    await checkSaved('poetry');
+    root.unmount();mount();await wait(remembered,'drop temporary filter on restart');
+  }else if(step==='restore'){
+    await wait(()=>innerWidth===507&&remembered(),'selected group visible in split view');
+    const backup=await readBackupArchive(await createBackupArchive());
+    tab('散文')!.click();await wait(()=>visible('散文','A'),'choose a different local group');
+    await checkSaved('sample-0');
+    root.unmount();
+    await storage.remove('books','B');
+    await storage.restoreData(backup,['layout']);
+    await checkSaved('sample-0');
+    mount();await wait(()=>visible('散文','A'),'ignore layout retains local selection');
+    root.unmount();
+    await storage.remove('books','B');
+    await storage.remove('settings','bookGroups');
+    await storage.restoreData(backup);
+    await checkSaved('poetry');
+    mount();await wait(remembered,'restore group and book from ZIP');
+  }else{
+    await wait(()=>innerWidth===844&&remembered(),'restored landscape group');
+    root.unmount();mount();await wait(remembered,'saved group after ZIP and restart');
+    await checkSaved('poetry');
     root.unmount();
   }
   return {passed:true};

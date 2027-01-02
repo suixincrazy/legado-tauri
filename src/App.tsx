@@ -102,7 +102,8 @@ export default function App() {
   const [reader, setReader] = useState<string | null>(null);
   const [previewBook, setPreviewBook] = useState<Book|null>(null);
   const [pendingCloud,setPendingCloud]=useState<{book:Book;progress:CloudProgress}|null>(null);
-  const [detail, setDetail] = useState<string | null>(null); const [group, setGroup] = useState('全部');
+  const [detail, setDetail] = useState<string | null>(null);
+  const [folderGroup,setFolderGroup]=useState('全部');
   const [menu, setMenu] = useState(false); const [toast, setToast] = useState(''); const [busy, setBusy] = useState('');
   const [ready, setReady] = useState(false); const [shelfQuery, setFilter] = useState('');
   const [shelfRemaining,setShelfRemaining]=useState(0);
@@ -149,8 +150,13 @@ export default function App() {
   const [loadedFeed,setLoadedFeed]=useState<HistorySource|null>(null);
   const notify = useCallback((text: string) => setToast(text), []);
   const refresh = useCallback(async () => {
-    const [b, s, p, r, f] = await Promise.all([storage.all<Book>('books'), storage.all<Source>('sources'), storage.settings(), storage.all<ReadingRecord>('records'), storage.all<Feed>('feeds')]);
-    setBooks(b); setSources(s); setPrefs(p); setRecords(r); setFeeds(f); setBookGroups(await storage.preference<BookGroup[]>('bookGroups', []));setDetachedBookmarks(await storage.preference<DetachedBookmark[]>('detachedBookmarks',[]));
+    // Resolve the saved tab only against the complete shelf, including groups hidden when empty.
+    const [b,s,p,r,f,groups,marks]=await Promise.all([
+      storage.all<Book>('books'),storage.all<Source>('sources'),storage.settings(),
+      storage.all<ReadingRecord>('records'),storage.all<Feed>('feeds'),
+      storage.preference<BookGroup[]>('bookGroups',[]),storage.preference<DetachedBookmark[]>('detachedBookmarks',[]),
+    ]);
+    setBooks(b);setSources(s);setPrefs(p);setRecords(r);setFeeds(f);setBookGroups(groups);setDetachedBookmarks(marks);
   }, []);
   useEffect(() => { refresh().then(() => setReady(true)).catch(error => notify(String(error))); }, [refresh, notify]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 5000); return () => clearTimeout(timer); }, [toast]);
@@ -178,13 +184,13 @@ export default function App() {
       else if (menu) setMenu(false);
       else if (tab !== '书架') setTab('书架');
       else if (shelfFiltering) closeShelfFilter();
-      else if (prefs.shelfGroupStyle==='folder'&&group!=='全部'&&shelfGroupIds(bookGroups,prefs,books).includes(group)) returnToFolders();
+      else if (prefs.shelfGroupStyle==='folder'&&folderGroup!=='全部'&&shelfGroupIds(bookGroups,prefs,books).includes(folderGroup)) returnToFolders();
       else return;
       event.preventDefault();
     };
     window.addEventListener('legado-back', back);
     return () => window.removeEventListener('legado-back', back);
-  }, [menu,tab,group,bookGroups,prefs,books,shelfFiltering]);
+  }, [menu,tab,folderGroup,bookGroups,prefs,books,shelfFiltering]);
   useEffect(()=>{
     if(!ready)return;
     const tick=()=>void automaticBackupTick(notify,()=>notify('WebDAV 中发现较新的备份，可在“备份与恢复”中选择恢复')).catch(error=>notify(String(error)));
@@ -360,9 +366,18 @@ export default function App() {
   // A search-only group does not replace the visible tab we return to.
   const temporaryGroup=filterGroup!==null&&extraGroups.includes(filterGroup)?filterGroup:null;
   useEffect(()=>{if(!temporaryGroup&&filterGroup!==null)setFilterGroup(null);},[temporaryGroup,filterGroup]);
-  useEffect(()=>{if(group!=='全部'&&!shelfGroups.includes(group))setGroup(prefs.shelfGroupStyle==='folder'||shelfGroups.includes('全部')?'全部':shelfGroups[0]);},[group,shelfGroups,prefs.shelfGroupStyle]);
-  const folderRoot=prefs.shelfGroupStyle==='folder'&&(group==='全部'||!shelfGroups.includes(group));
-  const currentTabGroup=folderRoot?'全部':shelfGroups.includes(group)?group:shelfGroups[0];
+  const folders=prefs.shelfGroupStyle==='folder';
+  const folderRoot=folders&&(folderGroup==='全部'||!shelfGroups.includes(folderGroup));
+  const selectedTab=shelfGroups.includes(prefs.shelfSelectedGroupId)?prefs.shelfSelectedGroupId:shelfGroups[0];
+  const currentTabGroup=folders?(folderRoot?'全部':folderGroup):selectedTab;
+  useEffect(()=>{
+    if(folderGroup!=='全部'&&(!folders||folderRoot))setFolderGroup('全部');
+  },[folderGroup,folders,folderRoot]);
+  useEffect(()=>{
+    if(ready&&!folders&&selectedTab!==prefs.shelfSelectedGroupId){
+      savePrefs({...prefs,shelfSelectedGroupId:selectedTab});
+    }
+  },[ready,folders,selectedTab,prefs.shelfSelectedGroupId]);
   const currentGroup=temporaryGroup??currentTabGroup;
   const groupName=(id:string)=>(id==='全部'?allGroup:bookGroups.find(g=>g.id===id))?.name||id;
   const activeShelfGroup=currentGroup==='全部'?allGroup:bookGroups.find(g=>g.id===currentGroup);
@@ -372,17 +387,19 @@ export default function App() {
   const shelfPrefs={...prefs,layout,shelfColumns:columns,shelfListColumns:listColumns};
   const visible=shelfGroupBooks(books,currentGroup,bookGroups,prefs,filter);
   const shelfMain=useRef<HTMLElement>(null);
+  const shelfTabs=useRef<HTMLDivElement>(null);
   function chooseShelfGroup(id:string){
     if(currentGroup!==id&&shelfMain.current)shelfMain.current.scrollTop=0;
     if(extraGroups.includes(id)){setFilterGroup(id);return;}
     setFilterGroup(null);
-    setGroup(id);
+    if(folders)setFolderGroup(id);
+    else if(ready&&shelfGroups.includes(id))savePrefs({...prefs,shelfSelectedGroupId:id});
   }
   const fastScroll=tab==='书架'&&prefs.shelfFastScroller===true?'书架':
     tab==='发现'&&prefs.showDiscoveryFastScroller===true?'发现':null;
   const folderOrigin=useRef<{id:string;scroll:number}|null>(null),folderFocus=useRef(false);
-  function openFolder(id:string){folderOrigin.current={id,scroll:shelfMain.current?.scrollTop||0};setGroup(id);if(shelfMain.current)shelfMain.current.scrollTop=0;}
-  function returnToFolders(){folderFocus.current=true;setGroup('全部');}
+  function openFolder(id:string){folderOrigin.current={id,scroll:shelfMain.current?.scrollTop||0};setFolderGroup(id);if(shelfMain.current)shelfMain.current.scrollTop=0;}
+  function returnToFolders(){folderFocus.current=true;setFolderGroup('全部');}
   useEffect(()=>{
     if(!folderRoot||tab!=='书架'||!folderFocus.current)return;
     folderFocus.current=false;const origin=folderOrigin.current,main=shelfMain.current;
@@ -422,11 +439,18 @@ export default function App() {
     return ()=>{offSwipe();offRefresh?.();};
   },[mainFrame,tab,currentGroup,swipeBlocked,activeShelfGroup?.enableRefresh]);
   useLayoutEffect(()=>{
+    const strip=shelfTabs.current;
+    if(!strip)return;
+    const reveal=()=>strip.querySelector('[aria-selected="true"]')?.scrollIntoView?.({inline:'nearest',block:'nearest'});
+    reveal();
+    if(typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(reveal);
+    observer.observe(strip);
+    return ()=>observer.disconnect();
+  },[tab,folders,currentTabGroup,bookGroups]);
+  useLayoutEffect(()=>{
     const main=shelfMain.current,direction=swipeDirection.current;
     swipeDirection.current=0;
-    if(tab==='书架'&&prefs.shelfGroupStyle==='tabs'){
-      main?.closest('.app')?.querySelector('.shelf-tabs [aria-selected="true"]')?.scrollIntoView?.({inline:'nearest',block:'nearest'});
-    }
     if(!main||!direction)return;
     main.scrollTop=0;
     if(prefs.themeMode==='eink'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
@@ -452,7 +476,6 @@ export default function App() {
     setBookGroups(next);
     if(removed){
       setBooks(rows=>rows.map(book=>book.groups?.includes(removed)?{...book,groups:book.groups.filter(id=>id!==removed)}:book));
-      setGroup(current=>current===removed?'全部':current);
     }
   };
   const closePanel = useCallback(() => {navigatePanel(recordReturn.current?'stats':null,'back');setSearchPrefill('');setEditSource(null);}, [navigatePanel]);
@@ -468,7 +491,7 @@ export default function App() {
           event.currentTarget.focus({preventScroll:true});setMenu(false);setExploreGroupsOpen(false);navigatePanel('mainPages');
         }}><LegadoIcon name="ic_menu"/></button>}
       {tab === '书架' && prefs.shelfGroupStyle==='tabs' ?
-        <div className="shelf-tabs" role="tablist" aria-label="书架分组">{shelfGroups.map(name =>
+        <div ref={shelfTabs} className="shelf-tabs" role="tablist" aria-label="书架分组">{shelfGroups.map(name =>
           <button key={name} role="tab" aria-selected={currentTabGroup===name} className={currentTabGroup===name?'selected':''}
             onClick={()=>chooseShelfGroup(name)}>{groupName(name)}</button>)}</div>
         : tab==='发现'?<label className="source-toolbar-search explore-toolbar-search"><input aria-label="搜索发现" placeholder="搜索" value={exploreQuery} onChange={e=>setExploreQuery(e.target.value)}/></label>:<h1 className={tab==='书架'&&prefs.shelfGroupStyle==='folder'?'shelf-folder-title':undefined}>{tab==='书架'&&currentGroup!=='全部'?<button className="shelf-folder-back" aria-label="返回书架文件夹" onClick={returnToFolders}><ArrowLeft size={22}/><span>{groupName(currentGroup)}</span></button>:tab}{updateCount}</h1>}
